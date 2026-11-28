@@ -21,7 +21,8 @@ Prohibidos los forks.
 
 ## Autorizacion (ADR-0002)
 
-Ejecutar esta skill sobre una issue en "Listo para agente" autoriza, solo para
+Ejecutar esta skill sobre una issue lista para agente (la lanza `/issue-start`
+con la label `listo`) autoriza, solo para
 esa issue y su rama: hacer commits, `git push -u origin <rama>`, abrir un PR a
 `develop`, sincronizarla con `git merge origin/develop` y hacer merge commit a
 `develop` si se cumplen las condiciones del paso 6.7. Tras el merge, cerrar esa
@@ -78,10 +79,11 @@ responsabilidad es tuya.
    probables". No explores el repo entero.
 3. Comprueba que `git branch --show-current` es `<tipo>/<n>-...`. Si no, para.
 4. Si falta contexto o hay una regla ambigua: comenta la duda en la issue,
-   mueve la issue a "Backlog" con `scripts/project-estado.sh` y para.
+   quita la label `listo` si la lleva (`gh issue edit <n> --remove-label listo`)
+   y para.
 5. Si "Ficheros probables" incluye `.claude/**` o `.githooks/**`, para sin
    tocar nada: esas rutas estan en `permissions.deny` y las cambia el usuario.
-   Comentalo en la issue y muevela a "Backlog" con la label `bloqueada`.
+   Comentalo en la issue, quita la label `listo` y anade la label `bloqueada`.
 
 ### 2. Plan
 
@@ -127,8 +129,7 @@ node --test 'tests/hooks/*.test.mjs'   # solo si tocas .claude/hooks o .githooks
   pida la issue. Comprueba cada criterio con su comando y guarda la salida
   resumida. Checkpoint: `wip(<ambito>): verificacion`.
 - Como maximo 3 vueltas de correccion. Si tras 3 sigue fallando, no hagas
-  push: comenta en la issue que falla, ejecuta
-  `scripts/project-estado.sh <n> "Backlog"`, anade la label `bloqueada` y para.
+  push: comenta en la issue que falla, anade la label `bloqueada` y para.
 
 ### 5. Revision
 
@@ -171,8 +172,9 @@ Con `NO APTO`, corrige y vuelve al paso 4. Cada correccion cuenta como vuelta.
    ```bash
    gh pr create --repo hugovelez16/saas-ski-portal --base develop \
      --title "<tipo>(<ambito>): <descripcion>" --body-file <fichero>
-   scripts/project-estado.sh <n> "En revision"
    ```
+
+   El estado "En revision" se deduce del PR abierto: no hay que marcarlo.
 
 5. **Checks.** `gh pr checks <pr> --watch`. Si alguno falla, diagnostica con
    `gh run view <id> --log-failed`, corrige, commit normal, push y vuelve a
@@ -208,8 +210,7 @@ Con `NO APTO`, corrige y vuelve al paso 4. Cada correccion cuenta como vuelta.
 8. **Cierre.** Solo con `state` `MERGED` confirmado. Si no hubo merge (`NO APTO`,
    checks en rojo, migracion con paso previo, error), no hagas nada de esto: el
    worktree se queda para retomarlo y lo archiva el usuario a mano.
-   1. `scripts/project-estado.sh <n> "Hecho"`.
-   2. `Closes #<n>` solo actua con merge a la rama por defecto, y aqui el merge
+   1. `Closes #<n>` solo actua con merge a la rama por defecto, y aqui el merge
       es a `develop`. Comprueba y cierra la issue si sigue abierta:
 
       ```bash
@@ -219,7 +220,7 @@ Con `NO APTO`, corrige y vuelve al paso 4. Cada correccion cuenta como vuelta.
       ```
 
       El `close` solo se ejecuta si `state` no es `CLOSED`.
-   3. Publica el informe del paso 7 como comentario en la issue, firmado
+   2. Publica el informe del paso 7 como comentario en la issue, firmado
       `[issue-work #<n>] informe`, con el cuerpo en un fichero del scratchpad:
 
       ```bash
@@ -228,7 +229,7 @@ Con `NO APTO`, corrige y vuelve al paso 4. Cada correccion cuenta como vuelta.
 
       Hazlo antes de archivar: archivar mata la terminal del agente y despues
       ya no puedes publicar ni responder nada.
-   4. **Archivar el worktree. Es la ultima accion: no hagas nada despues y
+   3. **Archivar el worktree. Es la ultima accion: no hagas nada despues y
       ningun paso posterior puede depender del worktree.** Obten la ruta
       absoluta con `git rev-parse --show-toplevel` y ejecuta:
 
@@ -250,5 +251,5 @@ Con `NO APTO`, corrige y vuelve al paso 4. Cada correccion cuenta como vuelta.
 Devuelve la URL de la issue y la del PR, si se hizo merge o no y por que, la
 verificacion (comando y resultado), las issues creadas durante el trabajo y el
 veredicto de cada revisor. Con merge, este mismo informe es el que se publica
-en la issue en el paso 6.8.3, antes de archivar. Anade si el archivado se hara
+en la issue en el paso 6.8.2, antes de archivar. Anade si el archivado se hara
 (o si Orca no estaba disponible y lo debe hacer el usuario).

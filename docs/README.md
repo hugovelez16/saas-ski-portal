@@ -6,7 +6,7 @@ Las reglas generales estan en [../CLAUDE.md](../CLAUDE.md).
 | Fichero o carpeta | Contenido | Cuando leerlo |
 |---|---|---|
 | [flujo/git.md](flujo/git.md) | Ramas, commits, PR, merge, versionado y proteccion local | Antes del primer commit o PR |
-| [flujo/issues.md](flujo/issues.md) | Plantillas, labels, Project y criterio de "listo" | Al crear o refinar issues |
+| [flujo/issues.md](flujo/issues.md) | Plantillas, labels, estados derivados y criterio de "listo" | Al crear o refinar issues |
 | [flujo/orca.md](flujo/orca.md) | Ciclo con Orca y sin Orca, con los comandos | Al lanzar, reanudar o limpiar un worktree |
 | [decisiones/](decisiones/) | ADRs: el porque de cada decision. 0001 versionado, 0002 ramas y merge, 0003 autenticacion, 0004 aislamiento multiempresa, 0005 matriz de permisos, 0006 estructura del backend por contexto, 0007 limites de lineas, 0008 API v1 y v2, 0009 modo de empresa, 0010 migraciones con paso previo, 0011 rate limit, 0012 soporte del PA | Si dudas de una decision o vas a cambiarla |
 | [dominio/README.md](dominio/README.md) | Formato de las reglas `R-<ENT>-nn`, prefijos reservados y plantilla de fichero por entidad | Al escribir o citar reglas de dominio; despues, el fichero de la entidad que toque |

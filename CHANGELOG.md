@@ -22,6 +22,9 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+- El flujo de issues deja de usar el Project: el estado se deduce de worktrees, PR abiertos y la label `listo`, y se elimina `scripts/project-estado.sh` (#185).
+
 ## [0.29.0] - 2026-11-28
 
 ### Tipo de Cambio SemVer

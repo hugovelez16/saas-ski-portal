@@ -1,17 +1,17 @@
 ---
 name: issue-triage
-description: Revisa el backlog de saas-ski-portal, completa las issues incompletas y propone pasarlas a "Listo para agente". Usar cuando el usuario pregunte que hay pendiente, pida revisar el backlog, hacer triaje o elegir la siguiente issue.
+description: Revisa el backlog de saas-ski-portal, completa las issues incompletas y propone ponerles la label `listo` (Listo para agente). Usar cuando el usuario pregunte que hay pendiente, pida revisar el backlog, hacer triaje o elegir la siguiente issue.
 disable-model-invocation: true
 ---
 
 # issue-triage
 
-Mantiene el backlog util: las issues en "Listo para agente" tienen que estarlo
+Mantiene el backlog util: las issues con la label `listo` tienen que estarlo
 de verdad. La referencia es `docs/flujo/issues.md`.
 
 ## Reglas
 
-- Propones; el usuario decide. Solo cambias el estado o cierras issues con su
+- Propones; el usuario decide. Solo cambias la label `listo` o cierras issues con su
   confirmacion, o si lo ha pedido en ese mismo mensaje.
 - Si cierras una issue (duplicada, obsoleta o descartada), deja siempre un
   comentario con el motivo.
@@ -24,13 +24,15 @@ de verdad. La referencia es `docs/flujo/issues.md`.
 ```bash
 gh issue list --repo hugovelez16/saas-ski-portal --state open --limit 200 \
   --json number,title,labels,updatedAt
-num=$(gh project list --owner hugovelez16 --format json \
-  --jq '.projects[] | select(.title == "saas-ski-portal") | .number')
-gh project item-list "$num" --owner hugovelez16 --format json --limit 200
+gh pr list --repo hugovelez16/saas-ski-portal --state open \
+  --json number,headRefName
 git worktree list
 ```
 
-Presenta una tabla por `Estado` y, dentro de cada estado, por prioridad:
+El estado se deduce (`docs/flujo/issues.md`): `listo` = "Listo para agente";
+worktree en rama `<tipo>/<n>-...` o PR abierto = "En curso" / "En revision";
+el resto de abiertas = Backlog. Presenta una tabla por estado y, dentro de
+cada uno, por prioridad:
 
 | # | Titulo | Estado | Prioridad | Areas | Migracion |
 
@@ -53,14 +55,16 @@ Para cada issue en Backlog que el usuario quiera preparar:
    Respeta las secciones de la plantilla.
 3. Si falta una decision del usuario, comenta en la issue con
    `gh issue comment` y apuntalo en la tabla final.
-4. Propon el estado de destino. Con el OK del usuario:
-   `scripts/project-estado.sh <n> "Listo para agente"`.
+4. Propon el estado de destino. Con el OK del usuario, ponla lista:
+   `gh issue edit <n> --repo hugovelez16/saas-ski-portal --add-label listo`.
+   Si una issue con `listo` deja de cumplir el criterio o vuelve a Backlog,
+   quitala: `gh issue edit <n> --repo hugovelez16/saas-ski-portal --remove-label listo`.
 
 ### 3. Siguiente trabajo
 
 Si el usuario pregunta que hacer a continuacion:
 
-- Propon issues en "Listo para agente", ordenadas por prioridad.
+- Propon issues con la label `listo`, ordenadas por prioridad.
 - Indica cuales se pueden lanzar en paralelo: no comparten ficheros y como
   mucho una lleva migracion.
 - Cada una se lanza con `/issue-start <n>`.
