@@ -1,6 +1,6 @@
 ---
 name: issue-start
-description: Lanza una issue en "Listo para agente" - crea con Orca su worktree y su rama desde origin/develop y arranca un agente Claude con /issue-work <n>. Se ejecuta desde el checkout principal. Usar con "/issue-start <n>".
+description: Lanza una issue con la label `listo` - crea con Orca su worktree y su rama desde origin/develop y arranca un agente Claude con /issue-work <n>. Se ejecuta desde el checkout principal. Usar con "/issue-start <n>".
 disable-model-invocation: true
 ---
 
@@ -27,15 +27,29 @@ nada:
 
 - El checkout principal no esta en `develop`.
 - La issue esta cerrada.
-- No esta en "Listo para agente". Compruebalo en el Project con
-  `gh project item-list`.
+- No lleva la label `listo` (estado "Listo para agente").
 - Tiene la label `bloqueada`.
 - Le falta alguna seccion obligatoria de `tarea-agente`.
-- Ya hay 2 issues en "En curso" en el Project: informa de cuales son.
-- Lleva la label `migracion` y otra issue en "En curso" tambien.
+- Ya hay 2 issues en curso: informa de cuales son.
+- Lleva la label `migracion` y otra issue en curso tambien.
+
+Las issues en curso se calculan sin el Project (`docs/flujo/issues.md`): las
+abiertas con un worktree en rama `<tipo>/<n>-...` o con un PR abierto.
+
+```bash
+git -C /home/usuario/00_datos/saas-ski-portal worktree list --porcelain \
+  | sed -n 's|^branch refs/heads/[a-z]*/\([0-9]\+\)-.*|\1|p'
+gh pr list --repo hugovelez16/saas-ski-portal --state open \
+  --json headRefName --jq '.[].headRefName' \
+  | sed -n 's|^[a-z]*/\([0-9]\+\)-.*|\1|p'
+```
+
+Une las dos listas, quita duplicados, excluye `<n>` (la issue que lanzas) y descarta las issues cerradas
+(`gh issue view <m> --json state`). Para la regla de la migracion, mira la
+label `migracion` de cada una.
 
 Si la issue comparte "Ficheros probables" (salvo `CHANGELOG.md`) con alguna
-en "En curso", avisa en el informe antes de lanzar.
+en curso, avisa en el informe antes de lanzar.
 
 ### 2. Nombre de la rama
 
@@ -105,7 +119,7 @@ terminada.
 ### 5. Estado
 
 ```bash
-scripts/project-estado.sh <n> "En curso"
+gh issue edit <n> --repo hugovelez16/saas-ski-portal --remove-label listo
 gh issue comment <n> --repo hugovelez16/saas-ski-portal \
   --body "En curso. Rama <tipo>/<n>-<descripcion>, worktree <ruta del JSON>."
 ```

@@ -15,7 +15,7 @@ Plataforma SaaS de gestion de escuelas de esqui: reservas y jornadas laborales (
 - Backend: `ruff check backend/` y `cd backend && pytest tests/`. Los tests nunca usan `DATABASE_URL`; usan SQLite en memoria o `TEST_DATABASE_URL`.
 - Frontend (desde `frontend/`): `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`.
 - Hooks locales: `node --test 'tests/hooks/*.test.mjs'`. Activar el hook git una vez por clon: `git config core.hooksPath .githooks`.
-- Project: `scripts/project-estado.sh <n> "<Estado>"`.
+- Estado de las issues: derivado de worktrees, PR y la label `listo`, sin Project (`docs/flujo/issues.md`).
 - Desarrollo local: gateway en `http://localhost:${GATEWAY_PORT:-8080}`.
 - Sembrado inicial: el backend crea administrador y empresa si `.env` define `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD`; tambien con `./bin/seed` tras `./bin/migrate`.
 - `./scripts/sync_db.sh` copia datos de produccion al contenedor local. Requiere SSH autorizado y solo la ejecutan administradores. Nunca lo lances por iniciativa propia.
@@ -47,8 +47,8 @@ Plataforma SaaS de gestion de escuelas de esqui: reservas y jornadas laborales (
 Toda tarea vive como issue en GitHub (`docs/flujo/issues.md`). Ciclo:
 
 1. `/issue-create`: la idea o el hallazgo pasa a issue en Backlog.
-2. `/issue-triage`: se completa contexto, reglas y criterios; la issue pasa a "Listo para agente".
-3. `/issue-start <n>`, desde el checkout principal en `develop`: crea el worktree con Orca desde `origin/develop` y lanza un agente con `/issue-work <n>`. Maximo 2 issues en "En curso", sin compartir ficheros y con una sola migracion Alembic a la vez.
+2. `/issue-triage`: se completa contexto, reglas y criterios; la issue recibe la label `listo`.
+3. `/issue-start <n>`, desde el checkout principal en `develop`: crea el worktree con Orca desde `origin/develop` y lanza un agente con `/issue-work <n>`. Maximo 2 issues en curso (con worktree o PR abierto), sin compartir ficheros y con una sola migracion Alembic a la vez.
 4. `/issue-work <n>`, en el worktree: plan, TDD, verificacion, revisores, commit, PR y merge commit a `develop` si procede (regla 3).
 5. Archivar el worktree en Orca.
 6. `/release`: PR de `develop` a `main`. El merge lo hace el usuario.
@@ -62,7 +62,7 @@ La sesion principal (o el agente de `/issue-work`) orquesta; los subagentes no i
 - `code-reviewer` (sonnet): revisa siempre y emite `VEREDICTO: APTO | NO APTO` (criterios, alcance, aislamiento multiempresa, CHANGELOG, gobernanza de este fichero).
 - `security-reviewer` (sonnet): ademas, si el cambio toca auth, permisos, endpoints, gateway o secretos.
 - `database-reviewer` (sonnet): ademas, si toca modelos, consultas o migraciones.
-- Si un revisor da `NO APTO`, se vuelve a delegar al desarrollador y se repite (maximo 3 vueltas; despues, issue a Backlog con `bloqueada`).
+- Si un revisor da `NO APTO`, se vuelve a delegar al desarrollador y se repite (maximo 3 vueltas; despues, issue con la label `bloqueada`).
 - Modelo de los subagentes, por precedencia: parametro `model` al lanzarlo > `model` del frontmatter del agente > `CLAUDE_CODE_SUBAGENT_MODEL` (sonnet, en `.claude/settings.json`). Por eso `backend-dev`, `frontend-dev` y `tester` corren en haiku. Opus solo para el orquestador con la label `modelo/opus`.
 - `.claude/**` y `.githooks/**` estan en `permissions.deny` de edicion: los agentes no cambian hooks, skills ni agentes; esos cambios los hace el usuario o una sesion con su permiso expreso.
 - Skills `smart-commit`, `smart-push`, `smart-pr`, `smart-flow`, `daily-sync`, `workspace-dev`, `workspace-clean`, `issue-triage`, `issue-start`, `issue-work` y `release`: solo se invocan como comando (`disable-model-invocation`). `issue-work` llega como prompt inicial del agente que lanza `issue-start`. `issue-create` si la puede usar un agente para registrar hallazgos fuera de alcance.
