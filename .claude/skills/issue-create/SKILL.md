@@ -1,6 +1,6 @@
 ---
 name: issue-create
-description: Registra una issue en GitHub (hugovelez16/saas-ski-portal) con la plantilla que toque (tarea-agente, bug o idea), despues de buscar duplicados, con labels tipo/area/prioridad, y la anade al Project en Backlog. Usar cuando el usuario pida crear una issue, apuntar algo o dejar una tarea pendiente, o cuando un agente encuentre algo fuera del alcance de su issue.
+description: Registra una issue en GitHub (hugovelez16/saas-ski-portal) con la plantilla que toque (tarea-agente, bug o idea), despues de buscar duplicados, con labels tipo/area/prioridad, en Backlog (sin la label `listo`). Usar cuando el usuario pida crear una issue, apuntar algo o dejar una tarea pendiente, o cuando un agente encuentre algo fuera del alcance de su issue.
 ---
 
 # issue-create
@@ -61,8 +61,9 @@ Escribe el cuerpo en un fichero del scratchpad y crea la issue:
 gh issue create --repo hugovelez16/saas-ski-portal \
   --title "<titulo>" --body-file <fichero> \
   --label "tipo/<x>" --label "area/<y>" --label "prioridad/<z>"
-scripts/project-estado.sh <n> "Backlog"
 ```
+
+La issue nace en Backlog (sin la label `listo`). No se toca el Project.
 
 ### 5. Informe
 

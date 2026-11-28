@@ -1,4 +1,4 @@
-# Issues y Project
+# Issues
 
 Toda tarea o idea vive como issue en `hugovelez16/saas-ski-portal`. Nada se
 queda apuntado fuera (ni en documentos sueltos ni en worktrees sin commit).
@@ -19,7 +19,7 @@ queda apuntado fuera (ni en documentos sueltos ni en worktrees sin commit).
 | `area/*` | `backend`, `frontend`, `infra`, `dominio`, `flujo`, `legal`, `diseno` |
 | `prioridad/*` | `alta`, `media`, `baja` |
 | `modelo/*` | `opus` |
-| otras | `bloqueada`, `migracion` |
+| otras | `bloqueada`, `migracion`, `listo` |
 
 - Sin label `modelo/*`, `/issue-start` lanza el agente con Sonnet. Pon
   `modelo/opus` solo en issues que exigen criterio: dominio, auth, aislamiento
@@ -28,23 +28,42 @@ queda apuntado fuera (ni en documentos sueltos ni en worktrees sin commit).
   `database-reviewer` y, si borra o altera columnas, el paso previo de
   despliegue (backup y script de reparacion).
 
-## Project "saas-ski-portal"
+## Estados derivados
 
-El campo `Estado` tiene estos valores:
+El estado de una issue no se guarda en ningun sitio: se deduce de lo que existe
+en git y en GitHub. El Project "saas-ski-portal" ya no se usa (ninguna skill ni
+script lo lee ni lo escribe) y no se borra de GitHub. Su campo `Estado` se
+desfasaba: el 2026-11-28 la #165 seguia "En curso" estando cerrada y bloqueo el
+limite de 2 issues en curso.
 
-| Estado | Significa | Quien mueve la issue aqui |
-|---|---|---|
-| Backlog | Apuntada, sin refinar | `/issue-create` |
-| Listo para agente | Cumple el criterio de abajo | `/issue-triage` |
-| En curso | Tiene worktree y agente | `/issue-start` |
-| En revision | PR abierto | `/issue-work` |
-| Hecho | PR fusionado | `/issue-work` despues del merge; si no, a mano |
+| Estado | Como se deduce |
+|---|---|
+| Backlog | Issue abierta sin la label `listo`, sin worktree y sin PR abierto |
+| Listo para agente | Issue abierta con la label `listo` (y sin worktree ni PR) |
+| En curso | Issue abierta con un worktree en rama `<tipo>/<n>-...` (`git worktree list`) o con un PR abierto |
+| En revision | Issue abierta con un PR abierto (`gh pr list --state open`) |
+| Hecho | Issue cerrada |
 
-Para cambiar el estado: `scripts/project-estado.sh <n> "<Estado>"`. Necesita el
-scope `project` en el token de `gh` (`gh auth refresh -s project`).
+Consultas:
 
-Usa siempre el campo `Estado`. El campo `Status` que GitHub crea por defecto
-se ignora. La vista Board del Project se agrupa por `Estado`.
+```bash
+# Issues en curso: worktrees con rama <tipo>/<n>-... y PR abiertos
+git -C /home/usuario/00_datos/saas-ski-portal worktree list --porcelain \
+  | sed -n 's|^branch refs/heads/[a-z]*/\([0-9]\+\)-.*|\1|p'
+gh pr list --repo hugovelez16/saas-ski-portal --state open \
+  --json number,headRefName --jq '.[].headRefName' \
+  | sed -n 's|^[a-z]*/\([0-9]\+\)-.*|\1|p'
+
+# Issues listas para agente
+gh issue list --repo hugovelez16/saas-ski-portal --state open --label listo
+```
+
+- `listo` la pone `/issue-triage` cuando la issue cumple el criterio de abajo.
+  Se quita cuando la issue vuelve a Backlog (por ejemplo, al bloquearse) y la
+  quita `/issue-start` al lanzarla, porque pasa a "En curso".
+- Una issue bloqueada lleva la label `bloqueada` y no lleva `listo`.
+- Al cerrar la issue, el estado "Hecho" sale de que esta cerrada: no hay nada
+  que mover.
 
 ## Cuando una issue esta lista para un agente
 
