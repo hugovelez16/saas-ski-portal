@@ -82,7 +82,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     useEffect(() => {
         const shiftKeys = Object.keys(worklogDefinitions);
         const initialRates: Record<string, number> = {};
-        let isGross = false;
+        const isGross = company.isGross === true;
         let taxOverrides: Record<string, number | null> = {};
 
         let foundTaxes = false;
@@ -91,7 +91,6 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             if (shiftData && typeof shiftData === 'object') {
                 initialRates[key] = shiftData.base_rate || 0;
                 if (!foundTaxes) {
-                    isGross = shiftData.is_gross !== undefined ? shiftData.is_gross : false;
                     if (shiftData.tax_overrides) {
                         taxOverrides = { ...shiftData.tax_overrides };
                         foundTaxes = true;
@@ -112,14 +111,14 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     }, [company, worklogDefinitions, ratesConfig, form]);
 
     const mutation = useMutation({
-        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any> }) => {
+        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean }) => {
             if (data.role && data.role !== company.role) {
                 await updateMemberRole(company.id, user.id, data.role as MemberRole);
             }
             if (data.isActive !== undefined && data.isActive !== (company.isActiveMember ?? true)) {
                 await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive");
             }
-            return updateMemberRates(company.id, user.id, data.ratesConfig);
+            return updateMemberRates(company.id, user.id, data.ratesConfig, data.isGross);
         },
         onSuccess: () => {
             toast({ title: "Configuración actualizada" });
@@ -141,7 +140,6 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         for (const key of shiftKeys) {
             newRatesConfig[key] = {
                 base_rate: Number(values.rates[key]) || 0,
-                is_gross: values.isGross,
                 tax_overrides: compactTaxOverrides(values.taxOverrides)
             };
         }
@@ -149,7 +147,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         mutation.mutate({
             role: values.role,
             isActive: values.isActive,
-            ratesConfig: newRatesConfig
+            ratesConfig: newRatesConfig,
+            isGross: values.isGross
         });
     }
 

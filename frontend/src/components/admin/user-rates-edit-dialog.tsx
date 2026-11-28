@@ -84,21 +84,20 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
             // Scan all rates to find existing tax configurations (pulling from the user's data)
             const config = member.ratesConfig || {};
             const allRateEntries = Object.values(config);
-            
+
             // Find the first rate that has these values defined
-            const entryWithIsGross = allRateEntries.find(r => r.is_gross !== undefined);
             const entryWithOverrides = allRateEntries.find(r => r.tax_overrides && Object.keys(r.tax_overrides).length > 0);
 
             form.reset({
                 rates: initialRates,
-                isGross: entryWithIsGross?.is_gross !== undefined ? entryWithIsGross.is_gross : false,
+                isGross: member.isGross === true,
                 taxOverrides: { ...(entryWithOverrides?.tax_overrides || {}) },
             });
         }
     }, [member, open, form, JSON.stringify(worklogKeys)]);
 
     const mutation = useMutation({
-        mutationFn: (values: any) => updateMemberRates(company.id, userId, values.ratesConfig),
+        mutationFn: (values: any) => updateMemberRates(company.id, userId, values.ratesConfig, values.isGross),
         onSuccess: () => {
             toast({ title: "Tarifas actualizadas correctamente" });
             queryClient.invalidateQueries({ queryKey: ["companyRates", company.id] });
@@ -121,12 +120,11 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
         worklogKeys.forEach(key => {
             ratesConfig[key] = {
                 base_rate: data.rates[key] || 0,
-                is_gross: data.isGross,
                 tax_overrides: compactTaxOverrides(data.taxOverrides ?? {})
             };
         });
 
-        mutation.mutate({ ratesConfig });
+        mutation.mutate({ ratesConfig, isGross: data.isGross });
     }
 
     return (

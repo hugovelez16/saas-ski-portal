@@ -142,20 +142,19 @@ export default function ProfilePage() {
       const member = rates[0] as CompanyMember;
       const ratesConfig = member.ratesConfig || {};
       
-      let isGross = false;
+      const isGross = member.isGross === true;
       let taxOverrides: Record<string, number | null> = {};
-      
+
       const shiftKeys = Object.keys(worklogDefinitions || {});
       const shiftRates: Record<string, number> = {};
-      
+
       let foundTaxes = false;
-      
+
       for (const key of shiftKeys) {
          const shiftData = ratesConfig[key] as any;
          if (shiftData && typeof shiftData === 'object') {
              shiftRates[key] = shiftData.base_rate || 0;
              if (!foundTaxes) {
-                 isGross = shiftData.is_gross !== undefined ? shiftData.is_gross : false;
                  if (shiftData.tax_overrides) {
                      taxOverrides = { ...shiftData.tax_overrides };
                      foundTaxes = true;
@@ -261,7 +260,6 @@ export default function ProfilePage() {
     for (const key of shiftKeys) {
         ratesConfig[key] = {
             base_rate: data.rates[key] || 0,
-            is_gross: data.isGross,
             tax_overrides: compactTaxOverrides(data.taxOverrides ?? {})
         };
     }
@@ -269,6 +267,7 @@ export default function ProfilePage() {
     const payload = {
       companyId: activeCompanyId,
       ratesConfig,
+      isGross: data.isGross,
       existingSettings: member?.settings
     };
 

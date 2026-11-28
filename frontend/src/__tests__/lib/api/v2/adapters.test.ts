@@ -163,6 +163,20 @@ describe('fromV2Member', () => {
 
         expect(result.updatedAt).toBe('2026-03-01T00:00:00');
     });
+
+    // R-EMP-45: is_gross es un campo de primer nivel del miembro (MemberOut) y pasa a isGross.
+    it('convierte is_gross de MemberOut a isGross en true', () => {
+        const result = fromV2Member({ ...memberV2, is_gross: true, updated_at: null } as any);
+
+        expect(result.isGross).toBe(true);
+        expect('is_gross' in result).toBe(false);
+    });
+
+    it('conserva isGross en false cuando el miembro es neto', () => {
+        const result = fromV2Member({ ...memberV2, is_gross: false, updated_at: null } as any);
+
+        expect(result.isGross).toBe(false);
+    });
 });
 
 describe('fromV2CompanyWithMembers', () => {

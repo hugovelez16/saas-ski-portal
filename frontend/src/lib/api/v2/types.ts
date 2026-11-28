@@ -25,6 +25,7 @@ export interface CompanyMemberV2 {
     is_active: boolean;
     sort_order: number;
     rates_config: Record<string, any>;
+    is_gross: boolean;
     settings: Record<string, any>;
     joined_at: string | null;
     user: UserBrief | null;
@@ -85,6 +86,7 @@ export interface CompanyFullWithMembership extends CompanyFull {
     role: string | null;
     is_active_member: boolean;
     rates_config: Record<string, any> | null;
+    is_gross: boolean | null;
 }
 
 export interface CompanyFullWithMembers extends CompanyFull {
@@ -100,6 +102,7 @@ export interface CompanyReduced {
     role: string | null;
     is_active_member: boolean;
     rates_config: Record<string, any> | null;
+    is_gross: boolean | null;
     worklog_definitions: Record<string, any>;
     tax_config: Record<string, number>;
 }

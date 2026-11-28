@@ -35,9 +35,16 @@ export const setMemberRole = async (companyId: string, userId: string, role: Mem
     return response.data;
 };
 
-/** PUT /v2/companies/{companyId}/members/{userId}/rates. */
-export const setMemberRates = async (companyId: string, userId: string, ratesConfig: Record<string, any>): Promise<MemberOut> => {
-    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/rates`, { rates_config: ratesConfig });
+/** PUT /v2/companies/{companyId}/members/{userId}/rates. `is_gross` se omite si no se pasa (el backend conserva el valor). */
+export const setMemberRates = async (
+    companyId: string,
+    userId: string,
+    ratesConfig: Record<string, any>,
+    isGross?: boolean
+): Promise<MemberOut> => {
+    const body: { rates_config: Record<string, any>; is_gross?: boolean } = { rates_config: ratesConfig };
+    if (isGross !== undefined) body.is_gross = isGross;
+    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/rates`, body);
     return response.data;
 };
 
