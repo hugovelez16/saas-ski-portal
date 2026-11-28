@@ -139,10 +139,12 @@ class CompanyMember(Base):
     role = Column(Enum(CompanyRole), nullable=False, default=CompanyRole.worker, server_default="worker")
     is_active = Column(Boolean, nullable=False, default=True, server_default="true")
     sort_order = Column(Integer, default=1000, server_default="1000")
+    # R-TAR-05: modo bruto/neto del miembro (no de cada entrada de tarifa)
+    is_gross = Column(Boolean, nullable=False, default=False, server_default="false")
 
     # SaaS Evolution: The "Contract" - user rates for THIS specific company
     rates_config = Column(JSONB, default=dict)
-    # Structure example: { "particular": { "base_rate": 25.0, "is_gross": true, "tax_overrides": {...} } }
+    # Structure example: { "particular": { "base_rate": 25.0, "tax_overrides": {...} } }
 
     settings = Column(JSONB, default=dict)  # User-specific UI/Feature overrides
     joined_at = Column(

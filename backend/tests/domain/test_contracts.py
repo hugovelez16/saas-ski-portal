@@ -5,7 +5,7 @@ Describen el comportamiento objetivo de PR-11.1 en `contracts.py`:
 - `CompanySettings`: defaults, `extra="forbid"` con las claves retiradas, y lectura tolerante
   `from_db` que descarta claves desconocidas con `logging.warning`.
 - `WorklogDefinition` / `WorklogDefinitions`: `unit` obligatorio en `hours|days|fixed`, `label` 1..60.
-- `RateEntry` / `RatesConfig`: `base_rate >= 0`, `is_gross` por defecto False, `tax_overrides` 0..1,
+- `RateEntry` / `RatesConfig`: `base_rate >= 0`, sin `is_gross` (lo rechaza; R-TAR-05), `tax_overrides` 0..1,
   `extras` con `value >= 0`, y limites de numero de claves y de tamano.
 - F5: los `default={...}` mutables de los modelos se sustituyen por callables (`default=dict`).
 
@@ -265,10 +265,10 @@ def test_worklog_definitions_rejects_invalid_value_inside_map():
 # --- RateEntry ---
 
 
-def test_rate_entry_defaults_are_net_and_not_gross():
+def test_rate_entry_defaults():
     entry = _rate({"base_rate": 20.0})
 
-    assert entry.is_gross is False
+    assert not hasattr(entry, "is_gross")  # R-TAR-05: vive en el miembro
     assert entry.tax_overrides == {}
     assert entry.extras == {}
 
@@ -288,10 +288,16 @@ def test_rate_entry_rejects_invalid_base_rate(value):
         _rate({"base_rate": value})
 
 
-def test_rate_entry_is_gross_defaults_to_false_and_rejects_non_bool():
-    assert _rate({"base_rate": 1.0, "is_gross": True}).is_gross is True
+@pytest.mark.parametrize("value", [True, False, "si"], ids=["true", "false", "texto"])
+def test_rate_entry_rejects_is_gross_key(value):
+    # R-TAR-05: is_gross ya no es un campo de la entrada de tarifa
     with pytest.raises(ValidationError):
-        _rate({"base_rate": 1.0, "is_gross": "si"})
+        _rate({"base_rate": 1.0, "is_gross": value})
+
+
+def test_rates_config_rejects_is_gross_key_inside_an_entry():
+    with pytest.raises(ValidationError):
+        contracts.RatesConfig.model_validate({"particular": {"base_rate": 1.0, "is_gross": True}})
 
 
 @pytest.mark.parametrize(
@@ -345,7 +351,7 @@ def test_rate_entry_rejects_invalid_extras(extra):
 
 def test_rates_config_accepts_few_valid_types():
     rates = contracts.RatesConfig.model_validate(
-        {f"t{i}": {"base_rate": 1.0, "is_gross": False, "tax_overrides": {}} for i in range(3)}
+        {f"t{i}": {"base_rate": 1.0, "tax_overrides": {}} for i in range(3)}
     )
 
     assert len(rates.root) == 3

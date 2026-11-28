@@ -110,3 +110,33 @@ def test_net_rate_does_not_deduct_taxes():
     assert rate_def.is_gross is False
     assert snapshot.net_amount == Decimal("50.00")
     assert snapshot.gross_amount == Decimal("62.50")
+
+
+# --- is_gross por miembro (R-TAR-05) ---
+
+
+def test_rate_definition_from_dict_takes_is_gross_from_kwarg():
+    # R-TAR-05: el modo bruto/neto lo decide el miembro, no la entrada de tarifa
+    assert RateDefinition.from_dict({"base_rate": 50}, is_gross=True).is_gross is True
+    assert RateDefinition.from_dict({"base_rate": 50}, is_gross=False).is_gross is False
+    assert RateDefinition.from_dict({"base_rate": 50}).is_gross is False
+    assert RateDefinition.from_dict(None, is_gross=True).is_gross is True
+
+
+def test_rate_definition_from_dict_ignores_is_gross_key_in_entry():
+    # R-TAR-05: la clave is_gross de la entrada se ignora
+    assert RateDefinition.from_dict({"base_rate": 50, "is_gross": True}).is_gross is False
+    assert RateDefinition.from_dict({"base_rate": 50, "is_gross": False}, is_gross=True).is_gross is True
+
+
+def test_gross_member_deducts_taxes_through_kwarg():
+    # R-TAR-05: con is_gross del miembro True se deducen los impuestos del bruto
+    rate_def = RateDefinition.from_dict({"base_rate": 100}, is_gross=True)
+    tax_config = TaxConfiguration(taxes={"IRPF": Decimal("0.20")})
+
+    snapshot = WorkLogCalculationService.calculate(
+        duration=WorkDuration(unit=WorkUnit.FIXED, value=1.0), rate_definition=rate_def, tax_configuration=tax_config
+    )
+
+    assert snapshot.gross_amount == Decimal("100.00")
+    assert snapshot.net_amount == Decimal("80.00")

@@ -21,6 +21,7 @@ class CompanyMember:
     role: CompanyRole = CompanyRole.WORKER
     is_active: bool = True
     sort_order: int = 0
+    is_gross: bool = False
     rates_config: Dict[str, Any] = field(default_factory=dict)
     joined_at: Optional[datetime] = None
     settings: Dict[str, Any] = field(default_factory=dict)

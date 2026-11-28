@@ -5,26 +5,35 @@ from typing import Any, Literal
 from uuid import UUID
 
 from application.use_cases.company.accept_invitation import AcceptInvitationResult
-from application.use_cases.company.common import CompanyView, CompanyWithMembers, MemberDetail
+from application.use_cases.company.common import CompanyView, CompanyWithMembers
 from application.use_cases.company.invitation_common import InvitationView
 from application.use_cases.company.preview_invitation import PreviewInvitationResult
 from contracts import (
     MEMBER_SETTINGS_ALLOWED_KEYS,
     CompanySettings,
     PlatformSettings,
-    RatesConfig,
     TaxConfig,
     WorklogDefinitions,
     validate_allowed_email_domain,
-    validate_member_settings,
 )
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import ConfigDict, EmailStr, Field, field_validator
 from schemas import limit_company_json, normalize_company_name, read_company_platform_settings, read_company_settings
 
-
-class V2Model(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+from routers.v2.base_schemas import V2Model
+from routers.v2.member_schemas import (  # noqa: F401  (reexport de compatibilidad: schemas.MemberOut, etc.)
+    CompanyMemberV2,
+    MemberAddIn,
+    MemberDeleteOut,
+    MemberOrderIn,
+    MemberOut,
+    MemberRatesIn,
+    MemberRoleIn,
+    MemberSettingsIn,
+    MemberStatusIn,
+    UserBriefV2,
+    _member_v2,
+    member_out,
+)
 
 # --- Entrada ---
 
@@ -113,26 +122,6 @@ class CompanyManagerUpdateV2(V2Model):
 # --- Salida ---
 
 
-class UserBriefV2(V2Model):
-    id: UUID
-    email: str
-    first_name: str | None = None
-    last_name: str | None = None
-    is_active: bool
-
-
-class CompanyMemberV2(V2Model):
-    user_id: UUID
-    company_id: UUID
-    role: str
-    is_active: bool
-    sort_order: int
-    rates_config: dict[str, Any]
-    settings: dict[str, Any]
-    joined_at: datetime | None = None
-    user: UserBriefV2 | None = None
-
-
 class CompanyFull(V2Model):
     id: UUID
     name: str
@@ -167,58 +156,11 @@ class CompanyFullWithMembership(CompanyFull):
     role: str | None = None
     is_active_member: bool
     rates_config: dict[str, Any] | None = None
+    is_gross: bool | None = None
 
 
 class CompanyFullWithMembers(CompanyFull):
     members: list[CompanyMemberV2] = []
-
-
-class MemberOut(CompanyMemberV2):
-    """Membresia de los endpoints `/companies/{id}/members` y `/rates`: anade `updated_at` a la de `include=members`."""
-
-    updated_at: datetime | None = None
-
-
-class MemberDeleteOut(V2Model):
-    deleted: bool
-    deactivated: bool
-    reason: str | None = None
-
-
-class MemberAddIn(V2Model):
-    email: EmailStr
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email_domain(cls, value: EmailStr) -> str:
-        return validate_allowed_email_domain(str(value))
-
-
-class MemberStatusIn(V2Model):
-    is_active: bool
-
-
-class MemberRoleIn(V2Model):
-    # El rol `admin` de membresia esta reservado.
-    role: Literal["worker", "manager"]
-
-
-class MemberRatesIn(V2Model):
-    rates_config: RatesConfig
-
-
-class MemberSettingsIn(V2Model):
-    settings: dict[str, Any]
-
-    @field_validator("settings")
-    @classmethod
-    def _validate_settings(cls, value: dict[str, Any]) -> dict[str, Any]:
-        # Lista blanca de claves de usuario y tamano maximo (M2).
-        return validate_member_settings(value)
-
-
-class MemberOrderIn(V2Model):
-    user_ids: list[UUID] = Field(..., max_length=500)
 
 
 class InvitationCreateIn(V2Model):
@@ -269,6 +211,7 @@ class CompanyReduced(V2Model):
     role: str | None = None
     is_active_member: bool
     rates_config: dict[str, Any] | None = None
+    is_gross: bool | None = None
     worklog_definitions: dict[str, Any] = {}
     tax_config: dict[str, float] = {}
 
@@ -330,6 +273,7 @@ def company_full_with_membership(view: CompanyView) -> CompanyFullWithMembership
         role=member.role.value if member is not None else view.role,
         is_active_member=member.is_active if member is not None else True,
         rates_config=member.rates_config if member is not None else None,
+        is_gross=member.is_gross if member is not None else None,
     )
 
 
@@ -343,36 +287,10 @@ def company_reduced(view: CompanyView) -> CompanyReduced:
         role=role,
         is_active_member=member.is_active if member is not None else True,
         rates_config=member.rates_config if member is not None else None,
+        is_gross=member.is_gross if member is not None else None,
         worklog_definitions=company.worklog_definitions or {},
         tax_config=company.tax_config or {},
     )
-
-
-def _member_v2(detail: MemberDetail) -> CompanyMemberV2:
-    member, user = detail.member, detail.user
-    return CompanyMemberV2(
-        user_id=member.user_id,
-        company_id=member.company_id,
-        role=member.role.value,
-        is_active=member.is_active,
-        sort_order=member.sort_order,
-        rates_config=member.rates_config or {},
-        settings=member.settings or {},
-        joined_at=member.joined_at,
-        user=UserBriefV2(
-            id=user.id,
-            email=user.email,
-            first_name=user.first_name,
-            last_name=user.last_name,
-            is_active=user.is_active,
-        )
-        if user is not None
-        else None,
-    )
-
-
-def member_out(detail: MemberDetail) -> MemberOut:
-    return MemberOut(**_member_v2(detail).model_dump(), updated_at=detail.member.updated_at)
 
 
 def company_full_with_members(item: CompanyWithMembers) -> CompanyFullWithMembers:

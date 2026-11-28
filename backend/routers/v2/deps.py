@@ -10,8 +10,10 @@ from infrastructure.persistence.sqlalchemy.repositories.audit_repository import 
 from infrastructure.persistence.sqlalchemy.repositories.company_invitation_repository import (
     SqlAlchemyCompanyInvitationRepository,
 )
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import (
+from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
     SqlAlchemyCompanyMemberRepository,
+)
+from infrastructure.persistence.sqlalchemy.repositories.company_repository import (
     SqlAlchemyCompanyRepository,
     SqlAlchemyUserRepository,
 )

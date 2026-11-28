@@ -62,6 +62,8 @@ class AddMemberUseCase:
                 role=CompanyRole.WORKER,
                 is_active=True,
                 sort_order=DEFAULT_MEMBER_SORT_ORDER,
+                # R-TAR-06: el alta copia el default de la empresa; reactivar no lo cambia
+                is_gross=(company.settings or {}).get("default_is_gross") is True,
             )
             action, before, created = AuditAction.MEMBER_ADDED, None, True
         else:

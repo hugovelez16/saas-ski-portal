@@ -102,6 +102,7 @@ class Case:
     log_data: dict[str, Any]
     user_rate: dict[str, Any]
     company_tax_config: dict[str, float]
+    is_gross: bool = False  # R-TAR-05: lo decide el miembro, no la entrada de tarifa
 
 
 def _override(kind: str, empresa: dict[str, float]) -> Optional[dict[str, Any]]:
@@ -125,7 +126,6 @@ def _caso(forma_id: str, is_gross: bool, n_impuestos: int, override_kind: str, e
 
     user_rate: dict[str, Any] = {
         "base_rate": TARIFA_BASE[unidad],
-        "is_gross": is_gross,
         "extras": copy.deepcopy(extras_def),
     }
     if override_kind != "ausente":
@@ -145,6 +145,7 @@ def _caso(forma_id: str, is_gross: bool, n_impuestos: int, override_kind: str, e
         log_data=log_data,
         user_rate=user_rate,
         company_tax_config=dict(empresa),
+        is_gross=is_gross,
     )
 
 
@@ -171,6 +172,7 @@ def run_crud(case: Case) -> dict[str, Any]:
         {"unit": case.unidad, "label": case.unidad, "fields": []},
         dict(case.user_rate),
         dict(case.company_tax_config),
+        is_gross=case.is_gross,
     )
     return {
         "net_amount": snap["net_amount"],
@@ -186,7 +188,7 @@ def run_src(case: Case) -> dict[str, Any]:
     `tax_applied` es None si CalculationSnapshot no expone ese atributo.
     """
     log = case.log_data
-    rate = RateDefinition.from_dict(case.user_rate)
+    rate = RateDefinition.from_dict(case.user_rate, is_gross=case.is_gross)
     tax_config = TaxConfiguration.from_dict(
         company_tax_config=case.company_tax_config,
         user_tax_overrides=rate.tax_overrides,
@@ -231,7 +233,7 @@ def esperado(case: Case) -> dict[str, Any]:
     impuestos = {k: Decimal(str(v)) for k, v in {**case.company_tax_config, **overrides}.items()}
     tasa = sum(impuestos.values(), Decimal("0"))
 
-    if case.user_rate["is_gross"]:
+    if case.is_gross:
         bruto = base + extras
         neto = bruto * (1 - tasa)
     else:

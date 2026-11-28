@@ -30,9 +30,19 @@ class SetMemberRatesUseCase:
         self.audit_log = audit_log
 
     async def execute(
-        self, *, actor_id: str, company_id: str, user_id: str, rates_config: Dict[str, Any]
+        self,
+        *,
+        actor_id: str,
+        company_id: str,
+        user_id: str,
+        rates_config: Dict[str, Any],
+        is_gross: bool | None = None,
     ) -> MemberDetail:
-        """`rates_config` llega ya validado (RatesConfig) y en JSON plano; se guarda tal cual, siempre con evento."""
+        """`rates_config` llega ya validado (RatesConfig) y en JSON plano; se guarda tal cual, siempre con evento.
+
+        `is_gross` es un ajuste del miembro (R-TAR-05): None conserva el valor actual. Un unico evento
+        `member.rates_changed` recoge tarifas y bruto/neto con valor anterior y nuevo (R-AUD-20).
+        """
         company = await self.company_repo.get_by_id(company_id)
         if company is None:
             raise EntityNotFoundException(MSG_COMPANY_NOT_FOUND)
@@ -64,13 +74,16 @@ class SetMemberRatesUseCase:
 
         user = await self.user_repo.get_by_id(user_id)
         old_rates = member.rates_config
+        old_is_gross = bool(member.is_gross)
         member.rates_config = rates_config
+        if is_gross is not None:
+            member.is_gross = is_gross
         await self.audit_log.record(
             action=AuditAction.MEMBER_RATES_CHANGED,
             actor_id=actor_id,
             company_id=company_id,
             target_user_id=user_id,
-            old_value=old_rates,
-            new_value=rates_config,
+            old_value={"rates_config": old_rates, "is_gross": old_is_gross},
+            new_value={"rates_config": rates_config, "is_gross": bool(member.is_gross)},
         )
         return MemberDetail(member=await self.member_repo.save(member), user=user)

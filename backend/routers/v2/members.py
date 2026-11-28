@@ -143,7 +143,11 @@ async def set_member_rates(
     # Se guarda lo que envio el cliente, ya validado y en JSON plano; las lecturas aplican los defaults.
     rates_config = body.rates_config.model_dump(mode="json", exclude_unset=True)
     detail = await SetMemberRatesUseCase(company_repo, member_repo, user_repo, audit_log).execute(
-        actor_id=str(ctx.user.id), company_id=str(company_id), user_id=str(user_id), rates_config=rates_config
+        actor_id=str(ctx.user.id),
+        company_id=str(company_id),
+        user_id=str(user_id),
+        rates_config=rates_config,
+        is_gross=body.is_gross,
     )
     return schemas.member_out(detail)
 

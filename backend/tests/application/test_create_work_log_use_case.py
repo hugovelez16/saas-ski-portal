@@ -131,7 +131,8 @@ async def test_create_work_log_success():
         company_id="comp-1",
         role=CompanyRole.WORKER,
         is_active=True,
-        rates_config={"clase_particular": {"base_rate": 30.0, "is_gross": False}},
+        rates_config={"clase_particular": {"base_rate": 30.0}},
+        is_gross=False,
     )
     await member_repo.save(member)
 
@@ -179,7 +180,7 @@ async def test_create_work_log_without_unit_raises_missing_unit_error():
         company_id="comp-1",
         role=CompanyRole.WORKER,
         is_active=True,
-        rates_config={"clase_particular": {"base_rate": 30.0, "is_gross": False}},
+        rates_config={"clase_particular": {"base_rate": 30.0}},
     )
     await member_repo.save(member)
 
@@ -231,3 +232,79 @@ async def test_create_work_log_inactive_member_raises():
             log_type="clase",
             start_date=date(2026, 1, 15),
         )
+
+
+async def _execute_with_member(member: CompanyMember):
+    company_repo = InMemoryCompanyRepo()
+    member_repo = InMemoryCompanyMemberRepo()
+    await company_repo.save(
+        Company(
+            id="comp-1",
+            name="Escuela",
+            tax_config={"irpf_base": 0.15, "social_security": 0.05},
+            worklog_definitions={"clase_particular": {"unit": "hours", "label": "Clase particular", "fields": []}},
+        )
+    )
+    await member_repo.save(member)
+    use_case = CreateWorkLogUseCase(
+        work_log_repo=InMemoryWorkLogRepo(), company_repo=company_repo, member_repo=member_repo
+    )
+    return await use_case.execute(
+        user_id="user-1",
+        company_id="comp-1",
+        log_type="clase_particular",
+        start_date=date(2026, 1, 15),
+        start_time=time(10, 0),
+        end_time=time(12, 0),
+        duration_hours=2.0,
+    )
+
+
+@pytest.mark.anyio
+async def test_create_work_log_uses_member_is_gross_true_for_calculation():
+    # R-TAR-05: is_gross del miembro True -> tarifa bruta, se deducen impuestos (20%)
+    member = CompanyMember(
+        user_id="user-1",
+        company_id="comp-1",
+        rates_config={"clase_particular": {"base_rate": 30.0}},
+        is_gross=True,
+    )
+
+    result = await _execute_with_member(member)
+
+    assert result.gross_amount.amount == Decimal("60.00")
+    assert result.net_amount.amount == Decimal("48.00")
+    assert result.calculation_snapshot.metadata["is_gross"] is True
+
+
+@pytest.mark.anyio
+async def test_create_work_log_uses_member_is_gross_false_for_calculation():
+    # R-TAR-05: is_gross del miembro False -> tarifa neta
+    member = CompanyMember(
+        user_id="user-1",
+        company_id="comp-1",
+        rates_config={"clase_particular": {"base_rate": 30.0}},
+        is_gross=False,
+    )
+
+    result = await _execute_with_member(member)
+
+    assert result.net_amount.amount == Decimal("60.00")
+    assert result.gross_amount.amount == Decimal("75.00")
+    assert result.calculation_snapshot.metadata["is_gross"] is False
+
+
+@pytest.mark.anyio
+async def test_create_work_log_ignores_is_gross_key_inside_rate_entry():
+    # R-TAR-05: la clave is_gross de la entrada ya no cuenta; manda el miembro (False)
+    member = CompanyMember(
+        user_id="user-1",
+        company_id="comp-1",
+        rates_config={"clase_particular": {"base_rate": 30.0, "is_gross": True}},
+        is_gross=False,
+    )
+
+    result = await _execute_with_member(member)
+
+    assert result.net_amount.amount == Decimal("60.00")
+    assert result.calculation_snapshot.metadata["is_gross"] is False
