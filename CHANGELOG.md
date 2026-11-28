@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- El ajuste bruto/neto (`is_gross`) pasa de cada tipo de turno a un unico valor por miembro (`company_members.is_gross`); los miembros nuevos reciben `default_is_gross` de la empresa. Migracion con paso previo: ejecutar `python3 -m scripts.repair_member_is_gross` antes de migrar (#116).
+
 ## [0.29.0] - 2026-11-28
 
 ### Tipo de Cambio SemVer
