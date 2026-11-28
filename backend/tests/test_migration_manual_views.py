@@ -261,13 +261,13 @@ def test_b7e1a0d10015_catalog_cleanup_upgrade_downgrade_and_views(scratch):
 
     # Vista manual dependiente de module_subscriptions.scope debe abortar el upgrade
     _execute(url, 'CREATE VIEW "Sub Scope" AS SELECT id, scope FROM module_subscriptions')
-    blocked = _alembic(url, "upgrade", "head", check=False)
+    blocked = _alembic(url, "upgrade", "b7e1a0d10015", check=False)
     assert blocked.returncode != 0
     assert "Sub Scope" in blocked.stderr
     assert _version(url) == "b7e1a0d10014"
 
     _execute(url, 'DROP VIEW "Sub Scope"')
-    _alembic(url, "upgrade", "head")
+    _alembic(url, "upgrade", "b7e1a0d10015")
 
     assert _version(url) == "b7e1a0d10015"
     assert not _has_column(url, "app_modules", "target_scope")
