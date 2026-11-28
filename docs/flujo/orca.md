@@ -107,6 +107,15 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
 
 6. **Actualizar** el checkout principal: `/daily-sync`.
 
+## Agentes externos
+
+Orca puede lanzar codex, cursor, grok y antigravity en un worktree. Los lanza el orquestador (no el usuario a mano), un agente por worktree y sin solapar ficheros.
+
+- Codex, cursor y grok: nivel haiku. Solo tareas acotadas y mecanicas (buscar, editar una lista cerrada de ficheros, renombrados), con cuota limitada.
+- Antigravity (suscripcion Pro): ademas puede recibir auth, migraciones, seguridad y diseno.
+- Leen `AGENTS.md` en la raiz, que les ordena leer `CLAUDE.md`. El prompt debe repetir las prohibiciones: sin `git commit`, `git push` ni PR, sin leer `.env`, solo herramientas de edicion.
+- El orquestador verifica con `git diff` y tests antes de dar el resultado por bueno; el commit, el push y el PR los hace el flujo de `/issue-work`.
+
 ## Sin Orca (terminal)
 
 ```bash
