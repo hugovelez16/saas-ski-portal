@@ -1,10 +1,12 @@
 import api from '../api';
 import { CompanyMember } from '@/lib/types';
+import { fromV2User } from './v2/adapters';
+import type { UserV2 } from './v2/users';
 import { getMyCompanies, updateMemberRates, updateMemberSettings } from './companies';
 
 export const getUserRates = async (companyId?: string): Promise<CompanyMember[]> => {
     try {
-        const { data: user } = await api.get('/users/me');
+        const user = fromV2User((await api.get<UserV2>('/v2/me')).data);
 
         // Si se especifica companyId, intentamos consultar directamente la membresia propia
         if (companyId) {

@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api, { setAuthToken } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
+import { fromV2User } from "@/lib/api/v2/adapters";
+import type { UserV2 } from "@/lib/api/v2/users";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { useRouter } from 'next/navigation';
@@ -84,11 +86,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         try {
             // En la landing y en las paginas legales la comprobacion de sesion es silenciosa: un visitante no debe ver errores del backend.
             const onVisitorPage = typeof window !== 'undefined' && VISITOR_PATHS.includes(window.location.pathname);
-            const response = await api.get<UserProfile>('/users/me', { meta: { silent: onVisitorPage } });
-            setUser(response.data);
-            identifyUser(response.data);
-            rememberActiveCompany(response.data);
-            return response.data;
+            const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage } });
+            const profile = fromV2User(response.data);
+            setUser(profile);
+            identifyUser(profile);
+            rememberActiveCompany(profile);
+            return profile;
         } catch (error: any) {
             if (error.response?.status === 401 && retryDev && process.env.NEXT_PUBLIC_DEV_LOGIN_BYPASS === 'true') {
                 try {

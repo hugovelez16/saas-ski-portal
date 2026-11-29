@@ -75,7 +75,7 @@ def test_existing_2fa_reset_sets_actor(db, client):
 
     main.app.dependency_overrides[get_verified_user] = lambda: admin
 
-    response = client.post(f"/users/{target.id}/reset-2fa")
+    response = client.post(f"/v2/admin/users/{target.id}/reset-2fa")
     assert response.status_code == 200
 
     row = db.query(models.AuditLog).filter(models.AuditLog.action == "2fa_reset").one()
@@ -103,7 +103,7 @@ def test_user_status_changed_emits_audit_in_same_transaction(db, client):
     target = make_user(db, is_active=True)
     as_user(client, pa)
 
-    resp = client.put(f"/users/{target.id}/status", params={"is_active": "false"})
+    resp = client.put(f"/v2/admin/users/{target.id}/status", params={"is_active": "false"})
     assert resp.status_code == 200, resp.text
 
     logs = db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").all()
@@ -114,7 +114,7 @@ def test_user_status_changed_emits_audit_in_same_transaction(db, client):
     assert logs[0].new_value == {"is_active": False}
 
     # Sin cambio de estado no se emite un segundo evento
-    resp_noop = client.put(f"/users/{target.id}/status", params={"is_active": "false"})
+    resp_noop = client.put(f"/v2/admin/users/{target.id}/status", params={"is_active": "false"})
     assert resp_noop.status_code == 200
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").count() == 1
 
@@ -136,7 +136,7 @@ def test_user_status_changed_not_emitted_when_invariant_blocks(db, client):
     pa = make_user(db, role="admin")
     as_user(client, pa)
 
-    resp = client.put(f"/users/{pa.id}/status", params={"is_active": "false"})
+    resp = client.put(f"/v2/admin/users/{pa.id}/status", params={"is_active": "false"})
     assert resp.status_code == 403
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").count() == 0
 
@@ -146,7 +146,7 @@ def test_user_status_changed_emitted_on_put_user(db, client):
     target = make_user(db, is_active=True)
     as_user(client, pa)
 
-    resp = client.put(f"/users/{target.id}", json={"isActive": False})
+    resp = client.put(f"/v2/admin/users/{target.id}", json={"is_active": False})
     assert resp.status_code == 200, resp.text
 
     log = db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").one()

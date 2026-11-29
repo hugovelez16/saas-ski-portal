@@ -32,6 +32,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - El ajuste bruto/neto (`is_gross`) pasa de cada tipo de turno a un unico valor por miembro (`company_members.is_gross`); los miembros nuevos reciben `default_is_gross` de la empresa. La migracion pasa al `default_is_gross` de la empresa a los miembros con bruto/neto mezclado y deja un `member.rates_changed` en la auditoria; `python3 -m scripts.repair_member_is_gross` queda para revisarlo antes en modo consulta (#116).
 - El flujo de issues deja de usar el Project: el estado se deduce de worktrees, PR abiertos y la label `listo`, y se elimina `scripts/project-estado.sh` (#185).
 - Se retiran los esquemas legacy `UserCompanyRate` de `backend/schemas.py` y el reexport de compatibilidad de `routers/v2/schemas.py`; los routers de miembros importan de `routers.v2.member_schemas`. Sin cambio de API ni de comportamiento (#188).
+- Usuarios: la gestion de usuarios pasa a la API v2 y a casos de uso; se retira `/api/users` (rutas en `/api/v2/me`, `/api/v2/users/{id}` y `/api/v2/admin/users`, cuerpos en `snake_case`) y las invariantes del PA pasan a un servicio de dominio. El limite de tasa de `change-password` y `reset-password-email` sigue aplicandose en las rutas nuevas (#197).
 - Membresias: limite de miembros, alta y consultas de rol pasan a casos de uso. Unico cambio de comportamiento: el alta de usuario con empresa desde `POST /users` ahora registra la auditoria `MEMBER_ADDED` (#196).
 
 ### Corregido

@@ -17,7 +17,6 @@ from contracts import (
     PlatformSettings,
     TaxConfig,
     WorklogDefinitions,
-    validate_allowed_email_domain,
 )
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -173,74 +172,6 @@ class WorkLogRecalculatePreviewResponse(CamelModel):
 
 
 # UserDeviceResponse removed. Use SessionResponse instead.
-
-
-class UserBase(CamelModel):
-    """Base schema for User data, containing common fields."""
-
-    email: EmailStr
-    first_name: str | None = None
-    last_name: str | None = None
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email_domain(cls, value: EmailStr) -> str:
-        return validate_allowed_email_domain(str(value))
-
-
-class UserCreate(UserBase):
-    """Schema for creating a new user (registration)."""
-
-    password: str | None = None
-    company_id: UUID | None = None
-    send_email: bool = True
-
-
-class UserResponse(UserBase):
-    """Schema for User response data, excluding sensitive info like passwords."""
-
-    id: UUID
-    role: str
-    is_active: bool
-    is_manager: bool = False  # Computed
-    is_active_worker: bool = False  # Computed
-    must_change_password: bool = False
-    is_2fa_enabled: bool = False  # TOTP status
-    is_impersonated: bool = False  # SRE: Support impersonation UI
-    is_platform_admin: bool = False
-    active_company_id: UUID | None = None
-    active_role: str | None = None
-    view_as: str | None = None
-    is_read_only_view: bool = False
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class UserUpdate(CamelModel):
-    first_name: str | None = None
-    last_name: str | None = None
-    email: EmailStr | None = None
-    role: Literal["admin", "user"] | None = None
-    is_active: bool | None = None
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email_domain(cls, value: EmailStr | None) -> str | None:
-        if value is None:
-            return None
-        return validate_allowed_email_domain(str(value))
-
-
-class UserSelfUpdate(CamelModel):
-    first_name: str | None = None
-    last_name: str | None = None
-
-
-class PasswordChange(CamelModel):
-    current_password: str
-    new_password: str
 
 
 COMPANY_NAME_MAX = 120

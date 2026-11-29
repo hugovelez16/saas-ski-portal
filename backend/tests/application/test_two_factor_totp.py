@@ -335,7 +335,7 @@ def test_admin_reset_clears_2fa_revokes_sessions_and_audits(client, db, fake_red
     db.commit()
     fake_redis.store[f"2fa_fail_{user.id}"] = 5
 
-    resp = as_user(client, admin).post(f"/users/{user.id}/reset-2fa")
+    resp = as_user(client, admin).post(f"/v2/admin/users/{user.id}/reset-2fa")
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == {"message": "2FA reset"}
@@ -356,7 +356,7 @@ def test_reset_is_forbidden_for_non_platform_admin(client, db, fake_redis):
     actor = make_db_user(db)  # role user: no es platform admin
     user = _db_user_with_2fa(db, enabled=True)
 
-    resp = as_user(client, actor).post(f"/users/{user.id}/reset-2fa")
+    resp = as_user(client, actor).post(f"/v2/admin/users/{user.id}/reset-2fa")
 
     assert resp.status_code == 403, resp.text
     db.refresh(user)
@@ -367,7 +367,7 @@ def test_reset_is_forbidden_for_non_platform_admin(client, db, fake_redis):
 def test_reset_unknown_user_returns_404(client, db, fake_redis):
     admin = make_db_user(db, role="admin")
 
-    resp = as_user(client, admin).post(f"/users/{uuid.uuid4()}/reset-2fa")
+    resp = as_user(client, admin).post(f"/v2/admin/users/{uuid.uuid4()}/reset-2fa")
 
     assert resp.status_code == 404, resp.text
 
@@ -376,7 +376,7 @@ def test_reset_user_without_2fa_returns_400_and_writes_nothing(client, db, fake_
     admin = make_db_user(db, role="admin")
     user = _db_user_with_2fa(db, enabled=False)
 
-    resp = as_user(client, admin).post(f"/users/{user.id}/reset-2fa")
+    resp = as_user(client, admin).post(f"/v2/admin/users/{user.id}/reset-2fa")
 
     assert resp.status_code == 400, resp.text
     assert db.query(models.AuditLog).filter(models.AuditLog.target_user_id == user.id).count() == 0

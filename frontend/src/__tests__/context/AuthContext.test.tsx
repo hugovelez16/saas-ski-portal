@@ -552,19 +552,19 @@ describe("AuthContext", () => {
       }
     };
 
-    it("en / pide /users/me sin notificar errores", async () => {
+    it("en / pide /v2/me sin notificar errores", async () => {
       await renderOn("/");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: true } });
     });
 
-    it("en una pagina legal pide /users/me sin notificar errores", async () => {
+    it("en una pagina legal pide /v2/me sin notificar errores", async () => {
       await renderOn("/privacidad");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: true } });
     });
 
     it("fuera de la landing mantiene las notificaciones de error", async () => {
       await renderOn("/dashboard");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: false } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: false } });
     });
   });
 

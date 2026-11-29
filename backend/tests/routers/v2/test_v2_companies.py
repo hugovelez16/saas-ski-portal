@@ -1041,6 +1041,7 @@ def test_me_companies_requires_authentication(client, world):
 
 
 def test_user_companies_pa_acting_returns_all_including_inactive(client, db, world):
+    """R-ACC-59: el PA ve todas las empresas de otro usuario."""
     inactive = make_company(db, name="Membresia desactivada")
     make_member(db, world.worker, inactive, is_active=False)
     as_user(client, world.pa, world.company)
@@ -1110,7 +1111,7 @@ def test_user_companies_manager_reduced_view_keeps_membership_and_hides_manageme
 
 
 def test_user_companies_manager_only_reveals_token_company(client, db, world):
-    """El manager de A y B con token de A solo ve la empresa del token, aunque el usuario pertenezca a B."""
+    """R-ACC-60: el manager de A y B con token de A solo ve la empresa del token, aunque el usuario pertenezca a B."""
     make_member(db, world.manager, world.other, role="manager")
     make_member(db, world.worker, world.other, role="worker")
     as_user(client, world.manager, world.company)
@@ -1149,6 +1150,7 @@ def test_user_companies_manager_without_token_company_is_forbidden(client, world
     ],
 )
 def test_user_companies_forbidden_for_worker_and_pa_view_as(client, world, actor):
+    """R-ACC-59: el worker recibe 403 al pedir las empresas de otro usuario."""
     _act(client, world, actor)
 
     resp = client.get(f"/v2/users/{world.worker.id}/companies")
