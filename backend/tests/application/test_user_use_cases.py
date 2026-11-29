@@ -20,6 +20,7 @@ from domain.exceptions.domain_exceptions import (
     EmailDeliveryException,
     EntityNotFoundException,
     UnauthorizedDomainActionException,
+    ValidationDomainException,
 )
 from domain.ports.audit_port import AuditLogPort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
@@ -322,15 +323,28 @@ async def test_update_user_ignores_none_role_and_email_and_404s():
         await uc.execute(actor_id="pa", user_id="missing", changes={})
 
 
-async def test_update_user_applies_role_and_email():
+@pytest.mark.parametrize("role_value", ["admin", UserRole.ADMIN])
+async def test_update_user_rejects_granting_platform_admin_role(role_value):
+    """R-ACC-65: UpdateUserUseCase rechaza conceder el rol de administrador de plataforma."""
     repo = _InMemoryUserRepo()
     repo.seed(_user("u-1"))
+    uc = UpdateUserUseCase(repo, _FakeAudit())
+
+    with pytest.raises(ValidationDomainException):
+        await uc.execute(actor_id="pa", user_id="u-1", changes={"role": role_value})
+
+    assert repo.users["u-1"].role == UserRole.USER
+
+
+async def test_update_user_demotes_other_pa_and_updates_email():
+    repo = _InMemoryUserRepo(active_admins=2)
+    repo.seed(_user("pa-2", role=UserRole.ADMIN))
 
     updated = await UpdateUserUseCase(repo, _FakeAudit()).execute(
-        actor_id="pa", user_id="u-1", changes={"role": "admin", "email": "n@test.com"}
+        actor_id="pa-1", user_id="pa-2", changes={"role": "user", "email": "n@test.com"}
     )
 
-    assert updated.role == UserRole.ADMIN and updated.email == "n@test.com"
+    assert updated.role == UserRole.USER and updated.email == "n@test.com"
 
 
 async def test_update_user_enforces_platform_admin_invariants():

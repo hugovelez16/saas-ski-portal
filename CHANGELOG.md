@@ -38,6 +38,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Corregido
 
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
+- Usuarios: `PUT /api/v2/admin/users/{id}` ya no permite conceder el rol de administrador de plataforma (responde 422; degradar a `user` sigue permitido con R-ACC-30 a R-ACC-32) y los dialogos de administracion de usuarios dejan de ofrecer el rol `admin` (R-ACC-65) (#210).
 
 ## [0.29.0] - 2026-11-28
 

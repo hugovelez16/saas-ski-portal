@@ -285,6 +285,21 @@ def test_admin_create_user_with_company_adds_membership(client, db, world, sent_
     assert sent_emails == []
 
 
+def test_admin_create_user_ignores_role_admin(client, db, world, sent_emails):
+    """R-ACC-65: POST /v2/admin/users nunca concede el rol de plataforma aunque se envie role=admin."""
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": "no-pa@demo.com", "role": "admin", "send_email": False},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["role"] == "user"
+    created = db.get(models.User, resp.json()["id"])
+    assert created.role == models.UserRole.user
+
+
 def test_admin_create_user_duplicate_email_is_400(client, world):
     as_user(client, world.pa)
 
@@ -336,6 +351,42 @@ def test_admin_cannot_demote_self_with_403(client, world):
     as_user(client, world.pa)
 
     assert client.put(f"/v2/admin/users/{world.pa.id}", json={"role": "user"}).status_code == 403
+
+
+def test_admin_cannot_promote_user_to_platform_admin_422(client, db, world):
+    """R-ACC-65: ningun endpoint concede el rol admin de plataforma."""
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{world.worker_a.id}", json={"role": "admin"})
+
+    assert resp.status_code == 422, resp.text
+    db.refresh(world.worker_a)
+    assert world.worker_a.role == models.UserRole.user
+
+
+def test_admin_cannot_pass_role_admin_even_for_existing_pa_422(client, db, world):
+    """R-ACC-65: tampoco se admite role='admin' al actualizar a un PA existente."""
+    other_pa = make_user(db, role="admin")
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{other_pa.id}", json={"role": "admin"})
+
+    assert resp.status_code == 422, resp.text
+    db.refresh(other_pa)
+    assert other_pa.role == models.UserRole.admin
+
+
+def test_admin_can_demote_other_pa_when_two_active_exist(client, db, world):
+    """R-ACC-30 a R-ACC-32: degradar a otro PA a 'user' sigue permitido si queda otro PA activo."""
+    other_pa = make_user(db, role="admin")
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{other_pa.id}", json={"role": "user"})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["role"] == "user"
+    db.refresh(other_pa)
+    assert other_pa.role == models.UserRole.user
 
 
 def test_admin_cannot_leave_platform_without_active_pa_409(client, db, world, monkeypatch):

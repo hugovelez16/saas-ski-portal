@@ -35,7 +35,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { createUser } from "@/lib/api/users";
 import { getCompanies } from "@/lib/api/companies";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Mail, User, Shield, UserPlus, CheckCircle2, Activity, Building } from "lucide-react";
+import { Plus, Mail, User, UserPlus, CheckCircle2, Activity, Building } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CompanyResponse } from "@/lib/types";
 
@@ -43,7 +43,6 @@ const formSchema = z.object({
     email: z.string().email("Please enter a valid email address"),
     firstName: z.string().min(2, "First name must be at least 2 characters"),
     lastName: z.string().min(2, "Last name must be at least 2 characters"),
-    role: z.enum(["admin", "user"]),
     isActive: z.boolean().default(true),
     company_id: z.string().min(1, "Please select a company or 'No company'"),
     send_email: z.boolean().default(true),
@@ -60,7 +59,6 @@ export function UserDialog() {
             email: "",
             firstName: "",
             lastName: "",
-            role: "user",
             isActive: true,
             company_id: "none",
             send_email: true,
@@ -188,55 +186,28 @@ export function UserDialog() {
                                 )}
                             />
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField
-                                    control={form.control}
-                                    name="role"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel className="flex items-center gap-2 text-sm font-medium">
-                                                <Shield className="h-3.5 w-3.5 text-muted-foreground" />
-                                                System Role
-                                            </FormLabel>
-                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                <FormControl>
-                                                    <SelectTrigger className="bg-background/50 border-muted-foreground/20">
-                                                        <SelectValue placeholder="Select role" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="user">Regular User</SelectItem>
-                                                    <SelectItem value="admin">Administrator</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                            <FormMessage className="text-xs" />
-                                        </FormItem>
-                                    )}
-                                />
-
-                                <FormField
-                                    control={form.control}
-                                    name="isActive"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel className="flex items-center gap-2 text-sm font-medium">
-                                                <Activity className="h-3.5 w-3.5 text-muted-foreground" />
-                                                Active Status
-                                            </FormLabel>
-                                            <FormControl>
-                                                <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 px-3 bg-background/50 h-[40px]">
-                                                    <span className="text-sm text-muted-foreground">Enabled</span>
-                                                    <Switch
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                    />
-                                                </div>
-                                            </FormControl>
-                                            <FormMessage className="text-xs" />
-                                        </FormItem>
-                                    )}
-                                />
-                            </div>
+                            <FormField
+                                control={form.control}
+                                name="isActive"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="flex items-center gap-2 text-sm font-medium">
+                                            <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+                                            Active Status
+                                        </FormLabel>
+                                        <FormControl>
+                                            <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 px-3 bg-background/50 h-[40px]">
+                                                <span className="text-sm text-muted-foreground">Enabled</span>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            </div>
+                                        </FormControl>
+                                        <FormMessage className="text-xs" />
+                                    </FormItem>
+                                )}
+                            />
 
                             <div className="grid grid-cols-2 gap-4">
                                 <FormField

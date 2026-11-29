@@ -33,7 +33,7 @@ export interface UserUpdateV2 {
     first_name?: string | null;
     last_name?: string | null;
     email?: string;
-    role?: string;
+    role?: "user";
     is_active?: boolean;
 }
 

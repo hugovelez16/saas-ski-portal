@@ -82,7 +82,7 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-31 | Un PA no puede desactivarse a si mismo (403) | Cerrado | 3.4 | `backend/src/domain/services/platform_admin_invariants.py:ensure_platform_admin_invariants` |
 | R-ACC-32 | Ningun cambio puede dejar la plataforma sin PA activo (409) | Cerrado | 3.4 | `backend/src/domain/services/platform_admin_invariants.py:ensure_platform_admin_invariants` |
 | R-ACC-64 | El manager anade y desactiva workers de su empresa activa; nunca cambia el rol de una membresia (403). Que tampoco de de alta a un manager es inferencia de la matriz y de P6 ("solo workers") | Cerrado | P6 | objetivo (hoy solo el PA anade y desactiva miembros) |
-| R-ACC-65 | El rol de PA solo se concede por seed o comando de servidor, y queda auditado; ningun endpoint de la aplicacion lo concede, tampoco a un PA | Cerrado | P5 | objetivo |
+| R-ACC-65 | El rol de PA solo se concede por seed o comando de servidor, y queda auditado; ningun endpoint de la aplicacion lo concede, tampoco a un PA | Cerrado | P5 | `backend/routers/v2/user_schemas.py:UserUpdateIn` (422 al intentar conceder `admin`), `backend/src/application/use_cases/user/update_user.py:UpdateUserUseCase`, `backend/scripts/grant_platform_admin.py:grant_platform_admin`, `backend/seed.py:seed_initial_data` |
 
 ### Empresa activa
 
@@ -190,6 +190,7 @@ B2C no es otro producto: es un alta automatica.
 | Membresia degradada a worker | Efecto en la siguiente peticion (se lee de BD, sin cache) | R-ACC-79 |
 | Unico PA activo se desactiva | 403 (a si mismo) | R-ACC-31 |
 | Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |
+| PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
 | Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
 
 ## Relacion con otras entidades
