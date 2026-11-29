@@ -128,7 +128,6 @@ class Company(Base):
         order_by="CompanyMember.sort_order.asc(), CompanyMember.joined_at.asc()",
     )
     work_logs = relationship("WorkLog", back_populates="company")
-    # user_rates = relationship("UserCompanyRate", back_populates="company") # Deprecated
 
 
 class CompanyMember(Base):
