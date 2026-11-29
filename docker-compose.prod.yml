@@ -54,13 +54,22 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-ski_prod}-migrate
     restart: "no"
     logging: *default-logging
-    command: ["python3", "-m", "alembic", "upgrade", "head"]
+    # Backup previo (pg_dump -Fc) solo si hay migraciones pendientes y despues alembic upgrade head.
+    # Si el volcado falla, migrate falla y backend no arranca (ADR-0010).
+    command: ["bash", "/app/scripts/migrate_con_backup.sh"]
     depends_on:
       postgres:
         condition: service_healthy
     env_file:
       - .env
+    volumes:
+      # prod: ${BACKUP_DIR} del host. Sin BACKUP_DIR (dev) se usa un volumen nombrado vacio:
+      # dev nunca monta ni escribe la carpeta de backups de prod (incidencia del 2026-11-03).
+      - ${BACKUP_DIR:-migrate_backup_scratch}:/backups:z
     environment:
+      # Entorno explicito del stack: prod o dev. Obligatoria; no se deduce de BACKUP_DIR.
+      - DEPLOY_ENV=${DEPLOY_ENV:?Define DEPLOY_ENV con prod o dev en el stack}
+      - BACKUP_HOST_DIR=${BACKUP_DIR:-}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
@@ -180,6 +189,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  migrate_backup_scratch:
 
 networks:
   prod_app:
