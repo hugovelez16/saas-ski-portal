@@ -11,10 +11,11 @@ from typing import List, Optional
 
 import models
 from domain.entities.user import User, UserRole
+from domain.exceptions.domain_exceptions import ConflictException
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from infrastructure.persistence.sqlalchemy.mappers.user_mapper import SqlAlchemyUserMapper
 from sqlalchemy import func
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 
@@ -25,6 +26,16 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
     def _commit_or_rollback(self) -> None:
         try:
             self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            original = getattr(exc, "orig", None)
+            diagnostic = getattr(original, "diag", None)
+            constraint_name = getattr(diagnostic, "constraint_name", None)
+            if constraint_name in {"uq_users_email_lower", "users_email_key"} or any(
+                marker in str(original).lower() for marker in ("users.email", "uq_users_email_lower")
+            ):
+                raise ConflictException("Email already registered") from exc
+            raise
         except SQLAlchemyError:
             self.db.rollback()
             raise
@@ -55,7 +66,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         if existing:
             existing.first_name = user.first_name
             existing.last_name = user.last_name
-            existing.email = user.email
+            existing.email = user.email.strip().lower()
             existing.role = models.UserRole.admin if user.role == UserRole.ADMIN else models.UserRole.user
             existing.is_active = user.is_active
             existing.must_change_password = user.must_change_password
@@ -104,7 +115,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         must_change_password: bool,
     ) -> User:
         orm_user = models.User(
-            email=email,
+            email=email.strip().lower(),
             first_name=first_name,
             last_name=last_name,
             hashed_password=hashed_password,
