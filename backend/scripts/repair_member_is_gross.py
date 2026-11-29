@@ -1,5 +1,9 @@
 """Reparacion previa a la migracion b7e1a0d10016 (is_gross por miembro, R-TAR-05, R-TAR-07, issue #116).
 
+OPCIONAL: la migracion b7e1a0d10016 aplica ya la misma regla R-TAR-07 (y deja la misma auditoria)
+sobre los miembros mezclados que encuentre. Este script sirve para revisarlos antes de migrar
+(--dry-run) o para repararlos con copia de seguridad (--apply --backup-dir).
+
 `is_gross` pasa de cada entrada de `company_members.rates_config` a la columna
 `company_members.is_gross`. Un miembro "mezclado" tiene entradas dict de `rates_config` con ambos
 valores (`entry.get("is_gross") is True` toma True y False; la entrada sin clave cuenta como False).
@@ -137,8 +141,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print_report(report)
     if not args.apply and report.changes:
-        # Codigo 0 significa "nada que reparar": en dry-run con miembros mezclados la migracion abortaria.
-        print("[WARNING] Hay miembros por reparar: ejecuta con --apply antes de migrar. Codigo de salida: 2")
+        # Codigo 0 significa "nada que reparar"; la migracion los repararia igualmente con la misma regla.
+        print("[WARNING] Hay miembros por reparar: --apply los repara ahora; si no, lo hara la migracion. Codigo de salida: 2")
         return 2
     return report.exit_code()
 

@@ -22,7 +22,6 @@ from tests.factories import make_company, make_user, make_work_log
 pytestmark = pytest.mark.postgres
 
 MIGRATION_PATH = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "b7e1a0d10016_member_is_gross.py"
-ERROR_FRAGMENT = "repair_member_is_gross"
 
 MIXED = {
     "particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}},
@@ -123,29 +122,78 @@ def test_upgrade_adds_non_nullable_boolean_column_defaulting_to_false(db):
     assert "false" in row.column_default.lower()
 
 
-def test_upgrade_aborts_when_a_member_is_mixed_and_mentions_the_count_and_the_script(db):
-    company, bad_one = _legacy_member(db, MIXED)
-    _legacy_member(db, MIXED, company=company)
+def _audit_rows(db, user, company):
+    return db.execute(
+        text(
+            "SELECT action, actor_user_id, company_id, target_user_id, old_value, new_value, reason, "
+            "extra_data, created_at FROM audit_logs "
+            "WHERE action = 'member.rates_changed' AND target_user_id = :u AND company_id = :c"
+        ),
+        {"u": user.id, "c": company.id},
+    ).all()
+
+
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [
+        pytest.param({"default_is_gross": True}, True, id="default-true"),
+        pytest.param({}, False, id="default-ausente"),
+        pytest.param({"default_is_gross": "true"}, False, id="default-no-booleano"),
+    ],
+)
+def test_upgrade_repairs_a_mixed_member_with_the_company_default_and_audits_it(db, settings, expected):
+    company = make_company(db, settings=settings)
+    company, mixed = _legacy_member(db, MIXED, company=company)
     good_company, good = _legacy_member(db, {"particular": {"base_rate": 5.0, "is_gross": True}})
 
-    with pytest.raises(RuntimeError) as exc:
-        _run(db, "upgrade")
+    _run(db, "upgrade")
 
-    message = str(exc.value)
-    assert "2" in message
-    assert ERROR_FRAGMENT in message
-    # R-TAR-07: aborta sin cambiar nada
-    assert _rates_of(db, bad_one, company) == MIXED
-    assert _rates_of(db, good, good_company) == {"particular": {"base_rate": 5.0, "is_gross": True}}
+    assert _is_gross_of(db, mixed, company) is expected
+    assert _rates_of(db, mixed, company) == {
+        "particular": {"base_rate": 20.0, "tax_overrides": {}},
+        "tutorial": {"base_rate": 100.0},
+    }
+    rows = _audit_rows(db, mixed, company)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.actor_user_id is None
+    assert row.old_value == {"rates_config": MIXED}
+    assert row.new_value == {
+        "rates_config": {
+            "particular": {"base_rate": 20.0, "is_gross": expected, "tax_overrides": {}},
+            "tutorial": {"base_rate": 100.0, "is_gross": expected},
+        }
+    }
+    assert "R-TAR-07" in row.reason
+    assert row.extra_data == {}
+    assert row.created_at is not None
+    # el miembro no mezclado no se toca ni se audita
+    assert _is_gross_of(db, good, good_company) is True
+    assert _audit_rows(db, good, good_company) == []
 
 
-def test_upgrade_abort_counts_a_missing_key_as_false(db):
-    _legacy_member(db, {"a": {"base_rate": 1.0, "is_gross": True}, "b": {"base_rate": 2.0}})
+def test_upgrade_repair_counts_a_missing_key_as_false_and_audits_one_row_per_mixed_member(db):
+    company = make_company(db, settings={"default_is_gross": True})
+    mixed_rates = {"a": {"base_rate": 1.0, "is_gross": True}, "b": {"base_rate": 2.0}, "n": 3.0}
+    company, first = _legacy_member(db, mixed_rates, company=company)
+    company, second = _legacy_member(db, MIXED, company=company)
 
-    with pytest.raises(RuntimeError) as exc:
-        _run(db, "upgrade")
+    _run(db, "upgrade")
 
-    assert ERROR_FRAGMENT in str(exc.value)
+    assert _is_gross_of(db, first, company) is True
+    assert _rates_of(db, first, company) == {"a": {"base_rate": 1.0}, "b": {"base_rate": 2.0}, "n": 3.0}
+    assert len(_audit_rows(db, first, company)) == 1
+    assert len(_audit_rows(db, second, company)) == 1
+    assert _audit_rows(db, first, company)[0].old_value == {"rates_config": mixed_rates}
+
+
+def test_downgrade_keeps_the_audit_rows_of_the_repair(db):
+    company, mixed = _legacy_member(db, MIXED)
+    _run(db, "upgrade")
+
+    _run(db, "downgrade")
+
+    assert len(_audit_rows(db, mixed, company)) == 1
 
 
 def test_upgrade_all_true_member_gets_column_true_and_entries_lose_the_key(db):
@@ -251,8 +299,6 @@ def test_upgrade_passes_after_repair_script_unifies_a_mixed_member(db, tmp_path)
 
     company = make_company(db, settings={"default_is_gross": True})
     company, user = _legacy_member(db, MIXED, company=company)
-    with pytest.raises(RuntimeError):
-        _run(db, "upgrade")
 
     report = repair_member_is_gross.run(db, apply=True, backup_dir=tmp_path / "backups")
     assert len(report.changes) == 1
