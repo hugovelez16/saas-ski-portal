@@ -4,6 +4,7 @@ Define el contrato abstracto de persistencia independiente del ORM o motor de ba
 """
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import List, Optional
 
 from domain.entities.user import User
@@ -43,8 +44,14 @@ class UserRepositoryPort(ABC):
         last_name: Optional[str],
         hashed_password: str,
         must_change_password: bool,
+        verified: bool = True,
+        commit: bool = True,
     ) -> User:
-        """Crea un usuario con rol user y confirma la transaccion."""
+        """Crea un usuario con rol user; con `commit=False` solo hace flush en la transaccion."""
+
+    @abstractmethod
+    async def mark_email_verified(self, user_id: str, verified_at: datetime, *, commit: bool = True) -> None:
+        """Marca `email_verified_at` del usuario si aun no estaba verificado."""
 
     @abstractmethod
     async def get_password_hash(self, user_id: str) -> Optional[str]:

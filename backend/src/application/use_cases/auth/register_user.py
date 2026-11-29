@@ -1,0 +1,159 @@
+"""Caso de uso: alta publica con correo/contrasena, empresa autonoma y verificacion de email (#200)."""
+
+import logging
+import uuid
+from datetime import UTC, datetime
+from typing import Any, Optional
+
+from application.use_cases.auth.models import VerificationEmailTask
+from application.use_cases.company.common import DEFAULT_MEMBER_SORT_ORDER
+from audit import AuditAction
+from domain.entities.company import Company
+from domain.entities.company_member import CompanyMember, CompanyRole
+from domain.entities.email_verification import EmailVerificationToken, generate_verification_token
+from domain.exceptions.domain_exceptions import ConflictException
+from domain.ports.audit_port import AuditLogPort
+from domain.ports.auth_ports import EmailVerificationMailerPort
+from domain.ports.repositories.company_repository_port import CompanyMemberRepositoryPort, CompanyRepositoryPort
+from domain.ports.repositories.email_verification_repository_port import EmailVerificationRepositoryPort
+from domain.ports.repositories.user_repository_port import UserRepositoryPort
+from domain.ports.security_ports import PasswordHasherPort
+
+logger = logging.getLogger(__name__)
+
+COMPANY_NAME_MAX = 120
+
+
+def build_autonomous_company_name(first_name: str, last_name: str) -> str:
+    """Construye el nombre 'Empresa de <Nombre> <Apellido>' limitado a 120 caracteres (R-ACC-75)."""
+    display = " ".join(part.strip() for part in (first_name, last_name) if part and part.strip())
+    name = f"Empresa de {display}".strip() if display else "Empresa propia"
+    return name[:COMPANY_NAME_MAX].rstrip()
+
+
+def default_public_worklog_definitions() -> dict[str, dict[str, Any]]:
+    """Devuelve los tres tipos de turno iniciales sin pluses para el alta publica (R-ACC-76)."""
+    return {
+        "por_horas": {"unit": "hours", "label": "Por horas", "options": [], "is_active": True},
+        "por_dias": {"unit": "days", "label": "Por dias", "options": [], "is_active": True},
+        "fijo": {"unit": "fixed", "label": "Fijo", "options": [], "is_active": True},
+    }
+
+
+class RegisterUserUseCase:
+    def __init__(
+        self,
+        user_repo: UserRepositoryPort,
+        company_repo: CompanyRepositoryPort,
+        member_repo: CompanyMemberRepositoryPort,
+        verification_repo: EmailVerificationRepositoryPort,
+        hasher: PasswordHasherPort,
+        mailer: EmailVerificationMailerPort,
+        audit_log: AuditLogPort,
+    ):
+        self.user_repo = user_repo
+        self.company_repo = company_repo
+        self.member_repo = member_repo
+        self.verification_repo = verification_repo
+        self.hasher = hasher
+        self.mailer = mailer
+        self.audit_log = audit_log
+
+    async def execute(
+        self, *, email: str, password: str, first_name: str, last_name: str
+    ) -> Optional[VerificationEmailTask]:
+        """Registra usuario, empresa autonoma, membresia, token y auditoria en una sola transaccion atomica.
+
+        Calcula siempre el hash de contrasena antes de consultar si el correo existe para igualar tiempos.
+        El correo se envia despues del commit en segundo plano; si el envio falla no revierte el alta (R-ACC-84).
+        """
+        normalized_email = email.strip().lower()
+        clean_first = first_name.strip()
+        clean_last = last_name.strip()
+        hashed_password = self.hasher.hash(password)
+        raw_token, token_hash = generate_verification_token()
+
+        if await self.user_repo.get_by_email(normalized_email) is not None:
+            return None
+
+        try:
+            try:
+                user = await self.user_repo.add(
+                    email=normalized_email,
+                    first_name=clean_first,
+                    last_name=clean_last,
+                    hashed_password=hashed_password,
+                    must_change_password=False,
+                    verified=False,
+                    commit=False,
+                )
+            except ConflictException:
+                await self.verification_repo.rollback()
+                return None
+
+            company = Company(
+                id=str(uuid.uuid4()),
+                name=build_autonomous_company_name(clean_first, clean_last),
+                tax_config={},
+                worklog_definitions=default_public_worklog_definitions(),
+                settings={},
+                platform_settings={},
+                is_active=True,
+                is_managed=False,
+            )
+            await self.company_repo.save(company, commit=False)
+
+            member = CompanyMember(
+                user_id=user.id,
+                company_id=company.id,
+                role=CompanyRole.WORKER,
+                is_active=True,
+                sort_order=DEFAULT_MEMBER_SORT_ORDER,
+                is_gross=False,
+                rates_config={},
+                settings={},
+            )
+            await self.member_repo.save(member, commit=False)
+
+            now = datetime.now(UTC)
+            token_entity = EmailVerificationToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=EmailVerificationToken.default_expires_at(now),
+            )
+            await self.verification_repo.create_token(token_entity, commit=False)
+
+            await self.audit_log.record(
+                action=AuditAction.USER_REGISTERED,
+                actor_id=user.id,
+                company_id=company.id,
+                target_user_id=user.id,
+                new_value={
+                    "email": user.email,
+                    "company_name": company.name,
+                    "is_managed": False,
+                    "member_role": CompanyRole.WORKER.value,
+                },
+                extra={"source": "public_register"},
+            )
+            await self.verification_repo.commit()
+            return VerificationEmailTask(
+                user_id=user.id,
+                email=user.email,
+                first_name=user.first_name,
+                token=raw_token,
+            )
+        except Exception:
+            await self.verification_repo.rollback()
+            raise
+
+    async def send_verification_email(self, task: VerificationEmailTask) -> None:
+        """Envia el enlace tras el commit; ante fallo solo registra el id de usuario sin correo ni token."""
+        try:
+            await self.mailer.send_verification(
+                email=task.email,
+                first_name=task.first_name,
+                token=task.token,
+            )
+        except Exception as exc:
+            logger.error("Error enviando correo de verificacion para usuario %s (%s)", task.user_id, type(exc).__name__)

@@ -2,6 +2,7 @@
 
 import auth
 import email_utils
+from domain.ports.auth_ports import EmailVerificationMailerPort
 from domain.ports.security_ports import PasswordHasherPort, TwoFactorFailureStorePort, UserMailerPort
 
 
@@ -24,3 +25,8 @@ class EmailUserMailer(UserMailerPort):
 class RedisTwoFactorFailureStore(TwoFactorFailureStorePort):
     def clear(self, user_id: str) -> None:
         auth.redis_manager.delete(f"2fa_fail_{user_id}")
+
+
+class EmailVerificationMailer(EmailVerificationMailerPort):
+    async def send_verification(self, *, email: str, first_name: str, token: str) -> None:
+        await email_utils.send_email_verification_email(email, first_name=first_name, token=token)

@@ -102,7 +102,7 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
     async def list_manager_company_ids(self, user_id: str) -> Set[str]:
         return self.list_manager_company_ids_sync(user_id)
 
-    async def save(self, member: CompanyMember) -> CompanyMember:
+    async def save(self, member: CompanyMember, *, commit: bool = True) -> CompanyMember:
         existing = (
             self.db.query(models.CompanyMember)
             .filter(
@@ -122,16 +122,22 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
             # Fuerza el UPDATE (y `updated_at`) aunque el valor no cambie.
             flag_modified(existing, "rates_config")
             flag_modified(existing, "settings")
-            _commit_or_rollback(self.db)
-            self.db.refresh(existing)
-            _invalidate_member_caches(member.company_id, member.user_id)
+            if commit:
+                _commit_or_rollback(self.db)
+                self.db.refresh(existing)
+                _invalidate_member_caches(member.company_id, member.user_id)
+            else:
+                self.db.flush()
             return SqlAlchemyCompanyMemberMapper.to_domain(existing)
         else:
             orm_m = SqlAlchemyCompanyMemberMapper.to_orm(member)
             self.db.add(orm_m)
-            _commit_or_rollback(self.db)
-            self.db.refresh(orm_m)
-            _invalidate_member_caches(member.company_id, member.user_id)
+            if commit:
+                _commit_or_rollback(self.db)
+                self.db.refresh(orm_m)
+                _invalidate_member_caches(member.company_id, member.user_id)
+            else:
+                self.db.flush()
             return SqlAlchemyCompanyMemberMapper.to_domain(orm_m)
 
     async def delete(self, user_id: str, company_id: str) -> None:

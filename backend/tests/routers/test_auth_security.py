@@ -52,6 +52,7 @@ def test_2fa_pending_token_reaches_verify_2fa(client, db):
 
 
 def test_login_rejects_inactive_user(client, db):
+    """R-ACC-10, R-ACC-16: usuario desactivado recibe 403 en login."""
     user = make_user(db, is_active=False)
 
     resp = client.post("/v2/auth/token", data={"username": user.email, "password": ADMIN_PASSWORD})
@@ -68,7 +69,26 @@ def test_login_active_user_ok(client, db):
     assert resp.status_code == 200, resp.text
 
 
+def test_login_rejects_unverified_user_with_403_and_allows_pa(client, db):
+    """R-ACC-83: usuario sin verificar recibe 403 propio en login; el PA sigue entrando."""
+    unverified = make_user(db, is_active=True)
+    unverified.email_verified_at = None
+    pa = make_user(db, role="admin", is_active=True)
+    pa.email_verified_at = None
+    db.commit()
+
+    resp = client.post("/v2/auth/token", data={"username": unverified.email, "password": ADMIN_PASSWORD})
+    assert resp.status_code == 403, resp.text
+    assert "verificar" in resp.json().get("detail", "").lower()
+    assert resp.json().get("detail") != "Cuenta desactivada. Contacta con el administrador"
+    assert not resp.headers.get_list("set-cookie")
+
+    pa_resp = client.post("/v2/auth/token", data={"username": pa.email, "password": ADMIN_PASSWORD})
+    assert pa_resp.status_code == 200, pa_resp.text
+
+
 def test_valid_token_of_inactive_user_rejected(client, db):
+    """R-ACC-16: token vigente de usuario inactivo responde 401."""
     user = make_user(db, is_active=False)
     as_user(client, user)
 
@@ -102,6 +122,7 @@ def test_public_registration_removed(client, db, path):
 
 
 def test_create_user_requires_platform_admin(client, db):
+    """R-ACC-11: solo el PA crea usuarios desde /v2/admin/users."""
     company = make_company(db)
     manager = make_user(db)
     make_member(db, manager, company, role="manager")

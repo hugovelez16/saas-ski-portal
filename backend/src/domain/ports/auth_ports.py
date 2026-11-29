@@ -113,3 +113,9 @@ class DevAuthPort(ABC):
     @abstractmethod
     def ensure_dev_admin_user(self) -> User:
         pass
+
+
+class EmailVerificationMailerPort(ABC):
+    @abstractmethod
+    async def send_verification(self, *, email: str, first_name: str, token: str) -> None:
+        """Envia el correo de verificacion con el enlace de un solo uso."""

@@ -67,6 +67,7 @@ class User(Base):
     # TOTP 2FA Evolution
     is_2fa_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     otp_secret = Column(String, nullable=True)  # Cifrado con Fernet (ENCRYPTION_KEY) via auth.encrypt_secret
+    email_verified_at = Column(DateTime(timezone=True), nullable=True)
 
     created_at = Column(
         DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
@@ -381,3 +382,21 @@ class CompanyInvitation(Base):
     @validates("email")
     def _normalize_email(self, _key: str, value: str | None) -> str | None:
         return value.strip().lower() if isinstance(value, str) else value
+
+
+class EmailVerificationToken(Base):
+    """Token de un solo uso para verificar el correo electronico tras el alta publica."""
+
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (Index("ix_email_verification_tokens_user_id", "user_id"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token_hash = Column(String(64), unique=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    user = relationship("User")

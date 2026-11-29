@@ -42,3 +42,11 @@ class StopImpersonationResult:
     refresh_token: Optional[str] = None
     access_max_age: int = 0
     refresh_max_age: int = 0
+
+
+@dataclass(frozen=True)
+class VerificationEmailTask:
+    user_id: str
+    email: str
+    first_name: str
+    token: str

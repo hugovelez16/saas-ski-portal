@@ -28,7 +28,7 @@ class CompanyRepositoryPort(ABC):
         pass
 
     @abstractmethod
-    async def save(self, company: Company) -> Company:
+    async def save(self, company: Company, *, commit: bool = True) -> Company:
         pass
 
     @abstractmethod
@@ -85,7 +85,7 @@ class CompanyMemberRepositoryPort(ABC):
         pass
 
     @abstractmethod
-    async def save(self, member: CompanyMember) -> CompanyMember:
+    async def save(self, member: CompanyMember, *, commit: bool = True) -> CompanyMember:
         pass
 
     @abstractmethod

@@ -24,6 +24,7 @@ class User:
     must_change_password: bool = False
     is_2fa_enabled: bool = False
     has_otp_secret: bool = False
+    email_verified_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
 
     @property
@@ -34,6 +35,10 @@ class User:
     @property
     def is_platform_admin(self) -> bool:
         return self.role == UserRole.ADMIN
+
+    @property
+    def is_email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     def activate(self) -> None:
         self.is_active = True

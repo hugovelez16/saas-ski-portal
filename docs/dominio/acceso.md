@@ -45,7 +45,7 @@ Claims del access token (JWT RS256).
 | R-ACC-08 | Un token `2fa_pending` solo vale en `POST /verify-2fa`; en cualquier otro endpoint responde 403 | Cerrado | 3.2 n.3 | `backend/auth.py:get_verified_user`, `backend/routers/v2/auth.py:verify_2fa`, `backend/src/application/use_cases/auth/verify_two_factor.py:VerifyTwoFactorUseCase` |
 | R-ACC-09 | `POST /verify-2fa` con un token que no es `2fa_pending` responde 403 | Cerrado | 3.2 n.3 | `backend/routers/v2/auth.py:verify_2fa`, `backend/src/application/use_cases/auth/verify_two_factor.py:VerifyTwoFactorUseCase` |
 | R-ACC-10 | Login de un usuario con `users.is_active = false` responde 403 (tambien si es PA) y el frontend muestra "Tu cuenta ha sido suspendida. Contacta con soporte". Desactivar un usuario (solo PA, cierra toda la plataforma) es distinto de desactivar una membresia (cierra una empresa) | Cerrado | 2.3, 3.4, Repaso 2026-11-25 (ronda 2 7.3) | `backend/src/application/use_cases/auth/issue_session.py:IssueAuthSessionUseCase`; mensaje especifico en `frontend/src/app/(auth)/login/page.tsx`: objetivo |
-| R-ACC-11 | No existe registro publico: solo el PA crea usuarios (`POST /api/v2/admin/users`). Nota 2026-11-22: vale hasta que se implemente el alta publica B2C (R-ACC-75 a 77), tras migrar Usuarios y Membresias (P1) | Cerrado | 3.4, P1 | `backend/src/application/use_cases/user/create_user.py:CreateUserUseCase` |
+| R-ACC-11 | El alta publica con correo y contrasena vive en `POST /api/v2/auth/register` (R-ACC-75 a R-ACC-77, R-ACC-83 a R-ACC-86); el PA sigue pudiendo crear usuarios desde `POST /api/v2/admin/users` (ya verificados) | Cerrado | 3.4, P1, #200 | `backend/routers/v2/auth.py:register`, `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase`, `backend/src/application/use_cases/user/create_user.py:CreateUserUseCase` |
 | R-ACC-12 | El bypass de login de desarrollo solo funciona con `ENVIRONMENT=development` y `DEV_LOGIN_BYPASS` activos | Cerrado | 3.4 (P-9) | `backend/dev_seed.py:is_dev_mode` |
 | R-ACC-13 | Si `DEV_LOGIN_BYPASS` esta activo fuera de `ENVIRONMENT=development`, el arranque se aborta | Cerrado | 3.4 (P-9) | `backend/dev_seed.py:assert_dev_bypass_safe` |
 | R-ACC-14 | El seed inicial solo crea PA y empresa si no existe ningun PA | Cerrado | 3.4 | `backend/seed.py:seed_initial_data` |
@@ -162,17 +162,20 @@ hay modo "personal". Detalle en la seccion 8 de
 | R-ACC-73 | El endpoint de R-ACC-72 no acepta `is_active`, `is_managed` ni ajustes de plataforma: solo el PA los cambia | Cerrado | S1, Repaso 2026-11-25 (ronda 2 2.8) | `backend/routers/v2/companies.py:update_company_manager_settings` |
 | R-ACC-74 | En empresa gestionada el miembro no toca impuestos y el servidor rechaza un override con nombre que no exista en `tax_config` de la empresa; al quitar un impuesto de la empresa se limpian los overrides huerfanos. En empresa autonoma el miembro puede cambiar porcentajes y crear impuestos propios con nombre nuevo (solo aplican a sus turnos). Si una empresa pasa de autonoma a gestionada, los impuestos propios se conservan pero dejan de ser editables por los miembros; el manager decide si los quita | Cerrado | S4, Repaso 2026-11-25 (D5) | objetivo (`backend/contracts.py:validate_tax_overrides` acepta hoy cualquier nombre en cualquier modo) |
 
-### Alta publica B2C (objetivo)
+### Alta publica B2C
 
-Se disena ya y se implementa tras migrar Usuarios y Membresias (P1, O16). El
-B2C no es otro producto: es un alta automatica.
+El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y membresia `worker`. La entrega se mantiene oculta en el frontend hasta completar las pantallas y Google OAuth (R-ACC-80).
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-ACC-75 | El alta publica crea una empresa autonoma con el nombre "Empresa de `<Nombre> <Apellido>`" (que el usuario puede renombrar despues) y lo hace su unico worker, sin manager | Cerrado | P1, Repaso 2026-11-25 (D6) | objetivo |
-| R-ACC-76 | La empresa del alta publica nace con impuestos y tipos de turno prefijados | Cerrado | P1 | objetivo |
-| R-ACC-77 | Al principio el usuario del alta publica no es manager de su empresa; recibe el rol de `manager` cuando contrata un plan de pago (se resuelve por rol, no por modo) | Cerrado | P1, O16, Repaso 2026-11-25 | objetivo |
-| R-ACC-80 | El registro publico admite correo y contrasena y Google (OAuth, reutilizando el cliente OAuth de Vesotel con la URL de retorno de este portal) en la misma entrega | Cerrado | Repaso 2026-11-25 (D7) | objetivo |
+| R-ACC-75 | El alta publica (`POST /api/v2/auth/register`) crea en una sola transaccion el usuario (`role = user`, `is_active = true`, `email_verified_at` nulo), una empresa autonoma (`is_managed = false`) con el nombre "Empresa de `<Nombre> <Apellido>`" (recortado a 120 caracteres) y su unica membresia activa como `worker`, sin manager | Cerrado | P1, Repaso 2026-11-25 (D6), #200 | `backend/routers/v2/auth.py:register`, `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
+| R-ACC-76 | La empresa del alta publica nace con `tax_config = {}`, `settings` vacio y tres tipos de turno activos sin pluses (`options` vacio): `por_horas` ("Por horas", `hours`), `por_dias` ("Por dias", `days`) y `fijo` ("Fijo", `fixed`) | Cerrado | P1, #200 | `backend/src/application/use_cases/auth/register_user.py:default_public_worklog_definitions` |
+| R-ACC-77 | Al principio el usuario del alta publica no es `manager` ni `admin` de su empresa; recibe el rol de `manager` cuando contrata un plan de pago (se resuelve por rol, no por modo) | Cerrado | P1, O16, Repaso 2026-11-25, #200 | `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
+| R-ACC-80 | El registro publico admite correo y contrasena y Google (OAuth, reutilizando el cliente OAuth de Vesotel con la URL de retorno de este portal) en la misma entrega | Cerrado | Repaso 2026-11-25 (D7) | objetivo (Google OAuth y pantallas en PR 3) |
+| R-ACC-83 | El estado "sin verificar" es `users.email_verified_at` nulo (`users.is_active` sigue significando cuenta suspendida). `POST /api/v2/auth/token` rechaza con 403 y mensaje propio al usuario no PA sin verificar y no emite tokens; los usuarios existentes, los creados por PA/seed y el PA siguen entrando | Cerrado | #200 | `backend/src/application/use_cases/auth/issue_session.py:IssueAuthSessionUseCase`, `backend/models.py:User` |
+| R-ACC-84 | `POST /api/v2/auth/register` responde siempre 202 con el mismo mensaje exista o no el correo (sin pisar cuentas previas e igualando el coste de hash). El alta en BD (usuario, empresa, membresia, tipos de turno, token y auditoria) es una transaccion atomica: si falla cualquier paso de BD se revierte todo; el correo se envia despues del commit en segundo plano y, si falla el envio, solo se registra en el log el id del usuario (sin correo ni token), la cuenta queda sin verificar (202, nunca 500) y el usuario puede reenviarlo por `resend-verification`. Si el visitante tiene una invitacion pendiente, crea igualmente su empresa propia y no acepta la invitacion; tras verificar el correo, la acepta por `accept_invitation` (R-MEM-23) | Cerrado | #200 | `backend/routers/v2/auth.py:register`, `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
+| R-ACC-85 | La confirmacion (`POST /api/v2/auth/verify-email`) usa un token de un solo uso guardado como hash SHA-256 en `email_verification_tokens` con caducidad de 24 h; un token ya usado, caducado o inexistente devuelve el mismo error 400 generico sin distinguir causa | Cerrado | #200 | `backend/routers/v2/auth.py:verify_email`, `backend/src/application/use_cases/auth/verify_email.py:VerifyEmailUseCase`, `backend/src/domain/entities/email_verification.py:EmailVerificationToken` |
+| R-ACC-86 | `POST /api/v2/auth/resend-verification` responde siempre 202 con respuesta uniforme (igualando el trabajo de BD cuando no procede enviar); si la cuenta existe, esta activa y sigue sin verificar, invalida los tokens previos (`used_at`) y guarda el nuevo token de 24 h en una transaccion, y envia el enlace tras el commit en segundo plano (si el envio falla solo registra el id de usuario y responde 202) | Cerrado | #200 | `backend/routers/v2/auth.py:resend_verification`, `backend/src/application/use_cases/auth/resend_verification.py:ResendVerificationUseCase` |
 
 ## Casos limite
 
@@ -194,6 +197,10 @@ B2C no es otro producto: es un alta automatica.
 | PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
 | Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
 | Usuario cambia su contrasena con varias sesiones activas | Las demas sesiones quedan revocadas (`refresh` 401); la sesion actual sigue valida (sin cookie `refresh_token`, se revocan todas) | R-ACC-82 |
+| Alta publica con correo ya registrado (PA o invitacion) | 202 con mismo mensaje; no pisa la cuenta ni envia correo | R-ACC-84 |
+| Login con usuario activo sin verificar (`email_verified_at` nulo) | 403 con mensaje propio de verificacion, sin cookies | R-ACC-83 |
+| Reuso, caducidad (>24 h) o inexistencia de token en `verify-email` | 400 con el mismo mensaje generico sin distinguir | R-ACC-85 |
+| Reenvio en `resend-verification` para cuenta pendiente | 202 uniforme; invalida el token anterior y emite uno nuevo | R-ACC-86 |
 
 ## Relacion con otras entidades
 

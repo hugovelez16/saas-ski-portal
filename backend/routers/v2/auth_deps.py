@@ -11,11 +11,14 @@ from application.use_cases.auth.list_sessions import ListSessionsUseCase
 from application.use_cases.auth.login import LoginUseCase
 from application.use_cases.auth.logout import LogoutUseCase
 from application.use_cases.auth.refresh_session import RefreshSessionUseCase
+from application.use_cases.auth.register_user import RegisterUserUseCase
 from application.use_cases.auth.request_password_reset import RequestPasswordResetUseCase
+from application.use_cases.auth.resend_verification import ResendVerificationUseCase
 from application.use_cases.auth.revoke_session import RevokeSessionUseCase
 from application.use_cases.auth.setup_two_factor import SetupTwoFactorUseCase
 from application.use_cases.auth.stop_impersonation import StopImpersonationUseCase
 from application.use_cases.auth.switch_scope import SwitchScopeUseCase
+from application.use_cases.auth.verify_email import VerifyEmailUseCase
 from application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
 from database import get_db
 from fastapi import Depends
@@ -24,11 +27,14 @@ from infrastructure.persistence.sqlalchemy.repositories.company_member_repositor
     SqlAlchemyCompanyMemberRepository,
 )
 from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
+from infrastructure.persistence.sqlalchemy.repositories.email_verification_repository import (
+    SqlAlchemyEmailVerificationRepository,
+)
 from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
 from infrastructure.persistence.sqlalchemy.repositories.user_session_repository import (
     SqlAlchemyUserSessionRepository,
 )
-from infrastructure.security.auth_adapters import AuthPasswordHasher, EmailUserMailer
+from infrastructure.security.auth_adapters import AuthPasswordHasher, EmailUserMailer, EmailVerificationMailer
 from infrastructure.security.auth_services import (
     AuthResetTokenService,
     AuthTokenService,
@@ -137,4 +143,32 @@ def get_stop_impersonation_use_case(db: Session = Depends(get_db)) -> StopImpers
         SqlAlchemyUserRepository(db),
         AuthTokenService(db),
         SqlAlchemyAuditLog(db),
+    )
+
+
+def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUseCase:
+    return RegisterUserUseCase(
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyCompanyRepository(db),
+        SqlAlchemyCompanyMemberRepository(db),
+        SqlAlchemyEmailVerificationRepository(db),
+        AuthPasswordHasher(),
+        EmailVerificationMailer(),
+        SqlAlchemyAuditLog(db),
+    )
+
+
+def get_verify_email_use_case(db: Session = Depends(get_db)) -> VerifyEmailUseCase:
+    return VerifyEmailUseCase(
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyEmailVerificationRepository(db),
+        SqlAlchemyAuditLog(db),
+    )
+
+
+def get_resend_verification_use_case(db: Session = Depends(get_db)) -> ResendVerificationUseCase:
+    return ResendVerificationUseCase(
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyEmailVerificationRepository(db),
+        EmailVerificationMailer(),
     )

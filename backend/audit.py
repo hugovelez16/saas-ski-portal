@@ -36,6 +36,8 @@ class AuditAction:
     MEMBER_RATES_CHANGED = "member.rates_changed"
     USER_STATUS_CHANGED = "user.status_changed"
     USER_PLATFORM_ADMIN_GRANTED = "user.platform_admin_granted"
+    USER_REGISTERED = "user.registered"
+    USER_EMAIL_VERIFIED = "user.email_verified"
     IMPERSONATION_STARTED = "impersonation.started"
     IMPERSONATION_ENDED = "impersonation.ended"
     AUDIT_PURGED = "audit.purged"

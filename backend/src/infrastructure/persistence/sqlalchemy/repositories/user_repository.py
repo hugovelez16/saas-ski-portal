@@ -23,9 +23,12 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
     def __init__(self, db: Session):
         self.db = db
 
-    def _commit_or_rollback(self) -> None:
+    def _commit_or_rollback(self, *, commit: bool = True) -> None:
         try:
-            self.db.commit()
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
         except IntegrityError as exc:
             self.db.rollback()
             original = getattr(exc, "orig", None)
@@ -119,6 +122,8 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         last_name: Optional[str],
         hashed_password: str,
         must_change_password: bool,
+        verified: bool = True,
+        commit: bool = True,
     ) -> User:
         orm_user = models.User(
             email=email.strip().lower(),
@@ -126,11 +131,19 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             last_name=last_name,
             hashed_password=hashed_password,
             must_change_password=must_change_password,
+            email_verified_at=datetime.now(UTC) if verified else None,
         )
         self.db.add(orm_user)
-        self._commit_or_rollback()
+        self._commit_or_rollback(commit=commit)
         self.db.refresh(orm_user)
         return SqlAlchemyUserMapper.to_domain(orm_user)
+
+    async def mark_email_verified(self, user_id: str, verified_at: datetime, *, commit: bool = True) -> None:
+        orm_user = self._orm_user(user_id)
+        if orm_user is None or orm_user.email_verified_at is not None:
+            return
+        orm_user.email_verified_at = verified_at
+        self._commit_or_rollback(commit=commit)
 
     async def get_password_hash(self, user_id: str) -> Optional[str]:
         orm_user = self._orm_user(user_id)
