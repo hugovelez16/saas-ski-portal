@@ -26,6 +26,9 @@ class IssueAuthSessionUseCase:
         if user.is_active is False:
             raise UnauthorizedDomainActionException("Cuenta desactivada. Contacta con el administrador")
 
+        if not user.is_platform_admin and user.email_verified_at is None:
+            raise UnauthorizedDomainActionException("Debes verificar tu correo electronico antes de iniciar sesion")
+
         if user.is_2fa_enabled and not skip_2fa:
             provisional_token = self.token_service.create_provisional_2fa_token(str(user.id), expires_minutes=5)
             return AuthTokensResult(

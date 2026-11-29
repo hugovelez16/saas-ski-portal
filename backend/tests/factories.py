@@ -1,7 +1,7 @@
 """Fabricas de datos para los tests. Cada funcion persiste el objeto y lo devuelve refrescado."""
 
 import uuid
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import auth
 import models
@@ -14,7 +14,14 @@ def make_user(
     role: str = "user",
     is_active: bool = True,
     password: str = "pw12345678",
+    email_verified: bool = True,
+    email_verified_at: datetime | None = None,
 ) -> models.User:
+    resolved_verified_at = (
+        email_verified_at
+        if email_verified_at is not None
+        else (datetime.now(UTC) if email_verified else None)
+    )
     user = models.User(
         email=email or f"u_{uuid.uuid4().hex[:6]}@test.com",
         hashed_password=auth.get_password_hash(password),
@@ -22,6 +29,7 @@ def make_user(
         last_name="User",
         role=models.UserRole(role),
         is_active=is_active,
+        email_verified_at=resolved_verified_at,
     )
     db.add(user)
     db.commit()

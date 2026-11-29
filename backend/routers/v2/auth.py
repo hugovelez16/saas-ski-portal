@@ -6,7 +6,7 @@ import auth
 from application.use_cases.auth.models import AuthTokensResult
 from domain.entities.user import User as DomainUser
 from domain.entities.user import UserRole
-from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 
 from routers.v2 import auth_deps, auth_schemas
@@ -53,7 +53,32 @@ def _to_domain_user(current_user: Any) -> DomainUser:
         must_change_password=bool(getattr(current_user, "must_change_password", False)),
         is_2fa_enabled=bool(current_user.is_2fa_enabled),
         has_otp_secret=bool(getattr(current_user, "otp_secret", None)),
+        email_verified_at=getattr(current_user, "email_verified_at", None),
     )
+
+
+@router.post("/register", status_code=202, response_model=auth_schemas.MessageOut)
+async def register(data: auth_schemas.RegisterIn, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_register_user_use_case)):
+    pending = await use_case.execute(
+        email=str(data.email), password=data.password, first_name=data.first_name, last_name=data.last_name
+    )
+    if pending is not None:
+        background_tasks.add_task(use_case.send_verification_email, pending)
+    return {"message": auth_schemas.MSG_REGISTER_ACCEPTED}
+
+
+@router.post("/verify-email", response_model=auth_schemas.MessageOut)
+async def verify_email(data: auth_schemas.VerifyEmailIn, use_case=Depends(auth_deps.get_verify_email_use_case)):
+    await use_case.execute(token=data.token)
+    return {"message": auth_schemas.MSG_EMAIL_VERIFIED}
+
+
+@router.post("/resend-verification", status_code=202, response_model=auth_schemas.MessageOut)
+async def resend_verification(data: auth_schemas.ResendVerificationIn, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_resend_verification_use_case)):
+    pending = await use_case.execute(email=str(data.email))
+    if pending is not None:
+        background_tasks.add_task(use_case.send_verification_email, pending)
+    return {"message": auth_schemas.MSG_RESEND_ACCEPTED}
 
 
 @router.get("/dev-status", response_model=auth_schemas.DevStatusOut)

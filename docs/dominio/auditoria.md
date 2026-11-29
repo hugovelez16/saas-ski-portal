@@ -80,6 +80,8 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 | R-AUD-23 | `impersonation.started`: el inicio de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
 | R-AUD-24 | `impersonation.ended`: el fin de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
 | R-AUD-25 | `user.platform_admin_granted`: la concesion del rol de PA, por seed o comando de servidor, se registra en `audit_logs` (R-ACC-65) | Cerrado | P5, O22, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): el seed no escribe en `audit_logs` |
+| R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
+| R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
 
 ### Acciones historicas de turnos
 

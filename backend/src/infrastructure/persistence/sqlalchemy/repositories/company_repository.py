@@ -62,7 +62,7 @@ class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
     async def count_companies(self) -> int:
         return self.db.query(models.Company).count()
 
-    async def save(self, company: Company) -> Company:
+    async def save(self, company: Company, *, commit: bool = True) -> Company:
         existing = self.db.query(models.Company).filter(models.Company.id == company.id).first()
         if existing:
             existing.name = company.name
@@ -72,16 +72,22 @@ class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
             existing.settings = merge_stored_settings(company.settings, company.platform_settings)
             existing.is_active = company.is_active
             existing.is_managed = company.is_managed
-            _commit_or_rollback(self.db)
-            self.db.refresh(existing)
-            # Suspension, gestion o nombre cambian los hechos de acceso cacheados.
-            access_cache.invalidate_company(existing.id)
+            if commit:
+                _commit_or_rollback(self.db)
+                self.db.refresh(existing)
+                # Suspension, gestion o nombre cambian los hechos de acceso cacheados.
+                access_cache.invalidate_company(existing.id)
+            else:
+                self.db.flush()
             return SqlAlchemyCompanyMapper.to_domain(existing)
         else:
             orm_c = SqlAlchemyCompanyMapper.to_orm(company)
             self.db.add(orm_c)
-            _commit_or_rollback(self.db)
-            self.db.refresh(orm_c)
+            if commit:
+                _commit_or_rollback(self.db)
+                self.db.refresh(orm_c)
+            else:
+                self.db.flush()
             return SqlAlchemyCompanyMapper.to_domain(orm_c)
 
     async def delete(self, company_id: str) -> None:

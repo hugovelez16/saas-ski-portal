@@ -86,9 +86,29 @@ class _InMemoryUserRepo(UserRepositoryPort):
     async def count_active_platform_admins(self, *, for_update: bool = False) -> int:
         return sum(1 for u in self.users.values() if u.role == UserRole.ADMIN and u.is_active)
 
-    async def add(self, *, email, first_name, last_name, hashed_password, must_change_password):
-        user = User(id="u-new", email=email, first_name=first_name or "", last_name=last_name or "")
+    async def add(
+        self,
+        *,
+        email,
+        first_name,
+        last_name,
+        hashed_password,
+        must_change_password,
+        verified: bool = True,
+        commit: bool = True,
+    ):
+        user = User(
+            id="u-new",
+            email=email,
+            first_name=first_name or "",
+            last_name=last_name or "",
+            email_verified_at=datetime.now(UTC) if verified else None,
+        )
         return self.seed(user, password_hash=hashed_password)
+
+    async def mark_email_verified(self, user_id: str, verified_at: datetime, *, commit: bool = True) -> None:
+        if user_id in self.users:
+            self.users[user_id].email_verified_at = verified_at
 
     async def get_password_hash(self, user_id: str):
         return self.hashes.get(user_id)
@@ -353,7 +373,7 @@ async def test_issue_auth_session_returns_provisional_2fa_without_session():
     sessions = _InMemorySessionRepo()
     tokens = _FakeTokenService()
     uc = IssueAuthSessionUseCase(sessions, tokens)
-    user = User(id="u1", email="a@vesotel.com", is_2fa_enabled=True)
+    user = User(id="u1", email="a@vesotel.com", is_2fa_enabled=True, email_verified_at=datetime.now(UTC))
 
     result = await uc.execute(user=user)
 
@@ -413,7 +433,16 @@ async def test_login_dev_bypass_authenticates_dev_admin():
 
 async def test_verify_two_factor_blacklists_pending_token_and_issues_session():
     users = _InMemoryUserRepo()
-    user = users.seed(User(id="u1", email="a@vesotel.com", is_2fa_enabled=True, has_otp_secret=True), otp_secret="enc")
+    user = users.seed(
+        User(
+            id="u1",
+            email="a@vesotel.com",
+            is_2fa_enabled=True,
+            has_otp_secret=True,
+            email_verified_at=datetime.now(UTC),
+        ),
+        otp_secret="enc",
+    )
     sessions = _InMemorySessionRepo()
     blacklist = _FakeBlacklist()
     uc = VerifyTwoFactorUseCase(users, _FakeTotp("654321"), blacklist, IssueAuthSessionUseCase(sessions, _FakeTokenService()))

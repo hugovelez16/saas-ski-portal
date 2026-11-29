@@ -2,11 +2,18 @@
 Mapeador de persistencia para User y CompanyMember entre SQLAlchemy ORM y Entidades de Dominio.
 """
 
+from datetime import UTC
 from typing import Optional
 
 import models
 from domain.entities.company_member import CompanyMember, CompanyRole
 from domain.entities.user import User, UserRole
+
+
+def _ensure_utc(dt):
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
 
 
 class SqlAlchemyUserMapper:
@@ -23,6 +30,7 @@ class SqlAlchemyUserMapper:
             must_change_password=bool(orm_user.must_change_password),
             is_2fa_enabled=bool(orm_user.is_2fa_enabled),
             has_otp_secret=bool(orm_user.otp_secret),
+            email_verified_at=_ensure_utc(getattr(orm_user, "email_verified_at", None)),
             created_at=orm_user.created_at,
         )
 
@@ -38,6 +46,7 @@ class SqlAlchemyUserMapper:
             "role": role_orm,
             "must_change_password": domain_user.must_change_password,
             "is_2fa_enabled": domain_user.is_2fa_enabled,
+            "email_verified_at": _ensure_utc(domain_user.email_verified_at),
         }
         if hashed_password:
             kwargs["hashed_password"] = hashed_password

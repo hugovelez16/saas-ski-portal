@@ -62,8 +62,21 @@ class _InMemoryUserRepo(UserRepositoryPort):
     async def count_active_platform_admins(self, *, for_update: bool = False) -> int:
         return 0
 
-    async def add(self, *, email, first_name, last_name, hashed_password, must_change_password):
+    async def add(
+        self,
+        *,
+        email,
+        first_name,
+        last_name,
+        hashed_password,
+        must_change_password,
+        verified: bool = True,
+        commit: bool = True,
+    ):
         raise NotImplementedError
+
+    async def mark_email_verified(self, user_id: str, verified_at, *, commit: bool = True) -> None:
+        return None
 
     async def get_password_hash(self, user_id: str):
         return None

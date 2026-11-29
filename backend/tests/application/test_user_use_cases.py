@@ -3,6 +3,7 @@
 import logging
 import secrets
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
@@ -78,7 +79,17 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.count_calls.append(for_update)
         return self.active_admins
 
-    async def add(self, *, email, first_name, last_name, hashed_password, must_change_password):
+    async def add(
+        self,
+        *,
+        email,
+        first_name,
+        last_name,
+        hashed_password,
+        must_change_password,
+        verified: bool = True,
+        commit: bool = True,
+    ):
         self._seq += 1
         self.journal.events.append("add")
         user = User(
@@ -87,10 +98,15 @@ class _InMemoryUserRepo(UserRepositoryPort):
             first_name=first_name or "",
             last_name=last_name or "",
             must_change_password=must_change_password,
+            email_verified_at=datetime.now(UTC) if verified else None,
         )
         self.users[user.id] = user
         self.hashes[user.id] = hashed_password
         return user
+
+    async def mark_email_verified(self, user_id, verified_at, *, commit: bool = True) -> None:
+        if user_id in self.users:
+            self.users[user_id].email_verified_at = verified_at
 
     async def get_password_hash(self, user_id):
         return self.hashes.get(user_id)
