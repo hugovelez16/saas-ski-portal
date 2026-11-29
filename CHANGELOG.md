@@ -37,6 +37,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
 
 ## [0.29.0] - 2026-11-28

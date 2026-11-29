@@ -314,6 +314,32 @@ def test_admin_update_user(client, db, world):
     assert world.worker_a.is_active is False
 
 
+def test_admin_update_user_duplicate_email_is_409_case_insensitively(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f" {world.worker_b.email.upper()} "},
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert "email" in resp.json()["detail"].lower()
+    db.refresh(world.worker_a)
+    assert world.worker_a.email != world.worker_b.email
+
+
+def test_admin_update_user_normalizes_email(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f"  {world.worker_a.email.upper()}  "},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["email"] == world.worker_a.email.strip().lower()
+
+
 def test_admin_update_user_unknown_is_404(client, world):
     as_user(client, world.pa)
 
