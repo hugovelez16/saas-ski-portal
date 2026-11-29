@@ -243,34 +243,6 @@ class PasswordChange(CamelModel):
     new_password: str
 
 
-class UserCompanyRateBase(CamelModel):
-    hourly_rate: float | None = 0.0
-    daily_rate: float | None = 0.0
-    coordination_rate: float | None = 0.0
-    night_rate: float | None = 0.0
-    is_gross: bool | None = False
-    deduction_ss: float | None = None
-    deduction_irpf: float | None = 0.0
-    deduction_extra: float | None = 0.0
-
-
-class UserCompanyRateCreate(UserCompanyRateBase):
-    company_id: UUID
-
-
-class UserCompanyRate(UserCompanyRateBase):
-    user_id: UUID
-    company_id: UUID
-    updated_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class UserCompanyRateResponse(UserCompanyRate):
-    user: UserResponse | None = None
-
-
 COMPANY_NAME_MAX = 120
 
 

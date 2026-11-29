@@ -20,20 +20,7 @@ from pydantic import ConfigDict, EmailStr, Field, field_validator
 from schemas import limit_company_json, normalize_company_name, read_company_platform_settings, read_company_settings
 
 from routers.v2.base_schemas import V2Model
-from routers.v2.member_schemas import (  # noqa: F401  (reexport de compatibilidad: schemas.MemberOut, etc.)
-    CompanyMemberV2,
-    MemberAddIn,
-    MemberDeleteOut,
-    MemberOrderIn,
-    MemberOut,
-    MemberRatesIn,
-    MemberRoleIn,
-    MemberSettingsIn,
-    MemberStatusIn,
-    UserBriefV2,
-    _member_v2,
-    member_out,
-)
+from routers.v2.member_schemas import CompanyMemberV2, MemberOut, _member_v2, member_out
 
 # --- Entrada ---
 
