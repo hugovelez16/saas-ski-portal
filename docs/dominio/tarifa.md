@@ -40,7 +40,7 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-TAR-05 | Cada miembro tiene un unico ajuste bruto o neto (`is_gross`), igual para todos sus tipos de turno | Cerrado | S2, #116 | `backend/models.py:CompanyMember.is_gross`; calculo: `rate_definition.py:RateDefinition.from_dict` y `crud.calculate_dynamic_work_log` (`is_gross` del miembro) |
-| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25, #116 | `add_member.py`, `accept_invitation.py` y `crud.join_company` |
+| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25, #116 | `add_member.py` y `accept_invitation.py` |
 | R-TAR-07 | En la migracion de `is_gross` (de `RateEntry` a uno por miembro, #116), si un miembro tiene tipos mezclados pasa a `companies.settings.default_is_gross` y se registra un `member.rates_changed` con el valor anterior, el nuevo y el motivo; el PA lo revisa en la auditoria (el manager no tiene acceso, R-AUD-06) y avisa al manager si hace falta. La propia migracion aplica esta reparacion (el script la permite revisar antes en modo consulta) y borra el campo antiguo de cada entrada | Cerrado | S2, O17, Repaso 2026-11-25, triaje #116 (2026-11-28) | `backend/scripts/repair_member_is_gross.py`; `backend/migrations/versions/b7e1a0d10016_member_is_gross.py` |
 
 ### Impuestos del miembro
