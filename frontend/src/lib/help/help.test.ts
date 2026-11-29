@@ -199,3 +199,114 @@ describe('textos sin emojis', () => {
         }
     });
 });
+
+// Pares [ruta normalizada, rol] con entrada ampliada (issue #206): resumen, acciones y avisos.
+// /reports y /profile tienen variante por rol, por eso se listan para los tres roles.
+const EXPANDED: [string, HelpRole][] = [
+    ['/dashboard', 'worker'],
+    ['/list', 'worker'],
+    ['/calendar', 'worker'],
+    ...ALL_ROLES.flatMap((role): [string, HelpRole][] => [
+        ['/reports', role],
+        ['/profile', role],
+    ]),
+    ['/manager/dashboard', 'manager'],
+    ['/manager/shifts', 'manager'],
+    ['/manager/daily-reports', 'manager'],
+    ['/manager/users', 'manager'],
+    ['/manager/users/[userId]', 'manager'],
+    ['/manager/settings', 'manager'],
+    ['/admin/companies', 'admin'],
+    ['/admin/companies/[companyId]', 'admin'],
+    ['/admin/daily-reports', 'admin'],
+    ['/admin/users', 'admin'],
+];
+
+// Entradas que aun no se amplian: deben seguir resolviendo sin summary ni notes.
+const NOT_EXPANDED: string[] = [
+    '/admin/audit-logs',
+    '/admin/modules',
+    '/admin/modules/[moduleId]',
+    '/manager/calendar',
+    '/manager/billing',
+];
+
+describe('entradas ampliadas (issue #206)', () => {
+    // Cada entrada ampliada tiene resumen, al menos tres acciones y al menos un aviso no vacios.
+    // Los textos los escribe otra persona; estos tests fallan hasta que exista el contenido.
+    it.each(EXPANDED)('%s (%s) tiene summary, acciones y notes no vacios', (route, role) => {
+        const content = getHelpContent(route, role);
+
+        expect(content.isDefault).toBe(false);
+
+        expect(typeof content.summary).toBe('string');
+        expect(content.summary!.trim()).not.toBe('');
+
+        expect(content.actions.length).toBeGreaterThanOrEqual(3);
+        content.actions.forEach((action) => expect(action.trim()).not.toBe(''));
+
+        expect(Array.isArray(content.notes)).toBe(true);
+        expect(content.notes!.length).toBeGreaterThanOrEqual(1);
+        content.notes!.forEach((note) => expect(note.trim()).not.toBe(''));
+    });
+
+    // Un id concreto de una ruta dinamica resuelve al mismo contenido ampliado que su plantilla.
+    it('resuelve /manager/users/u1 y /admin/companies/abc al contenido ampliado de su plantilla', () => {
+        const managerConcrete = getHelpContent('/manager/users/u1', 'manager');
+        const managerTemplate = getHelpContent('/manager/users/[userId]', 'manager');
+        const adminConcrete = getHelpContent('/admin/companies/abc', 'admin');
+        const adminTemplate = getHelpContent('/admin/companies/[companyId]', 'admin');
+
+        expect(managerConcrete.isDefault).toBe(false);
+        expect(managerConcrete.summary).toBeDefined();
+        expect(managerConcrete).toEqual(managerTemplate);
+
+        expect(adminConcrete.isDefault).toBe(false);
+        expect(adminConcrete.summary).toBeDefined();
+        expect(adminConcrete).toEqual(adminTemplate);
+    });
+
+    // /reports y /profile deben diferir por rol en resumen o acciones (combinados).
+    it.each(['/reports', '/profile'])('%s tiene variantes distintas por rol en summary o acciones', (route) => {
+        const contents = ALL_ROLES.map((role) => getHelpContent(route, role));
+
+        const distinctVariants = new Set(
+            contents.map((c) => JSON.stringify({ summary: c.summary ?? null, actions: c.actions })),
+        );
+        expect(distinctVariants.size).toBe(3);
+    });
+
+    // Las entradas no ampliadas siguen funcionando sin summary ni notes obligatorios.
+    it.each(NOT_EXPANDED)('%s resuelve sin summary ni notes obligatorios', (route) => {
+        const content = getHelpContent(route, roleForRoute(route));
+
+        expect(content.isDefault).toBe(false);
+        expect(content.title.trim()).not.toBe('');
+        expect(content.actions.length).toBeGreaterThan(0);
+        expect(content.summary).toBeUndefined();
+        expect(content.notes).toBeUndefined();
+    });
+
+    // Una ruta desconocida sigue devolviendo el contenido por defecto.
+    it('una ruta desconocida sigue siendo isDefault true', () => {
+        expect(getHelpContent('/ruta-que-no-existe', 'admin').isDefault).toBe(true);
+        expect(getHelpContent('/ruta-que-no-existe', null).isDefault).toBe(true);
+    });
+});
+
+describe('textos ampliados sin emojis', () => {
+    // Summary y notes tampoco pueden contener emojis (regla de estilo del proyecto).
+    it('ningun summary ni nota contiene emojis', () => {
+        for (const route of HELP_ROUTES) {
+            for (const role of ALL_ROLES) {
+                const content = getHelpContent(route, role);
+                if (content.summary !== undefined) {
+                    expect(EMOJI_REGEX.test(content.summary), `summary de ${route} (${role})`).toBe(false);
+                }
+                for (const note of content.notes ?? []) {
+                    expect(EMOJI_REGEX.test(note), `nota de ${route} (${role}): ${note}`).toBe(false);
+                }
+            }
+        }
+    });
+});
