@@ -27,7 +27,7 @@ def test_refresh_token_valid_returns_200(client, db):
     auth.create_session(db, str(user.id), refresh_token)
     client.cookies.set("refresh_token", refresh_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     assert resp.cookies.get("access_token")
@@ -38,7 +38,7 @@ def test_refresh_token_unknown_returns_401(client, db):
     unknown_token = auth.create_refresh_token({"sub": str(user.id)})
     client.cookies.set("refresh_token", unknown_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
 
@@ -49,7 +49,7 @@ def test_logout_marks_revoked_at_and_blocks_refresh(client, db):
     session = auth.create_session(db, str(user.id), refresh_token)
     client.cookies.set("refresh_token", refresh_token)
 
-    logout_resp = client.post("/logout")
+    logout_resp = client.post("/v2/auth/logout")
     assert logout_resp.status_code == 200, logout_resp.text
 
     db.refresh(session)
@@ -57,7 +57,7 @@ def test_logout_marks_revoked_at_and_blocks_refresh(client, db):
     assert session.revoked_at is not None
 
     client.cookies.set("refresh_token", refresh_token)
-    refresh_resp = client.post("/refresh-token")
+    refresh_resp = client.post("/v2/auth/refresh-token")
     assert refresh_resp.status_code == 401, refresh_resp.text
 
 
@@ -69,7 +69,7 @@ def test_refresh_with_revoked_at_set_returns_401(client, db):
     db.commit()
     client.cookies.set("refresh_token", refresh_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
 
@@ -85,7 +85,7 @@ def test_refresh_with_expired_session_returns_401(client, db):
     )
     client.cookies.set("refresh_token", refresh_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
 
@@ -96,7 +96,7 @@ def test_delete_session_endpoint_sets_revoked_at(client, db):
     session = auth.create_session(db, str(user.id), refresh_token)
     as_user(client, user)
 
-    resp = client.delete(f"/sessions/{session.id}")
+    resp = client.delete(f"/v2/auth/sessions/{session.id}")
 
     assert resp.status_code == 200, resp.text
     db.refresh(session)

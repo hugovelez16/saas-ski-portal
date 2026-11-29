@@ -54,12 +54,12 @@ def _use_refresh(client, token):
 
 
 def _login(client, user, company_id=None):
-    """POST /token (form). Deja el access token en el cliente. Devuelve (access, refresh)."""
+    """POST /v2/auth/token (form). Deja el access token en el cliente. Devuelve (access, refresh)."""
     client.cookies.clear()
     data = {"username": user.email, "password": PASSWORD}
     if company_id is not None:
         data["company_id"] = str(company_id)
-    resp = client.post("/token", data=data)
+    resp = client.post("/v2/auth/token", data=data)
     assert resp.status_code == 200, resp.text
     access = _cookie(resp, "access_token")
     refresh = _cookie(resp, "refresh_token")
@@ -97,7 +97,7 @@ def _user_2fa(db, **kwargs):
 
 def _verify_2fa(client, provisional, body):
     _use_token(client, provisional)
-    return client.post("/verify-2fa", json=body)
+    return client.post("/v2/auth/verify-2fa", json=body)
 
 
 def _assert_cid(payload, expected_company_id):
@@ -403,7 +403,7 @@ def test_refresh_keeps_view_as(client, db):
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     payload = _decode(_cookie(resp, "access_token"))
@@ -475,7 +475,7 @@ def test_verify_2fa_company_selection(client, db, build):
 
     body = {"code": pyotp.TOTP(secret).now()}
     if requested is not None:
-        body["companyId"] = str(requested)
+        body["company_id"] = str(requested)
     resp = _verify_2fa(client, provisional, body)
 
     assert resp.status_code == 200, resp.text
@@ -497,7 +497,7 @@ def test_verify_2fa_platform_admin_with_company_id_has_no_cid(client, db):
     company, _ = _join(db, pa, 1)
     provisional, _ = _login(client, pa, company_id=company.id)
 
-    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "companyId": str(company.id)})
+    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), None)
@@ -507,7 +507,7 @@ def test_verify_2fa_malformed_company_id_returns_422(client, db):
     user, secret = _user_2fa(db)
     provisional, _ = _login(client, user)
 
-    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "companyId": "no-es-uuid"})
+    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "company_id": "no-es-uuid"})
 
     assert resp.status_code == 422, resp.text
 
@@ -526,7 +526,7 @@ def test_verify_2fa_rejects_token_that_is_not_pending(client, db):
     company, _ = _join(db, user, 1)
     as_user(client, user, company)
 
-    resp = client.post("/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
+    resp = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
 
     assert resp.status_code == 403, resp.text
 
@@ -570,7 +570,7 @@ def test_refresh_applies_same_rules(client, db, scenario, expects_b):
     db.commit()
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), b.id if expects_b else None)
@@ -699,7 +699,7 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
 
     # No se puede renovar el refresh tras cambiar de empresa
     _use_refresh(client, switched_refresh)
-    assert client.post("/refresh-token").status_code == 401
+    assert client.post("/v2/auth/refresh-token").status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -761,7 +761,7 @@ def test_impersonated_session_cannot_refresh(client, db):
     assert refresh is not None, "impersonate debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
     assert _cookie(resp, "access_token") is None
@@ -779,7 +779,7 @@ def test_refresh_after_switch_scope_keeps_target_company(client, db):
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), b.id)
@@ -799,7 +799,7 @@ def test_refresh_after_switch_scope_falls_back_when_target_revoked(client, db):
     db.commit()
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), a.id)
@@ -820,7 +820,7 @@ def test_refresh_after_neutral_switch_scope_has_no_cid(client, db):
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), None)
@@ -834,7 +834,7 @@ def test_refresh_platform_admin_with_deleted_company_drops_cid_and_view_as(clien
     auth.create_session(db, str(pa.id), refresh)
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     payload = _decode(_cookie(resp, "access_token"))
@@ -850,7 +850,7 @@ def test_refresh_platform_admin_with_suspended_company_keeps_cid(client, db):
     auth.create_session(db, str(pa.id), refresh)
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), company.id)

@@ -63,3 +63,23 @@ class EmailDeliveryException(DomainException):
     """Lanzada cuando falla el envio de un correo transaccional (HTTP 500)."""
 
     pass
+
+
+class AuthenticationException(DomainException):
+    """Lanzada cuando las credenciales o la sesion son invalidas o han caducado (HTTP 401)."""
+
+    def __init__(self, message: str, *, www_authenticate: str | None = None):
+        super().__init__(message)
+        self.www_authenticate = www_authenticate
+
+
+class RateLimitExceededException(DomainException):
+    """Lanzada cuando se supera un limite de intentos o peticiones (HTTP 429)."""
+
+    pass
+
+
+class ServiceUnavailableException(DomainException):
+    """Lanzada cuando un servicio critico de seguridad no esta disponible (HTTP 503)."""
+
+    pass

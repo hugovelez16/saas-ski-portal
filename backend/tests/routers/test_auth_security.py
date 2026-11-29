@@ -42,7 +42,7 @@ def test_2fa_pending_token_reaches_verify_2fa(client, db):
     user = make_user(db)
     as_user(client, user, scope="2fa_pending")
 
-    resp = client.post("/verify-2fa", json={"code": "000000"})
+    resp = client.post("/v2/auth/verify-2fa", json={"code": "000000"})
 
     assert resp.status_code == 400, resp.text
     assert resp.json().get("detail") == "2FA not enabled for this user"
@@ -54,7 +54,7 @@ def test_2fa_pending_token_reaches_verify_2fa(client, db):
 def test_login_rejects_inactive_user(client, db):
     user = make_user(db, is_active=False)
 
-    resp = client.post("/token", data={"username": user.email, "password": ADMIN_PASSWORD})
+    resp = client.post("/v2/auth/token", data={"username": user.email, "password": ADMIN_PASSWORD})
 
     assert resp.status_code == 403, resp.text
     assert resp.json().get("detail") == "Cuenta desactivada. Contacta con el administrador"
@@ -63,7 +63,7 @@ def test_login_rejects_inactive_user(client, db):
 def test_login_active_user_ok(client, db):
     user = make_user(db, is_active=True)
 
-    resp = client.post("/token", data={"username": user.email, "password": ADMIN_PASSWORD})
+    resp = client.post("/v2/auth/token", data={"username": user.email, "password": ADMIN_PASSWORD})
 
     assert resp.status_code == 200, resp.text
 
@@ -83,7 +83,7 @@ def test_refresh_rejects_inactive_user(client, db):
     auth.create_session(db, str(user.id), refresh_token)
     client.cookies.set("refresh_token", refresh_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
 

@@ -5,6 +5,7 @@ import api, { setAuthToken } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
 import type { UserV2 } from "@/lib/api/v2/users";
+import { devLoginV2, loginWithPasswordV2, logoutV2, verify2faV2 } from "@/lib/api/v2/auth";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { useRouter } from 'next/navigation';
@@ -95,7 +96,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch (error: any) {
             if (error.response?.status === 401 && retryDev && process.env.NEXT_PUBLIC_DEV_LOGIN_BYPASS === 'true') {
                 try {
-                    await api.post('/auth/dev-login');
+                    await devLoginV2();
                     return await fetchUser(false);
                 } catch {
                     // Si falla el auto-login en dev, continuar con flujo habitual
@@ -132,9 +133,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const devLogin = async () => {
         try {
-            const response = await api.post('/auth/dev-login');
-            const tokenData = response.data;
-            setAuthToken(tokenData.accessToken);
+            const tokenData = await devLoginV2();
+            setAuthToken(tokenData.access_token);
             const userData = await fetchUser();
 
             router.push(homePathFor(userData));
@@ -167,30 +167,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             formData.append('company_id', lastCompanyId);
         }
 
-        const response = await api.post('/token', formData, {
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            }
-        });
+        const tokenData = await loginWithPasswordV2(formData);
 
-        // Backend returns snake_case: access_token, requires_2fa, device_token
-        const tokenData = response.data;
-
-        if (tokenData.requires2fa || tokenData.requires2Fa || tokenData.requires_2fa) {
+        if (tokenData.requires_2fa) {
             // Provisional token is also in a cookie now
             return { requires2FA: true };
         }
 
-        setAuthToken(tokenData.accessToken);
-        // If device token returned (e.g. rotated), update it
-        if (tokenData.deviceToken) {
-            try {
-                localStorage.setItem('device_token', tokenData.deviceToken);
-            } catch {
-                // Storage no disponible: el device token no se persiste
-            }
-        }
-
+        setAuthToken(tokenData.access_token);
 
         const userData = await fetchUser();
 
@@ -199,15 +183,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const verify2FA = async (code: string, companyId?: string, redirectTo?: string) => {
-        const body: { code: string; companyId?: string } = { code };
+        const body: { code: string; company_id?: string } = { code };
         if (companyId) {
-            body.companyId = companyId;
+            body.company_id = companyId;
         }
-        const response = await api.post('/verify-2fa', body);
-        // Backend returns snake_case
-        const tokenData = response.data;
+        const tokenData = await verify2faV2(body);
         // setAuthToken handles the 'cookie' signal
-        setAuthToken(tokenData.accessToken);
+        setAuthToken(tokenData.access_token);
 
         const userData = await fetchUser();
 
@@ -225,7 +207,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const logout = async () => {
         try {
-            await api.post('/logout');
+            await logoutV2();
         } catch (error) {
             console.error("Logout failed on server:", error);
         } finally {

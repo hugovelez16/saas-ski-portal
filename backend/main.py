@@ -14,6 +14,7 @@ from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
 from database import SessionLocal
 from domain.exceptions.domain_exceptions import (
+    AuthenticationException,
     BadRequestException,
     ConflictException,
     DomainException,
@@ -22,6 +23,8 @@ from domain.exceptions.domain_exceptions import (
     InactiveMembershipException,
     InvalidRateConfigurationException,
     ModuleAccessDeniedException,
+    RateLimitExceededException,
+    ServiceUnavailableException,
     UnauthorizedDomainActionException,
     ValidationDomainException,
 )
@@ -156,6 +159,9 @@ DOMAIN_EXCEPTION_STATUS = (
     (InactiveMembershipException, 403),
     (ModuleAccessDeniedException, 403),
     (InvalidRateConfigurationException, 422),
+    (AuthenticationException, 401),
+    (RateLimitExceededException, 429),
+    (ServiceUnavailableException, 503),
     (BadRequestException, 400),
     (EmailDeliveryException, 500),
 )
@@ -165,7 +171,8 @@ DOMAIN_EXCEPTION_STATUS = (
 async def domain_exception_handler(request: Request, exc: DomainException):
     """Traduce las excepciones de dominio (v2) a HTTP; una DomainException sin mapear sale como 400."""
     status_code = next((code for cls, code in DOMAIN_EXCEPTION_STATUS if isinstance(exc, cls)), 400)
-    return JSONResponse(status_code=status_code, content={"detail": exc.message})
+    headers = {"WWW-Authenticate": exc.www_authenticate} if isinstance(exc, AuthenticationException) and exc.www_authenticate else None
+    return JSONResponse(status_code=status_code, content={"detail": exc.message}, headers=headers)
 
 
 @app.exception_handler(MissingWorklogUnitError)

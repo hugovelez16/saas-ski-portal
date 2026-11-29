@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation"
 import { CONTACT_EMAIL } from "@/lib/config"
 import { LegalFooter } from "@/components/legal-footer"
 
-// Mensaje de error segun el estado devuelto por /verify-2fa
+// Mensaje de error segun el estado devuelto por /v2/auth/verify-2fa
 function twoFactorErrorMessage(err: unknown): string {
   const status = (err as { response?: { status?: number } })?.response?.status
   if (status === 429) return "Demasiados intentos. Espera unos minutos antes de volver a probar"
@@ -30,7 +30,7 @@ function twoFactorErrorMessage(err: unknown): string {
   return "Código incorrecto o expirado"
 }
 
-// Mensaje de error segun el estado devuelto por /token (R-ACC-10)
+// Mensaje de error segun el estado devuelto por /v2/auth/token (R-ACC-10)
 function loginErrorMessage(err: unknown): string {
   const status = (err as { response?: { status?: number } })?.response?.status
   if (status === 403) return "Tu cuenta ha sido suspendida. Contacta con soporte"
@@ -55,7 +55,7 @@ export default function LoginPage() {
     let isMounted = true;
     const checkDevBypass = async () => {
       try {
-        const res = await fetch("/api/auth/dev-status");
+        const res = await fetch("/api/v2/auth/dev-status");
         if (res.ok) {
           const data = await res.json();
           if (data.dev_bypass && isMounted) {

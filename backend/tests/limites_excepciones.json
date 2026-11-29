@@ -1,5 +1,5 @@
 {
-  "routers/auth.py": 796,
+  "routers/auth.py": 350,
   "routers/v2/schemas.py": 317,
   "routers/work_logs.py": 468
 }

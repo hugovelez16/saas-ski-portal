@@ -28,7 +28,7 @@ from access_policy import (
 
 COMPANY_ID = "company-a"
 OTHER_COMPANY_ID = "company-b"
-ALLOWLISTED_PATHS = ["/auth/switch-scope", "/logout", "/refresh-token"]
+ALLOWLISTED_PATHS = ["/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"]
 
 
 def _facts(

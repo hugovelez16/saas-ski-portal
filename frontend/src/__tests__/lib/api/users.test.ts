@@ -188,17 +188,22 @@ describe('Users API Client', () => {
             expect(mockedApi.post).toHaveBeenCalledWith('/v2/admin/users/u-1/reset-password-email');
         });
 
-        it('forgotPassword should POST /auth/forgot-password', async () => {
+        it('forgotPassword should POST /v2/auth/forgot-password', async () => {
             (mockedApi.post as any).mockResolvedValue({ data: { message: 'sent' } });
             const result = await forgotPassword('test@test.com');
-            expect(mockedApi.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'test@test.com' });
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/auth/forgot-password', { email: 'test@test.com' });
             expect(result.message).toBe('sent');
         });
 
-        it('resetPassword should POST /auth/reset-password', async () => {
+        it('resetPassword should POST /v2/auth/reset-password in snake_case', async () => {
+            const token = crypto.randomUUID();
+            const newPassword = crypto.randomUUID();
             (mockedApi.post as any).mockResolvedValue({ data: { message: 'success' } });
-            const result = await resetPassword({ token: 't1', newPassword: 'p1' });
-            expect(mockedApi.post).toHaveBeenCalledWith('/auth/reset-password', { token: 't1', newPassword: 'p1' });
+            const result = await resetPassword({ token, newPassword });
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/auth/reset-password', {
+                token,
+                new_password: newPassword,
+            });
             expect(result.message).toBe('success');
         });
     });

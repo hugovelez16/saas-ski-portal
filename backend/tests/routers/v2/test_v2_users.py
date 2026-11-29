@@ -207,11 +207,11 @@ def test_change_password_revokes_other_sessions_and_keeps_current(client, db):
 
     client.cookies.clear()
     client.cookies.set("refresh_token", other_refresh)
-    assert client.post("/refresh-token").status_code == 401
+    assert client.post("/v2/auth/refresh-token").status_code == 401
 
     client.cookies.clear()
     client.cookies.set("refresh_token", current_refresh)
-    assert client.post("/refresh-token").status_code == 200
+    assert client.post("/v2/auth/refresh-token").status_code == 200
 
 
 def test_change_password_without_refresh_cookie_revokes_all_sessions(client, db):

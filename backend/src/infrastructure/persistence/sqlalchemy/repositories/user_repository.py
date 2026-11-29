@@ -171,3 +171,30 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             models.UserSession.user_id == orm_user.id, models.UserSession.is_active.is_(True)
         ).update({"is_active": False, "revoked_at": datetime.now(UTC)}, synchronize_session=False)
         self._commit_or_rollback()
+
+    async def get_otp_secret(self, user_id: str) -> Optional[str]:
+        orm_user = self._orm_user(user_id)
+        return orm_user.otp_secret if orm_user else None
+
+    async def set_two_factor_secret(self, user_id: str, encrypted_secret: str) -> None:
+        orm_user = self._orm_user(user_id)
+        if orm_user is None:
+            return
+        orm_user.otp_secret = encrypted_secret
+        orm_user.is_2fa_enabled = False
+        self._commit_or_rollback()
+
+    async def enable_two_factor(self, user_id: str) -> None:
+        orm_user = self._orm_user(user_id)
+        if orm_user is None:
+            return
+        orm_user.is_2fa_enabled = True
+        self._commit_or_rollback()
+
+    async def clear_two_factor(self, user_id: str) -> None:
+        orm_user = self._orm_user(user_id)
+        if orm_user is None:
+            return
+        orm_user.is_2fa_enabled = False
+        orm_user.otp_secret = None
+        self._commit_or_rollback()

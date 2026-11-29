@@ -356,8 +356,8 @@ describe("AuthContext", () => {
 
       const postMock = vi.mocked(api.post);
       postMock.mockImplementation((url: string) => {
-        if (url === "/token") {
-          return Promise.resolve({ data: { accessToken: "token123" } });
+        if (url === "/v2/auth/token") {
+          return Promise.resolve({ data: { access_token: "token123" } });
         }
         return Promise.resolve({});
       });
@@ -382,8 +382,8 @@ describe("AuthContext", () => {
 
       vi.clearAllMocks();
       postMock.mockImplementation((url: string) => {
-        if (url === "/token") {
-          return Promise.resolve({ data: { accessToken: "token123" } });
+        if (url === "/v2/auth/token") {
+          return Promise.resolve({ data: { access_token: "token123" } });
         }
         return Promise.resolve({});
       });
@@ -394,7 +394,7 @@ describe("AuthContext", () => {
       });
 
       expect(postMock).toHaveBeenCalledWith(
-        "/token",
+        "/v2/auth/token",
         expect.any(URLSearchParams),
         expect.any(Object)
       );
@@ -524,7 +524,7 @@ describe("AuthContext", () => {
             expect(screen.getByTestId("loading")).toHaveTextContent("ready");
           });
 
-          expect(api.post).not.toHaveBeenCalledWith("/logout");
+          expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
         } finally {
           (window as any).location = originalLocation;
         }
@@ -616,8 +616,8 @@ describe("AuthContext", () => {
       tokenResponse: Record<string, unknown> = { accessToken: "t1" }
     ) => {
       vi.mocked(api.post).mockImplementation((url: string) => {
-        if (url === "/token") return Promise.resolve({ data: tokenResponse });
-        if (url === "/verify-2fa") return Promise.resolve({ data: { accessToken: "t2" } });
+        if (url === "/v2/auth/token") return Promise.resolve({ data: tokenResponse });
+        if (url === "/v2/auth/verify-2fa") return Promise.resolve({ data: { access_token: "t2" } });
         return Promise.resolve({});
       });
       vi.mocked(api.get).mockResolvedValue({ data: workerUser() });
@@ -659,13 +659,13 @@ describe("AuthContext", () => {
       localStorage.clear();
     });
 
-    it("login envia company_id guardado en el formulario de /token", async () => {
+    it("login envia company_id guardado en el formulario de /v2/auth/token", async () => {
       localStorage.setItem(LAST_KEY, "c9");
       const ref = await renderAuth(null);
 
       await loginWith(ref);
 
-      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/token")![1] as URLSearchParams;
+      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/v2/auth/token")![1] as URLSearchParams;
       expect(form.get("company_id")).toBe("c9");
     });
 
@@ -674,7 +674,7 @@ describe("AuthContext", () => {
 
       await loginWith(ref);
 
-      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/token")![1] as URLSearchParams;
+      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/v2/auth/token")![1] as URLSearchParams;
       expect(form.has("company_id")).toBe(false);
     });
 
@@ -691,7 +691,7 @@ describe("AuthContext", () => {
       }
     });
 
-    it("tras requires_2fa, el paso 2FA envia companyId guardado", async () => {
+    it("tras requires_2fa, el paso 2FA envia company_id guardado", async () => {
       localStorage.setItem(LAST_KEY, "c9");
       const ref = await renderAuth(null);
 
@@ -702,10 +702,10 @@ describe("AuthContext", () => {
         await ref.current.verify2FA("123456", localStorage.getItem(LAST_KEY) ?? undefined);
       });
 
-      expect(bodyOf("/verify-2fa")).toEqual({ code: "123456", companyId: "c9" });
+      expect(bodyOf("/v2/auth/verify-2fa")).toEqual({ code: "123456", company_id: "c9" });
     });
 
-    it("tras requires_2fa, sin valor guardado el paso 2FA no envia companyId", async () => {
+    it("tras requires_2fa, sin valor guardado el paso 2FA no envia company_id", async () => {
       const ref = await renderAuth(null);
 
       const result = await loginWith(ref, { requires_2fa: true });
@@ -715,8 +715,8 @@ describe("AuthContext", () => {
         await ref.current.verify2FA("123456", localStorage.getItem(LAST_KEY) ?? undefined);
       });
 
-      expect(bodyOf("/verify-2fa")).toEqual({ code: "123456" });
-      expect(bodyOf("/verify-2fa")).not.toHaveProperty("companyId");
+      expect(bodyOf("/v2/auth/verify-2fa")).toEqual({ code: "123456" });
+      expect(bodyOf("/v2/auth/verify-2fa")).not.toHaveProperty("company_id");
     });
 
     it("fetchUser guarda activeCompanyId de un worker", async () => {
