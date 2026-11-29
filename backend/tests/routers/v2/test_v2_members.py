@@ -1707,10 +1707,10 @@ def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(
         "/v2/admin/users",
         json={
             "email": "nuevo.monitor@sierra.es",
-            "firstName": "Nuevo",
-            "lastName": "Monitor",
-            "companyId": str(company.id),
-            "sendEmail": False,
+            "first_name": "Nuevo",
+            "last_name": "Monitor",
+            "company_id": str(company.id),
+            "send_email": False,
         },
     )
     assert user_create_resp.status_code == 409, user_create_resp.text

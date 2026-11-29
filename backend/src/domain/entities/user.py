@@ -23,6 +23,7 @@ class User:
     role: UserRole = UserRole.USER
     must_change_password: bool = False
     is_2fa_enabled: bool = False
+    has_otp_secret: bool = False
     created_at: Optional[datetime] = None
 
     @property

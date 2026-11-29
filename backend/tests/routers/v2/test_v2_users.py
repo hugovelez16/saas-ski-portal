@@ -1,0 +1,548 @@
+"""Pruebas HTTP de usuarios en la API v2: `/v2/me`, `/v2/users/{id}` y `/v2/admin/users...` (#197).
+
+Reglas: R-ACC-04, R-ACC-10, R-ACC-11, R-ACC-16, R-ACC-30, R-ACC-31, R-ACC-32 (docs/dominio/acceso.md),
+R-ACC-25 (guarda PA), R-ACC-61 (aislamiento por empresa), R-ACC-69 (dominios reservados),
+R-MEM-17 (docs/dominio/membresia.md) y R-AUD-01 (docs/dominio/auditoria.md). Cuerpos y respuestas en snake_case (ADR-0008).
+"""
+
+import secrets
+import uuid
+
+import email_utils
+import models
+import pytest
+from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
+
+from tests.factories import as_user, make_company, make_member, make_user
+
+
+def _password() -> str:
+    return f"Aa1-{secrets.token_urlsafe(12)}"
+
+
+@pytest.fixture
+def world(db):
+    company_a = make_company(db, name="Escuela A")
+    company_b = make_company(db, name="Escuela B")
+    pa = make_user(db, role="admin")
+    manager_a = make_user(db)
+    worker_a = make_user(db)
+    worker_b = make_user(db)
+    make_member(db, manager_a, company_a, role="manager")
+    make_member(db, worker_a, company_a, role="worker")
+    make_member(db, worker_b, company_b, role="worker")
+    return type(
+        "World",
+        (),
+        {
+            "pa": pa,
+            "company_a": company_a,
+            "company_b": company_b,
+            "manager_a": manager_a,
+            "worker_a": worker_a,
+            "worker_b": worker_b,
+        },
+    )()
+
+
+@pytest.fixture
+def sent_emails(monkeypatch):
+    sent: list[tuple[str, str]] = []
+
+    async def _welcome(email, token):
+        sent.append(("welcome", email))
+
+    async def _reset(email, token):
+        sent.append(("reset", email))
+
+    monkeypatch.setattr(email_utils, "send_welcome_email", _welcome)
+    monkeypatch.setattr(email_utils, "send_password_reset_email", _reset)
+    return sent
+
+
+# --- /v2/me ---
+
+
+def test_get_me_returns_snake_case_profile(client, world):
+    """R-ACC-04: perfil propio en snake_case con rol de plataforma, empresa activa y rol activo."""
+    as_user(client, world.manager_a, world.company_a)
+
+    resp = client.get("/v2/me")
+
+    body = resp.json()
+    assert resp.status_code == 200, resp.text
+    assert body["id"] == str(world.manager_a.id)
+    assert body["is_manager"] is True
+    assert body["is_platform_admin"] is False
+    assert body["active_company_id"] == str(world.company_a.id)
+    assert body["active_role"] == "manager"
+    assert "first_name" in body and "is_read_only_view" in body and "must_change_password" in body
+    assert "firstName" not in body and "hashed_password" not in body
+
+
+def test_get_me_platform_admin_has_no_active_company_or_role(client, world):
+    """R-ACC-04: el PA recibe su rol de plataforma sin empresa activa ni rol activo (sin membresias)."""
+    as_user(client, world.pa)
+
+    body = client.get("/v2/me").json()
+
+    assert body["is_platform_admin"] is True
+    assert body["active_company_id"] is None
+    assert body["active_role"] is None
+
+
+def test_get_me_requires_auth(client, world):
+    client.cookies.clear()
+
+    assert client.get("/v2/me").status_code == 401
+
+
+def test_get_me_inactive_user_gets_401(client, db, world):
+    """R-ACC-16: un usuario con users.is_active = false y token aun vigente recibe 401 en /v2/me."""
+    as_user(client, world.worker_a, world.company_a)
+    assert client.get("/v2/me").status_code == 200
+    world.worker_a.is_active = False
+    db.commit()
+
+    resp = client.get("/v2/me")
+
+    assert resp.status_code == 401, resp.text
+
+
+def test_get_me_deleted_user_gets_401(client, db, world):
+    """R-ACC-16: si el usuario del token ya no existe, /v2/me responde 401."""
+    ghost = make_user(db)
+    as_user(client, ghost)
+    db.delete(ghost)
+    db.commit()
+
+    assert client.get("/v2/me").status_code == 401
+
+
+def test_get_me_view_as_is_read_only(client, world):
+    as_user(client, world.pa, world.company_a, claims={"is_admin": True, "view_as": "manager"})
+
+    resp = client.get("/v2/me")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["is_read_only_view"] is True
+    assert resp.json()["view_as"] == "manager"
+
+
+def test_put_me_updates_names_and_discards_none(client, db, world):
+    as_user(client, world.worker_a, world.company_a)
+
+    resp = client.put("/v2/me", json={"first_name": "Nuevo", "last_name": None})
+
+    assert resp.status_code == 200, resp.text
+    db.refresh(world.worker_a)
+    assert world.worker_a.first_name == "Nuevo"
+    assert world.worker_a.last_name == "User"
+
+
+def test_put_me_cannot_escalate_role(client, db, world):
+    as_user(client, world.worker_a, world.company_a)
+
+    resp = client.put("/v2/me", json={"first_name": "X", "role": "admin", "is_active": False})
+
+    assert resp.status_code in (200, 422), resp.text
+    db.refresh(world.worker_a)
+    assert world.worker_a.role == models.UserRole.user and world.worker_a.is_active is True
+
+
+def test_change_password_ok_and_wrong_current(client, db):
+    current, new = _password(), _password()
+    user = make_user(db, password=current)
+    as_user(client, user)
+
+    wrong = client.post("/v2/me/change-password", json={"current_password": _password(), "new_password": new})
+    ok = client.post("/v2/me/change-password", json={"current_password": current, "new_password": new})
+
+    assert wrong.status_code == 400, wrong.text
+    assert wrong.json()["detail"] == "Incorrect current password"
+    assert ok.status_code == 200, ok.text
+    assert ok.json() == {"message": "Password updated successfully"}
+    db.refresh(user)
+    assert user.must_change_password is False
+
+
+# --- /v2/users/{id} ---
+
+
+def test_read_user_platform_admin_ok_and_404(client, world):
+    as_user(client, world.pa)
+
+    ok = client.get(f"/v2/users/{world.worker_b.id}")
+    missing = client.get(f"/v2/users/{uuid.uuid4()}")
+
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["id"] == str(world.worker_b.id)
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["detail"] == "User not found"
+
+
+def test_manager_reads_worker_of_active_company(client, world):
+    """R-ACC-61: el manager lee a los usuarios de su empresa activa."""
+    as_user(client, world.manager_a, world.company_a)
+
+    resp = client.get(f"/v2/users/{world.worker_a.id}")
+
+    assert resp.status_code == 200, resp.text
+
+
+def test_manager_cannot_read_user_of_other_company(client, world):
+    """R-ACC-61: un manager de A recibe 403 ante un usuario que solo pertenece a B."""
+    as_user(client, world.manager_a, world.company_a)
+
+    resp = client.get(f"/v2/users/{world.worker_b.id}")
+
+    assert resp.status_code == 403, resp.text
+
+
+def test_manager_gets_403_before_404(client, world):
+    as_user(client, world.manager_a, world.company_a)
+
+    assert client.get(f"/v2/users/{uuid.uuid4()}").status_code == 403
+
+
+def test_worker_cannot_read_other_users(client, world):
+    as_user(client, world.worker_a, world.company_a)
+
+    assert client.get(f"/v2/users/{world.manager_a.id}").status_code == 403
+
+
+def test_read_user_requires_auth(client, world):
+    client.cookies.clear()
+
+    assert client.get(f"/v2/users/{world.worker_a.id}").status_code == 401
+
+
+# --- /v2/admin/users ---
+
+
+@pytest.mark.parametrize("actor", ["worker_a", "manager_a"])
+@pytest.mark.parametrize(
+    "method, path, body",
+    [
+        ("GET", "/v2/admin/users", None),
+        ("POST", "/v2/admin/users", {"email": "x@demo.com", "send_email": False}),
+        ("GET", "/v2/admin/users/{id}", None),
+        ("PUT", "/v2/admin/users/{id}", {"first_name": "X"}),
+        ("PUT", "/v2/admin/users/{id}/status?is_active=false", None),
+        ("POST", "/v2/admin/users/{id}/reset-password-email", None),
+        ("POST", "/v2/admin/users/{id}/reset-2fa", None),
+    ],
+)
+def test_admin_users_reject_non_platform_admin_with_403(client, world, actor, method, path, body):
+    """R-ACC-25: un no-PA recibe 403 en /admin/users."""
+    as_user(client, getattr(world, actor), world.company_a)
+
+    resp = client.request(method, path.replace("{id}", str(world.worker_b.id)), json=body)
+
+    assert resp.status_code == 403, resp.text
+
+
+def test_admin_list_and_read_users(client, world):
+    as_user(client, world.pa)
+
+    listing = client.get("/v2/admin/users", params={"skip": 0, "limit": 100})
+    detail = client.get(f"/v2/admin/users/{world.worker_a.id}")
+    missing = client.get(f"/v2/admin/users/{uuid.uuid4()}")
+
+    assert listing.status_code == 200, listing.text
+    assert {u["id"] for u in listing.json()} >= {str(world.pa.id), str(world.worker_a.id)}
+    assert detail.status_code == 200 and detail.json()["email"] == world.worker_a.email
+    assert missing.status_code == 404 and missing.json()["detail"] == "User not found"
+
+
+def test_admin_create_user_without_company(client, db, world, sent_emails):
+    """R-ACC-11: solo el PA da de alta usuarios; contrasena aleatoria y cambio obligatorio."""
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": "nuevo@demo.com", "first_name": "Nu", "last_name": "Evo", "send_email": True},
+    )
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["email"] == "nuevo@demo.com" and body["first_name"] == "Nu" and body["must_change_password"] is True
+    assert sent_emails == [("welcome", "nuevo@demo.com")]
+    assert db.query(models.CompanyMember).filter_by(user_id=body["id"]).count() == 0
+
+
+def test_admin_create_user_with_company_adds_membership(client, db, world, sent_emails):
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": "conempresa@demo.com", "company_id": str(world.company_a.id), "send_email": False},
+    )
+
+    assert resp.status_code == 200, resp.text
+    member = db.query(models.CompanyMember).filter_by(user_id=resp.json()["id"]).one()
+    assert str(member.company_id) == str(world.company_a.id) and member.role == models.CompanyRole.worker
+    assert sent_emails == []
+
+
+def test_admin_create_user_duplicate_email_is_400(client, world):
+    as_user(client, world.pa)
+
+    resp = client.post("/v2/admin/users", json={"email": world.worker_a.email, "send_email": False})
+
+    assert resp.status_code == 400, resp.text
+    assert resp.json()["detail"] == "Email already registered"
+
+
+def test_admin_create_user_reserved_domain_is_422(client, world):
+    """R-ACC-69."""
+    as_user(client, world.pa)
+
+    resp = client.post("/v2/admin/users", json={"email": "x@demo.local", "send_email": False})
+
+    assert resp.status_code == 422, resp.text
+
+
+def test_admin_update_user(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{world.worker_a.id}", json={"first_name": "Cambiado", "is_active": False})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["first_name"] == "Cambiado" and resp.json()["is_active"] is False
+    db.refresh(world.worker_a)
+    assert world.worker_a.is_active is False
+
+
+def test_admin_update_user_unknown_is_404(client, world):
+    as_user(client, world.pa)
+
+    assert client.put(f"/v2/admin/users/{uuid.uuid4()}", json={"first_name": "X"}).status_code == 404
+
+
+def test_admin_cannot_deactivate_self_with_403(client, db, world):
+    """R-ACC-31."""
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{world.pa.id}", json={"is_active": False})
+
+    assert resp.status_code == 403, resp.text
+    db.refresh(world.pa)
+    assert world.pa.is_active is True
+
+
+def test_admin_cannot_demote_self_with_403(client, world):
+    """R-ACC-30."""
+    as_user(client, world.pa)
+
+    assert client.put(f"/v2/admin/users/{world.pa.id}", json={"role": "user"}).status_code == 403
+
+
+def test_admin_cannot_leave_platform_without_active_pa_409(client, db, world, monkeypatch):
+    """R-ACC-32: si el recuento (bloqueado) indica un unico PA activo, desactivar o degradar a ese PA es 409.
+
+    Via HTTP el actor siempre es un PA activo, asi que el caso solo se alcanza con una carrera: otro PA se
+    desactiva entre la autenticacion y el bloqueo. Se simula fijando el recuento a 1.
+    """
+    target = make_user(db, role="admin")
+
+    async def _one_active(self, *args, **kwargs):
+        return 1
+
+    monkeypatch.setattr(SqlAlchemyUserRepository, "count_active_platform_admins", _one_active)
+    as_user(client, world.pa)
+
+    demote = client.put(f"/v2/admin/users/{target.id}", json={"role": "user"})
+    deactivate = client.put(f"/v2/admin/users/{target.id}/status", params={"is_active": "false"})
+
+    assert demote.status_code == 409, demote.text
+    assert deactivate.status_code == 409, deactivate.text
+    db.refresh(target)
+    assert target.is_active is True and target.role == models.UserRole.admin
+
+
+def test_admin_set_status_uses_is_active_query(client, db, world):
+    as_user(client, world.pa)
+
+    off = client.put(f"/v2/admin/users/{world.worker_a.id}/status", params={"is_active": "false"})
+    on = client.put(f"/v2/admin/users/{world.worker_a.id}/status", params={"is_active": "true"})
+    missing_param = client.put(f"/v2/admin/users/{world.worker_a.id}/status")
+
+    assert off.status_code == 200, off.text
+    assert off.json() == {"message": "Status updated"} or off.json().get("is_active") is False
+    assert on.status_code == 200, on.text
+    assert missing_param.status_code == 422
+    db.refresh(world.worker_a)
+    assert world.worker_a.is_active is True
+
+
+def test_admin_set_status_records_audit_only_on_change(client, db, world):
+    as_user(client, world.pa)
+
+    client.put(f"/v2/admin/users/{world.worker_a.id}/status", params={"is_active": "true"})
+    unchanged = db.query(models.AuditLog).filter_by(action="user.status_changed").count()
+    client.put(f"/v2/admin/users/{world.worker_a.id}/status", params={"is_active": "false"})
+    changed = db.query(models.AuditLog).filter_by(action="user.status_changed").count()
+
+    assert unchanged == 0 and changed == 1
+
+
+def test_admin_deactivating_user_leaves_memberships_and_company_untouched(client, db, world):
+    """R-MEM-17 (y R-ACC-10): User.is_active es independiente de CompanyMember.is_active y de Company.is_active."""
+    as_user(client, world.pa)
+
+    resp = client.put(f"/v2/admin/users/{world.manager_a.id}/status", params={"is_active": "false"})
+
+    assert resp.status_code == 200, resp.text
+    db.expire_all()
+    member = db.query(models.CompanyMember).filter_by(user_id=world.manager_a.id).one()
+    assert db.get(models.User, world.manager_a.id).is_active is False
+    assert member.is_active is True
+    assert db.get(models.Company, world.company_a.id).is_active is True
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "params", "action"),
+    [
+        ("PUT", "/v2/admin/users/{id}/status", {"is_active": "false"}, "user.status_changed"),
+        ("POST", "/v2/admin/users/{id}/reset-2fa", None, "2fa_reset"),
+    ],
+)
+def test_admin_user_audit_commits_in_same_transaction_as_change(
+    client, db, world, monkeypatch, method, path, params, action
+):
+    """R-AUD-01: el evento se anade a la misma transaccion del cambio: ningun commit con el cambio sin evento."""
+    target = world.worker_a
+    target.is_2fa_enabled = True
+    target.otp_secret = "cifrado"
+    db.commit()
+    as_user(client, world.pa)
+    real_commit = db.commit
+    seen: list[tuple[int, bool]] = []
+
+    def _spy_commit():
+        db.flush()  # la sesion de test puede no tener autoflush: hace visible lo pendiente de la transaccion
+        audits = db.query(models.AuditLog).filter_by(action=action, target_user_id=target.id).count()
+        changed = (target.is_active is False) if "status" in path else (target.is_2fa_enabled is False)
+        seen.append((audits, changed))
+        return real_commit()
+
+    monkeypatch.setattr(db, "commit", _spy_commit)
+
+    resp = client.request(method, path.replace("{id}", str(target.id)), params=params)
+
+    assert resp.status_code == 200, resp.text
+    assert (1, True) in seen
+    assert (1, False) not in seen and (0, True) not in seen
+
+
+def test_admin_status_change_failure_leaves_no_audit_event(client, db, world, monkeypatch):
+    """R-AUD-01: si el cambio auditado falla, la transaccion se descarta y no queda evento."""
+
+    async def _boom(self, user):
+        raise RuntimeError("fallo al guardar")
+
+    monkeypatch.setattr(SqlAlchemyUserRepository, "save", _boom)
+    as_user(client, world.pa)
+    commits: list[int] = []
+    real_commit = db.commit
+    monkeypatch.setattr(db, "commit", lambda: (commits.append(1), real_commit())[1])
+
+    with pytest.raises(RuntimeError):
+        client.put(f"/v2/admin/users/{world.worker_a.id}/status", params={"is_active": "false"})
+    db.rollback()
+
+    assert commits == []
+    assert db.query(models.AuditLog).filter_by(action="user.status_changed").count() == 0
+    assert db.get(models.User, world.worker_a.id).is_active is True
+
+
+def test_admin_reset_password_email(client, db, world, sent_emails):
+    as_user(client, world.pa)
+
+    resp = client.post(f"/v2/admin/users/{world.worker_a.id}/reset-password-email")
+    missing = client.post(f"/v2/admin/users/{uuid.uuid4()}/reset-password-email")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"message": "Password reset and email sent"}
+    assert sent_emails == [("reset", world.worker_a.email)]
+    db.refresh(world.worker_a)
+    assert world.worker_a.must_change_password is True
+    assert missing.status_code == 404
+
+
+def test_admin_reset_password_email_failure_is_500(client, world, monkeypatch):
+    async def _boom(email, token):
+        raise RuntimeError("smtp down")
+
+    monkeypatch.setattr(email_utils, "send_password_reset_email", _boom)
+    as_user(client, world.pa)
+
+    resp = client.post(f"/v2/admin/users/{world.worker_a.id}/reset-password-email")
+
+    assert resp.status_code == 500, resp.text
+    assert resp.json()["detail"] == "Failed to send email."
+
+
+def test_admin_reset_2fa_without_2fa_is_400(client, world):
+    as_user(client, world.pa)
+
+    resp = client.post(f"/v2/admin/users/{world.worker_a.id}/reset-2fa")
+
+    assert resp.status_code == 400, resp.text
+    assert resp.json()["detail"] == "2FA not enabled for this user"
+
+
+def test_admin_reset_2fa_disables_and_revokes_sessions(client, db, world):
+    target = world.worker_a
+    target.is_2fa_enabled = True
+    target.otp_secret = "cifrado"
+    db.add(models.UserSession(user_id=target.id, refresh_token_hash=secrets.token_hex(32), is_active=True))
+    db.commit()
+    as_user(client, world.pa)
+
+    resp = client.post(f"/v2/admin/users/{target.id}/reset-2fa")
+
+    assert resp.status_code == 200, resp.text
+    db.expire_all()
+    refreshed = db.get(models.User, target.id)
+    assert refreshed.is_2fa_enabled is False and refreshed.otp_secret is None
+    sessions = db.query(models.UserSession).filter_by(user_id=target.id).all()
+    assert sessions and all(s.is_active is False and s.revoked_at is not None for s in sessions)
+    assert db.query(models.AuditLog).filter_by(action="2fa_reset", target_user_id=target.id).count() == 1
+
+
+def test_admin_reset_2fa_unknown_user_is_404(client, world):
+    as_user(client, world.pa)
+
+    assert client.post(f"/v2/admin/users/{uuid.uuid4()}/reset-2fa").status_code == 404
+
+
+# --- FOR UPDATE dentro de la misma transaccion ---
+
+
+def test_platform_admin_count_runs_for_update_before_commit(client, db, world, monkeypatch):
+    """R-ACC-32: el recuento con bloqueo ocurre en la sesion de la peticion, antes del commit del cambio."""
+    other_pa = make_user(db, role="admin")
+    events: list[tuple] = []
+    real_count = SqlAlchemyUserRepository.count_active_platform_admins
+    real_commit = db.commit
+
+    async def _spy_count(self, *args, **kwargs):
+        events.append(("count", kwargs.get("for_update", args[0] if args else False)))
+        return await real_count(self, *args, **kwargs)
+
+    def _spy_commit():
+        events.append(("commit",))
+        return real_commit()
+
+    monkeypatch.setattr(SqlAlchemyUserRepository, "count_active_platform_admins", _spy_count)
+    monkeypatch.setattr(db, "commit", _spy_commit)
+    as_user(client, world.pa)
+    events.clear()
+
+    resp = client.put(f"/v2/admin/users/{other_pa.id}", json={"is_active": False})
+
+    assert resp.status_code == 200, resp.text
+    assert ("count", True) in events
+    assert events.index(("count", True)) < events.index(("commit",))

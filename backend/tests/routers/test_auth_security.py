@@ -72,7 +72,7 @@ def test_valid_token_of_inactive_user_rejected(client, db):
     user = make_user(db, is_active=False)
     as_user(client, user)
 
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
 
     assert resp.status_code == 401, resp.text
 
@@ -107,7 +107,7 @@ def test_create_user_requires_platform_admin(client, db):
     make_member(db, manager, company, role="manager")
     as_user(client, manager, company, claims={"role": "manager"})
 
-    resp = client.post("/users", json={"email": "new2@test.com", "password": "x"})
+    resp = client.post("/v2/admin/users", json={"email": "new2@test.com", "send_email": False})
 
     assert resp.status_code == 403, resp.text
 
