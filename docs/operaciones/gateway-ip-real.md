@@ -35,7 +35,7 @@ Zonas en `gateway/nginx.conf` (y `nginx.dev.conf`), por IP real, estado 429:
 
 | Zona | Rutas | Tasa | Rafaga |
 |---|---|---|---|
-| `auth_zone` | `/api/v2/auth/token`, `/api/v2/auth/verify-2fa`, `/api/v2/auth/dev-login`, `/api/v2/auth/forgot-password`, `/api/v2/auth/reset-password`, `/api/v2/auth/2fa/*`, `/api/admin/impersonate/*`, `/api/v2/me/change-password`, `/api/v2/admin/users/{id}/reset-password-email` | 10 por minuto | 5 |
+| `auth_zone` | `/api/v2/auth/token`, `/api/v2/auth/verify-2fa`, `/api/v2/auth/dev-login`, `/api/v2/auth/forgot-password`, `/api/v2/auth/reset-password`, `/api/v2/auth/2fa/*`, `/api/v2/admin/impersonate/*`, `/api/v2/me/change-password`, `/api/v2/admin/users/{id}/reset-password-email` | 10 por minuto | 5 |
 | `refresh_zone` | `/api/v2/auth/refresh-token` | 60 por minuto | 20 |
 | `api_zone` | todo `/api/` | 600 por minuto | 200 |
 

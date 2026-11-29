@@ -21,6 +21,8 @@ import {
     resetPasswordV2,
     revokeSessionV2,
     setup2faV2,
+    stopImpersonationV2,
+    switchScopeV2,
     verify2faV2,
 } from "@/lib/api/v2/auth";
 
@@ -92,5 +94,17 @@ describe("Auth v2 API client", () => {
         expect(mockedApi.delete).toHaveBeenCalledWith("/v2/auth/sessions/s-1");
         expect(mockedApi.post).toHaveBeenCalledWith("/v2/auth/forgot-password", { email: "user@vesotel.com" });
         expect(mockedApi.post).toHaveBeenCalledWith("/v2/auth/reset-password", { token, new_password: newPassword });
+    });
+
+    it("switchScopeV2 and stopImpersonationV2 call /v2/auth/*", async () => {
+        (mockedApi.post as any).mockResolvedValue({ data: { access_token: "cookie", token_type: "bearer" } });
+        await switchScopeV2({ company_id: "c-2", view_as: "worker" });
+        await stopImpersonationV2();
+
+        expect(mockedApi.post).toHaveBeenNthCalledWith(1, "/v2/auth/switch-scope", {
+            company_id: "c-2",
+            view_as: "worker",
+        });
+        expect(mockedApi.post).toHaveBeenNthCalledWith(2, "/v2/auth/stop-impersonation");
     });
 });

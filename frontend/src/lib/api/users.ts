@@ -97,8 +97,12 @@ export const resetUser2fa = async (userId: string): Promise<{ message: string }>
 
 // Master Admin: Impersonation
 export const impersonateUser = async (userId: string): Promise<Token> => {
-    const response = await api.post<Token>(`/admin/impersonate/${userId}`);
-    return response.data;
+    const data = await v2.impersonateUser(userId);
+    return {
+        accessToken: data.access_token,
+        tokenType: data.token_type,
+        requires2Fa: data.requires_2fa,
+    };
 };
 
 // Password Recovery

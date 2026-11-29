@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import type { TokenV2 } from "@/lib/api/v2/auth";
 
 /** Usuario v2 (snake_case). */
 export interface UserV2 {
@@ -103,5 +104,11 @@ export const resetPasswordEmail = async (userId: string): Promise<any> => {
 /** POST /v2/admin/users/{userId}/reset-2fa. */
 export const resetUser2fa = async (userId: string): Promise<{ message: string }> => {
     const response = await api.post(`/v2/admin/users/${userId}/reset-2fa`);
+    return response.data;
+};
+
+/** POST /v2/admin/impersonate/{userId}. */
+export const impersonateUser = async (userId: string): Promise<TokenV2> => {
+    const response = await api.post<TokenV2>(`/v2/admin/impersonate/${userId}`);
     return response.data;
 };

@@ -1,15 +1,18 @@
-"""Retirada de los endpoints de autenticacion de la API v1 (#198).
+"""Retirada completa de los endpoints de autenticacion de la API v1 (#198 y #199).
 
-Las rutas de login, 2FA, refresh, logout, sesiones y restablecimiento de contrasena pasan a `/v2/auth/...`.
-`switch-scope`, `stop-impersonation` e `impersonate` siguen en v1 hasta #199.
+Las rutas de login, 2FA, refresh, logout, sesiones, restablecimiento de contrasena,
+cambio de empresa y salida de suplantacion pasan a `/v2/auth/...`; la suplantacion
+pasa a `/v2/admin/impersonate/{user_id}`.
 """
 
 import re
 import uuid
+from pathlib import Path
 
 import main
 import pytest
 
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 HTTP_METHODS = {"get", "post", "put", "delete", "patch"}
 ABSENT_STATUS = (404, 405)
 
@@ -27,9 +30,6 @@ RETIRED_OPERATIONS = [
     ("DELETE", "/sessions/{}"),
     ("POST", "/auth/forgot-password"),
     ("POST", "/auth/reset-password"),
-]
-
-KEPT_FOR_199 = [
     ("POST", "/auth/switch-scope"),
     ("POST", "/admin/stop-impersonation"),
     ("POST", "/admin/impersonate/{}"),
@@ -71,6 +71,6 @@ def test_retired_auth_operation_answers_404_or_405(client, method, path):
     assert resp.status_code in ABSENT_STATUS, f"{method} {path}: {resp.status_code} {resp.text}"
 
 
-@pytest.mark.parametrize("method, path", KEPT_FOR_199, ids=[_op_id(op) for op in KEPT_FOR_199])
-def test_scope_and_impersonation_remain_until_199(method, path):
-    assert (method, _normalize(path)) in _openapi_operations()
+def test_v1_auth_and_users_router_files_removed():
+    assert not (BACKEND_DIR / "routers" / "auth.py").exists()
+    assert not (BACKEND_DIR / "routers" / "users.py").exists()

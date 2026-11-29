@@ -1,7 +1,9 @@
 """Puertos de autenticacion: tokens JWT, lista negra, TOTP, tokens de reset y bypass de desarrollo."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 
 from domain.entities.user import User
@@ -35,6 +37,22 @@ class TokenServicePort(ABC):
     @abstractmethod
     def decode_refresh_token(self, refresh_token: str) -> Optional[RefreshTokenPayload]:
         """Valida firma, caducidad y tipo='refresh'. Devuelve None si es invalido."""
+
+    @abstractmethod
+    def create_impersonation_tokens(
+        self,
+        *,
+        target_user_id: str,
+        admin_user_id: str,
+        company_id: Optional[str] = None,
+        expires_at: Optional[datetime] = None,
+        resolve_company: bool = True,
+    ) -> tuple[str, str, int]:
+        """Emite (access_token, refresh_token, access_max_age) de suplantacion (scope='impersonated')."""
+
+    @abstractmethod
+    def extract_impersonation_ids(self, tokens: Sequence[Optional[str]]) -> Optional[tuple[str, str]]:
+        """Extrae (admin_user_id, target_user_id) de un token de suplantacion firmado (sin exigir exp)."""
 
     @abstractmethod
     def access_token_max_age_seconds(self) -> int:

@@ -22,3 +22,7 @@ class AuditLogPort(ABC):
         extra: Optional[dict] = None,
     ) -> None:
         pass
+
+    async def commit(self) -> None:
+        """Confirma la transaccion cuando la auditoria es la unica escritura del caso de uso."""
+        return None

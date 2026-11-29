@@ -30,9 +30,10 @@ vi.mock("@/lib/api", () => {
 });
 
 // Mock next/navigation
+const routerPushMock = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({
-    push: vi.fn(),
+    push: routerPushMock,
   })),
 }));
 
@@ -731,23 +732,23 @@ describe("AuthContext", () => {
       expect(localStorage.getItem(LAST_KEY)).toBeNull();
     });
 
-    it("switchScope(id) envia companyId sin companyRole", async () => {
+    it("switchScope(id) envia company_id sin companyRole", async () => {
       const ref = await renderAuth(workerUser());
 
       await switchAndGetHref(ref, "c2", workerUser({ activeCompanyId: "c2" }));
 
-      const body = bodyOf("/auth/switch-scope");
-      expect(body).toMatchObject({ companyId: "c2" });
+      const body = bodyOf("/v2/auth/switch-scope");
+      expect(body).toMatchObject({ company_id: "c2" });
       expect(body).not.toHaveProperty("companyRole");
-      expect(body.viewAs).toBeUndefined();
+      expect(body.view_as).toBeUndefined();
     });
 
-    it("switchScope(id, 'worker') envia viewAs", async () => {
+    it("switchScope(id, 'worker') envia view_as", async () => {
       const ref = await renderAuth(adminUser());
 
       await switchAndGetHref(ref, "c2", adminUser({ activeCompanyId: "c2" }), "worker");
 
-      expect(api.post).toHaveBeenCalledWith("/auth/switch-scope", { companyId: "c2", viewAs: "worker" });
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: "c2", view_as: "worker" });
     });
 
     it("switchScope guarda la empresa activa en la clave unica", async () => {
@@ -821,8 +822,21 @@ describe("AuthContext", () => {
 
       const href = await switchAndGetHref(ref, null, adminUser({ activeCompanyId: null, activeRole: null }));
 
-      expect(api.post).toHaveBeenCalledWith("/auth/switch-scope", { companyId: null, viewAs: undefined });
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: null, view_as: undefined });
       expect(href).toBe("/admin/companies");
+    });
+
+    it("stopImpersonation llama a /v2/auth/stop-impersonation y redirige a /admin/users", async () => {
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+      vi.mocked(api.post).mockResolvedValue({ data: { message: "Returned to admin session" } });
+      vi.mocked(api.get).mockResolvedValue({ data: adminUser() });
+
+      await act(async () => {
+        await ref.current.stopImpersonation();
+      });
+
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/stop-impersonation");
+      expect(routerPushMock).toHaveBeenCalledWith("/admin/users");
     });
   });
 });

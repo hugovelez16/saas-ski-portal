@@ -23,3 +23,22 @@ class TwoFactorSetupResult:
 class DevStatusResult:
     dev_bypass: bool
     email: Optional[str]
+
+
+@dataclass(frozen=True)
+class ImpersonationResult:
+    tokens: AuthTokensResult
+    backup_access_token: Optional[str] = None
+    backup_refresh_token: Optional[str] = None
+    backup_access_max_age: int = 0
+    backup_refresh_max_age: int = 0
+
+
+@dataclass(frozen=True)
+class StopImpersonationResult:
+    restored: bool
+    message: str
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    access_max_age: int = 0
+    refresh_max_age: int = 0

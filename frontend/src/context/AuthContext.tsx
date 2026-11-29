@@ -5,7 +5,7 @@ import api, { setAuthToken } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
 import type { UserV2 } from "@/lib/api/v2/users";
-import { devLoginV2, loginWithPasswordV2, logoutV2, verify2faV2 } from "@/lib/api/v2/auth";
+import { devLoginV2, loginWithPasswordV2, logoutV2, stopImpersonationV2, switchScopeV2, verify2faV2 } from "@/lib/api/v2/auth";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { useRouter } from 'next/navigation';
@@ -222,7 +222,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const stopImpersonation = async () => {
         try {
-            await api.post('/admin/stop-impersonation');
+            await stopImpersonationV2();
             // After restoring cookies on server, we need to refresh local user state
             await fetchUser();
             router.push('/admin/users'); // Go back to users management
@@ -234,7 +234,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const switchScope = async (companyId: string | null, viewAs?: 'manager' | 'worker') => {
         try {
-            await api.post('/auth/switch-scope', { companyId, viewAs });
+            await switchScopeV2({ company_id: companyId, view_as: viewAs });
             // fetchUser guarda activeCompanyId en el navegador (no aplica a PA)
             const userData = await fetchUser();
             // Force a full page reload to clear all caches and ensure everything (Sidebar, etc) reflects the new context

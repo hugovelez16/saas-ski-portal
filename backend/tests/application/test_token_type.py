@@ -70,7 +70,7 @@ def test_access_token_returns_200(client, db):
 
 
 def test_impersonated_token_is_still_accepted(client, db):
-    # Issue #78: el scope impersonated con claim admin_user_id no se rechaza por tipo
+    # R-ACC-17 / Issue #78: los scopes full e impersonated acceden a endpoints normales
     admin = make_user(db, role="admin")
     user = make_user(db)
 
@@ -105,7 +105,7 @@ def test_2fa_pending_token_reaches_verify_2fa_and_fails_on_bad_code(client, db):
 
 
 def test_2fa_pending_token_on_verified_endpoint_returns_403(client, db):
-    # Issue #78 / flujo 2FA: get_verified_user rechaza 2fa_pending con 403 (no 401)
+    # R-ACC-17 / Issue #78: get_verified_user rechaza 2fa_pending con 403 (solo valen full e impersonated)
     user = make_user(db)
 
     resp = as_user(client, user, scope="2fa_pending").get(SESSIONS_URL)
