@@ -11,9 +11,13 @@ import crud
 import dev_seed
 import models
 import schemas
+from application.use_cases.company.get_active_membership import GetActiveMembershipUseCase
 from database import get_db
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
+from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
+    SqlAlchemyCompanyMemberRepository,
+)
 from sqlalchemy.orm import Session
 
 from routers import deps
@@ -336,7 +340,9 @@ async def logout(request: Request, response: Response, db: Session = Depends(get
     return {"message": "Logged out successfully"}
 
 
-def _validate_member_switch(db: Session, current_user: models.User, data: schemas.SwitchScopeRequest) -> models.Company:
+async def _validate_member_switch(
+    db: Session, current_user: models.User, data: schemas.SwitchScopeRequest
+) -> models.Company:
     if data.view_as is not None:
         raise HTTPException(
             status_code=403,
@@ -346,14 +352,8 @@ def _validate_member_switch(db: Session, current_user: models.User, data: schema
         raise HTTPException(status_code=400, detail="company_id is required")
 
     company = crud.get_company(db, str(data.company_id))
-    membership = (
-        db.query(models.CompanyMember)
-        .filter(
-            models.CompanyMember.user_id == current_user.id,
-            models.CompanyMember.company_id == data.company_id,
-            models.CompanyMember.is_active == True,
-        )
-        .first()
+    membership = await GetActiveMembershipUseCase(SqlAlchemyCompanyMemberRepository(db)).execute(
+        user_id=str(current_user.id), company_id=str(data.company_id)
     )
     # Anti-enumeracion: inexistente, ajena o sin membresia activa responden igual (P-5)
     if company is None or membership is None:
@@ -387,7 +387,7 @@ async def switch_scope(
     access_cookie_max_age = auth.ACCESS_TOKEN_EXPIRE_MINUTES * 60
 
     if token_scope == "impersonated":
-        _validate_member_switch(db, current_user, data)
+        await _validate_member_switch(db, current_user, data)
         original_exp = getattr(current_user, "token_exp", None)
         admin_user_id = getattr(current_user, "admin_user_id", None)
         if original_exp is None or not admin_user_id:
@@ -434,7 +434,7 @@ async def switch_scope(
                 view_as=data.view_as,
             )
     else:
-        _validate_member_switch(db, current_user, data)
+        await _validate_member_switch(db, current_user, data)
         access_token, refresh_token = auth.generate_user_tokens(
             db,
             current_user,

@@ -10,8 +10,20 @@ import email_utils
 import models
 import schemas
 from access_policy import PolicyError
+from application.use_cases.company.add_member import AddMemberUseCase
+from application.use_cases.company.check_member_limit import CheckMemberLimitUseCase
+from application.use_cases.company.get_user_membership_flags import GetUserMembershipFlagsUseCase
 from database import get_db
+from domain.entities.company_member import CompanyRole
 from fastapi import APIRouter, Depends, HTTPException
+from infrastructure.persistence.sqlalchemy.repositories.audit_repository import SqlAlchemyAuditLog
+from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
+    SqlAlchemyCompanyMemberRepository,
+)
+from infrastructure.persistence.sqlalchemy.repositories.company_repository import (
+    SqlAlchemyCompanyRepository,
+    SqlAlchemyUserRepository,
+)
 from sqlalchemy.orm import Session
 
 from routers import deps
@@ -22,7 +34,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("/me", response_model=schemas.UserResponse)
-def read_users_me(
+async def read_users_me(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_verified_user),
     token: str = Depends(auth.get_token_from_request),
@@ -38,14 +50,11 @@ def read_users_me(
             pass
 
     # Compute flags (is_manager and is_active_worker)
-    memberships = (
-        db.query(models.CompanyMember)
-        .filter(models.CompanyMember.user_id == current_user.id, models.CompanyMember.is_active == True)
-        .all()
+    flags = await GetUserMembershipFlagsUseCase(SqlAlchemyCompanyMemberRepository(db)).execute(
+        user_id=str(current_user.id)
     )
-
-    current_user.is_manager = any(m.role in [models.CompanyRole.manager, models.CompanyRole.admin] for m in memberships)
-    current_user.is_active_worker = len(memberships) > 0
+    current_user.is_manager = flags.is_manager
+    current_user.is_active_worker = flags.is_active_worker
 
     # Construct response with impersonated flag and active context
     user_data = schemas.UserResponse.model_validate(current_user)
@@ -91,7 +100,9 @@ async def create_user_admin(
         raise HTTPException(status_code=400, detail="Email already registered")
 
     if user.company_id:
-        crud.ensure_company_member_limit(db, str(user.company_id), target_role=models.CompanyRole.worker)
+        await CheckMemberLimitUseCase(
+            SqlAlchemyCompanyRepository(db), SqlAlchemyCompanyMemberRepository(db)
+        ).execute(company_id=str(user.company_id), target_role=CompanyRole.WORKER)
 
     # Option A: Random unusable Password
     import secrets
@@ -112,7 +123,12 @@ async def create_user_admin(
 
     # Company Linkage
     if user.company_id:
-        crud.join_company(db, str(created_user.id), str(user.company_id))
+        await AddMemberUseCase(
+            SqlAlchemyCompanyRepository(db),
+            SqlAlchemyCompanyMemberRepository(db),
+            SqlAlchemyUserRepository(db),
+            SqlAlchemyAuditLog(db),
+        ).execute(actor_id=str(current_user.id), company_id=str(user.company_id), email=created_user.email)
 
     return created_user
 

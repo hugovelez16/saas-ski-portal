@@ -4,7 +4,7 @@ Contratos abstractos de persistencia; todos los metodos son async.
 """
 
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 from domain.entities.company import Company
 from domain.entities.company_member import CompanyMember
@@ -65,11 +65,23 @@ class CompanyMemberRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    async def get_active_membership(self, user_id: str, company_id: str) -> Optional[CompanyMember]:
+        """Devuelve la membresia activa para `(user_id, company_id)` o None."""
+        pass
+
+    @abstractmethod
     async def list_members_by_company(self, company_id: str, is_active: Optional[bool] = None) -> List[CompanyMember]:
         pass
 
     @abstractmethod
-    async def list_companies_by_user(self, user_id: str) -> List[CompanyMember]:
+    async def list_companies_by_user(
+        self, user_id: str, is_active: Optional[bool] = None
+    ) -> List[CompanyMember]:
+        pass
+
+    @abstractmethod
+    async def list_manager_company_ids(self, user_id: str) -> Set[str]:
+        """Ids de empresas activas donde el usuario tiene membresia activa de manager."""
         pass
 
     @abstractmethod
