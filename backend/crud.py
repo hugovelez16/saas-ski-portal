@@ -7,7 +7,7 @@ It abstracts the database queries for creating, reading, updating, and deleting 
 
 import json
 import uuid
-from datetime import UTC, date
+from datetime import date
 from datetime import datetime as _dt
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
@@ -1117,140 +1117,6 @@ def get_company(db: Session, company_id: Any):
     return db.query(models.Company).filter(models.Company.id == cid).first()
 
 
-# ─── Module & Subscription CRUD ────────────────────────────────────────────
-
-
-def get_modules(db: Session, include_inactive: bool = False):
-    """Lista todos los módulos del catálogo."""
-    query = db.query(models.AppModule)
-    if not include_inactive:
-        query = query.filter(models.AppModule.is_active == True)
-    return query.order_by(models.AppModule.name).all()
-
-
-def get_module_by_id(db: Session, module_id: str):
-    return db.query(models.AppModule).filter(models.AppModule.id == module_id).first()
-
-
-def get_module_by_code(db: Session, code_name: str):
-    return db.query(models.AppModule).filter(models.AppModule.code_name == code_name).first()
-
-
-def create_module(db: Session, data: schemas.AppModuleCreate):
-    db_module = models.AppModule(**data.model_dump())
-    db.add(db_module)
-    db.commit()
-    db.refresh(db_module)
-    return db_module
-
-
-def update_module(db: Session, module_id: str, data: schemas.AppModuleUpdate):
-    db_module = db.query(models.AppModule).filter(models.AppModule.id == module_id).first()
-    if not db_module:
-        return None
-    update_data = data.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(db_module, key, value)
-    db.commit()
-    db.refresh(db_module)
-    return db_module
-
-
-_LIVE_SUBSCRIPTION_STATUSES = ("active", "trial")
-
-
-def _ensure_no_live_duplicate(db: Session, module_id, company_id, exclude_id=None) -> None:
-    """409 si ya hay otra suscripcion active/trial del mismo modulo para la misma empresa."""
-    query = db.query(models.ModuleSubscription.id).filter(
-        models.ModuleSubscription.module_id == module_id,
-        models.ModuleSubscription.company_id == company_id,
-        models.ModuleSubscription.status.in_([models.SubscriptionStatus(s) for s in _LIVE_SUBSCRIPTION_STATUSES]),
-        or_(models.ModuleSubscription.expires_at.is_(None), models.ModuleSubscription.expires_at > _dt.now(UTC)),
-    )
-    if exclude_id is not None:
-        query = query.filter(models.ModuleSubscription.id != exclude_id)
-    if query.first() is not None:
-        raise PolicyError(409, "La empresa ya tiene este modulo activo")
-
-
-def create_subscription(db: Session, data: schemas.ModuleSubscriptionCreate):
-    """Crea una suscripcion de empresa a un modulo activo (R-MOD-05, R-MOD-17)."""
-    module = get_module_by_id(db, str(data.module_id))
-    if module is None:
-        raise PolicyError(404, "Módulo no encontrado.")
-    if not module.is_active:
-        raise PolicyError(400, "No se puede suscribir un módulo inactivo.")
-    if get_company(db, data.company_id) is None:
-        raise PolicyError(404, "Empresa no encontrada.")
-
-    if data.status in _LIVE_SUBSCRIPTION_STATUSES:
-        _ensure_no_live_duplicate(db, data.module_id, data.company_id)
-
-    db_sub = models.ModuleSubscription(
-        module_id=data.module_id,
-        company_id=data.company_id,
-        status=models.SubscriptionStatus(data.status),
-        expires_at=data.expires_at,
-        notes=data.notes,
-    )
-    db.add(db_sub)
-    db.commit()
-    db.refresh(db_sub)
-    return db_sub
-
-
-def update_subscription(db: Session, sub_id: str, data: schemas.ModuleSubscriptionUpdate):
-    db_sub = db.query(models.ModuleSubscription).filter(models.ModuleSubscription.id == sub_id).first()
-    if not db_sub:
-        return None
-    update_data = data.model_dump(exclude_unset=True, by_alias=False)
-    new_status = update_data.get("status")
-    if new_status in _LIVE_SUBSCRIPTION_STATUSES:
-        module = get_module_by_id(db, str(db_sub.module_id))
-        if module is None or not module.is_active:
-            raise PolicyError(400, "No se puede activar una suscripción de un módulo inactivo.")
-        if new_status != db_sub.status.value:
-            _ensure_no_live_duplicate(db, db_sub.module_id, db_sub.company_id, exclude_id=db_sub.id)
-    for key, value in update_data.items():
-        if key == "status" and value:
-            setattr(db_sub, key, models.SubscriptionStatus(value))
-        else:
-            setattr(db_sub, key, value)
-    db.commit()
-    db.refresh(db_sub)
-    return db_sub
-
-
-def user_has_module(db: Session, user_id: str, company_id: str | None, code_name: str) -> bool:
-    """
-    Comprueba si la empresa activa tiene una suscripcion vigente al modulo (R-MOD-05, R-MOD-11, R-MOD-17).
-    Una suscripcion es vigente si status == 'active' o 'trial' y no ha expirado.
-    """
-    if not company_id:
-        return False
-
-    now = _dt.now(UTC)
-    active_statuses = [models.SubscriptionStatus.active, models.SubscriptionStatus.trial]
-
-    module = get_module_by_code(db, code_name)
-    if not module or not module.is_active:
-        return False
-
-    company = db.query(models.Company).filter(models.Company.id == company_id).first()
-    if company is None or not company.is_active:
-        return False
-
-    company_sub = (
-        db.query(models.ModuleSubscription)
-        .filter(
-            models.ModuleSubscription.company_id == company_id,
-            models.ModuleSubscription.module_id == module.id,
-            models.ModuleSubscription.status.in_(active_statuses),
-            or_(models.ModuleSubscription.expires_at.is_(None), models.ModuleSubscription.expires_at > now),
-        )
-        .first()
-    )
-    return company_sub is not None
 def invalidate_dashboard_summary(company_id: Any):
     """
     Invalidates cached dashboard summary keys for a company.

@@ -8,6 +8,14 @@ from application.use_cases.company.add_member import AddMemberUseCase
 from application.use_cases.company.check_member_limit import CheckMemberLimitUseCase
 from application.use_cases.company.get_active_membership import GetActiveMembershipUseCase
 from application.use_cases.company.get_user_membership_flags import GetUserMembershipFlagsUseCase
+from application.use_cases.module.create_module import CreateModuleUseCase
+from application.use_cases.module.create_subscription import CreateSubscriptionUseCase
+from application.use_cases.module.get_module import GetModuleUseCase
+from application.use_cases.module.list_company_modules import ListCompanyModulesUseCase
+from application.use_cases.module.list_modules import ListModulesUseCase
+from application.use_cases.module.list_subscriptions import ListSubscriptionsUseCase
+from application.use_cases.module.update_module import UpdateModuleUseCase
+from application.use_cases.module.update_subscription import UpdateSubscriptionUseCase
 from application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
 from application.use_cases.user.create_user import CreateUserUseCase
 from application.use_cases.user.get_my_profile import GetMyProfileUseCase
@@ -28,6 +36,10 @@ from infrastructure.persistence.sqlalchemy.repositories.company_member_repositor
     SqlAlchemyCompanyMemberRepository,
 )
 from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
+from infrastructure.persistence.sqlalchemy.repositories.module_repository import SqlAlchemyModuleRepository
+from infrastructure.persistence.sqlalchemy.repositories.module_subscription_repository import (
+    SqlAlchemyModuleSubscriptionRepository,
+)
 from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
 from infrastructure.security.auth_adapters import AuthPasswordHasher, EmailUserMailer, RedisTwoFactorFailureStore
 from sqlalchemy.orm import Session
@@ -124,3 +136,55 @@ def get_update_my_profile_use_case(db: Session = Depends(get_db)) -> UpdateMyPro
 
 def get_change_my_password_use_case(db: Session = Depends(get_db)) -> ChangeMyPasswordUseCase:
     return ChangeMyPasswordUseCase(SqlAlchemyUserRepository(db), AuthPasswordHasher())
+
+
+# --- Modulos y suscripciones (#229) ---
+
+
+def get_module_repository(db: Session = Depends(get_db)) -> SqlAlchemyModuleRepository:
+    return SqlAlchemyModuleRepository(db)
+
+
+def get_module_subscription_repository(db: Session = Depends(get_db)) -> SqlAlchemyModuleSubscriptionRepository:
+    return SqlAlchemyModuleSubscriptionRepository(db)
+
+
+def get_list_modules_use_case(module_repo=Depends(get_module_repository)) -> ListModulesUseCase:
+    return ListModulesUseCase(module_repo)
+
+
+def get_get_module_use_case(module_repo=Depends(get_module_repository)) -> GetModuleUseCase:
+    return GetModuleUseCase(module_repo)
+
+
+def get_create_module_use_case(module_repo=Depends(get_module_repository)) -> CreateModuleUseCase:
+    return CreateModuleUseCase(module_repo)
+
+
+def get_update_module_use_case(module_repo=Depends(get_module_repository)) -> UpdateModuleUseCase:
+    return UpdateModuleUseCase(module_repo)
+
+
+def get_list_company_modules_use_case(module_repo=Depends(get_module_repository)) -> ListCompanyModulesUseCase:
+    return ListCompanyModulesUseCase(module_repo)
+
+
+def get_list_subscriptions_use_case(
+    sub_repo=Depends(get_module_subscription_repository),
+) -> ListSubscriptionsUseCase:
+    return ListSubscriptionsUseCase(sub_repo)
+
+
+def get_create_subscription_use_case(
+    module_repo=Depends(get_module_repository),
+    sub_repo=Depends(get_module_subscription_repository),
+    company_repo=Depends(get_company_repository),
+) -> CreateSubscriptionUseCase:
+    return CreateSubscriptionUseCase(module_repo, sub_repo, company_repo)
+
+
+def get_update_subscription_use_case(
+    module_repo=Depends(get_module_repository),
+    sub_repo=Depends(get_module_subscription_repository),
+) -> UpdateSubscriptionUseCase:
+    return UpdateSubscriptionUseCase(module_repo, sub_repo)

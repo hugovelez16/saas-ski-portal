@@ -341,10 +341,10 @@ def test_modules_me_returns_company_module_when_company_active(client, db):
     module = _create_company_module(db, company, f"mod_activa_{uuid.uuid4().hex[:6]}")
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
-    resp = client.get("/modules/me", params={"company_id": str(company.id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
-    assert module.code_name in [m["codeName"] for m in resp.json()]
+    assert module.code_name in [m["code_name"] for m in resp.json()]
 
 
 def test_suspended_company_hides_company_module_from_worker_modules_me(client, db):
@@ -354,11 +354,11 @@ def test_suspended_company_hides_company_module_from_worker_modules_me(client, d
     module = _create_company_module(db, company, f"mod_suspendida_{uuid.uuid4().hex[:6]}")
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
-    resp = client.get("/modules/me", params={"company_id": str(company.id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(company.id)})
 
     # PR-03: una empresa suspendida no aporta sus suscripciones de empresa a los no-PA.
     assert resp.status_code == 200, resp.text
-    assert module.code_name not in [m["codeName"] for m in resp.json()]
+    assert module.code_name not in [m["code_name"] for m in resp.json()]
 
 
 # --- Platform admin y rol leidos de BD (P4, P-3) ---
@@ -506,7 +506,7 @@ def test_member_of_a_and_b_with_token_b_cannot_read_modules_of_a(client, db, rol
     user, company_a, company_b = _member_of_a_and_b(db, role)
     as_user(client, user, company_b, claims={"role": role})
 
-    resp = client.get("/modules/me", params={"company_id": str(company_a.id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(company_a.id)})
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_SWITCH_COMPANY

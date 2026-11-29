@@ -1,5 +1,5 @@
 """
-Pruebas HTTP de GET /modules/me (R-MOD-16, R-MOD-17):
+Pruebas HTTP de GET /v2/modules/me (R-MOD-16, R-MOD-17):
 - Sin empresa activa (usuario normal o PA sin contexto), devuelve [].
 - Con empresa activa (token o parametro explicito), devuelve solo los modulos vigentes de esa empresa.
 """
@@ -34,7 +34,7 @@ def _subscribe_company(db, module, company):
 
 
 def _codes(resp):
-    return {item["codeName"] for item in resp.json()}
+    return {item["code_name"] for item in resp.json()}
 
 
 def _setup(db):
@@ -71,7 +71,7 @@ def test_regular_user_no_company_context(client, db):
     s = _setup(db)
     as_user(client, s["user"])
 
-    resp = client.get("/modules/me")
+    resp = client.get("/v2/modules/me")
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == []
@@ -82,7 +82,7 @@ def test_regular_user_active_company_id_context(client, db):
     s = _setup(db)
     as_user(client, s["user"], s["company_a"])
 
-    resp = client.get("/modules/me")
+    resp = client.get("/v2/modules/me")
 
     assert resp.status_code == 200, resp.text
     assert _codes(resp) == {s["module_active_1"].code_name}
@@ -93,7 +93,7 @@ def test_regular_user_explicit_company_id_context(client, db):
     s = _setup(db)
     as_user(client, s["user"])
 
-    resp = client.get("/modules/me", params={"company_id": str(s["company_a"].id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(s["company_a"].id)})
 
     assert resp.status_code == 200, resp.text
     assert _codes(resp) == {s["module_active_1"].code_name}
@@ -104,7 +104,7 @@ def test_regular_user_explicit_company_id_not_member(client, db):
     s = _setup(db)
     as_user(client, s["user"])
 
-    resp = client.get("/modules/me", params={"company_id": str(s["company_b"].id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(s["company_b"].id)})
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_NO_ACCESS
@@ -117,7 +117,7 @@ def test_regular_user_explicit_company_id_inactive_member(client, db):
     db.commit()
     as_user(client, s["user"])
 
-    resp = client.get("/modules/me", params={"company_id": str(s["company_a"].id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(s["company_a"].id)})
 
     assert resp.status_code == 403, resp.text
 
@@ -127,7 +127,7 @@ def test_platform_admin_no_company_context(client, db):
     s = _setup(db)
     as_user(client, s["admin"])
 
-    resp = client.get("/modules/me")
+    resp = client.get("/v2/modules/me")
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == []
@@ -138,7 +138,7 @@ def test_platform_admin_with_active_company_id_context(client, db):
     s = _setup(db)
     as_user(client, s["admin"], s["company_a"])
 
-    resp = client.get("/modules/me")
+    resp = client.get("/v2/modules/me")
 
     assert resp.status_code == 200, resp.text
     assert _codes(resp) == {s["module_active_1"].code_name}
@@ -149,7 +149,7 @@ def test_platform_admin_with_explicit_company_id_context(client, db):
     s = _setup(db)
     as_user(client, s["admin"])
 
-    resp = client.get("/modules/me", params={"company_id": str(s["company_b"].id)})
+    resp = client.get("/v2/modules/me", params={"company_id": str(s["company_b"].id)})
 
     assert resp.status_code == 200, resp.text
     assert _codes(resp) == {s["module_active_2"].code_name}
