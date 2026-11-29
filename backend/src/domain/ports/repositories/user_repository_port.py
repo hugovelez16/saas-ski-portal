@@ -11,8 +11,8 @@ from domain.entities.user import User
 
 class UserRepositoryPort(ABC):
     @abstractmethod
-    async def get_by_id(self, user_id: str) -> Optional[User]:
-        pass
+    async def get_by_id(self, user_id: str, *, for_update: bool = False) -> Optional[User]:
+        """Recupera un usuario por id; con `for_update` bloquea su fila hasta el commit de la transaccion."""
 
     @abstractmethod
     async def get_by_email(self, email: str) -> Optional[User]:

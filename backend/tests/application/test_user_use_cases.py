@@ -2,6 +2,7 @@
 
 import logging
 import secrets
+from dataclasses import replace
 
 import pytest
 from application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
@@ -53,7 +54,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.hashes[user.id] = password_hash
         return user
 
-    async def get_by_id(self, user_id):
+    async def get_by_id(self, user_id, *, for_update: bool = False):
         return self.users.get(user_id)
 
     async def get_by_email(self, email):
@@ -127,6 +128,23 @@ class _InMemoryUserRepo(UserRepositoryPort):
         user = self.users[user_id]
         user.is_2fa_enabled = False
         user.has_otp_secret = False
+
+
+class _RacingUserRepo(_InMemoryUserRepo):
+    """Doble que devuelve snapshots independientes e intercala una tx concurrente tras la lectura sin bloqueo."""
+
+    def __init__(self, journal: _Journal | None = None, active_admins: int = 2, on_after_unlocked_read=None):
+        super().__init__(journal=journal, active_admins=active_admins)
+        self.on_after_unlocked_read = on_after_unlocked_read
+        self._raced = False
+
+    async def get_by_id(self, user_id, *, for_update: bool = False):
+        user = self.users.get(user_id)
+        snapshot = replace(user) if user is not None else None
+        if not for_update and not self._raced and self.on_after_unlocked_read is not None:
+            self._raced = True
+            self.on_after_unlocked_read(self)
+        return snapshot
 
 
 class _FakeAudit(AuditLogPort):
@@ -424,6 +442,96 @@ async def test_set_user_status_not_found_and_invariants():
         await uc.execute(actor_id="pa-1", user_id="pa-1", is_active=False)
     with pytest.raises(ConflictException):
         await uc.execute(actor_id="pa-1", user_id="pa-2", is_active=False)
+
+
+async def test_update_user_preserves_concurrent_change_no_lost_update():
+    """#215: una tx concurrente confirmada entre la lectura inicial y el bloqueo no se pierde."""
+
+    def _concurrent_tx(r: _RacingUserRepo) -> None:
+        r.users["pa-2"].is_active = False
+        r.users["pa-2"].last_name = "Concurrente"
+
+    repo = _RacingUserRepo(active_admins=2, on_after_unlocked_read=_concurrent_tx)
+    repo.seed(_user("pa-2", role=UserRole.ADMIN, first_name="Ana", last_name="Inicial", is_active=True))
+
+    updated = await UpdateUserUseCase(repo, _FakeAudit()).execute(
+        actor_id="pa-1", user_id="pa-2", changes={"first_name": "Berta"}
+    )
+
+    assert updated.first_name == "Berta"
+    assert updated.last_name == "Concurrente"
+    assert updated.is_active is False
+    assert repo.users["pa-2"].last_name == "Concurrente"
+    assert repo.users["pa-2"].is_active is False
+
+
+async def test_set_user_status_preserves_concurrent_profile_change_no_lost_update():
+    """#215: SetUserStatusUseCase no pisa cambios de perfil/email/must_change_password confirmados antes del bloqueo."""
+
+    def _concurrent_tx(r: _RacingUserRepo) -> None:
+        r.users["pa-2"].first_name = "Berta"
+        r.users["pa-2"].email = "berta@test.com"
+        r.users["pa-2"].must_change_password = True
+
+    repo = _RacingUserRepo(active_admins=2, on_after_unlocked_read=_concurrent_tx)
+    repo.seed(
+        _user(
+            "pa-2",
+            role=UserRole.ADMIN,
+            first_name="Ana",
+            email="ana@test.com",
+            is_active=True,
+            must_change_password=False,
+        )
+    )
+
+    updated = await SetUserStatusUseCase(repo, _FakeAudit()).execute(
+        actor_id="pa-1", user_id="pa-2", is_active=False
+    )
+
+    assert updated.is_active is False
+    assert updated.first_name == "Berta"
+    assert updated.email == "berta@test.com"
+    assert updated.must_change_password is True
+
+
+@pytest.mark.parametrize("mode", ["update", "status"])
+async def test_pa_invariant_uses_locked_state_when_target_becomes_last_active_pa(mode):
+    """#215: si una tx concurrente activa al PA y lo deja como unico PA activo, la invariante falla con 409."""
+
+    def _concurrent_tx(r: _RacingUserRepo) -> None:
+        r.users["pa-2"].is_active = True
+        r.active_admins = 1
+
+    repo = _RacingUserRepo(active_admins=1, on_after_unlocked_read=_concurrent_tx)
+    repo.seed(_user("pa-2", role=UserRole.ADMIN, is_active=False))
+    audit = _FakeAudit()
+
+    with pytest.raises(ConflictException, match="La plataforma no puede quedarse sin administradores"):
+        if mode == "update":
+            await UpdateUserUseCase(repo, audit).execute(actor_id="pa-1", user_id="pa-2", changes={"role": "user"})
+        else:
+            await SetUserStatusUseCase(repo, audit).execute(actor_id="pa-1", user_id="pa-2", is_active=False)
+
+    assert repo.users["pa-2"].role == UserRole.ADMIN
+    assert repo.users["pa-2"].is_active is True
+    assert audit.records == []
+
+
+async def test_set_user_status_skips_duplicate_audit_when_concurrent_tx_already_deactivated():
+    """#215: si otra tx ya desactivo al usuario antes del bloqueo, no se duplica USER_STATUS_CHANGED."""
+
+    def _concurrent_tx(r: _RacingUserRepo) -> None:
+        r.users["u-1"].is_active = False
+
+    repo = _RacingUserRepo(on_after_unlocked_read=_concurrent_tx)
+    repo.seed(_user("u-1", is_active=True))
+    audit = _FakeAudit()
+
+    updated = await SetUserStatusUseCase(repo, audit).execute(actor_id="pa-1", user_id="u-1", is_active=False)
+
+    assert updated.is_active is False
+    assert audit.records == []
 
 
 # --- ResetUserPassword ---
