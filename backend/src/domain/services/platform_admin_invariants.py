@@ -26,9 +26,12 @@ async def ensure_platform_admin_invariants(
 ) -> User:
     """El PA no puede desactivarse ni degradarse a si mismo, y la plataforma no puede quedarse sin PA activos.
 
-    `new_role` y `new_is_active` a None significan "sin cambio". Relee y bloquea al objetivo con `for_update`
-    en la misma transaccion (bloqueando antes los PA activos ordenados por id si aplica, para evitar deadlocks)
-    y devuelve la entidad actualizada bajo bloqueo para que el llamador escriba sin lost updates.
+    `new_role` y `new_is_active` a None significan "sin cambio". Si el cambio afecta a un PA (desactivar o quitar
+    el rol de PA), el orden de bloqueo es siempre: primero el recuento bloqueado de PA activos y despues la fila
+    del objetivo (`for_update`). Asi se evitan deadlocks entre dos PA que se modifican mutuamente y se incluyen los
+    PA activados por otra transaccion. El rol real del objetivo solo se conoce bajo bloqueo, por eso el recuento se
+    pide aunque el objetivo resulte no ser PA. Devuelve la entidad bloqueada para que el llamador escriba sin
+    lost updates.
     """
     deactivates = new_is_active is False
     removes_admin_role = new_role is not None and new_role != UserRole.ADMIN.value
@@ -41,16 +44,14 @@ async def ensure_platform_admin_invariants(
         return await _reload_locked(user_repo, target.id)
 
     affects_pa = deactivates or removes_admin_role
-    active_admins: int | None = None
-    # Bloquear primero los PA activos ordenados por id evita deadlocks si dos PA se modifican mutuamente.
-    if affects_pa and target.role == UserRole.ADMIN:
+    # Siempre el recuento de PA activos antes que la fila del objetivo (ver docstring).
+    active_admins = 0
+    if affects_pa:
         active_admins = await user_repo.count_active_platform_admins(for_update=True)
 
     locked_target = await _reload_locked(user_repo, target.id)
     target_is_active_admin = locked_target.role == UserRole.ADMIN and bool(locked_target.is_active)
     if target_is_active_admin and affects_pa:
-        if active_admins is None:
-            active_admins = await user_repo.count_active_platform_admins(for_update=True)
         if active_admins - 1 < 1:
             raise ConflictException("La plataforma no puede quedarse sin administradores")
 

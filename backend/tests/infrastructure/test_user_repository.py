@@ -1,13 +1,17 @@
+import secrets
 from types import SimpleNamespace
 
 import models
+import psycopg2.errors
 import pytest
 from domain.exceptions.domain_exceptions import ConflictException
 from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.orm import Session
 
+from tests.conftest import engine
 from tests.factories import make_user
 
 
@@ -88,3 +92,48 @@ def test_user_query_compiles_for_update_only_when_requested(db):
 
     assert "FOR UPDATE" not in sql_plain
     assert "FOR UPDATE" in sql_locked
+
+
+@pytest.mark.postgres
+async def test_for_update_lock_blocks_second_session_until_first_commits():
+    """#215, R-ACC-32: get_by_id(for_update=True) bloquea la fila en PostgreSQL. Otra sesion falla con
+    LockNotAvailable bajo lock_timeout y, tras el commit de la primera, relee el valor nuevo bajo bloqueo.
+    Usa sesiones independientes (no la fixture `db`, que envuelve todo en una transaccion revertida)."""
+    email = f"lock-{secrets.token_hex(8)}@test.com"
+    setup = Session(bind=engine)
+    try:
+        user = make_user(setup, email=email)
+        user_id = str(user.id)
+    finally:
+        setup.close()
+
+    sess_a = Session(bind=engine)
+    sess_b = Session(bind=engine)
+    try:
+        locked_a = await SqlAlchemyUserRepository(sess_a).get_by_id(user_id, for_update=True)
+        assert locked_a is not None
+
+        sess_b.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        with pytest.raises(OperationalError) as exc_info:
+            await SqlAlchemyUserRepository(sess_b).get_by_id(user_id, for_update=True)
+        assert isinstance(exc_info.value.orig, psycopg2.errors.LockNotAvailable)
+        sess_b.rollback()
+
+        orm_a = sess_a.query(models.User).filter(models.User.id == user_id).one()
+        orm_a.first_name = "Berta"
+        sess_a.commit()
+
+        refreshed = await SqlAlchemyUserRepository(sess_b).get_by_id(user_id, for_update=True)
+        assert refreshed is not None and refreshed.first_name == "Berta"
+        sess_b.rollback()
+    finally:
+        sess_a.rollback()
+        sess_a.close()
+        sess_b.rollback()
+        sess_b.close()
+        cleanup = Session(bind=engine)
+        try:
+            cleanup.query(models.User).filter(models.User.id == user_id).delete()
+            cleanup.commit()
+        finally:
+            cleanup.close()
