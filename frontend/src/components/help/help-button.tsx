@@ -63,13 +63,28 @@ export function HelpButton() {
                 >
                     <SheetHeader>
                         <SheetTitle>{content.title}</SheetTitle>
-                        <SheetDescription>En esta página puedes:</SheetDescription>
+                        <SheetDescription>
+                            {content.summary ?? "En esta página puedes:"}
+                        </SheetDescription>
                     </SheetHeader>
+                    {content.summary && (
+                        <h3 className="text-sm font-medium">En esta página puedes:</h3>
+                    )}
                     <ul className="list-disc space-y-2 pl-5 text-sm text-foreground">
                         {content.actions.map((action) => (
                             <li key={action}>{action}</li>
                         ))}
                     </ul>
+                    {content.notes && content.notes.length > 0 && (
+                        <>
+                            <h3 className="text-sm font-medium">Ten en cuenta:</h3>
+                            <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                                {content.notes.map((note) => (
+                                    <li key={note}>{note}</li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                     {/* Reservado para el botón "Ver tutorial". Lo rellena la issue #192. */}
                     <div data-slot="help-tutorial" />
                 </SheetContent>

@@ -34,10 +34,17 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Se retiran los esquemas legacy `UserCompanyRate` de `backend/schemas.py` y el reexport de compatibilidad de `routers/v2/schemas.py`; los routers de miembros importan de `routers.v2.member_schemas`. Sin cambio de API ni de comportamiento (#188).
 - Usuarios: la gestion de usuarios pasa a la API v2 y a casos de uso; se retira `/api/users` (rutas en `/api/v2/me`, `/api/v2/users/{id}` y `/api/v2/admin/users`, cuerpos en `snake_case`) y las invariantes del PA pasan a un servicio de dominio. El limite de tasa de `change-password` y `reset-password-email` sigue aplicandose en las rutas nuevas (#197).
 - Membresias: limite de miembros, alta y consultas de rol pasan a casos de uso. Unico cambio de comportamiento: el alta de usuario con empresa desde `POST /users` ahora registra la auditoria `MEMBER_ADDED` (#196).
+- El panel de ayuda explica ahora, en las paginas de uso diario de worker, manager y administrador, para que sirve la pagina, como se hace cada accion y cuando algo puede no aparecer segun el rol o el modo gestionado; `HelpEntry` admite los campos opcionales `summary` y `notes` (#206).
 
 ### Corregido
 
+- La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).
+- La lista de usuarios de administracion se ordena por fecha de creacion e identificador para paginar de forma determinista (#213).
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
+
+### Seguridad
+
+- Cambiar la contrasena propia (`POST /api/v2/me/change-password`) revoca el resto de sesiones activas del usuario en la misma transaccion, conservando la sesion actual identificada por la cookie `refresh_token` (`R-ACC-82`) (#214).
 
 ## [0.29.0] - 2026-11-28
 
