@@ -3,8 +3,8 @@
 import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getModule, updateModule } from "@/lib/api/modules";
-import { getSubscriptions, createSubscription, updateSubscription } from "@/lib/api/modules";
+import { getModule, updateModule } from "@/lib/api/v2/modules";
+import { getSubscriptions, createSubscription, updateSubscription } from "@/lib/api/v2/modules";
 import { getCompanies } from "@/lib/api/companies";
 import { AxiosError } from "axios";
 import { Button } from "@/components/ui/button";

@@ -7,8 +7,9 @@
  * ya es snake_case en v1 y se entrega tal cual. Las claves ausentes siguen ausentes
  * (la vista reducida no debe ganar `isActive`, `createdAt`, etc.).
  */
-import type { Company, CompanyMember, CompanyUpdatePayload, CompanyWithMembers, UserProfile } from "@/lib/types";
+import type { AppModule, Company, CompanyMember, CompanyUpdatePayload, CompanyWithMembers, ModuleSubscription, UserProfile } from "@/lib/types";
 import type { CompanyCreateV2, CompanyFull, CompanyFullWithMembers, CompanyFullWithMembership, CompanyReduced, CompanyUpdateV2, CompanyMemberV2, MemberOut } from "./types";
+import type { ModuleV2, SubscriptionV2 } from "./modules";
 import type { UserV2 } from "./users";
 
 const snakeToCamel = (key: string): string => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -57,3 +58,22 @@ export const toV2UserBody = <T extends Record<string, any>>(payload: Record<stri
 export const toV2CompanyBody = <T extends CompanyUpdateV2 | CompanyCreateV2>(
     payload: CompanyUpdatePayload | Record<string, any>
 ): T => mapKeys(payload, camelToSnake) as T;
+
+/** Módulo v2 (snake_case) -> `AppModule` camelCase. */
+export const fromV2Module = (module: ModuleV2): AppModule => mapKeys(module, snakeToCamel) as unknown as AppModule;
+
+/**
+ * Suscripción v2 -> `ModuleSubscription` camelCase, incluidos `module` y `company` embebidos.
+ * Un `null` embebido se conserva como `null`; una clave ausente sigue ausente.
+ */
+export const fromV2Subscription = (subscription: SubscriptionV2): ModuleSubscription => {
+    const { module, company, ...rest } = subscription;
+    const out: Record<string, any> = mapKeys(rest, snakeToCamel);
+    if ("module" in subscription) {
+        out.module = module ? fromV2Module(module) : module;
+    }
+    if ("company" in subscription) {
+        out.company = company ? (mapKeys(company, snakeToCamel) as unknown as Company) : company;
+    }
+    return out as unknown as ModuleSubscription;
+};

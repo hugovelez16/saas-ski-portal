@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getSubscriptions } from "@/lib/api/modules";
+import { getSubscriptions } from "@/lib/api/v2/modules";
 import { SubscriptionBadge } from "./SubscriptionBadge";
 import { Package } from "lucide-react";
 

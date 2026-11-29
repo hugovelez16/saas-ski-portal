@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getMyModules } from "@/lib/api/modules";
+import { getMyModules } from "@/lib/api/v2/modules";
 import { useAuth } from "@/context/AuthContext";
 import { AppModule } from "@/lib/types";
 

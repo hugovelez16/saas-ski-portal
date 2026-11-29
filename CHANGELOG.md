@@ -30,6 +30,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Modulos y billing: catalogo, suscripciones y guardia de modulo pasan a casos de uso y a la API v2 (sin cambio de comportamiento); se retiran las rutas `/api/modules...` en favor de `/api/v2/modules...` y `/api/v2/admin/modules...` (#229).
 - Acceso: el cambio de empresa activa y la suplantacion pasan a la API v2 y a casos de uso; se retiran `/api/auth/switch-scope` y `/api/admin/impersonate` (#199).
 - Acceso: login, 2FA, sesiones y contrasena olvidada pasan a la API v2 y a casos de uso; se retiran las rutas `/api/token`, `/api/verify-2fa`, etc. (#198).
 - El ajuste bruto/neto (`is_gross`) pasa de cada tipo de turno a un unico valor por miembro (`company_members.is_gross`); los miembros nuevos reciben `default_is_gross` de la empresa. La migracion pasa al `default_is_gross` de la empresa a los miembros con bruto/neto mezclado y deja un `member.rates_changed` en la auditoria; `python3 -m scripts.repair_member_is_gross` queda para revisarlo antes en modo consulta (#116).
