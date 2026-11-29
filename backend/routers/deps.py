@@ -5,13 +5,13 @@ Lee rol y estados de BD (con cache en `access_cache`) y delega la decision en `a
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import access_cache
 import access_policy
 import auth
-import crud
 import models
 from access_policy import CompanyFacts, PolicyError
 from database import get_db
@@ -20,6 +20,7 @@ from fastapi import Depends
 from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
     SqlAlchemyCompanyMemberRepository,
 )
+from infrastructure.persistence.sqlalchemy.repositories.module_repository import SqlAlchemyModuleRepository
 from sqlalchemy.orm import Session
 
 
@@ -135,7 +136,7 @@ def authorize(
     if not getattr(user, "is_platform_admin", False) and active_cid and active_cid != facts.company_id:
         raise PolicyError(403, access_policy.MSG_SWITCH_COMPANY)
     if module and role != access_policy.ROLE_PLATFORM_ADMIN:
-        if not crud.user_has_module(db, str(user.id), facts.company_id, module):
+        if not SqlAlchemyModuleRepository(db).company_has_live_module_sync(facts.company_id, module, datetime.now(UTC)):
             raise PolicyError(
                 403, f"Tu cuenta no tiene acceso al módulo '{module}'. Contacta con el administrador."
             )
@@ -220,7 +221,7 @@ def require_module(code_name: str):
         if acting_platform_admin(current_user):
             return
         company_id = canonical_id(getattr(current_user, "active_company_id", None))
-        if not crud.user_has_module(db, str(current_user.id), company_id, code_name):
+        if not SqlAlchemyModuleRepository(db).company_has_live_module_sync(company_id, code_name, datetime.now(UTC)):
             raise PolicyError(
                 403, f"Tu cuenta no tiene acceso al módulo '{code_name}'. Contacta con el administrador."
             )

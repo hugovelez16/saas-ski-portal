@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getModules, getSubscriptions, createModule, createSubscription, updateSubscription } from "@/lib/api/modules";
+import { getModules, getSubscriptions, createModule, createSubscription, updateSubscription } from "@/lib/api/v2/modules";
 import { getCompanies } from "@/lib/api/companies";
 import { AxiosError } from "axios";
 import { AppModule, ModuleSubscription } from "@/lib/types";

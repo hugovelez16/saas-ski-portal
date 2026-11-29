@@ -86,7 +86,7 @@ empresa exige ademas las comprobaciones de R-ACC-18 a R-ACC-23.
 |---|---|---|---|---|
 | R-EMP-24 | Con `is_active = false`, manager y worker reciben 403 en todo endpoint de la empresa (empresa, miembros, tarifas, turnos, dashboard, billing); solo el PA accede (R-ACC-19, R-ACC-20) | Cerrado | 4.5 | `backend/access_policy.py:authorize_company` |
 | R-EMP-25 | A manager y worker no se les emite `cid` de una empresa suspendida y su listado la oculta; el PA la ve y puede cambiar a ella (R-ACC-39, R-ACC-40) | Cerrado | 4.5 (P-4) | `backend/auth.py:resolve_active_company`, `backend/routers/v2/companies.py:read_my_companies` |
-| R-EMP-26 | Los modulos que vienen de la empresa dejan de valer mientras esta suspendida. La regla de modulos vive en `R-MOD` (#70) | Cerrado | 4.5 | `backend/routers/modules.py` |
+| R-EMP-26 | Los modulos que vienen de la empresa dejan de valer mientras esta suspendida. La regla de modulos vive en `R-MOD` (#70) | Cerrado | 4.5 | `backend/routers/v2/modules.py`, `backend/src/infrastructure/persistence/sqlalchemy/repositories/module_repository.py` |
 | R-EMP-27 | El frontend muestra un mensaje especifico, el selector no ofrece la empresa y un 403 no se pinta como lista vacia | Cerrado | 4.5 | `frontend/src/components/company-switcher.tsx` (selector); el mensaje especifico y el 403 como lista vacia: por comprobar |
 
 ### Empresa gestionada y autonoma

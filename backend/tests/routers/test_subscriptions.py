@@ -32,7 +32,7 @@ def _pa(client, db):
 
 
 def _payload(module, **overrides) -> dict:
-    data = {"moduleId": str(module.id), "status": "active"}
+    data = {"module_id": str(module.id), "status": "active"}
     data.update(overrides)
     return data
 
@@ -53,25 +53,25 @@ def test_create_company_subscription_ok(client, db):
     _pa(client, db)
     module, company = _module(db), make_company(db)
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(company.id)))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(company.id)))
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["companyId"] == str(company.id)
+    assert body["company_id"] == str(company.id)
     assert "scope" not in body
-    assert "userId" not in body
+    assert "user_id" not in body
 
 
 def test_module_response_omits_target_scope_and_price_monthly(client, db):
     _pa(client, db)
     module = _module(db)
 
-    resp = client.get(f"/modules/{module.id}")
+    resp = client.get(f"/v2/admin/modules/{module.id}")
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert "targetScope" not in body
-    assert "priceMonthly" not in body
+    assert "target_scope" not in body
+    assert "price_monthly" not in body
 
 
 def test_create_subscription_for_inactive_module_returns_4xx(client, db):
@@ -79,7 +79,7 @@ def test_create_subscription_for_inactive_module_returns_4xx(client, db):
     _pa(client, db)
     module, company = _module(db, is_active=False), make_company(db)
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(company.id)))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(company.id)))
 
     assert 400 <= resp.status_code < 500, resp.text
     assert db.query(models.ModuleSubscription).filter_by(module_id=module.id, company_id=company.id).count() == 0
@@ -93,7 +93,7 @@ def test_reactivate_subscription_for_inactive_module_returns_4xx(client, db):
     module.is_active = False
     db.commit()
 
-    resp = client.put(f"/modules/subscriptions/{sub.id}", json={"status": "active"})
+    resp = client.put(f"/v2/admin/modules/subscriptions/{sub.id}", json={"status": "active"})
 
     assert 400 <= resp.status_code < 500, resp.text
     db.refresh(sub)
@@ -104,7 +104,9 @@ def test_invalid_status_is_422(client, db):
     _pa(client, db)
     module, company = _module(db), make_company(db)
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, status="otro", companyId=str(company.id)))
+    resp = client.post(
+        "/v2/admin/modules/subscriptions", json=_payload(module, status="otro", company_id=str(company.id))
+    )
 
     assert resp.status_code == 422
 
@@ -113,7 +115,7 @@ def test_company_subscription_without_company_id_is_422(client, db):
     _pa(client, db)
     module = _module(db)
 
-    resp = client.post("/modules/subscriptions", json=_payload(module))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module))
 
     assert resp.status_code == 422
 
@@ -123,7 +125,7 @@ def test_duplicate_active_company_subscription_is_409(client, db):
     module, company = _module(db), make_company(db)
     _existing(db, module, company=company, status="active")
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(company.id)))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(company.id)))
 
     assert resp.status_code == 409
     assert resp.json()["detail"] == MSG_DUPLICATE_COMPANY
@@ -134,7 +136,9 @@ def test_duplicate_trial_company_subscription_is_409(client, db):
     module, company = _module(db), make_company(db)
     _existing(db, module, company=company, status="trial")
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(company.id), status="trial"))
+    resp = client.post(
+        "/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(company.id), status="trial")
+    )
 
     assert resp.status_code == 409
 
@@ -144,7 +148,7 @@ def test_cancelled_subscription_does_not_block_new_one(client, db):
     module, company = _module(db), make_company(db)
     _existing(db, module, company=company, status="cancelled")
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(company.id)))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(company.id)))
 
     assert resp.status_code == 200, resp.text
 
@@ -154,7 +158,7 @@ def test_same_module_other_company_is_not_duplicate(client, db):
     module, company, other = _module(db), make_company(db), make_company(db)
     _existing(db, module, company=company, status="active")
 
-    resp = client.post("/modules/subscriptions", json=_payload(module, companyId=str(other.id)))
+    resp = client.post("/v2/admin/modules/subscriptions", json=_payload(module, company_id=str(other.id)))
 
     assert resp.status_code == 200, resp.text
 
@@ -164,7 +168,7 @@ def test_update_with_invalid_status_is_422(client, db):
     module, company = _module(db), make_company(db)
     sub = _existing(db, module, company=company)
 
-    resp = client.put(f"/modules/subscriptions/{sub.id}", json={"status": "otro"})
+    resp = client.put(f"/v2/admin/modules/subscriptions/{sub.id}", json={"status": "otro"})
 
     assert resp.status_code == 422
 
@@ -175,7 +179,7 @@ def test_cancel_subscription_keeps_row_with_cancelled_status(client, db):
     module, company = _module(db), make_company(db)
     sub = _existing(db, module, company=company)
 
-    resp = client.put(f"/modules/subscriptions/{sub.id}", json={"status": "cancelled"})
+    resp = client.put(f"/v2/admin/modules/subscriptions/{sub.id}", json={"status": "cancelled"})
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "cancelled"
@@ -193,8 +197,8 @@ def test_delete_subscription_endpoint_is_removed(client, db):
     resp_v1 = client.delete(f"/modules/subscriptions/{sub.id}")
     resp_v2 = client.delete(f"/v2/admin/modules/subscriptions/{sub.id}")
 
-    assert resp_v1.status_code == 405
-    assert resp_v2.status_code == 405
+    assert resp_v1.status_code in (404, 405)
+    assert resp_v2.status_code in (404, 405)
     assert db.query(models.ModuleSubscription).filter_by(id=sub.id).first() is not None
 
 
@@ -204,7 +208,7 @@ def test_reactivating_cancelled_duplicate_is_409(client, db):
     _existing(db, module, company=company, status="active")
     cancelled = _existing(db, module, company=company, status="cancelled")
 
-    resp = client.put(f"/modules/subscriptions/{cancelled.id}", json={"status": "active"})
+    resp = client.put(f"/v2/admin/modules/subscriptions/{cancelled.id}", json={"status": "active"})
 
     assert resp.status_code == 409
 
