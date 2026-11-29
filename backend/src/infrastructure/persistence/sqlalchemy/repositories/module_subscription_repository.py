@@ -12,12 +12,12 @@ import models
 from domain.entities.module_subscription import ModuleSubscription, SubscriptionCompany, SubscriptionView
 from domain.exceptions.domain_exceptions import ConflictException, EntityNotFoundException
 from domain.ports.repositories.module_repository_port import ModuleSubscriptionRepositoryPort
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import _commit_or_rollback
 from infrastructure.persistence.sqlalchemy.repositories.module_repository import (
     live_subscription_clauses,
     parse_uuid,
     to_domain_module,
 )
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -59,7 +59,7 @@ class SqlAlchemyModuleSubscriptionRepository(ModuleSubscriptionRepositoryPort):
 
     def _commit(self, orm_s: models.ModuleSubscription) -> None:
         try:
-            _commit_or_rollback(self.db)
+            commit_or_rollback(self.db)
         except IntegrityError as exc:
             # Solo el indice unico de suscripcion vigente es un duplicado (R-MOD-12); el resto se propaga.
             detail = str(getattr(exc, "orig", exc)).lower()

@@ -14,7 +14,7 @@ from domain.entities.app_module import AppModule
 from domain.entities.module_subscription import LIVE_SUBSCRIPTION_STATUSES
 from domain.exceptions.domain_exceptions import EntityNotFoundException
 from domain.ports.repositories.module_repository_port import ModuleRepositoryPort
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import _commit_or_rollback
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -77,7 +77,7 @@ class SqlAlchemyModuleRepository(ModuleRepositoryPort):
     async def add(self, code_name: str, name: str, description: Optional[str], is_active: bool) -> AppModule:
         orm_m = models.AppModule(code_name=code_name, name=name, description=description, is_active=is_active)
         self.db.add(orm_m)
-        _commit_or_rollback(self.db)
+        commit_or_rollback(self.db)
         self.db.refresh(orm_m)
         return to_domain_module(orm_m)
 
@@ -88,7 +88,7 @@ class SqlAlchemyModuleRepository(ModuleRepositoryPort):
         orm_m.name = module.name
         orm_m.description = module.description
         orm_m.is_active = module.is_active
-        _commit_or_rollback(self.db)
+        commit_or_rollback(self.db)
         self.db.refresh(orm_m)
         return to_domain_module(orm_m)
 
