@@ -47,7 +47,8 @@ class UserUpdateIn(V2Model):
     first_name: str | None = None
     last_name: str | None = None
     email: EmailStr | None = None
-    role: Literal["admin", "user"] | None = None
+    # R-ACC-65: ningun endpoint concede el rol admin; solo se admite degradar a user.
+    role: Literal["user"] | None = None
     is_active: bool | None = None
 
     @field_validator("email")

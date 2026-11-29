@@ -41,6 +41,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).
 - La lista de usuarios de administracion se ordena por fecha de creacion e identificador para paginar de forma determinista (#213).
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
+- Usuarios: `PUT /api/v2/admin/users/{id}` ya no permite conceder el rol de administrador de plataforma (responde 422; degradar a `user` sigue permitido con R-ACC-30 a R-ACC-32) y los dialogos de administracion de usuarios dejan de ofrecer el rol `admin` (R-ACC-65) (#210).
 
 ### Seguridad
 
