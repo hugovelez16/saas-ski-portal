@@ -49,6 +49,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
 
     await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith("/api/v2/auth/dev-status");
       expect(
         screen.getByText("Tu cuenta ha sido suspendida. Contacta con soporte")
       ).toBeInTheDocument();

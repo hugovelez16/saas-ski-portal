@@ -17,8 +17,8 @@ global.
   1. **Por IP real, en el gateway** (Nginx `limit_req`, estado 429), con zonas
      por tipo de ruta: autenticacion, refresco de token y resto de `/api/`.
      Implementado en #61.
-  2. **Por cuenta, en el backend con Redis**: bloqueo de `/verify-2fa` por
-     usuario y limite por usuario en `/refresh-token`. Pendiente (#93).
+  2. **Por cuenta, en el backend con Redis**: bloqueo de `/api/v2/auth/verify-2fa` por
+     usuario y limite por usuario en `/api/v2/auth/refresh-token`. Pendiente (#93).
 - La IP real se obtiene de `X-Forwarded-For` descartando los saltos de
   confianza. Los saltos de confianza se definen con la variable de entorno
   `TRUSTED_PROXIES` del stack de despliegue; el repo no contiene IPs. Sin la

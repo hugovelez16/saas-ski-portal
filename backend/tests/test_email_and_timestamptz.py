@@ -33,7 +33,7 @@ def test_email_unique_case_insensitive_index(db):
 def test_login_is_case_insensitive(client, db):
     make_user(db, email="Juan@x.com")
 
-    resp = client.post("/token", data={"username": "JUAN@X.COM", "password": "pw12345678"})
+    resp = client.post("/v2/auth/token", data={"username": "JUAN@X.COM", "password": "pw12345678"})
 
     assert resp.status_code == 200, resp.text
 

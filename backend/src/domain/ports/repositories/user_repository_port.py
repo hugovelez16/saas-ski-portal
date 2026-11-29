@@ -57,3 +57,19 @@ class UserRepositoryPort(ABC):
     @abstractmethod
     async def disable_two_factor(self, user_id: str) -> None:
         """Desactiva 2FA, borra el secreto y revoca las sesiones activas en una sola transaccion."""
+
+    @abstractmethod
+    async def get_otp_secret(self, user_id: str) -> Optional[str]:
+        """Devuelve el secreto TOTP cifrado del usuario, o None si no tiene."""
+
+    @abstractmethod
+    async def set_two_factor_secret(self, user_id: str, encrypted_secret: str) -> None:
+        """Guarda un secreto TOTP cifrado dejando is_2fa_enabled=False hasta verificarlo."""
+
+    @abstractmethod
+    async def enable_two_factor(self, user_id: str) -> None:
+        """Activa el 2FA del usuario tras verificar un codigo TOTP valido."""
+
+    @abstractmethod
+    async def clear_two_factor(self, user_id: str) -> None:
+        """Desactiva 2FA y borra el secreto sin revocar las sesiones activas."""

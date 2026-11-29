@@ -50,16 +50,16 @@ describe("AuthContext verify2FA", () => {
     return authRef;
   };
 
-  it("posts only the code to /verify-2fa and redirects a worker to the dashboard", async () => {
+  it("posts snake_case body to /v2/auth/verify-2fa and redirects a worker to the dashboard", async () => {
     const ref = await renderProvider();
-    vi.mocked(api.post).mockResolvedValue({ data: { accessToken: "cookie", requires2fa: false } });
+    vi.mocked(api.post).mockResolvedValue({ data: { access_token: "cookie", requires_2fa: false } });
     vi.mocked(api.get).mockResolvedValue({ data: { id: "u1", role: "user", isManager: false } });
 
     await act(async () => {
       await ref.current!.verify2FA("123456");
     });
 
-    expect(api.post).toHaveBeenCalledWith("/verify-2fa", { code: "123456" });
+    expect(api.post).toHaveBeenCalledWith("/v2/auth/verify-2fa", { code: "123456" });
     expect(setAuthToken).toHaveBeenCalledWith("cookie");
     expect(push).toHaveBeenCalledWith("/dashboard");
   });

@@ -102,6 +102,22 @@ class _InMemoryUserRepo(UserRepositoryPort):
         user.is_2fa_enabled = False
         user.has_otp_secret = False
 
+    async def get_otp_secret(self, user_id):
+        return None
+
+    async def set_two_factor_secret(self, user_id, encrypted_secret):
+        user = self.users[user_id]
+        user.is_2fa_enabled = False
+        user.has_otp_secret = True
+
+    async def enable_two_factor(self, user_id):
+        self.users[user_id].is_2fa_enabled = True
+
+    async def clear_two_factor(self, user_id):
+        user = self.users[user_id]
+        user.is_2fa_enabled = False
+        user.has_otp_secret = False
+
 
 class _FakeAudit(AuditLogPort):
     def __init__(self, journal: _Journal | None = None):

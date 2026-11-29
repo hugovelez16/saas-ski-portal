@@ -11,8 +11,8 @@ import pyotp
 
 from tests.factories import as_user, make_token, make_user
 
-SESSIONS_URL = "/sessions"
-VERIFY_2FA_URL = "/verify-2fa"
+SESSIONS_URL = "/v2/auth/sessions"
+VERIFY_2FA_URL = "/v2/auth/verify-2fa"
 
 
 def _refresh_for(user) -> str:

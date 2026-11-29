@@ -19,31 +19,32 @@ describe('Two-factor API client', () => {
         vi.clearAllMocks();
     });
 
-    it('setup2fa should POST /2fa/setup and return the secret and QR uri', async () => {
-        const payload = { secret: 'ABC123', qrCodeUri: 'otpauth://totp/Vesotel:user@vesotel.com?secret=ABC123' };
-        (mockedApi.post as any).mockResolvedValue({ data: payload });
+    it('setup2fa should POST /v2/auth/2fa/setup and return the secret and QR uri', async () => {
+        const secret = crypto.randomUUID();
+        const apiPayload = { secret, qr_code_uri: `otpauth://totp/Vesotel:user@vesotel.com?secret=${secret}` };
+        (mockedApi.post as any).mockResolvedValue({ data: apiPayload });
 
         const result = await setup2fa();
 
-        expect(mockedApi.post).toHaveBeenCalledWith('/2fa/setup');
-        expect(result).toEqual(payload);
+        expect(mockedApi.post).toHaveBeenCalledWith('/v2/auth/2fa/setup');
+        expect(result).toEqual({ secret, qrCodeUri: `otpauth://totp/Vesotel:user@vesotel.com?secret=${secret}` });
     });
 
-    it('activate2fa should POST /2fa/activate with the code', async () => {
+    it('activate2fa should POST /v2/auth/2fa/activate with the code', async () => {
         (mockedApi.post as any).mockResolvedValue({ data: { message: '2FA activated successfully' } });
 
         const result = await activate2fa('123456');
 
-        expect(mockedApi.post).toHaveBeenCalledWith('/2fa/activate', { code: '123456' });
+        expect(mockedApi.post).toHaveBeenCalledWith('/v2/auth/2fa/activate', { code: '123456' });
         expect(result.message).toContain('activated');
     });
 
-    it('disable2fa should POST /2fa/disable with the code', async () => {
+    it('disable2fa should POST /v2/auth/2fa/disable with the code', async () => {
         (mockedApi.post as any).mockResolvedValue({ data: { message: '2FA disabled' } });
 
         const result = await disable2fa('654321');
 
-        expect(mockedApi.post).toHaveBeenCalledWith('/2fa/disable', { code: '654321' });
+        expect(mockedApi.post).toHaveBeenCalledWith('/v2/auth/2fa/disable', { code: '654321' });
         expect(result.message).toBe('2FA disabled');
     });
 

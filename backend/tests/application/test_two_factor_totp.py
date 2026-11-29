@@ -1,8 +1,8 @@
 """
 Pruebas del 2FA TOTP: verificacion protegida (limite de intentos y anti-replay),
-cifrado del secreto y endpoints /verify-2fa, /2fa/setup, /2fa/activate y /2fa/disable.
+cifrado del secreto y endpoints /v2/auth/verify-2fa, /v2/auth/2fa/setup, /v2/auth/2fa/activate y /v2/auth/2fa/disable.
 
-Redis se sustituye por un doble en memoria. Los tests de reset de 2FA llaman por HTTP y usan la BD de test.
+Redis se sustituye por un doble en memoria. Los tests de endpoints llaman por HTTP y usan la BD de test.
 """
 
 import uuid
@@ -14,9 +14,7 @@ import auth
 import models
 import pyotp
 import pytest
-import schemas
-from fastapi import HTTPException, Response
-from routers import auth as auth_router
+from fastapi import HTTPException
 
 from tests.factories import as_user
 from tests.factories import make_user as make_db_user
@@ -168,146 +166,150 @@ def test_redis_error_fails_closed(monkeypatch):
     assert exc.value.status_code == 503
 
 
-# --- /verify-2fa ---
+# --- /v2/auth/verify-2fa ---
 
 
-@pytest.fixture
-def stub_token_issuing(monkeypatch):
-    monkeypatch.setattr(auth, "generate_user_tokens", lambda db, user, **kw: ("access-final", "refresh-final"))
-    monkeypatch.setattr(auth, "create_session", lambda *args, **kwargs: None)
-
-
-async def call_verify_2fa(user, code, token):
-    return await auth_router.verify_2fa(
-        schemas.Verify2FA(code=code),
-        Response(),
-        make_request(token),
-        db=MagicMock(),
-        current_user=user,
-    )
-
-
-async def test_verify_2fa_issues_tokens_and_blacklists_pending_token(fake_redis, stub_token_issuing):
-    user, secret = make_user()
+def test_verify_2fa_issues_tokens_and_blacklists_pending_token(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
+    secret = auth.decrypt_secret(user.otp_secret)
     pending = auth.create_access_token({"sub": str(user.id), "scope": "2fa_pending"}, timedelta(minutes=5))
     jti = auth.jwt.decode(pending, auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])["jti"]
+    client.cookies.clear()
+    client.cookies.set("access_token", pending)
 
-    result = await call_verify_2fa(user, pyotp.TOTP(secret).now(), pending)
+    resp = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
 
-    assert result["requires_2fa"] is False
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["requires_2fa"] is False
     assert fake_redis.store[f"bl_{jti}"] == "1"
 
 
-async def test_verify_2fa_rejects_full_scope_token(fake_redis, stub_token_issuing):
-    user, secret = make_user()
-    user.token_scope = "full"
-    with pytest.raises(HTTPException) as exc:
-        await call_verify_2fa(user, pyotp.TOTP(secret).now(), None)
-    assert exc.value.status_code == 403
+def test_verify_2fa_rejects_full_scope_token(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
+    secret = auth.decrypt_secret(user.otp_secret)
+    as_user(client, user, scope="full")
+
+    resp = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
+
+    assert resp.status_code == 403, resp.text
 
 
-async def test_verify_2fa_rejects_wrong_code(fake_redis, stub_token_issuing):
-    user, _ = make_user()
-    with pytest.raises(HTTPException) as exc:
-        await call_verify_2fa(user, "000000", None)
-    assert exc.value.status_code == 400
+def test_verify_2fa_rejects_wrong_code(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
+    as_user(client, user, scope="2fa_pending")
+
+    resp = client.post("/v2/auth/verify-2fa", json={"code": "000000"})
+
+    assert resp.status_code == 400, resp.text
 
 
-async def test_verify_2fa_locks_out_after_repeated_failures(fake_redis, stub_token_issuing):
-    user, secret = make_user()
+def test_verify_2fa_locks_out_after_repeated_failures(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
+    secret = auth.decrypt_secret(user.otp_secret)
+    as_user(client, user, scope="2fa_pending")
     for _ in range(auth.TOTP_MAX_FAILURES):
-        with pytest.raises(HTTPException):
-            await call_verify_2fa(user, "000000", None)
+        assert client.post("/v2/auth/verify-2fa", json={"code": "000000"}).status_code == 400
 
-    with pytest.raises(HTTPException) as exc:
-        await call_verify_2fa(user, pyotp.TOTP(secret).now(), None)
-    assert exc.value.status_code == 429
+    resp = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
+    assert resp.status_code == 429, resp.text
 
 
-# --- /2fa/setup, /2fa/activate, /2fa/disable ---
+# --- /v2/auth/2fa/setup, /v2/auth/2fa/activate, /v2/auth/2fa/disable ---
 
 
-async def test_setup_stores_encrypted_secret_and_returns_uri(fake_redis):
-    user, _ = make_user(enabled=False)
-    user.otp_secret = None
-    db = MagicMock()
+def test_setup_stores_encrypted_secret_and_returns_uri(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=False)
+    as_user(client, user)
 
-    result = await auth_router.setup_2fa(db=db, current_user=user)
+    resp = client.post("/v2/auth/2fa/setup")
 
+    assert resp.status_code == 200, resp.text
+    result = resp.json()
+    db.refresh(user)
     assert user.is_2fa_enabled is False
     assert user.otp_secret != result["secret"]
     assert auth.decrypt_secret(user.otp_secret) == result["secret"]
     assert result["qr_code_uri"].startswith("otpauth://totp/")
-    db.commit.assert_called_once()
 
 
-async def test_setup_with_2fa_already_active_returns_409(fake_redis):
-    user, _ = make_user(enabled=True)
+def test_setup_with_2fa_already_active_returns_409(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
     previous_secret = user.otp_secret
+    as_user(client, user)
 
-    with pytest.raises(HTTPException) as exc:
-        await auth_router.setup_2fa(db=MagicMock(), current_user=user)
+    resp = client.post("/v2/auth/2fa/setup")
 
-    assert exc.value.status_code == 409
+    assert resp.status_code == 409, resp.text
+    db.refresh(user)
     assert user.otp_secret == previous_secret
     assert user.is_2fa_enabled is True
 
 
-async def test_activate_enables_2fa_with_valid_code(fake_redis):
-    user, secret = make_user(enabled=False)
-    db = MagicMock()
+def test_activate_enables_2fa_with_valid_code(client, db, fake_redis):
+    secret = pyotp.random_base32()
+    user = make_db_user(db)
+    user.is_2fa_enabled = False
+    user.otp_secret = auth.encrypt_secret(secret)
+    db.commit()
+    as_user(client, user)
 
-    result = await auth_router.activate_2fa(
-        schemas.TOTPActivate(code=pyotp.TOTP(secret).now()), db=db, current_user=user
-    )
+    resp = client.post("/v2/auth/2fa/activate", json={"code": pyotp.TOTP(secret).now()})
 
+    assert resp.status_code == 200, resp.text
+    db.refresh(user)
     assert user.is_2fa_enabled is True
-    assert "activated" in result["message"]
+    assert "activated" in resp.json()["message"]
 
 
-async def test_activate_rejects_invalid_code(fake_redis):
-    user, _ = make_user(enabled=False)
+def test_activate_rejects_invalid_code(client, db, fake_redis):
+    secret = pyotp.random_base32()
+    user = make_db_user(db)
+    user.is_2fa_enabled = False
+    user.otp_secret = auth.encrypt_secret(secret)
+    db.commit()
+    as_user(client, user)
 
-    with pytest.raises(HTTPException) as exc:
-        await auth_router.activate_2fa(schemas.TOTPActivate(code="000000"), db=MagicMock(), current_user=user)
+    resp = client.post("/v2/auth/2fa/activate", json={"code": "000000"})
 
-    assert exc.value.status_code == 400
+    assert resp.status_code == 400, resp.text
+    db.refresh(user)
     assert user.is_2fa_enabled is False
 
 
-async def test_activate_without_setup_returns_400(fake_redis):
-    user, _ = make_user(enabled=False)
-    user.otp_secret = None
+def test_activate_without_setup_returns_400(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=False)
+    as_user(client, user)
 
-    with pytest.raises(HTTPException) as exc:
-        await auth_router.activate_2fa(schemas.TOTPActivate(code="123456"), db=MagicMock(), current_user=user)
+    resp = client.post("/v2/auth/2fa/activate", json={"code": "123456"})
 
-    assert exc.value.status_code == 400
+    assert resp.status_code == 400, resp.text
 
 
-async def test_disable_requires_valid_code(fake_redis):
-    user, secret = make_user(enabled=True)
-    db = MagicMock()
+def test_disable_requires_valid_code(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=True)
+    secret = auth.decrypt_secret(user.otp_secret)
+    as_user(client, user)
 
-    with pytest.raises(HTTPException) as exc:
-        await auth_router.disable_2fa(schemas.TOTPDisable(code="000000"), db=db, current_user=user)
-    assert exc.value.status_code == 400
+    bad = client.post("/v2/auth/2fa/disable", json={"code": "000000"})
+    assert bad.status_code == 400, bad.text
+    db.refresh(user)
     assert user.is_2fa_enabled is True
     assert user.otp_secret is not None
 
-    await auth_router.disable_2fa(schemas.TOTPDisable(code=pyotp.TOTP(secret).now()), db=db, current_user=user)
+    ok = client.post("/v2/auth/2fa/disable", json={"code": pyotp.TOTP(secret).now()})
+    assert ok.status_code == 200, ok.text
+    db.refresh(user)
     assert user.is_2fa_enabled is False
     assert user.otp_secret is None
 
 
-async def test_disable_when_not_enabled_returns_400(fake_redis):
-    user, _ = make_user(enabled=False)
-    user.otp_secret = None
+def test_disable_when_not_enabled_returns_400(client, db, fake_redis):
+    user = _db_user_with_2fa(db, enabled=False)
+    as_user(client, user)
 
-    with pytest.raises(HTTPException) as exc:
-        await auth_router.disable_2fa(schemas.TOTPDisable(code="123456"), db=MagicMock(), current_user=user)
+    resp = client.post("/v2/auth/2fa/disable", json={"code": "123456"})
 
-    assert exc.value.status_code == 400
+    assert resp.status_code == 400, resp.text
 
 
 # --- Reset de 2FA por el administrador de la plataforma ---

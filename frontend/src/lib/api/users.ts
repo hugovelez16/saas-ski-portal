@@ -2,6 +2,7 @@ import api from "@/lib/api";
 import { Company, User, Token, Session } from "@/lib/types";
 import { fromV2Company, fromV2User, toV2UserBody } from "@/lib/api/v2/adapters";
 import * as v2 from "@/lib/api/v2/users";
+import * as authV2 from "@/lib/api/v2/auth";
 import { listUserCompanies } from "@/lib/api/v2/companies";
 
 export interface CreateUserRequest {
@@ -74,18 +75,19 @@ export interface TwoFactorSetup {
 }
 
 export const setup2fa = async (): Promise<TwoFactorSetup> => {
-    const response = await api.post<TwoFactorSetup>("/2fa/setup");
-    return response.data;
+    const data = await authV2.setup2faV2();
+    return {
+        secret: data.secret,
+        qrCodeUri: data.qr_code_uri,
+    };
 };
 
 export const activate2fa = async (code: string): Promise<{ message: string }> => {
-    const response = await api.post("/2fa/activate", { code });
-    return response.data;
+    return authV2.activate2faV2(code);
 };
 
 export const disable2fa = async (code: string): Promise<{ message: string }> => {
-    const response = await api.post("/2fa/disable", { code });
-    return response.data;
+    return authV2.disable2faV2(code);
 };
 
 // Platform admin: reset 2FA for a user who lost their authenticator app
@@ -101,13 +103,14 @@ export const impersonateUser = async (userId: string): Promise<Token> => {
 
 // Password Recovery
 export const forgotPassword = async (email: string): Promise<{ message: string }> => {
-    const response = await api.post("/auth/forgot-password", { email });
-    return response.data;
+    return authV2.forgotPasswordV2(email);
 };
 
-export const resetPassword = async (data: any): Promise<{ message: string }> => {
-    const response = await api.post("/auth/reset-password", data);
-    return response.data;
+export const resetPassword = async (data: { token: string; newPassword?: string; new_password?: string }): Promise<{ message: string }> => {
+    return authV2.resetPasswordV2({
+        token: data.token,
+        new_password: data.new_password ?? data.newPassword ?? "",
+    });
 };
 
 
