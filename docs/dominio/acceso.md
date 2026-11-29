@@ -49,6 +49,7 @@ Claims del access token (JWT RS256).
 | R-ACC-12 | El bypass de login de desarrollo solo funciona con `ENVIRONMENT=development` y `DEV_LOGIN_BYPASS` activos | Cerrado | 3.4 (P-9) | `backend/dev_seed.py:is_dev_mode` |
 | R-ACC-13 | Si `DEV_LOGIN_BYPASS` esta activo fuera de `ENVIRONMENT=development`, el arranque se aborta | Cerrado | 3.4 (P-9) | `backend/dev_seed.py:assert_dev_bypass_safe` |
 | R-ACC-14 | El seed inicial solo crea PA y empresa si no existe ningun PA | Cerrado | 3.4 | `backend/seed.py:seed_initial_data` |
+| R-ACC-82 | Al cambiar la contrasena propia (`POST /api/v2/me/change-password`), se revocan en la misma transaccion el resto de sesiones activas del usuario (`user_sessions.is_active = false`, `revoked_at` relleno); la sesion actual (identificada por el hash SHA-256 de la cookie `refresh_token`) sigue valida, y si la peticion no trae cookie `refresh_token` se revocan todas las sesiones activas | Cerrado | #214 | `backend/routers/v2/me.py:change_my_password`, `backend/src/application/use_cases/user/change_my_password.py:ChangeMyPasswordUseCase`, `backend/src/infrastructure/persistence/sqlalchemy/repositories/user_repository.py:SqlAlchemyUserRepository.set_password` |
 
 ### Comprobaciones en cada peticion
 
@@ -192,6 +193,7 @@ B2C no es otro producto: es un alta automatica.
 | Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |
 | PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
 | Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
+| Usuario cambia su contrasena con varias sesiones activas | Las demas sesiones quedan revocadas (`refresh` 401); la sesion actual sigue valida (sin cookie `refresh_token`, se revocan todas) | R-ACC-82 |
 
 ## Relacion con otras entidades
 

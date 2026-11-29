@@ -2,7 +2,7 @@
 
 import auth
 import models
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from routers.v2 import deps as v2_deps
 from routers.v2 import user_schemas
@@ -56,10 +56,16 @@ async def update_me(
 @router.post("/change-password")
 async def change_my_password(
     body: user_schemas.PasswordChangeIn,
+    request: Request,
     current_user: models.User = Depends(auth.get_verified_user),
     use_case=Depends(v2_deps.get_change_my_password_use_case),
 ):
+    refresh_token = request.cookies.get("refresh_token")
+    keep_refresh_token_hash = auth.hash_refresh_token(refresh_token) if refresh_token else None
     await use_case.execute(
-        user_id=str(current_user.id), current_password=body.current_password, new_password=body.new_password
+        user_id=str(current_user.id),
+        current_password=body.current_password,
+        new_password=body.new_password,
+        keep_refresh_token_hash=keep_refresh_token_hash,
     )
     return {"message": "Password updated successfully"}

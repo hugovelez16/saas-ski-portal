@@ -51,8 +51,15 @@ class UserRepositoryPort(ABC):
         pass
 
     @abstractmethod
-    async def set_password(self, user_id: str, hashed_password: str, *, must_change_password: bool) -> None:
-        """Cambia el hash y la marca must_change_password; confirma la transaccion."""
+    async def set_password(
+        self,
+        user_id: str,
+        hashed_password: str,
+        *,
+        must_change_password: bool,
+        keep_refresh_token_hash: Optional[str] = None,
+    ) -> None:
+        """Cambia el hash y must_change_password y revoca sesiones activas (salvo la indicada) en una sola transaccion."""
 
     @abstractmethod
     async def disable_two_factor(self, user_id: str) -> None:

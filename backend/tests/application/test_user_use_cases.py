@@ -45,6 +45,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.active_admins = active_admins
         self.count_calls: list[bool] = []
         self.password_flags: dict[str, bool] = {}
+        self.set_password_calls: list[dict] = []
         self._seq = 0
 
     def seed(self, user: User, password_hash: str = "hash") -> User:
@@ -56,7 +57,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         return self.users.get(user_id)
 
     async def get_by_email(self, email):
-        return next((u for u in self.users.values() if u.email == email), None)
+        return next((u for u in self.users.values() if u.email.lower() == email.strip().lower()), None)
 
     async def list_users(self, skip=0, limit=100):
         return list(self.users.values())[skip : skip + limit]
@@ -93,9 +94,17 @@ class _InMemoryUserRepo(UserRepositoryPort):
     async def get_password_hash(self, user_id):
         return self.hashes.get(user_id)
 
-    async def set_password(self, user_id, hashed_password, *, must_change_password):
+    async def set_password(self, user_id, hashed_password, *, must_change_password, keep_refresh_token_hash=None):
         self.hashes[user_id] = hashed_password
         self.password_flags[user_id] = must_change_password
+        self.set_password_calls.append(
+            {
+                "user_id": user_id,
+                "hashed_password": hashed_password,
+                "must_change_password": must_change_password,
+                "keep_refresh_token_hash": keep_refresh_token_hash,
+            }
+        )
 
     async def disable_two_factor(self, user_id):
         self.journal.events.append("disable_two_factor")
@@ -347,6 +356,17 @@ async def test_update_user_demotes_other_pa_and_updates_email():
     assert updated.role == UserRole.USER and updated.email == "n@test.com"
 
 
+async def test_update_user_rejects_duplicate_email_case_insensitively():
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-1", email="first@test.com"))
+    repo.seed(_user("u-2", email="Taken@test.com"))
+
+    with pytest.raises(ConflictException, match="Email already registered"):
+        await UpdateUserUseCase(repo, _FakeAudit()).execute(
+            actor_id="pa", user_id="u-1", changes={"email": " taken@TEST.com "}
+        )
+
+
 async def test_update_user_enforces_platform_admin_invariants():
     """R-ACC-31 y R-ACC-32 desde el caso de uso."""
     repo = _InMemoryUserRepo(active_admins=1)
@@ -508,3 +528,62 @@ async def test_change_my_password_updates_hash_and_clears_must_change():
 
     assert repo.hashes["u-1"] == f"h({NEW_PASSWORD})"
     assert repo.password_flags["u-1"] is False
+
+
+async def test_change_my_password_forwards_keep_refresh_token_hash():
+    repo = _InMemoryUserRepo()
+    current = secrets.token_urlsafe(12)
+    new = secrets.token_urlsafe(12)
+    keep_hash = secrets.token_hex(32)
+    repo.seed(_user("u-1", must_change_password=True), password_hash=f"h({current})")
+
+    await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+        user_id="u-1",
+        current_password=current,
+        new_password=new,
+        keep_refresh_token_hash=keep_hash,
+    )
+
+    assert repo.set_password_calls == [
+        {
+            "user_id": "u-1",
+            "hashed_password": f"h({new})",
+            "must_change_password": False,
+            "keep_refresh_token_hash": keep_hash,
+        }
+    ]
+
+
+async def test_change_my_password_defaults_keep_refresh_token_hash_to_none():
+    repo = _InMemoryUserRepo()
+    current = secrets.token_urlsafe(12)
+    new = secrets.token_urlsafe(12)
+    repo.seed(_user("u-1"), password_hash=f"h({current})")
+
+    await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+        user_id="u-1",
+        current_password=current,
+        new_password=new,
+    )
+
+    assert len(repo.set_password_calls) == 1
+    assert repo.set_password_calls[0]["keep_refresh_token_hash"] is None
+
+
+async def test_change_my_password_wrong_current_does_not_call_set_password():
+    repo = _InMemoryUserRepo()
+    current = secrets.token_urlsafe(12)
+    wrong = secrets.token_urlsafe(12)
+    new = secrets.token_urlsafe(12)
+    keep_hash = secrets.token_hex(32)
+    repo.seed(_user("u-1"), password_hash=f"h({current})")
+
+    with pytest.raises(BadRequestException, match="Incorrect current password"):
+        await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+            user_id="u-1",
+            current_password=wrong,
+            new_password=new,
+            keep_refresh_token_hash=keep_hash,
+        )
+
+    assert repo.set_password_calls == []
