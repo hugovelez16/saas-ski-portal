@@ -26,14 +26,15 @@ class UpdateUserUseCase:
             raise ValidationDomainException(MSG_PLATFORM_ADMIN_ENDPOINT_FORBIDDEN)
 
         target = await load_user(self.user_repo, user_id)
+        new_is_active = changes.get("is_active")
+        target = await ensure_platform_admin_invariants(
+            self.user_repo, actor_id=actor_id, target=target, new_role=new_role, new_is_active=new_is_active
+        )
+
         new_email = changes.get("email")
         if new_email is not None and new_email.strip().lower() != target.email.strip().lower():
             if await self.user_repo.get_by_email(new_email):
                 raise ConflictException("Email already registered")
-        new_is_active = changes.get("is_active")
-        await ensure_platform_admin_invariants(
-            self.user_repo, actor_id=actor_id, target=target, new_role=new_role, new_is_active=new_is_active
-        )
 
         if new_is_active is not None and bool(target.is_active) != new_is_active:
             await audit_status_change(self.audit_log, actor_id=actor_id, user=target, new_is_active=new_is_active)

@@ -40,11 +40,17 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             self.db.rollback()
             raise
 
-    def _orm_user(self, user_id: str) -> Optional[models.User]:
-        return self.db.query(models.User).filter(models.User.id == user_id).first()
+    def _user_query(self, user_id: str, *, for_update: bool = False):
+        query = self.db.query(models.User).filter(models.User.id == user_id)
+        if for_update:
+            query = query.populate_existing().with_for_update()
+        return query
 
-    async def get_by_id(self, user_id: str) -> Optional[User]:
-        orm_user = self._orm_user(user_id)
+    def _orm_user(self, user_id: str, *, for_update: bool = False) -> Optional[models.User]:
+        return self._user_query(user_id, for_update=for_update).first()
+
+    async def get_by_id(self, user_id: str, *, for_update: bool = False) -> Optional[User]:
+        orm_user = self._orm_user(user_id, for_update=for_update)
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
     async def get_by_email(self, email: str) -> Optional[User]:

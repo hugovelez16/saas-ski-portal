@@ -1,9 +1,14 @@
 from types import SimpleNamespace
 
+import models
 import pytest
 from domain.exceptions.domain_exceptions import ConflictException
 from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
+from sqlalchemy import update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
+
+from tests.factories import make_user
 
 
 class _Session:
@@ -54,3 +59,32 @@ def test_user_repository_converts_postgresql_email_constraint_errors(constraint_
         repository._commit_or_rollback()
 
     assert session.rollback_calls == 1
+
+
+async def test_get_by_id_for_update_refreshes_stale_identity_map_row(db):
+    """#215: for_update=True usa populate_existing() para no devolver atributos rancios del identity_map."""
+    user = make_user(db)
+    repository = SqlAlchemyUserRepository(db)
+
+    loaded = await repository.get_by_id(str(user.id))
+    assert loaded is not None and loaded.first_name == "Test"
+
+    db.execute(
+        update(models.User).where(models.User.id == user.id).values(first_name="Berta"),
+        execution_options={"synchronize_session": False},
+    )
+
+    refreshed = await repository.get_by_id(str(user.id), for_update=True)
+    assert refreshed is not None and refreshed.first_name == "Berta"
+
+
+def test_user_query_compiles_for_update_only_when_requested(db):
+    """#215: la consulta de usuario compila FOR UPDATE en PostgreSQL solo cuando for_update=True."""
+    repository = SqlAlchemyUserRepository(db)
+    user = make_user(db)
+
+    sql_plain = str(repository._user_query(str(user.id), for_update=False).statement.compile(dialect=postgresql.dialect()))
+    sql_locked = str(repository._user_query(str(user.id), for_update=True).statement.compile(dialect=postgresql.dialect()))
+
+    assert "FOR UPDATE" not in sql_plain
+    assert "FOR UPDATE" in sql_locked
