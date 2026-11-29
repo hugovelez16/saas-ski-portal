@@ -33,6 +33,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Se retiran los esquemas legacy `UserCompanyRate` de `backend/schemas.py` y el reexport de compatibilidad de `routers/v2/schemas.py`; los routers de miembros importan de `routers.v2.member_schemas`. Sin cambio de API ni de comportamiento (#188).
 - Membresias: limite de miembros, alta y consultas de rol pasan a casos de uso. Unico cambio de comportamiento: el alta de usuario con empresa desde `POST /users` ahora registra la auditoria `MEMBER_ADDED` (#196).
 
+### Corregido
+
+- El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
+
 ## [0.29.0] - 2026-11-28
 
 ### Tipo de Cambio SemVer
