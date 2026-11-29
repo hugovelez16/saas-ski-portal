@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Boton de ayuda siempre visible en el area autenticada: abre un panel con la lista "En esta pagina puedes:" segun la ruta y el rol activo (#181).
+
 ### Cambiado
 
 - El ajuste bruto/neto (`is_gross`) pasa de cada tipo de turno a un unico valor por miembro (`company_members.is_gross`); los miembros nuevos reciben `default_is_gross` de la empresa. La migracion pasa al `default_is_gross` de la empresa a los miembros con bruto/neto mezclado y deja un `member.rates_changed` en la auditoria; `python3 -m scripts.repair_member_is_gross` queda para revisarlo antes en modo consulta (#116).
