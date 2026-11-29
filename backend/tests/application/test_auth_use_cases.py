@@ -178,6 +178,9 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         session.revoked_at = datetime.now(UTC)
         return True
 
+    async def rotate(self, *, old_refresh_token, user_id, refresh_token, device_name, ip_address):
+        raise NotImplementedError("rotate no se ejercita en los casos de autenticacion")
+
     async def list_active_for_user(self, user_id: str):
         return [s for s in self.sessions.values() if s.user_id == user_id and s.is_active and s.revoked_at is None]
 

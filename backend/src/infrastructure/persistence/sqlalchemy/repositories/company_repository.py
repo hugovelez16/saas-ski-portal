@@ -19,6 +19,7 @@ from infrastructure.persistence.sqlalchemy.mappers.company_mapper import (
     SqlAlchemyCompanyMapper,
     merge_stored_settings,
 )
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from redis_config import redis_manager
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -26,15 +27,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 DEPENDENT_DATA_MESSAGE = "No se puede eliminar: existen datos dependientes"
-
-
-def _commit_or_rollback(db: Session) -> None:
-    """Confirma la transaccion; ante error de SQLAlchemy la revierte para no dejar la sesion rota."""
-    try:
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        raise
 
 
 class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
@@ -73,7 +65,7 @@ class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
             existing.is_active = company.is_active
             existing.is_managed = company.is_managed
             if commit:
-                _commit_or_rollback(self.db)
+                commit_or_rollback(self.db)
                 self.db.refresh(existing)
                 # Suspension, gestion o nombre cambian los hechos de acceso cacheados.
                 access_cache.invalidate_company(existing.id)
@@ -84,7 +76,7 @@ class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
             orm_c = SqlAlchemyCompanyMapper.to_orm(company)
             self.db.add(orm_c)
             if commit:
-                _commit_or_rollback(self.db)
+                commit_or_rollback(self.db)
                 self.db.refresh(orm_c)
             else:
                 self.db.flush()
@@ -157,5 +149,5 @@ class SqlAlchemyCompanyRepository(CompanyRepositoryPort):
                 flag_modified(member, "rates_config")
                 changed = True
         if changed:
-            _commit_or_rollback(self.db)
+            commit_or_rollback(self.db)
             redis_manager.delete(f"company_rates:{company_id}")

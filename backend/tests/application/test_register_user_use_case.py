@@ -289,6 +289,9 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
     async def revoke_by_refresh_token(self, refresh_token: str) -> bool:
         return False
 
+    async def rotate(self, *, old_refresh_token, user_id, refresh_token, device_name, ip_address):
+        raise NotImplementedError("rotate no se ejercita en el registro")
+
     async def list_active_for_user(self, user_id: str):
         return []
 

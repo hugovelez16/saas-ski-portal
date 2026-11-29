@@ -5,19 +5,24 @@ from typing import Optional
 from application.use_cases.auth.models import StopImpersonationResult
 from audit import AuditAction
 from domain.ports.audit_port import AuditLogPort
-from domain.ports.auth_ports import TokenServicePort
+from domain.ports.auth_ports import TokenBlacklistPort, TokenServicePort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
+from domain.ports.repositories.user_session_repository_port import UserSessionRepositoryPort
 
 
 class StopImpersonationUseCase:
     def __init__(
         self,
         user_repo: UserRepositoryPort,
+        session_repo: UserSessionRepositoryPort,
         token_service: TokenServicePort,
+        blacklist: TokenBlacklistPort,
         audit_log: AuditLogPort,
     ):
         self.user_repo = user_repo
+        self.session_repo = session_repo
         self.token_service = token_service
+        self.blacklist = blacklist
         self.audit_log = audit_log
 
     async def execute(
@@ -38,6 +43,12 @@ class StopImpersonationUseCase:
                 target_user_id=target_id,
             )
             await self.audit_log.commit()
+
+        # Los tokens de suplantacion se invalidan: el access va a la lista negra y el refresh revoca su sesion.
+        if self.token_service.extract_impersonation_ids([access_token]) is not None:
+            self.blacklist.blacklist_access_token(access_token)
+        if self.token_service.extract_impersonation_ids([refresh_token]) is not None:
+            await self.session_repo.revoke_by_refresh_token(refresh_token)
 
         if not admin_access_token or not admin_refresh_token:
             return StopImpersonationResult(

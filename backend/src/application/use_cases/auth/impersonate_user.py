@@ -4,7 +4,7 @@ from typing import Optional
 
 from application.use_cases.auth.models import AuthTokensResult, ImpersonationResult
 from audit import AuditAction
-from domain.exceptions.domain_exceptions import EntityNotFoundException
+from domain.exceptions.domain_exceptions import EntityNotFoundException, UnauthorizedDomainActionException
 from domain.ports.audit_port import AuditLogPort
 from domain.ports.auth_ports import TokenServicePort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
@@ -38,6 +38,10 @@ class ImpersonateUserUseCase:
         target_user = await self.user_repo.get_by_id(target_user_id)
         if target_user is None:
             raise EntityNotFoundException("Target user not found")
+        if target_user.id == admin_user_id:
+            raise UnauthorizedDomainActionException("No puedes suplantarte a ti mismo")
+        if target_user.is_platform_admin:
+            raise UnauthorizedDomainActionException("No se puede suplantar a un administrador de la plataforma")
 
         access_token, refresh_token, access_max_age = self.token_service.create_impersonation_tokens(
             target_user_id=target_user.id,

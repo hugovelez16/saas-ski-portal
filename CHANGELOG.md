@@ -50,6 +50,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Seguridad
 
+- Acceso: el PA no puede suplantarse a si mismo ni suplantar a otro PA (403, `R-ACC-87`); `POST /api/v2/auth/stop-impersonation` exige un access valido o un token de suplantacion firmado, revoca la sesion suplantada, pasa su access a la lista negra y borra las cookies con `Secure`, `HttpOnly` y `SameSite=lax`; `switch-scope` revoca la sesion antigua y crea la nueva en un solo commit; las invariantes del PA bloquean siempre el recuento de PA antes que la fila del objetivo (evita deadlocks y 409 falsos); `AuditLogPort.commit` pasa a abstracto (#227).
 - Cambiar la contrasena propia (`POST /api/v2/me/change-password`) revoca el resto de sesiones activas del usuario en la misma transaccion, conservando la sesion actual identificada por la cookie `refresh_token` (`R-ACC-82`) (#214).
 
 ## [0.29.0] - 2026-11-28

@@ -14,10 +14,7 @@ from domain.exceptions.domain_exceptions import (
     ValidationDomainException,
 )
 from domain.ports.auth_ports import TokenServicePort
-from domain.ports.repositories.company_repository_port import (
-    CompanyMemberRepositoryPort,
-    CompanyRepositoryPort,
-)
+from domain.ports.repositories.company_repository_port import CompanyMemberRepositoryPort, CompanyRepositoryPort
 from domain.ports.repositories.user_session_repository_port import UserSessionRepositoryPort
 
 
@@ -38,9 +35,7 @@ class SwitchScopeUseCase:
         self, *, user_id: str, company_id: Optional[str], view_as: Optional[str]
     ) -> None:
         if view_as is not None:
-            raise UnauthorizedDomainActionException(
-                "Solo el administrador de la plataforma puede usar 'ver como'"
-            )
+            raise UnauthorizedDomainActionException("Solo el administrador de la plataforma puede usar 'ver como'")
         if company_id is None:
             raise BadRequestException("company_id is required")
 
@@ -51,6 +46,19 @@ class SwitchScopeUseCase:
             raise UnauthorizedDomainActionException(access_policy.MSG_NO_ACCESS)
         if not company.is_active:
             raise UnauthorizedDomainActionException(access_policy.MSG_SUSPENDED)
+
+    async def _platform_admin_tokens(
+        self, user_id: str, company_id: Optional[str], view_as: Optional[str], token_scope: Optional[str]
+    ) -> tuple[str, str]:
+        if company_id is None:
+            if view_as is not None:
+                raise ValidationDomainException("view_as requires company_id")
+            return self.token_service.generate_user_tokens(user_id, force_none=True, scope=token_scope)
+        if await self.company_repo.get_by_id(company_id) is None:
+            raise EntityNotFoundException("Empresa no encontrada")
+        return self.token_service.generate_user_tokens(
+            user_id, company_id=company_id, scope=token_scope, view_as=view_as
+        )
 
     async def execute(
         self,
@@ -79,29 +87,11 @@ class SwitchScopeUseCase:
                 resolve_company=False,
             )
         elif user.is_platform_admin:
-            if company_id is None:
-                if view_as is not None:
-                    raise ValidationDomainException("view_as requires company_id")
-                access_token, refresh_token = self.token_service.generate_user_tokens(
-                    user.id,
-                    force_none=True,
-                    scope=token_scope,
-                )
-            else:
-                if await self.company_repo.get_by_id(company_id) is None:
-                    raise EntityNotFoundException("Empresa no encontrada")
-                access_token, refresh_token = self.token_service.generate_user_tokens(
-                    user.id,
-                    company_id=company_id,
-                    scope=token_scope,
-                    view_as=view_as,
-                )
+            access_token, refresh_token = await self._platform_admin_tokens(user.id, company_id, view_as, token_scope)
         else:
             await self._validate_member_switch(user_id=user.id, company_id=company_id, view_as=view_as)
             access_token, refresh_token = self.token_service.generate_user_tokens(
-                user.id,
-                company_id=company_id,
-                scope=token_scope,
+                user.id, company_id=company_id, scope=token_scope
             )
 
         old_session = (
@@ -111,10 +101,9 @@ class SwitchScopeUseCase:
         )
         if old_session is not None and str(old_session.user_id) != str(user.id):
             old_session = None
-        if old_session is not None and old_refresh_token:
-            await self.session_repo.revoke_by_refresh_token(old_refresh_token)
 
-        await self.session_repo.create(
+        await self.session_repo.rotate(
+            old_refresh_token=old_refresh_token if old_session else None,
             user_id=user.id,
             refresh_token=refresh_token,
             device_name=old_session.device_name if old_session else device_name,

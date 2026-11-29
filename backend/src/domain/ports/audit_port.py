@@ -1,6 +1,7 @@
 """
 Puerto de Auditoria. Registra acciones sobre empresas, membresias y usuarios.
-La entrada se anade a la transaccion en curso; el commit lo hace el repositorio que la usa.
+La entrada se anade a la transaccion en curso; el commit lo hace el repositorio que la usa, o el
+propio caso de uso mediante commit() cuando la auditoria es la unica escritura del caso de uso.
 """
 
 from abc import ABC, abstractmethod
@@ -23,6 +24,6 @@ class AuditLogPort(ABC):
     ) -> None:
         pass
 
+    @abstractmethod
     async def commit(self) -> None:
         """Confirma la transaccion cuando la auditoria es la unica escritura del caso de uso."""
-        return None

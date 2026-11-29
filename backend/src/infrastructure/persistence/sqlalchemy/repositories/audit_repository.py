@@ -1,23 +1,26 @@
 """
 Implementacion de AuditLogPort con SQLAlchemy. Delega en audit.record_audit.
 
-No hace commit: la entrada se confirma junto con la operacion auditada, porque el commit
-lo hace el save/delete del repositorio de la misma sesion. Por tanto el caso de uso debe
-llamar a audit.record ANTES de save/delete para que ambos se confirmen en la misma transaccion.
+record() no confirma: anade la entrada a la sesion compartida y se confirma junto con la operacion
+auditada, porque el commit lo hace el save/delete del repositorio que sigue. Por tanto el caso de uso
+debe llamar a audit.record ANTES de save/delete para que ambos se confirmen en la misma transaccion.
+
+commit() confirma la transaccion y se usa solo cuando la auditoria es la unica escritura del caso de uso.
 """
 
 from typing import Any, Optional
 
 import audit
 from domain.ports.audit_port import AuditLogPort
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import _commit_or_rollback
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from sqlalchemy.orm import Session
 
 
 class SqlAlchemyAuditLog(AuditLogPort):
-    """Registro de auditoria sobre la sesion compartida. record() no confirma: ver docstring del modulo.
+    """Registro de auditoria sobre la sesion compartida. record() no confirma; commit() confirma.
 
-    Orden obligatorio en los casos de uso: audit.record(...) y luego save/delete del repositorio.
+    Orden obligatorio en los casos de uso con otras escrituras: audit.record(...) y luego save/delete
+    del repositorio. Sin otras escrituras, el caso de uso llama a commit() tras record().
     """
 
     def __init__(self, db: Session):
@@ -48,4 +51,4 @@ class SqlAlchemyAuditLog(AuditLogPort):
         )
 
     async def commit(self) -> None:
-        _commit_or_rollback(self.db)
+        commit_or_rollback(self.db)

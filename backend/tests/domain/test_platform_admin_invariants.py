@@ -101,8 +101,9 @@ async def test_count_is_requested_with_for_update():
     assert repo.calls == [True]
 
 
-async def test_non_admin_target_never_counts_admins():
-    """R-ACC-32: modificar a un usuario que no es PA no consulta ni bloquea el recuento."""
+async def test_non_admin_target_locks_count_first_but_never_conflicts():
+    """R-ACC-32 (#227): desactivar a un no PA bloquea antes el recuento (el rol real solo se sabe bajo bloqueo),
+    pero no falla aunque solo quede un PA activo."""
     target = _regular()
     repo = _CountingRepo(active_admins=1, locked_target=target)
 
@@ -110,7 +111,7 @@ async def test_non_admin_target_never_counts_admins():
         repo, actor_id="pa-1", target=target, new_role=None, new_is_active=False
     )
 
-    assert repo.calls == []
+    assert repo.events == [("count", True), ("get_by_id", True)]
 
 
 async def test_inactive_admin_target_does_not_reduce_active_count():
@@ -179,3 +180,45 @@ async def test_missing_target_on_locked_reload_raises_not_found():
         await ensure_platform_admin_invariants(
             repo, actor_id="other", target=_admin("pa-2"), new_role=None, new_is_active=False
         )
+
+
+async def test_active_count_is_locked_before_target_when_snapshot_is_regular_and_deactivating():
+    """#215, R-ACC-32: desactivar desde otro actor pide el recuento bloqueado antes de releer al objetivo,
+    aunque el snapshot diga que no es PA (el estado real solo se conoce bajo bloqueo)."""
+    repo = _CountingRepo(active_admins=2, locked_target=_admin("pa-2"))
+
+    await ensure_platform_admin_invariants(
+        repo, actor_id="other", target=_regular("pa-2"), new_role=None, new_is_active=False
+    )
+
+    assert repo.events == [("count", True), ("get_by_id", True)]
+
+
+async def test_active_count_is_locked_before_target_when_snapshot_is_regular_and_demoting():
+    """#215, R-ACC-32: quitar el rol admin desde otro actor pide el recuento bloqueado antes de releer al objetivo,
+    aunque el snapshot diga que no es PA."""
+    repo = _CountingRepo(active_admins=2, locked_target=_admin("pa-2"))
+
+    await ensure_platform_admin_invariants(
+        repo, actor_id="other", target=_regular("pa-2"), new_role="user", new_is_active=None
+    )
+
+    assert repo.events == [("count", True), ("get_by_id", True)]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"new_role": None, "new_is_active": None},
+        {"new_role": None, "new_is_active": True},
+        {"new_role": UserRole.ADMIN.value, "new_is_active": True},
+    ],
+)
+async def test_operations_not_affecting_platform_admins_do_not_count(change):
+    """R-ACC-32: si la operacion no desactiva ni quita el rol admin, no se pide recuento."""
+    repo = _CountingRepo(active_admins=2, locked_target=_regular("u-2"))
+
+    await ensure_platform_admin_invariants(repo, actor_id="other", target=_regular("u-2"), **change)
+
+    assert repo.calls == []
+    assert repo.events == [("get_by_id", True)]

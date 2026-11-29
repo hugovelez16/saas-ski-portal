@@ -314,14 +314,11 @@ def test_impersonate_switch_scope_and_stop_impersonation_flow(client, db):
     assert "impersonation.ended" in actions
 
 
-def test_stop_impersonation_without_backups_clears_cookies(client):
+def test_stop_impersonation_without_token_responds_401(client):
+    """R-ACC-15, #227: sin token de acceso, stop-impersonation responde 401 (antes respondia 200)."""
     client.cookies.clear()
     resp = client.post("/v2/auth/stop-impersonation")
-    assert resp.status_code == 200
-    assert resp.json() == {"message": "Impersonation ended (no backup found)"}
-    set_cookies = " ".join(resp.headers.get_list("set-cookie"))
-    assert 'access_token=""' in set_cookies
-    assert 'refresh_token=""' in set_cookies
+    assert resp.status_code == 401, resp.text
 
 
 def test_switch_scope_multicompany_isolation(client, db):

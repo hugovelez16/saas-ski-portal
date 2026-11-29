@@ -19,6 +19,18 @@ class UserSessionRepositoryPort(ABC):
         """Persiste una nueva sesion asociada al hash del refresh token."""
 
     @abstractmethod
+    async def rotate(
+        self,
+        *,
+        old_refresh_token: Optional[str],
+        user_id: str,
+        refresh_token: str,
+        device_name: Optional[str],
+        ip_address: Optional[str],
+    ) -> UserSession:
+        """Revoca la sesion activa de old_refresh_token (si se da) y crea la nueva en un unico commit."""
+
+    @abstractmethod
     async def get_active_by_refresh_token(self, refresh_token: str) -> Optional[UserSession]:
         """Devuelve la sesion activa, no revocada y no caducada para el refresh token."""
 

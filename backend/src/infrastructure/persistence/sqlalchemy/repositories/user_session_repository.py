@@ -55,6 +55,32 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
         )
         return _to_domain(orm)
 
+    async def rotate(
+        self,
+        *,
+        old_refresh_token: Optional[str],
+        user_id: str,
+        refresh_token: str,
+        device_name: Optional[str],
+        ip_address: Optional[str],
+    ) -> UserSession:
+        try:
+            if old_refresh_token:
+                auth.revoke_session(self.db, old_refresh_token, commit=False)
+            orm = auth.create_session(
+                self.db,
+                user_id=user_id,
+                refresh_token=refresh_token,
+                device_name=device_name,
+                ip_address=ip_address,
+                commit=False,
+            )
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+        return _to_domain(orm)
+
     async def get_active_by_refresh_token(self, refresh_token: str) -> Optional[UserSession]:
         orm = auth.get_session_by_token(self.db, refresh_token)
         return _to_domain(orm) if orm else None

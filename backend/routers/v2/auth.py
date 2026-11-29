@@ -259,10 +259,16 @@ async def switch_scope(
     return apply_auth_cookies(response, result)
 
 
+def _delete_auth_cookie(response: Response, key: str) -> None:
+    """Borra una cookie de autenticacion con los mismos atributos de seguridad con los que se creo."""
+    response.delete_cookie(key=key, secure=True, httponly=True, samesite="lax")
+
+
 @router.post("/stop-impersonation")
 async def stop_impersonation(
     request: Request,
     response: Response,
+    _auth: None = Depends(auth_deps.require_stop_impersonation_auth),
     use_case=Depends(auth_deps.get_stop_impersonation_use_case),
 ):
     result = await use_case.execute(
@@ -272,26 +278,20 @@ async def stop_impersonation(
         admin_refresh_token=request.cookies.get("admin_refresh_token"),
     )
     if not result.restored:
-        response.delete_cookie("access_token")
-        response.delete_cookie("refresh_token")
+        _delete_auth_cookie(response, "access_token")
+        _delete_auth_cookie(response, "refresh_token")
         return {"message": result.message}
 
-    response.set_cookie(
-        key="access_token",
-        value=result.access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=result.access_max_age,
+    apply_auth_cookies(
+        response,
+        AuthTokensResult(
+            access_token=result.access_token,
+            refresh_token=result.refresh_token,
+            requires_2fa=False,
+            access_max_age=result.access_max_age,
+            refresh_max_age=result.refresh_max_age,
+        ),
     )
-    response.set_cookie(
-        key="refresh_token",
-        value=result.refresh_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=result.refresh_max_age,
-    )
-    response.delete_cookie("admin_access_token")
-    response.delete_cookie("admin_refresh_token")
+    _delete_auth_cookie(response, "admin_access_token")
+    _delete_auth_cookie(response, "admin_refresh_token")
     return {"message": result.message}
