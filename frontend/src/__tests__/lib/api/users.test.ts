@@ -36,21 +36,23 @@ describe('Users API Client', () => {
     });
 
     describe('getUsers', () => {
-        it('should GET /users', async () => {
-            (mockedApi.get as any).mockResolvedValue({ data: [] });
+        it('should GET /v2/admin/users and return camelCase users', async () => {
+            (mockedApi.get as any).mockResolvedValue({
+                data: [{ id: 'u-1', email: 'a@test.com', first_name: 'Ana', is_active: true }],
+            });
             const result = await getUsers();
-            expect(mockedApi.get).toHaveBeenCalledWith('/users');
-            expect(result).toEqual([]);
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/admin/users');
+            expect(result).toEqual([{ id: 'u-1', email: 'a@test.com', firstName: 'Ana', isActive: true }]);
         });
     });
 
     describe('getUser', () => {
-        it('should GET /users/:id', async () => {
-            const mockUser = { id: 'u-1', email: 'test@test.com' };
+        it('should GET /v2/users/:id and return a camelCase user', async () => {
+            const mockUser = { id: 'u-1', email: 'test@test.com', first_name: 'Test', is_2fa_enabled: true };
             (mockedApi.get as any).mockResolvedValue({ data: mockUser });
             const result = await getUser('u-1');
-            expect(mockedApi.get).toHaveBeenCalledWith('/users/u-1');
-            expect(result).toEqual(mockUser);
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/users/u-1');
+            expect(result).toEqual({ id: 'u-1', email: 'test@test.com', firstName: 'Test', is2faEnabled: true });
         });
     });
 
@@ -91,54 +93,69 @@ describe('Users API Client', () => {
     });
 
     describe('createUser', () => {
-        it('should POST /users with camelCase data', async () => {
+        it('should POST /v2/admin/users with snake_case data and without password or role', async () => {
             const userData = {
                 email: 'new@test.com',
                 firstName: 'New',
                 lastName: 'User',
+                companyId: 'c-1',
+                sendEmail: true,
                 role: 'user',
+                password: 'secret',
             };
-            (mockedApi.post as any).mockResolvedValue({ data: { id: 'u-new', ...userData } });
+            (mockedApi.post as any).mockResolvedValue({ data: { id: 'u-new', email: 'new@test.com', first_name: 'New' } });
             const result = await createUser(userData);
-            expect(mockedApi.post).toHaveBeenCalledWith('/users', userData);
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/admin/users', {
+                email: 'new@test.com',
+                first_name: 'New',
+                last_name: 'User',
+                company_id: 'c-1',
+                send_email: true,
+            });
             expect(result.id).toBe('u-new');
+            expect(result.firstName).toBe('New');
         });
     });
 
     describe('updateUser', () => {
-        it('should PUT /users/:id', async () => {
-            const update = { firstName: 'Updated' };
-            (mockedApi.put as any).mockResolvedValue({ data: { id: 'u-1', ...update } });
-            await updateUser('u-1', update);
-            expect(mockedApi.put).toHaveBeenCalledWith('/users/u-1', update);
+        it('should PUT /v2/admin/users/:id with snake_case data', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: { id: 'u-1', first_name: 'Updated' } });
+            const result = await updateUser('u-1', { firstName: 'Updated', isActive: false, password: 'x' });
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/admin/users/u-1', {
+                first_name: 'Updated',
+                is_active: false,
+            });
+            expect(result.firstName).toBe('Updated');
         });
     });
 
     describe('updateMe', () => {
-        it('should PUT /users/me', async () => {
-            const update = { firstName: 'Me' };
-            (mockedApi.put as any).mockResolvedValue({ data: update });
-            await updateMe(update);
-            expect(mockedApi.put).toHaveBeenCalledWith('/users/me', update);
+        it('should PUT /v2/me with snake_case data', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: { id: 'u-1', first_name: 'Me' } });
+            const result = await updateMe({ firstName: 'Me', lastName: 'Too' });
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/me', { first_name: 'Me', last_name: 'Too' });
+            expect(result.firstName).toBe('Me');
         });
     });
 
     describe('changePassword', () => {
-        it('should POST /users/me/change-password', async () => {
+        it('should POST /v2/me/change-password', async () => {
             (mockedApi.post as any).mockResolvedValue({});
-            await changePassword({ oldPassword: 'old', newPassword: 'new' });
-            expect(mockedApi.post).toHaveBeenCalledWith('/users/me/change-password', {
-                oldPassword: 'old',
-                newPassword: 'new',
+            await changePassword({ current_password: 'old', new_password: 'new' });
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/me/change-password', {
+                current_password: 'old',
+                new_password: 'new',
             });
         });
     });
 
     describe('updateUserStatus', () => {
-        it('should PUT /users/:id/status with isActive query param', async () => {
+        it('should PUT /v2/admin/users/:id/status with is_active query param', async () => {
             (mockedApi.put as any).mockResolvedValue({ data: {} });
             await updateUserStatus('u-1', false);
-            expect(mockedApi.put).toHaveBeenCalledWith('/users/u-1/status?isActive=false');
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/admin/users/u-1/status', null, {
+                params: { is_active: false },
+            });
         });
     });
 
@@ -165,10 +182,10 @@ describe('Users API Client', () => {
         });
 
 
-        it('resetPasswordEmail should POST /users/:id/reset-password-email', async () => {
+        it('resetPasswordEmail should POST /v2/admin/users/:id/reset-password-email', async () => {
             (mockedApi.post as any).mockResolvedValue({ data: {} });
             await resetPasswordEmail('u-1');
-            expect(mockedApi.post).toHaveBeenCalledWith('/users/u-1/reset-password-email');
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/admin/users/u-1/reset-password-email');
         });
 
         it('forgotPassword should POST /auth/forgot-password', async () => {
