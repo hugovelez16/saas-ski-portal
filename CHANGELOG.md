@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Usuarios: `UpdateUserUseCase` y `SetUserStatusUseCase` releen al usuario objetivo con bloqueo `FOR UPDATE` dentro de las invariantes del administrador de plataforma para evitar lost updates y comprobaciones sobre snapshots previos (#215).
 - La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).
 - La lista de usuarios de administracion se ordena por fecha de creacion e identificador para paginar de forma determinista (#213).
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).

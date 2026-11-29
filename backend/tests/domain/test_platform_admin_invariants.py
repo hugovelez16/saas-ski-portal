@@ -2,19 +2,37 @@
 
 import pytest
 from domain.entities.user import User, UserRole
-from domain.exceptions.domain_exceptions import ConflictException, UnauthorizedDomainActionException
+from domain.exceptions.domain_exceptions import (
+    ConflictException,
+    EntityNotFoundException,
+    UnauthorizedDomainActionException,
+)
 from domain.services.platform_admin_invariants import ensure_platform_admin_invariants
+
+_UNSET = object()
 
 
 class _CountingRepo:
-    """Doble minimo: solo expone el recuento de PA activos y registra como se pide."""
+    """Doble minimo: expone get_by_id y el recuento de PA activos y registra como se piden."""
 
-    def __init__(self, active_admins: int):
+    def __init__(self, active_admins: int, locked_target: object = _UNSET):
         self.active_admins = active_admins
+        self.locked_target = locked_target
         self.calls: list[bool] = []
+        self.get_by_id_calls: list[tuple[str, bool]] = []
+        self.events: list[tuple[str, bool]] = []
+        self._fallback_targets: dict[str, User] = {}
+
+    async def get_by_id(self, user_id: str, *, for_update: bool = False) -> User | None:
+        self.get_by_id_calls.append((user_id, for_update))
+        self.events.append(("get_by_id", for_update))
+        if self.locked_target is not _UNSET:
+            return self.locked_target  # type: ignore[return-value]
+        return self._fallback_targets.get(user_id) or _admin(user_id)
 
     async def count_active_platform_admins(self, *, for_update: bool = False) -> int:
         self.calls.append(for_update)
+        self.events.append(("count", for_update))
         return self.active_admins
 
 
@@ -85,10 +103,11 @@ async def test_count_is_requested_with_for_update():
 
 async def test_non_admin_target_never_counts_admins():
     """R-ACC-32: modificar a un usuario que no es PA no consulta ni bloquea el recuento."""
-    repo = _CountingRepo(active_admins=1)
+    target = _regular()
+    repo = _CountingRepo(active_admins=1, locked_target=target)
 
     await ensure_platform_admin_invariants(
-        repo, actor_id="pa-1", target=_regular(), new_role=None, new_is_active=False
+        repo, actor_id="pa-1", target=target, new_role=None, new_is_active=False
     )
 
     assert repo.calls == []
@@ -96,8 +115,67 @@ async def test_non_admin_target_never_counts_admins():
 
 async def test_inactive_admin_target_does_not_reduce_active_count():
     """R-ACC-32: un PA ya inactivo no cuenta como activo, asi que tocarlo no puede dejar la plataforma sin PA."""
-    repo = _CountingRepo(active_admins=1)
+    target = _admin("pa-off", is_active=False)
+    repo = _CountingRepo(active_admins=1, locked_target=target)
 
     await ensure_platform_admin_invariants(
-        repo, actor_id="other", target=_admin("pa-off", is_active=False), new_role="user", new_is_active=None
+        repo, actor_id="other", target=target, new_role="user", new_is_active=None
     )
+
+
+async def test_reloads_target_with_for_update_and_returns_locked_entity():
+    """#215: relee al usuario objetivo con for_update=True y devuelve la entidad bloqueada."""
+    stale = _admin("pa-2", is_active=True)
+    locked = User(id="pa-2", email="pa-2@test.com", first_name="Nuevo", role=UserRole.ADMIN, is_active=True)
+    repo = _CountingRepo(active_admins=2, locked_target=locked)
+
+    result = await ensure_platform_admin_invariants(
+        repo, actor_id="other", target=stale, new_role="user", new_is_active=None
+    )
+
+    assert result is locked
+    assert repo.get_by_id_calls == [("pa-2", True)]
+
+
+async def test_locks_active_admins_before_target_to_avoid_deadlock():
+    """#215: bloquea primero los PA activos (ORDER BY id) y luego al objetivo para evitar deadlocks."""
+    target = _admin("pa-2", is_active=True)
+    repo = _CountingRepo(active_admins=2, locked_target=target)
+
+    await ensure_platform_admin_invariants(
+        repo, actor_id="other", target=target, new_role=None, new_is_active=False
+    )
+
+    assert repo.events == [("count", True), ("get_by_id", True)]
+
+
+async def test_evaluates_invariant_against_locked_target_state():
+    """#215: la invariante usa el estado leido bajo bloqueo, no el snapshot previo."""
+    stale_inactive = _admin("pa-2", is_active=False)
+    locked_active = _admin("pa-2", is_active=True)
+    repo_became_active = _CountingRepo(active_admins=1, locked_target=locked_active)
+
+    with pytest.raises(ConflictException, match="La plataforma no puede quedarse sin administradores"):
+        await ensure_platform_admin_invariants(
+            repo_became_active, actor_id="other", target=stale_inactive, new_role="user", new_is_active=None
+        )
+
+    stale_active = _admin("pa-2", is_active=True)
+    locked_inactive = _admin("pa-2", is_active=False)
+    repo_became_inactive = _CountingRepo(active_admins=1, locked_target=locked_inactive)
+
+    result = await ensure_platform_admin_invariants(
+        repo_became_inactive, actor_id="other", target=stale_active, new_role="user", new_is_active=None
+    )
+
+    assert result is locked_inactive
+
+
+async def test_missing_target_on_locked_reload_raises_not_found():
+    """#215: si la fila desaparece al releer bajo bloqueo, lanza EntityNotFoundException."""
+    repo = _CountingRepo(active_admins=2, locked_target=None)
+
+    with pytest.raises(EntityNotFoundException, match="User not found"):
+        await ensure_platform_admin_invariants(
+            repo, actor_id="other", target=_admin("pa-2"), new_role=None, new_is_active=False
+        )

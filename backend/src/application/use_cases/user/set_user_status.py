@@ -14,7 +14,7 @@ class SetUserStatusUseCase:
 
     async def execute(self, *, actor_id: str, user_id: str, is_active: bool) -> User:
         target = await load_user(self.user_repo, user_id)
-        await ensure_platform_admin_invariants(
+        target = await ensure_platform_admin_invariants(
             self.user_repo, actor_id=actor_id, target=target, new_role=None, new_is_active=is_active
         )
         if bool(target.is_active) != is_active:

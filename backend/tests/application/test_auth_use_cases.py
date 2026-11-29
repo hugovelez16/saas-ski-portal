@@ -63,7 +63,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.otp_secrets[user.id] = otp_secret
         return user
 
-    async def get_by_id(self, user_id: str):
+    async def get_by_id(self, user_id: str, *, for_update: bool = False):
         return self.users.get(user_id)
 
     async def get_by_email(self, email: str):
