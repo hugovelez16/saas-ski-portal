@@ -1,7 +1,6 @@
 ---
 name: smart-commit
 description: "Audita el estado de Git, limpia temporales, propone una estrategia de commits atómicos organizada y solicita confirmación previa antes de ejecutar nada."
-disable-model-invocation: true
 ---
 
 # Skill: Smart Commit & Review Strategist

@@ -1,7 +1,6 @@
 ---
 name: smart-push
 description: "Revisa la rama actual, verifica que no haya conflictos pendientes y realiza un push seguro de los commits al repositorio remoto."
-disable-model-invocation: true
 ---
 
 # Skill: Smart Push
