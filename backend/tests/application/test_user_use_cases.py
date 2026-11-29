@@ -56,7 +56,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         return self.users.get(user_id)
 
     async def get_by_email(self, email):
-        return next((u for u in self.users.values() if u.email == email), None)
+        return next((u for u in self.users.values() if u.email.lower() == email.strip().lower()), None)
 
     async def list_users(self, skip=0, limit=100):
         return list(self.users.values())[skip : skip + limit]
@@ -340,6 +340,17 @@ async def test_update_user_applies_role_and_email():
     )
 
     assert updated.role == UserRole.ADMIN and updated.email == "n@test.com"
+
+
+async def test_update_user_rejects_duplicate_email_case_insensitively():
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-1", email="first@test.com"))
+    repo.seed(_user("u-2", email="Taken@test.com"))
+
+    with pytest.raises(ConflictException, match="Email already registered"):
+        await UpdateUserUseCase(repo, _FakeAudit()).execute(
+            actor_id="pa", user_id="u-1", changes={"email": " taken@TEST.com "}
+        )
 
 
 async def test_update_user_enforces_platform_admin_invariants():

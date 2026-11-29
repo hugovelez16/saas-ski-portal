@@ -4,6 +4,7 @@ import logging
 
 from application.use_cases.user.common import audit_status_change, load_user
 from domain.entities.user import User, UserRole
+from domain.exceptions.domain_exceptions import ConflictException
 from domain.ports.audit_port import AuditLogPort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from domain.services.platform_admin_invariants import ensure_platform_admin_invariants
@@ -19,6 +20,10 @@ class UpdateUserUseCase:
     async def execute(self, *, actor_id: str, user_id: str, changes: dict) -> User:
         """`changes` solo lleva los campos enviados. role, is_active y email a None se ignoran (como v1)."""
         target = await load_user(self.user_repo, user_id)
+        new_email = changes.get("email")
+        if new_email is not None and new_email.strip().lower() != target.email.strip().lower():
+            if await self.user_repo.get_by_email(new_email):
+                raise ConflictException("Email already registered")
         new_role = changes.get("role")
         new_is_active = changes.get("is_active")
         await ensure_platform_admin_invariants(

@@ -398,6 +398,26 @@ def test_admin_list_and_read_users(client, world):
     assert missing.status_code == 404 and missing.json()["detail"] == "User not found"
 
 
+def test_admin_list_users_paginates_without_skipping_or_repeating(client, db, world):
+    as_user(client, world.pa)
+    created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    for _ in range(4):
+        user = make_user(db, email=f"{secrets.token_urlsafe(12)}@test.com")
+        user.created_at = created_at
+    db.commit()
+    expected_ids = [
+        str(user.id)
+        for user in db.query(models.User).order_by(models.User.created_at, models.User.id).all()
+    ]
+
+    first_page = client.get("/v2/admin/users", params={"skip": 0, "limit": 4})
+    second_page = client.get("/v2/admin/users", params={"skip": 4, "limit": 4})
+
+    assert first_page.status_code == 200, first_page.text
+    assert second_page.status_code == 200, second_page.text
+    assert [user["id"] for user in first_page.json() + second_page.json()] == expected_ids
+
+
 def test_admin_create_user_without_company(client, db, world, sent_emails):
     """R-ACC-11: solo el PA da de alta usuarios; contrasena aleatoria y cambio obligatorio."""
     as_user(client, world.pa)
@@ -455,6 +475,32 @@ def test_admin_update_user(client, db, world):
     assert resp.json()["first_name"] == "Cambiado" and resp.json()["is_active"] is False
     db.refresh(world.worker_a)
     assert world.worker_a.is_active is False
+
+
+def test_admin_update_user_duplicate_email_is_409_case_insensitively(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f" {world.worker_b.email.upper()} "},
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert "email" in resp.json()["detail"].lower()
+    db.refresh(world.worker_a)
+    assert world.worker_a.email != world.worker_b.email
+
+
+def test_admin_update_user_normalizes_email(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f"  {world.worker_a.email.upper()}  "},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["email"] == world.worker_a.email.strip().lower()
 
 
 def test_admin_update_user_unknown_is_404(client, world):
