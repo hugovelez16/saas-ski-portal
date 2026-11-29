@@ -37,6 +37,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- La lista de usuarios de administracion se ordena por fecha de creacion e identificador para paginar de forma determinista (#213).
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
 
 ## [0.29.0] - 2026-11-28
