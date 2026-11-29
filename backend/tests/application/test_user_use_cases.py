@@ -493,23 +493,25 @@ async def test_update_my_profile_ignores_non_profile_fields():
 
 
 async def test_change_my_password_rejects_wrong_current_password():
+    current_password = secrets.token_urlsafe()
     repo = _InMemoryUserRepo()
-    repo.seed(_user("u-1"), password_hash="h(correcta)")
+    repo.seed(_user("u-1"), password_hash=f"h({current_password})")
 
     with pytest.raises(BadRequestException, match="Incorrect current password"):
         await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
-            user_id="u-1", current_password="otra", new_password=NEW_PASSWORD
+            user_id="u-1", current_password=secrets.token_urlsafe(), new_password=NEW_PASSWORD
         )
 
-    assert repo.hashes["u-1"] == "h(correcta)"
+    assert repo.hashes["u-1"] == f"h({current_password})"
 
 
 async def test_change_my_password_updates_hash_and_clears_must_change():
+    current_password = secrets.token_urlsafe()
     repo = _InMemoryUserRepo()
-    repo.seed(_user("u-1", must_change_password=True), password_hash="h(correcta)")
+    repo.seed(_user("u-1", must_change_password=True), password_hash=f"h({current_password})")
 
     await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
-        user_id="u-1", current_password="correcta", new_password=NEW_PASSWORD
+        user_id="u-1", current_password=current_password, new_password=NEW_PASSWORD
     )
 
     assert repo.hashes["u-1"] == f"h({NEW_PASSWORD})"
