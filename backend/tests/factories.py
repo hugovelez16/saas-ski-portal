@@ -65,16 +65,20 @@ def make_member(
     role: str = "worker",
     is_active: bool = True,
     rates_config: dict | None = None,
+    is_gross: bool = True,
 ) -> models.CompanyMember:
+    """`is_gross` es la columna por miembro (R-TAR-05); por defecto True en la fabrica, que conserva el
+    comportamiento bruto de las tarifas de prueba (la columna real tiene default False)."""
     member = models.CompanyMember(
         user_id=user.id,
         company_id=company.id,
         role=models.CompanyRole(role),
         is_active=is_active,
+        is_gross=is_gross,
         rates_config=(
             rates_config
             if rates_config is not None
-            else {"particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}}
+            else {"particular": {"base_rate": 20.0, "tax_overrides": {}}}
         ),
     )
     db.add(member)

@@ -54,6 +54,7 @@ class SqlAlchemyCompanyMemberMapper:
             role=role_enum,
             is_active=bool(orm_member.is_active),
             sort_order=int(orm_member.sort_order or 0),
+            is_gross=bool(orm_member.is_gross),
             # Copias: el dominio no debe compartir los dict del ORM (JSONB sin deteccion de mutaciones).
             rates_config=dict(orm_member.rates_config or {}),
             joined_at=orm_member.joined_at,
@@ -69,6 +70,7 @@ class SqlAlchemyCompanyMemberMapper:
             "role": models.CompanyRole(domain_member.role.value),
             "is_active": domain_member.is_active,
             "sort_order": domain_member.sort_order,
+            "is_gross": domain_member.is_gross,
             "rates_config": domain_member.rates_config,
             "settings": domain_member.settings,
         }

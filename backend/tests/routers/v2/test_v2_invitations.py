@@ -321,6 +321,54 @@ def test_accept_invitation_reactivates_inactive_manager_preserving_role(client, 
     assert audits[0].new_value == {"is_active": True, "role": "manager"}
 
 
+def _invite_and_accept(client, db, sent_emails, company, manager, invited):
+    as_user(client, manager, company)
+    client.post(f"/v2/companies/{company.id}/invitations", json={"email": invited.email})
+    token = sent_emails[-1]["token"]
+    as_user(client, invited, None)
+    return client.post("/v2/invitations/accept", json={"token": token})
+
+
+@pytest.mark.parametrize(
+    "settings, expected",
+    [
+        ({"default_is_gross": True}, True),
+        ({"default_is_gross": False}, False),
+        ({}, False),
+        ({"default_is_gross": "true"}, False),
+    ],
+)
+def test_accept_invitation_new_member_takes_is_gross_from_company_default(
+    client, db, sent_emails, settings, expected
+):
+    """R-TAR-06: el alta por invitacion fija is_gross = (default_is_gross is True)."""
+    company, manager, _, _ = _setup_company(db, settings=settings)
+    invited = make_user(db, email="nueva@sierra.es")
+
+    resp = _invite_and_accept(client, db, sent_emails, company, manager, invited)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["membership"]["is_gross"] is expected
+    db.expire_all()
+    member = db.query(models.CompanyMember).filter_by(user_id=invited.id, company_id=company.id).one()
+    assert member.is_gross is expected
+
+
+def test_accept_invitation_reactivation_keeps_existing_is_gross(client, db, sent_emails):
+    """R-TAR-06: reactivar por invitacion no cambia is_gross aunque el default de la empresa sea distinto."""
+    company, manager, _, _ = _setup_company(db, settings={"default_is_gross": True})
+    former = make_user(db, email="antigua@sierra.es")
+    make_member(db, former, company, role="worker", is_active=False, is_gross=False)
+
+    resp = _invite_and_accept(client, db, sent_emails, company, manager, former)
+
+    assert resp.status_code == 200, resp.text
+    db.expire_all()
+    member = db.query(models.CompanyMember).filter_by(user_id=former.id, company_id=company.id).one()
+    assert member.is_active is True
+    assert member.is_gross is False
+
+
 def test_accept_invitation_when_already_active_member_succeeds_without_audit(client, db, sent_emails):
     """R-MEM-06, R-MEM-21, R-MEM-23: si ya es miembro activo no falla ni emite evento de alta."""
     company, manager, worker, _ = _setup_company(db)

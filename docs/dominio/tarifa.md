@@ -17,7 +17,7 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 |---|---|---|---|
 | `company_members.rates_config` | JSONB | No | Tipo de turno -> tarifa (R-TAR-01) |
 | `base_rate` | numerico | Si | Precio por hora, por dia o fijo, segun la unidad del tipo; >= 0 y finito |
-| `is_gross` | bool | No | Hoy por tipo, dentro de cada entrada; objetivo: uno por miembro (R-TAR-05) |
+| `company_members.is_gross` | bool | Si | Bruto o neto del miembro, uno para todos sus tipos (R-TAR-05); por defecto `false` |
 | `tax_overrides` | JSON | No | Nombre de impuesto -> tasa 0 a 1, o `null` (no sustituye); hoy por tipo, dentro de cada entrada |
 | `extras` | JSON | No | Plus -> `value` (>= 0) y `per_unit` (bool), solo para `options` del tipo; hoy por tipo, dentro de cada entrada |
 | `companies.settings.default_is_gross` | bool | No | Valor de `is_gross` que se copia a los miembros nuevos (R-EMP-46) |
@@ -39,9 +39,9 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-05 | Cada miembro tiene un unico ajuste bruto o neto (`is_gross`), igual para todos sus tipos de turno | Cerrado | S2 | pendiente de implementar (issue de seguimiento): hoy `is_gross` es por tipo en `RateEntry` |
-| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento) |
-| R-TAR-07 | Durante la migracion de `is_gross` (de `RateEntry` a uno por miembro, #116), si un miembro tiene tipos mezclados pasa a `companies.settings.default_is_gross` y se avisa al manager; ambos formatos se leen solo durante la migracion y el campo antiguo en `RateEntry` se borra al terminar | Cerrado | S2, O17, Repaso 2026-11-25 | `backend/src/domain/value_objects/rate_definition.py` lee `is_gross` de cada tipo |
+| R-TAR-05 | Cada miembro tiene un unico ajuste bruto o neto (`is_gross`), igual para todos sus tipos de turno | Cerrado | S2, #116 | `backend/models.py:CompanyMember.is_gross`; calculo: `rate_definition.py:RateDefinition.from_dict` y `crud.calculate_dynamic_work_log` (`is_gross` del miembro) |
+| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25, #116 | `add_member.py`, `accept_invitation.py` y `crud.join_company` |
+| R-TAR-07 | En la migracion de `is_gross` (de `RateEntry` a uno por miembro, #116), si un miembro tiene tipos mezclados pasa a `companies.settings.default_is_gross` y se registra un `member.rates_changed` con el valor anterior, el nuevo y el motivo; el PA lo revisa en la auditoria (el manager no tiene acceso, R-AUD-06) y avisa al manager si hace falta. La propia migracion aplica esta reparacion (el script la permite revisar antes en modo consulta) y borra el campo antiguo de cada entrada | Cerrado | S2, O17, Repaso 2026-11-25, triaje #116 (2026-11-28) | `backend/scripts/repair_member_is_gross.py`; `backend/migrations/versions/b7e1a0d10016_member_is_gross.py` |
 
 ### Impuestos del miembro
 

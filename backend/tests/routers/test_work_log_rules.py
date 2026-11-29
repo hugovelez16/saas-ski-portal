@@ -32,8 +32,8 @@ MANAGER_CLAIMS = {"role": "manager"}
 WORKER_CLAIMS = {"role": "worker"}
 
 DEFAULT_RATES = {
-    "particular": {"base_rate": 20.0, "is_gross": False, "tax_overrides": {}},
-    "tutorial": {"base_rate": 100.0, "is_gross": False, "tax_overrides": {}},
+    "particular": {"base_rate": 20.0, "tax_overrides": {}},
+    "tutorial": {"base_rate": 100.0, "tax_overrides": {}},
 }
 
 
@@ -77,7 +77,7 @@ def _stored(db, log_id):
 
 def _member(db, company, *, role="worker", is_active=True):
     user = make_user(db)
-    make_member(db, user, company, role=role, is_active=is_active, rates_config=DEFAULT_RATES)
+    make_member(db, user, company, role=role, is_active=is_active, rates_config=DEFAULT_RATES, is_gross=False)
     return user
 
 

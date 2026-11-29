@@ -391,6 +391,27 @@ describe('Companies API Client', () => {
         expect(result.ratesConfig).toEqual(ratesConfig);
     });
 
+    // R-EMP-45: is_gross viaja a nivel de miembro, fuera de rates_config.
+    it('updateMemberRates should send is_gross next to rates_config when provided', async () => {
+        const ratesConfig = { particular: { base_rate: 10, tax_overrides: {} } };
+        (mockedApi.put as any).mockResolvedValue({ data: { ...memberV2, is_gross: true } });
+
+        const result = await updateMemberRates('c-1', 'u-1', ratesConfig, true);
+        expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/members/u-1/rates', {
+            rates_config: ratesConfig,
+            is_gross: true,
+        });
+        expect(result.isGross).toBe(true);
+    });
+
+    it('updateMemberRates should omit is_gross when the argument is not passed', async () => {
+        (mockedApi.put as any).mockResolvedValue({ data: memberV2 });
+
+        await updateMemberRates('c-1', 'u-1', { particular: { base_rate: 10 } });
+        const sentBody = (mockedApi.put as any).mock.calls[0][1];
+        expect(sentBody).not.toHaveProperty('is_gross');
+    });
+
     it('updateMemberSettings should PUT /v2/companies/:id/members/:userId/settings with { settings }', async () => {
         const settings = { allow_tutorial: false };
         (mockedApi.put as any).mockResolvedValue({ data: { ...memberV2, settings } });

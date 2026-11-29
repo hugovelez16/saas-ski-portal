@@ -84,7 +84,7 @@ class CreateWorkLogUseCase:
         # 4. Extraer definiciones de tarifas e impuestos
         rates_config = member.rates_config or {}
         user_rate_dict = rates_config.get(log_type, {})
-        rate_definition = RateDefinition.from_dict(user_rate_dict)
+        rate_definition = RateDefinition.from_dict(user_rate_dict, is_gross=member.is_gross)
         if rate_definition.base_rate <= 0:
             raise DomainException(
                 f"No se ha encontrado un precio (rate) configurado para el tipo '{log_type}' para este usuario."

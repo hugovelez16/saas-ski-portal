@@ -64,6 +64,7 @@ export interface Company {
     role?: string;
     isActiveMember?: boolean;
     ratesConfig?: DynamicRateConfig | null;
+    isGross?: boolean | null;
     isManaged?: boolean;
     isActive?: boolean;
 }
@@ -101,7 +102,6 @@ export type CompanyUpdatePayload = Partial<
 
 export interface DynamicRateEntry {
     base_rate: number;
-    is_gross: boolean;
     tax_overrides: Record<string, number | null>;
 }
 
@@ -117,6 +117,7 @@ export interface CompanyMember {
     isActive: boolean;
     status?: string;
     ratesConfig?: DynamicRateConfig | null;
+    isGross: boolean;
     settings?: Record<string, any>;
     joinedAt: string | null;
     sortOrder?: number;

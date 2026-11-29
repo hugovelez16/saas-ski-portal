@@ -378,11 +378,16 @@ class RateEntry(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_is_gross(cls, value: Any) -> Any:
+        # R-TAR-05: el bruto/neto es un ajuste del miembro (columna), no de cada entrada de tarifa.
+        if isinstance(value, dict) and "is_gross" in value:
+            raise ValueError("is_gross es un ajuste del miembro: va fuera de rates_config")
+        return value
+
     base_rate: NonNegativeFiniteFloat = 0.0
     """Tipo: float >= 0, finito, no booleano. Default 0.0."""
-
-    is_gross: bool = False
-    """Tipo: bool. Default False. Indica si base_rate es bruta."""
 
     tax_overrides: dict[str, float | None] | None = Field(default_factory=dict)
     """Tipo: dict[str, float | None] | None. Default {}. Nombre de impuesto -> tasa 0..1 o None (no sustituye); null equivale a sin overrides (igual que en PR-10)."""

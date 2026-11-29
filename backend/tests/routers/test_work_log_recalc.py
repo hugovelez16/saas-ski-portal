@@ -37,15 +37,16 @@ def _definitions(particular_unit="hours"):
 
 
 def _rates(particular_base=20.0, tutorial_base=None, tax_overrides=None):
+    # R-TAR-05: el modo bruto/neto es del miembro (columna is_gross), no de cada entrada
     rates = {
-        "particular": {"base_rate": particular_base, "is_gross": True, "tax_overrides": tax_overrides or {}},
+        "particular": {"base_rate": particular_base, "tax_overrides": tax_overrides or {}},
     }
     if tutorial_base is not None:
-        rates["tutorial"] = {"base_rate": tutorial_base, "is_gross": False, "tax_overrides": {}}
+        rates["tutorial"] = {"base_rate": tutorial_base, "tax_overrides": {}}
     return rates
 
 
-def _member(db, company, *, role="worker", is_active=True, rates=None):
+def _member(db, company, *, role="worker", is_active=True, rates=None, is_gross=True):
     user = make_user(db)
     make_member(
         db,
@@ -54,6 +55,7 @@ def _member(db, company, *, role="worker", is_active=True, rates=None):
         role=role,
         is_active=is_active,
         rates_config=rates if rates is not None else _rates(tutorial_base=100.0),
+        is_gross=is_gross,
     )
     return user
 
@@ -142,7 +144,7 @@ def test_resending_stored_net_amount_is_ignored_and_keeps_snapshot(client, db):
     """Importe no representable en binario (33.3): reenviar netAmount se ignora y conserva el snapshot."""
     company = make_company(db, worklog_definitions=_definitions())
     manager = _member(db, company, role="manager")
-    worker = _member(db, company, rates={"particular": {"base_rate": 16.65, "is_gross": False, "tax_overrides": {}}})
+    worker = _member(db, company, rates={"particular": {"base_rate": 16.65, "tax_overrides": {}}}, is_gross=False)
     log_id = _create(client, db, manager, company, worker)
     before_snapshot = _snapshot(db, log_id)
     stored_net = _stored(db, log_id).net_amount
@@ -233,8 +235,8 @@ def test_type_change_uses_current_member_rate(client, db):
     assert resp.status_code == 200, resp.text
     stored = _stored(db, log_id)
     assert stored.type == "tutorial"
-    # Tutorial por dias: 1 dia x 120 EUR, tarifa neta
-    assert float(stored.net_amount) == pytest.approx(120.0, abs=0.01)
+    # Tutorial por dias: 1 dia x 120 EUR, tarifa bruta del miembro: neto = 120 * (1 - 0.0648)
+    assert float(stored.net_amount) == pytest.approx(112.22, abs=0.01)
     assert stored.calculation_snapshot["rate_applied"]["base_rate"] == 120.0
     assert stored.calculation_snapshot["definition"]["unit"] == "days"
 
@@ -296,6 +298,137 @@ def test_recalculate_flag_uses_current_rate_and_definition(client, db, role):
     snapshot = _stored(db, log_id).calculation_snapshot
     assert snapshot["rate_applied"]["base_rate"] == 50.0
     assert snapshot["definition"]["unit"] == "fixed"
+
+
+# --- is_gross por miembro (R-TAR-05, R-TUR-19) ---
+
+
+def _set_member_is_gross(db, worker, company, value):
+    member = db.query(models.CompanyMember).filter_by(user_id=worker.id, company_id=company.id).one()
+    member.is_gross = value
+    db.commit()
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_create_snapshot_rate_applied_stores_member_is_gross(client, db, flag):
+    # R-TAR-05: el snapshot guarda el is_gross del miembro en rate_applied
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=flag)
+
+    log_id = _create(client, db, manager, company, worker)
+
+    snapshot = _snapshot(db, log_id)
+    assert snapshot["rate_applied"]["is_gross"] is flag
+    # 2 h x 20 EUR: bruto 40 con tarifa bruta; neto 40 con tarifa neta
+    if flag:
+        assert _amounts(db, log_id)["net"] == pytest.approx(40.0 * (1 - 0.0648), abs=0.01)
+    else:
+        assert _amounts(db, log_id)["net"] == pytest.approx(40.0, abs=0.01)
+
+
+def test_end_time_change_keeps_snapshot_is_gross_after_member_changes_it(client, db):
+    # R-TUR-19: el historico conserva el modo del snapshot aunque el miembro cambie despues
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=True)
+    log_id = _create(client, db, manager, company, worker)
+    _set_member_is_gross(db, worker, company, False)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+
+    assert resp.status_code == 200, resp.text
+    # 3 h x 20 = 60 bruto con el modo del snapshot (bruto): neto = 60 * 0.9352
+    assert _amounts(db, log_id)["net"] == pytest.approx(56.112, abs=0.01)
+    assert _stored(db, log_id).calculation_snapshot["rate_applied"]["is_gross"] is True
+
+
+def test_end_time_change_keeps_net_snapshot_after_member_becomes_gross(client, db):
+    # R-TUR-19
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=False)
+    log_id = _create(client, db, manager, company, worker)
+    _set_member_is_gross(db, worker, company, True)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+
+    assert resp.status_code == 200, resp.text
+    assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
+    assert _stored(db, log_id).calculation_snapshot["rate_applied"]["is_gross"] is False
+
+
+def test_end_time_change_with_snapshot_rate_without_is_gross_key_is_net(client, db):
+    # R-TUR-19: rate_applied dict sin clave is_gross -> False, aunque el miembro sea bruto
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=True)
+    log_id = _create(client, db, manager, company, worker)
+    snapshot = _snapshot(db, log_id)
+    snapshot["rate_applied"].pop("is_gross", None)
+    _set_snapshot(db, log_id, snapshot)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+
+    assert resp.status_code == 200, resp.text
+    assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
+
+
+def test_recalculate_flag_uses_current_member_is_gross(client, db):
+    # R-TAR-05: con tarifas vigentes se usa el is_gross vigente del miembro
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=True)
+    log_id = _create(client, db, manager, company, worker)
+    _set_member_is_gross(db, worker, company, False)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(
+        f"/work-logs/{log_id}",
+        params={"recalculate_with_current_rates": "true"},
+        json={"description": "Recalculo"},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert _amounts(db, log_id)["net"] == pytest.approx(40.0, abs=0.01)
+    assert _stored(db, log_id).calculation_snapshot["rate_applied"]["is_gross"] is False
+
+
+def test_type_change_uses_current_member_is_gross(client, db):
+    # R-TAR-05: el cambio de tipo recalcula con la tarifa y el is_gross vigentes del miembro
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=True)
+    log_id = _create(client, db, manager, company, worker)
+    _set_member_is_gross(db, worker, company, False)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/work-logs/{log_id}", json={"type": "tutorial"})
+
+    assert resp.status_code == 200, resp.text
+    assert float(_stored(db, log_id).net_amount) == pytest.approx(100.0, abs=0.01)
+    assert _stored(db, log_id).calculation_snapshot["rate_applied"]["is_gross"] is False
+
+
+def test_bulk_create_applies_each_member_is_gross(client, db):
+    # R-TAR-05: el alta masiva usa el is_gross de cada miembro
+    company = make_company(db, worklog_definitions=_definitions())
+    manager = _member(db, company, role="manager")
+    gross_worker = _member(db, company, is_gross=True)
+    net_worker = _member(db, company, is_gross=False)
+
+    ids = _create_group(client, db, manager, company, [gross_worker, net_worker])
+
+    by_user = {
+        log.user_id: log for log in db.query(models.WorkLog).filter(models.WorkLog.id.in_(ids)).all()
+    }
+    assert by_user[gross_worker.id].calculation_snapshot["rate_applied"]["is_gross"] is True
+    assert by_user[net_worker.id].calculation_snapshot["rate_applied"]["is_gross"] is False
+    assert float(by_user[gross_worker.id].net_amount) == pytest.approx(40.0 * (1 - 0.0648), abs=0.01)
+    assert float(by_user[net_worker.id].net_amount) == pytest.approx(40.0, abs=0.01)
 
 
 def test_recalculate_flag_is_forbidden_for_worker(client, db):
@@ -371,7 +504,7 @@ def test_preview_type_change_is_allowed_for_autonomous_worker(client, db):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["currentNetAmount"] == pytest.approx(before_amounts["net"], abs=0.01)
-    assert body["newNetAmount"] == pytest.approx(120.0, abs=0.01)
+    assert body["newNetAmount"] == pytest.approx(112.22, abs=0.01)
     assert _stored(db, log_id).type == "particular"
 
 

@@ -46,8 +46,8 @@ export const getUserSettings = async () => {
 
 export const updateUserRates = async (companyId: string, userId: string, data: any) => {
     // Asegurar que acepte y envie existingSettings (si existen) junto a ratesConfig para que el backend no borre member.settings
-    const { existingSettings, ratesConfig, ...rest } = data;
-    let response = await updateMemberRates(companyId, userId, ratesConfig !== undefined ? ratesConfig : rest);
+    const { existingSettings, ratesConfig, isGross, ...rest } = data;
+    let response = await updateMemberRates(companyId, userId, ratesConfig !== undefined ? ratesConfig : rest, isGross);
     if (existingSettings !== undefined) {
         response = await updateMemberSettings(companyId, userId, existingSettings);
     }

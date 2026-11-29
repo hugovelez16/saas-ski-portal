@@ -142,8 +142,13 @@ export const updateMemberRole = async (companyId: string, userId: string, role: 
     return fromV2Member(await v2Members.setMemberRole(companyId, userId, role));
 };
 
-export const updateMemberRates = async (companyId: string, userId: string, ratesConfig: Record<string, any>): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberRates(companyId, userId, ratesConfig));
+export const updateMemberRates = async (
+    companyId: string,
+    userId: string,
+    ratesConfig: Record<string, any>,
+    isGross?: boolean
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberRates(companyId, userId, ratesConfig, isGross));
 };
 
 export const updateMemberSettings = async (companyId: string, userId: string, settings: Record<string, any>): Promise<CompanyMemberResponse> => {

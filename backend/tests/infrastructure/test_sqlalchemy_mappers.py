@@ -117,3 +117,42 @@ def test_work_log_mapper_bidirectional():
     assert domain_log.gross_amount.amount == Decimal("60.00")
     assert domain_log.net_amount.amount == Decimal("51.00")
     assert domain_log.group_id == "grp-99"
+
+
+# --- is_gross por miembro (R-TAR-05) ---
+
+
+def test_company_member_domain_entity_defaults_is_gross_to_false():
+    from domain.entities.company_member import CompanyMember
+
+    assert CompanyMember(user_id="u", company_id="c").is_gross is False
+
+
+def test_company_member_model_has_non_nullable_is_gross_column_default_false():
+    # R-TAR-05: columna boolean NOT NULL DEFAULT false
+    column = models.CompanyMember.__table__.columns["is_gross"]
+
+    assert column.nullable is False
+    assert column.default.arg is False
+    assert str(column.server_default.arg).lower() in ("false", "0")
+
+
+def test_company_member_mapper_to_domain_maps_is_gross():
+    orm_member = models.CompanyMember(
+        user_id="usr-1",
+        company_id="comp-1",
+        role=models.CompanyRole.worker,
+        is_active=True,
+        rates_config={},
+        is_gross=True,
+    )
+
+    assert SqlAlchemyCompanyMemberMapper.to_domain(orm_member).is_gross is True
+
+
+def test_company_member_mapper_to_orm_maps_is_gross():
+    from domain.entities.company_member import CompanyMember
+
+    domain_member = CompanyMember(user_id="usr-1", company_id="comp-1", is_gross=True)
+
+    assert SqlAlchemyCompanyMemberMapper.to_orm(domain_member).is_gross is True

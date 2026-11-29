@@ -36,14 +36,14 @@ def _company(db):
 
 
 DEFAULT_RATES = {
-    "particular": {"base_rate": 20.0, "is_gross": False, "tax_overrides": {}},
-    "tutorial": {"base_rate": 100.0, "is_gross": False, "tax_overrides": {}},
+    "particular": {"base_rate": 20.0, "tax_overrides": {}},
+    "tutorial": {"base_rate": 100.0, "tax_overrides": {}},
 }
 
 
 def _member(db, company, *, role="worker"):
     user = make_user(db)
-    make_member(db, user, company, role=role, rates_config=DEFAULT_RATES)
+    make_member(db, user, company, role=role, rates_config=DEFAULT_RATES, is_gross=False)
     return user
 
 
@@ -200,8 +200,8 @@ def test_post_same_user_in_other_company_does_not_warn(client, db):
     company_b = _company(db)
     manager_a = _member(db, company_a, role="manager")
     worker = make_user(db)
-    make_member(db, worker, company_a, rates_config=DEFAULT_RATES)
-    make_member(db, worker, company_b, rates_config=DEFAULT_RATES)
+    make_member(db, worker, company_a, rates_config=DEFAULT_RATES, is_gross=False)
+    make_member(db, worker, company_b, rates_config=DEFAULT_RATES, is_gross=False)
     make_work_log(db, worker, company_b, start_time=time(9, 0), end_time=time(11, 0))
     as_user(client, manager_a, company_a, claims=MANAGER_CLAIMS)
 

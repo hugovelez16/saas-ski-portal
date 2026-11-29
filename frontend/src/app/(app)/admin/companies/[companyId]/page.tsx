@@ -405,7 +405,7 @@ function TaxOverview({ company, isAdmin }: { company: any, isAdmin?: boolean }) 
                 
                 if (!primary) return <span className="text-muted-foreground text-[10px]">Sin configurar</span>;
 
-                const isGross = primary.is_gross !== false;
+                const isGross = m.isGross === true;
                 const overrides = primary.tax_overrides || {};
                 const companyTaxes = company.taxConfig || {};
                 // Efectivos: empresa + overrides no nulos del miembro

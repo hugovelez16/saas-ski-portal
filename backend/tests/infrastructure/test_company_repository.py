@@ -27,6 +27,7 @@ from sqlalchemy import text
 from tests.factories import make_company, make_member, make_user, make_work_log
 
 REPO_MODULE = "infrastructure.persistence.sqlalchemy.repositories.company_repository"
+MEMBER_REPO_MODULE = "infrastructure.persistence.sqlalchemy.repositories.company_member_repository"
 PORT_MODULE = "domain.ports.repositories.company_repository_port"
 
 BASE_RATES = {"particular": {"base_rate": 25.0, "is_gross": False, "tax_overrides": {}}}
@@ -37,7 +38,7 @@ def _company_repo(db):
 
 
 def _member_repo(db):
-    return importlib.import_module(REPO_MODULE).SqlAlchemyCompanyMemberRepository(db)
+    return importlib.import_module(MEMBER_REPO_MODULE).SqlAlchemyCompanyMemberRepository(db)
 
 
 def _reload(db):
@@ -65,7 +66,7 @@ def test_company_repository_module_is_importable():
     module = importlib.import_module(REPO_MODULE)
 
     assert hasattr(module, "SqlAlchemyCompanyRepository")
-    assert hasattr(module, "SqlAlchemyCompanyMemberRepository")
+    assert hasattr(importlib.import_module(MEMBER_REPO_MODULE), "SqlAlchemyCompanyMemberRepository")
 
 
 def test_company_ports_declare_new_methods():
@@ -429,6 +430,35 @@ async def test_save_creates_membership_persisting_settings_rates_role_active_and
     assert loaded.sort_order == 7
     assert loaded.rates_config == BASE_RATES
     assert loaded.settings == {"notifications": {"email": True}}
+
+
+async def test_save_creates_membership_persisting_is_gross(db):
+    # R-TAR-05: is_gross viaja con la membresia
+    company = make_company(db)
+    user = make_user(db)
+    member = CompanyMember(user_id=str(user.id), company_id=str(company.id), is_gross=True)
+
+    await _member_repo(db).save(member)
+    _reload(db)
+    loaded = await _member_repo(db).get_membership(str(user.id), str(company.id))
+
+    assert loaded.is_gross is True
+
+
+async def test_save_updates_existing_membership_is_gross(db):
+    company = make_company(db)
+    user = make_user(db)
+    make_member(db, user, company, is_gross=False)
+    repo = _member_repo(db)
+    member = await repo.get_membership(str(user.id), str(company.id))
+    assert member.is_gross is False
+    member.is_gross = True
+
+    await repo.save(member)
+    _reload(db)
+    loaded = await repo.get_membership(str(user.id), str(company.id))
+
+    assert loaded.is_gross is True
 
 
 async def test_save_updates_existing_membership_fields(db):

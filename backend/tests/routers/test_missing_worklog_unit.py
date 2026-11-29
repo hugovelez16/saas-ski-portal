@@ -20,7 +20,7 @@ WORKER_CLAIMS = {"role": "worker"}
 MANAGER_CLAIMS = {"role": "manager"}
 
 
-WORKER_RATES = {"particular": {"base_rate": 20.0, "is_gross": False, "tax_overrides": {}}}
+WORKER_RATES = {"particular": {"base_rate": 20.0, "tax_overrides": {}}}
 
 
 def _body(user, company, **extra):

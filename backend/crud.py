@@ -145,22 +145,31 @@ def _safe_decimal(val: Any, default: str = "0") -> Decimal:
         return Decimal(default)
 
 
-def calculate_dynamic_work_log(log_data: dict, company_def: dict, user_rate: dict, company_tax_config: dict = None):
+def calculate_dynamic_work_log(
+    log_data: dict,
+    company_def: dict,
+    user_rate: dict,
+    company_tax_config: dict = None,
+    *,
+    is_gross: bool = False,
+):
     """
     SaaS Evolution: Dynamic calculation engine.
     Calculates amounts based on company definitions and user rates stored in JSONB.
 
     Opera integramente con Decimal exacto y redondeo ROUND_HALF_UP a 2 decimales (R-TAR-14).
-    Semantica de `is_gross` (P-10):
+    Semantica de `is_gross` (P-10, R-TAR-05): es un ajuste del miembro y llega por el kwarg; una clave
+    `is_gross` dentro de `user_rate` se ignora.
     - True: la tarifa es bruta; se descuentan todos los impuestos efectivos (empresa + overrides
       de miembro): neto = (base + extras) * (1 - suma de tasas).
-    - False (o ausente): la tarifa es neta; no se deduce ningun impuesto y neto = base + extras.
+    - False (por defecto): la tarifa es neta; no se deduce ningun impuesto y neto = base + extras.
       El bruto devuelto es solo informativo (neto / (1 - suma de tasas) si la suma es < 1).
+    El snapshot `rate_applied` guarda `{**user_rate, "is_gross": is_gross}`.
     """
     # 1. Extract configuration
     unit = get_worklog_unit(company_def)
     base_rate = _safe_decimal(user_rate.get("base_rate", 0))
-    is_gross = bool(user_rate.get("is_gross", False))
+    is_gross = bool(is_gross)
 
     # Impuestos efectivos con claves libres (override de miembro > empresa)
     taxes: dict[str, Decimal] = {
@@ -278,7 +287,7 @@ def calculate_dynamic_work_log(log_data: dict, company_def: dict, user_rate: dic
     # 7. Build Snapshot
     snapshot = {
         "definition": company_def,
-        "rate_applied": user_rate,
+        "rate_applied": {**user_rate, "is_gross": is_gross},
         "display_lines": display_lines,
         "calculations": {
             "base_amount": float(amount_base),
@@ -374,7 +383,13 @@ def create_work_log(db: Session, work_log: schemas.WorkLogCreate):
             work_log_data["end_date"] = work_log_data["start_date"] + timedelta(days=1)
 
     # Use Dynamic Engine (passing the adjusted work_log_data)
-    calc = calculate_dynamic_work_log(work_log_data, type_def, type_rate, company.tax_config if company else None)
+    calc = calculate_dynamic_work_log(
+        work_log_data,
+        type_def,
+        type_rate,
+        company.tax_config if company else None,
+        is_gross=bool(member.is_gross),
+    )
 
     # Remove calculated fields
     for k in ["net_amount", "gross_amount", "rate_applied", "duration"]:
@@ -458,7 +473,9 @@ def create_work_log_bulk(db: Session, work_log_bulk: schemas.WorkLogBulkCreate):
                 individual_log_data["end_date"] = individual_log_data["start_date"] + timedelta(days=1)
 
         # Use Dynamic Engine
-        calc = calculate_dynamic_work_log(individual_log_data, type_def, type_rate, tax_config)
+        calc = calculate_dynamic_work_log(
+            individual_log_data, type_def, type_rate, tax_config, is_gross=bool(member.is_gross)
+        )
 
         # Prepare DB Obj
         for k in ["net_amount", "gross_amount", "rate_applied", "duration"]:
@@ -1028,6 +1045,7 @@ def _compute_updated_work_log_values(
             raise PolicyError(403, MSG_NO_ACTIVE_MEMBERSHIP)
         type_def = _resolve_worklog_type_def(defs, work_type, require_active=type_changed)
         type_rate = (member.rates_config or {}).get(work_type, {})
+        is_gross = bool(member.is_gross)
         tax_config = company.tax_config if company else None
     else:
         # Mismo tipo: se conservan la definicion, la tarifa y los impuestos con los que se guardo el turno.
@@ -1040,8 +1058,12 @@ def _compute_updated_work_log_values(
             else _resolve_worklog_type_def(defs, work_type, require_active=False)
         )
         type_rate = snapshot.get("rate_applied")
-        if not isinstance(type_rate, dict):
+        if isinstance(type_rate, dict):
+            # R-TUR-19: el bruto/neto con el que se guardo el turno; un snapshot sin la clave cuenta como neto
+            is_gross = bool(type_rate.get("is_gross", False))
+        else:
             type_rate = (member.rates_config or {}).get(work_type, {}) if member else {}
+            is_gross = bool(member.is_gross) if member else False
         tax_applied = snapshot.get("tax_applied")
         tax_config = tax_applied if isinstance(tax_applied, dict) else (company.tax_config if company else None)
 
@@ -1058,7 +1080,7 @@ def _compute_updated_work_log_values(
             merged_data["end_date"] = merged_data["start_date"] + timedelta(days=1)
             new_data["end_date"] = merged_data["end_date"]
 
-    calc = calculate_dynamic_work_log(merged_data, type_def, type_rate, tax_config)
+    calc = calculate_dynamic_work_log(merged_data, type_def, type_rate, tax_config, is_gross=is_gross)
     return new_data, calc
 
 
@@ -1165,11 +1187,15 @@ def join_company(db: Session, user_id: str, company_id: str):
     member = get_company_member(db, user_id, company_id)
     if not member:
         ensure_company_member_limit(db, company_id, target_role=models.CompanyRole.worker)
+        # R-TAR-06: el alta copia el default de la empresa; cambiarlo despues no toca a los miembros
+        company = db.query(models.Company).filter(models.Company.id == company_id).first()
+        default_is_gross = ((company.settings or {}) if company else {}).get("default_is_gross") is True
         new_member = models.CompanyMember(
             user_id=user_id,
             company_id=company_id,
             role=models.CompanyRole.worker,
             is_active=True,
+            is_gross=default_is_gross,
             rates_config={},  # Initialize empty dynamic rates
         )
         db.add(new_member)

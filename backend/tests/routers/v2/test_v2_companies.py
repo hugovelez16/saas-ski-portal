@@ -54,7 +54,7 @@ FULL_KEYS = {
     "updated_at",
 }
 # Datos de la membresia del usuario objetivo que anade la vista completa de /v2/users/{id}/companies.
-MEMBERSHIP_KEYS = {"role", "is_active_member", "rates_config"}
+MEMBERSHIP_KEYS = {"role", "is_active_member", "rates_config", "is_gross"}
 REDUCED_KEYS = {
     "id",
     "name",
@@ -62,6 +62,7 @@ REDUCED_KEYS = {
     "role",
     "is_active_member",
     "rates_config",
+    "is_gross",
     "worklog_definitions",
     "tax_config",
 }
@@ -72,6 +73,7 @@ MEMBER_KEYS = {
     "is_active",
     "sort_order",
     "rates_config",
+    "is_gross",
     "settings",
     "joined_at",
     "user",
@@ -768,6 +770,8 @@ def test_get_company_gets_reduced_view_for_non_acting_pa(client, world, actor, r
     assert body["tax_config"] == TAX_CONFIG
     assert "settings" not in body
     assert "platform_settings" not in body
+    # R-TAR-05: is_gross del miembro (factory = True); null cuando el PA no tiene membresia
+    assert body["is_gross"] is (None if actor.startswith("pa") else True)
 
 
 @pytest.mark.parametrize("actor", ["manager", "worker"])
@@ -1055,10 +1059,10 @@ def test_user_companies_pa_acting_returns_all_including_inactive(client, db, wor
 
 def test_user_companies_pa_full_view_carries_target_membership_not_actor_membership(client, db, world):
     """role y rates_config son los del usuario objetivo en cada empresa, no los del PA ni de otra empresa."""
-    rates = {"particular": {"base_rate": 33.5, "is_gross": False, "tax_overrides": {}}}
+    rates = {"particular": {"base_rate": 33.5, "tax_overrides": {}}}
     target = make_user(db)
-    make_member(db, target, world.company, role="manager", rates_config=rates)
-    make_member(db, target, world.other, role="worker", rates_config={})
+    make_member(db, target, world.company, role="manager", rates_config=rates, is_gross=True)
+    make_member(db, target, world.other, role="worker", rates_config={}, is_gross=False)
     as_user(client, world.pa, world.company)
 
     resp = client.get(f"/v2/users/{target.id}/companies")
@@ -1070,6 +1074,9 @@ def test_user_companies_pa_full_view_carries_target_membership_not_actor_members
     assert by_id[str(world.company.id)]["rates_config"] == rates
     assert by_id[str(world.other.id)]["role"] == "worker"
     assert by_id[str(world.other.id)]["rates_config"] == {}
+    # R-TAR-05: is_gross del miembro objetivo en cada empresa
+    assert by_id[str(world.company.id)]["is_gross"] is True
+    assert by_id[str(world.other.id)]["is_gross"] is False
 
 
 def test_user_companies_pa_inactive_member_is_reflected(client, db, world):
@@ -1086,9 +1093,9 @@ def test_user_companies_pa_inactive_member_is_reflected(client, db, world):
 
 def test_user_companies_manager_reduced_view_keeps_membership_and_hides_management_fields(client, db, world):
     """Vista reducida: misma forma que v1 (role, is_active_member y rates_config del objetivo; nada mas de gestion)."""
-    rates = {"particular": {"base_rate": 18.0, "is_gross": True, "tax_overrides": {}}}
+    rates = {"particular": {"base_rate": 18.0, "tax_overrides": {}}}
     target = make_user(db)
-    make_member(db, target, world.company, role="worker", rates_config=rates)
+    make_member(db, target, world.company, role="worker", rates_config=rates, is_gross=True)
     as_user(client, world.manager, world.company)
 
     resp = client.get(f"/v2/users/{target.id}/companies")
@@ -1099,6 +1106,7 @@ def test_user_companies_manager_reduced_view_keeps_membership_and_hides_manageme
     _assert_reduced(body, role="worker")
     assert body["is_active_member"] is True
     assert body["rates_config"] == rates
+    assert body["is_gross"] is True  # R-TAR-05
 
 
 def test_user_companies_manager_only_reveals_token_company(client, db, world):

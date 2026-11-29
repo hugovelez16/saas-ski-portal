@@ -85,7 +85,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         const rates = JSON.parse(ratesConfigStr);
         const shiftKeys = Object.keys(definitions);
         const initialRates: Record<string, number> = {};
-        let isGross = false;
+        const isGross = company.isGross === true;
         let taxOverrides: Record<string, number | null> = {};
 
         let foundTaxes = false;
@@ -94,7 +94,6 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             if (shiftData && typeof shiftData === 'object') {
                 initialRates[key] = shiftData.base_rate || 0;
                 if (!foundTaxes) {
-                    isGross = shiftData.is_gross !== undefined ? shiftData.is_gross : false;
                     if (shiftData.tax_overrides) {
                         taxOverrides = { ...shiftData.tax_overrides };
                         foundTaxes = true;
@@ -112,14 +111,14 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             rates: initialRates,
             taxOverrides
         });
-    }, [company.id, company.role, company.isActiveMember, worklogDefinitionsStr, ratesConfigStr, form]);
+    }, [company.id, company.role, company.isActiveMember, company.isGross, worklogDefinitionsStr, ratesConfigStr, form]);
 
     const mutation = useMutation({
-        mutationFn: async (data: { isActive?: boolean; ratesConfig: Record<string, any> }) => {
+        mutationFn: async (data: { isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean }) => {
             if (canToggleStatus && data.isActive !== undefined && data.isActive !== (company.isActiveMember ?? true)) {
                 await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive");
             }
-            return updateMemberRates(company.id, user.id, data.ratesConfig);
+            return updateMemberRates(company.id, user.id, data.ratesConfig, data.isGross);
         },
         onSuccess: () => {
             toast({ title: "Configuración actualizada" });
@@ -141,14 +140,14 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         for (const key of shiftKeys) {
             newRatesConfig[key] = {
                 base_rate: Number(values.rates[key]) || 0,
-                is_gross: values.isGross,
                 tax_overrides: compactTaxOverrides(values.taxOverrides)
             };
         }
 
         mutation.mutate({
             isActive: values.isActive,
-            ratesConfig: newRatesConfig
+            ratesConfig: newRatesConfig,
+            isGross: values.isGross
         });
     }
 
