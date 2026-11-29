@@ -393,15 +393,15 @@ def test_add_member_rejects_platform_admin_with_4xx(client, db):
     assert db.query(models.CompanyMember).filter_by(user_id=s.pa.id).count() == 0
 
 
-def test_crud_join_company_rejects_platform_admin_with_422(db):
-    """R-ACC-26: crud.join_company tambien rechaza a un PA con PolicyError 422."""
-    import crud
-    from access_policy import PolicyError
+async def test_add_member_use_case_rejects_platform_admin_with_validation_error(db):
+    """R-ACC-26: AddMemberUseCase rechaza a un PA con ValidationDomainException."""
+    from domain.exceptions.domain_exceptions import ValidationDomainException
+    from routers.v2 import deps as v2_deps
 
     s = _scenario(db)
-    with pytest.raises(PolicyError) as exc_info:
-        crud.join_company(db, str(s.pa.id), str(s.company.id))
-    assert exc_info.value.status_code == 422
+    use_case = v2_deps.get_add_member_use_case(db)
+    with pytest.raises(ValidationDomainException):
+        await use_case.execute(actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.pa.email)
     assert db.query(models.CompanyMember).filter_by(user_id=s.pa.id).count() == 0
 
 
@@ -409,31 +409,35 @@ def test_crud_join_company_rejects_platform_admin_with_422(db):
     "settings, expected",
     [({"default_is_gross": True}, True), ({"default_is_gross": False}, False), ({}, False), ({"default_is_gross": 1}, False)],
 )
-def test_crud_join_company_takes_is_gross_from_company_default(db, settings, expected):
-    """R-TAR-06: join_company crea el miembro con is_gross = (default_is_gross is True)."""
-    import crud
+async def test_add_member_use_case_takes_is_gross_from_company_default(db, settings, expected):
+    """R-TAR-06: AddMemberUseCase crea el miembro con is_gross = (default_is_gross is True)."""
+    from routers.v2 import deps as v2_deps
 
     s = _scenario(db)
     s.company.settings = settings
     db.commit()
 
-    member = crud.join_company(db, str(s.outsider.id), str(s.company.id))
+    result = await v2_deps.get_add_member_use_case(db).execute(
+        actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.outsider.email
+    )
 
-    assert member.is_gross is expected
+    assert result.detail.member.is_gross is expected
 
 
-def test_crud_join_company_existing_member_keeps_is_gross(db):
-    """R-TAR-06: join_company sobre un miembro existente no cambia su is_gross."""
-    import crud
+async def test_add_member_use_case_existing_member_keeps_is_gross(db):
+    """R-TAR-06: AddMemberUseCase sobre un miembro existente no cambia su is_gross."""
+    from routers.v2 import deps as v2_deps
 
     s = _scenario(db)
     s.company.settings = {"default_is_gross": True}
     make_member(db, s.outsider, s.company, role="worker", is_gross=False)
     db.commit()
 
-    member = crud.join_company(db, str(s.outsider.id), str(s.company.id))
+    result = await v2_deps.get_add_member_use_case(db).execute(
+        actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.outsider.email
+    )
 
-    assert member.is_gross is False
+    assert result.detail.member.is_gross is False
 
 
 # --- status: PUT .../members/{user_id}/status con cuerpo {is_active} ---
@@ -1661,10 +1665,9 @@ def test_2fa_pending_token_rejected_on_company_endpoints(client, db, method, pat
     assert resp.json().get("detail") == "2FA Verification Required"
 
 
-def test_plan_limits_block_add_member_reactivate_role_promotion_and_join_company(client, db):
-    """R-MOD-22: superar max_monitors o max_managers bloquea alta, reactivacion, promocion y join_company."""
+def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(client, db):
+    """R-MOD-22: superar max_monitors o max_managers bloquea alta, reactivacion, promocion y alta de usuario con empresa."""
     import crud
-    from access_policy import PolicyError
 
     company = make_company(
         db,
@@ -1699,11 +1702,7 @@ def test_plan_limits_block_add_member_reactivate_role_promotion_and_join_company
     )
     assert promo_resp.status_code == 409, promo_resp.text
 
-    # 4. crud.join_company y POST /v2/admin/users con company_id bloqueados (409)
-    with pytest.raises(PolicyError) as exc_info:
-        crud.join_company(db, str(outsider.id), str(company.id))
-    assert exc_info.value.status_code == 409
-
+    # 4. POST /v2/admin/users con company_id bloqueado (409) sin crear el usuario
     user_create_resp = client.post(
         "/v2/admin/users",
         json={

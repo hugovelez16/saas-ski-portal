@@ -12,8 +12,6 @@ from datetime import datetime as _dt
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
-import access_cache
-import access_policy
 import models
 import schemas
 import work_log_rules
@@ -21,7 +19,6 @@ from access_policy import PolicyError
 from contracts import (
     MissingWorklogDatesError,
     MissingWorklogUnitError,
-    PlatformSettings,
     compute_grouped_net_total,
     resolve_taxes,
 )
@@ -308,11 +305,6 @@ def calculate_dynamic_work_log(
         "duration": float(duration),
         "snapshot": snapshot,
     }
-
-
-def _invalidate_company_rates(company_id: Any):
-    """Helper to invalidate rates cache."""
-    redis_manager.delete(f"company_rates:{company_id}")
 
 
 def _overlap_warnings(db: Session, log: models.WorkLog, *, with_user_id: bool = False) -> list[dict]:
@@ -1134,104 +1126,6 @@ def _finish_updated_work_log(db: Session, db_work_log: models.WorkLog, commit: b
         invalidate_dashboard_summary(db_work_log.company_id)
     db_work_log.warnings = _overlap_warnings(db, db_work_log)
     return db_work_log
-
-
-# --- Company Membership Logic ---
-
-
-def ensure_company_member_limit(
-    db: Session,
-    company_id: Any,
-    *,
-    target_role: models.CompanyRole = models.CompanyRole.worker,
-) -> None:
-    """Comprueba el limite de monitores/responsables de `platform_settings` sobre miembros activos (R-MOD-22)."""
-    company = get_company(db, company_id)
-    if company is None:
-        return
-    raw_platform = (company.settings or {}).get("_platform") if isinstance(company.settings, dict) else None
-    limits = PlatformSettings.from_db(raw_platform).limits
-    if limits.max_monitors is None and limits.max_managers is None:
-        return
-
-    active_members = (
-        db.query(models.CompanyMember.role)
-        .filter(
-            models.CompanyMember.company_id == company.id,
-            models.CompanyMember.is_active == True,  # noqa: E712
-        )
-        .all()
-    )
-    if target_role == models.CompanyRole.worker and limits.max_monitors is not None:
-        active_workers = sum(1 for (role,) in active_members if role == models.CompanyRole.worker)
-        if active_workers >= limits.max_monitors:
-            raise PolicyError(409, "La empresa ha alcanzado el limite de monitores de su plan")
-    elif target_role in (models.CompanyRole.manager, models.CompanyRole.admin) and limits.max_managers is not None:
-        active_managers = sum(
-            1 for (role,) in active_members if role in (models.CompanyRole.manager, models.CompanyRole.admin)
-        )
-        if active_managers >= limits.max_managers:
-            raise PolicyError(409, "La empresa ha alcanzado el limite de responsables de su plan")
-
-
-def join_company(db: Session, user_id: str, company_id: str):
-    """
-    Adds a user to a company or returns existing membership.
-    """
-    user = get_user(db, user_id)
-    if user is not None and user.role == models.UserRole.admin:
-        from access_policy import PolicyError
-
-        raise PolicyError(422, "Un administrador de plataforma no puede ser miembro de una empresa")
-
-    member = get_company_member(db, user_id, company_id)
-    if not member:
-        ensure_company_member_limit(db, company_id, target_role=models.CompanyRole.worker)
-        # R-TAR-06: el alta copia el default de la empresa; cambiarlo despues no toca a los miembros
-        company = db.query(models.Company).filter(models.Company.id == company_id).first()
-        default_is_gross = ((company.settings or {}) if company else {}).get("default_is_gross") is True
-        new_member = models.CompanyMember(
-            user_id=user_id,
-            company_id=company_id,
-            role=models.CompanyRole.worker,
-            is_active=True,
-            is_gross=default_is_gross,
-            rates_config={},  # Initialize empty dynamic rates
-        )
-        db.add(new_member)
-        db.commit()
-        db.refresh(new_member)
-        _invalidate_company_rates(company_id)
-        access_cache.invalidate_membership(user_id, company_id)
-        return new_member
-
-    # Healing: If existing member has NULL rates_config, fix it
-    if member.rates_config is None:
-        member.rates_config = {}
-        db.commit()
-        db.refresh(member)
-        _invalidate_company_rates(company_id)
-
-    return member
-
-
-def get_manager_company_ids(db: Session, user_id: Any) -> set[str]:
-    """Ids de las empresas activas donde el usuario tiene membresia activa de manager."""
-    rows = (
-        db.query(models.CompanyMember.company_id, models.CompanyMember.role)
-        .join(models.Company)
-        .filter(
-            models.CompanyMember.user_id == user_id,
-            models.CompanyMember.is_active == True,  # noqa: E712
-            models.Company.is_active == True,  # noqa: E712
-        )
-        .all()
-    )
-    return {
-        str(company_id)
-        for company_id, role in rows
-        if access_policy.normalize_member_role(getattr(role, "value", role)) == access_policy.ROLE_MANAGER
-    }
 
 
 def count_active_platform_admins(db: Session) -> int:

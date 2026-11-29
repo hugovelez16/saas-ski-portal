@@ -59,6 +59,10 @@ class InMemoryCompanyMemberRepo(CompanyMemberRepositoryPort):
     async def get_membership(self, user_id: str, company_id: str, *, for_update: bool = False):
         return self.members.get((user_id, company_id))
 
+    async def get_active_membership(self, user_id: str, company_id: str):
+        member = self.members.get((user_id, company_id))
+        return member if member is not None and member.is_active else None
+
     async def list_members_by_company(self, company_id: str, is_active=None):
         return [
             m
@@ -66,8 +70,19 @@ class InMemoryCompanyMemberRepo(CompanyMemberRepositoryPort):
             if c == company_id and (is_active is None or m.is_active == is_active)
         ]
 
-    async def list_companies_by_user(self, user_id: str):
-        return [m for (u, c), m in self.members.items() if u == user_id]
+    async def list_companies_by_user(self, user_id: str, is_active=None):
+        return [
+            m
+            for (u, c), m in self.members.items()
+            if u == user_id and (is_active is None or m.is_active == is_active)
+        ]
+
+    async def list_manager_company_ids(self, user_id: str):
+        return {
+            c
+            for (u, c), m in self.members.items()
+            if u == user_id and m.is_active and m.is_manager
+        }
 
     async def save(self, member: CompanyMember):
         self.members[(member.user_id, member.company_id)] = member
