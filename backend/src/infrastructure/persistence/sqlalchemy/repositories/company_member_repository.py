@@ -15,8 +15,8 @@ from domain.ports.repositories.company_repository_port import CompanyMemberRepos
 from infrastructure.persistence.sqlalchemy.mappers.user_mapper import SqlAlchemyCompanyMemberMapper
 from infrastructure.persistence.sqlalchemy.repositories.company_repository import (
     DEPENDENT_DATA_MESSAGE,
-    _commit_or_rollback,
 )
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from redis_config import redis_manager
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -123,7 +123,7 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
             flag_modified(existing, "rates_config")
             flag_modified(existing, "settings")
             if commit:
-                _commit_or_rollback(self.db)
+                commit_or_rollback(self.db)
                 self.db.refresh(existing)
                 _invalidate_member_caches(member.company_id, member.user_id)
             else:
@@ -133,7 +133,7 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
             orm_m = SqlAlchemyCompanyMemberMapper.to_orm(member)
             self.db.add(orm_m)
             if commit:
-                _commit_or_rollback(self.db)
+                commit_or_rollback(self.db)
                 self.db.refresh(orm_m)
                 _invalidate_member_caches(member.company_id, member.user_id)
             else:
@@ -164,7 +164,7 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
         positions = {str(user_id): index for index, user_id in enumerate(user_ids)}
         for orm_m in orm_members:
             orm_m.sort_order = positions[str(orm_m.user_id)]
-        _commit_or_rollback(self.db)
+        commit_or_rollback(self.db)
         # No invalida caches: el orden no cambia permisos y la cache de tarifas no depende de `sort_order`.
 
     async def count_work_logs(self, user_id: str, company_id: str) -> int:

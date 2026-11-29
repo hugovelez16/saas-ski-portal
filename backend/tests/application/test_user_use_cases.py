@@ -172,6 +172,9 @@ class _FakeAudit(AuditLogPort):
         self.journal.events.append("audit")
         self.records.append(kwargs)
 
+    async def commit(self) -> None:
+        return None
+
 
 class _FakeHasher(PasswordHasherPort):
     def __init__(self):
