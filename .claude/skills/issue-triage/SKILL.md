@@ -1,7 +1,6 @@
 ---
 name: issue-triage
 description: Revisa el backlog de saas-ski-portal, completa las issues incompletas y propone ponerles la label `listo` (Listo para agente). Usar cuando el usuario pregunte que hay pendiente, pida revisar el backlog, hacer triaje o elegir la siguiente issue.
-disable-model-invocation: true
 ---
 
 # issue-triage

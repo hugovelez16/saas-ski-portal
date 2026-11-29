@@ -1,7 +1,6 @@
 ---
 name: daily-sync
 description: "Comprueba actualizaciones remotas al inicio del día, audita cambios locales no guardados antes de hacer pull/rebase y sincroniza el repositorio de forma segura."
-disable-model-invocation: true
 ---
 
 # Skill: Daily Sync & Remote Checker

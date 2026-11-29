@@ -1,7 +1,6 @@
 ---
 name: issue-start
 description: Lanza una issue con la label `listo` - crea con Orca su worktree y su rama desde origin/develop y arranca un agente Claude con /issue-work <n>. Se ejecuta desde el checkout principal. Usar con "/issue-start <n>".
-disable-model-invocation: true
 ---
 
 # issue-start

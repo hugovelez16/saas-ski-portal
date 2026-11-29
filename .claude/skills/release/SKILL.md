@@ -1,7 +1,6 @@
 ---
 name: release
 description: Prepara una release de saas-ski-portal - PR chore(release) que pasa [Unreleased] a [X.Y.Z] en el CHANGELOG, PR develop -> main que fusiona el usuario y, tras el merge, PR que sube develop a la siguiente version. Nunca hace el merge a main. Usar con "/release".
-disable-model-invocation: true
 ---
 
 # release

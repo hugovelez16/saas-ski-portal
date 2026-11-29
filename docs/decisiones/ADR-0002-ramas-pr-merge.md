@@ -34,8 +34,12 @@ dia con `develop`), `enforce_admins` y sin force-push. Comprobado el
     `code-reviewer` da `APTO` (y `security-reviewer` o `database-reviewer`
     cuando aplican).
 - A `main` solo hace merge el usuario.
-- Fuera de `/issue-work` y de `/release`, commit, push y PR siguen
-  necesitando una orden expresa del usuario.
+- Fuera de `/issue-work` y de `/release`, commit, push y PR solo se hacen
+  mediante las skills `smart-commit`, `smart-push`, `smart-pr`, `smart-flow` y
+  `release`, que el agente puede lanzar por iniciativa propia (enmienda de
+  #190: antes necesitaban una orden expresa del usuario). El merge a `main`
+  sigue siendo siempre del usuario, sin squash, rebase ni force-push. Los
+  agentes externos de Orca siguen sin commit, push ni PR.
 - Proteccion local, ademas de la del servidor:
   - Hooks de Claude: `proteger-ramas` (no editar en `main` ni `develop`),
     `guardas-git` (no push a `main` ni `develop`, no force-push, no merge con

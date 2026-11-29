@@ -1,7 +1,6 @@
 ---
 name: workspace-clean
 description: Cierra un worktree aislado tras fusionar su PR o al descartarlo, tanto si lo creo Orca como si se creo a mano: audita lo que se perderia, pide confirmacion, apaga y purga sus contenedores y volumenes, elimina el worktree y limpia la rama local. Usar cuando el usuario pida limpiar, cerrar, apagar o eliminar un workspace o worktree.
-disable-model-invocation: true
 ---
 
 # Skill: Workspace Clean
