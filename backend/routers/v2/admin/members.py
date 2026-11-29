@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from routers import deps
 from routers.v2 import deps as v2_deps
-from routers.v2 import schemas
+from routers.v2 import member_schemas
 
 router = APIRouter(
     prefix="/admin",
@@ -25,7 +25,7 @@ router = APIRouter(
 )
 
 
-@router.get("/companies/{company_id}/members", response_model=list[schemas.MemberOut])
+@router.get("/companies/{company_id}/members", response_model=list[member_schemas.MemberOut])
 async def list_members_admin(
     company_id: UUID,
     is_active: bool | None = None,
@@ -36,13 +36,13 @@ async def list_members_admin(
     if await company_repo.get_by_id(str(company_id)) is None:
         raise HTTPException(status_code=404, detail="Empresa no encontrada")
     details = await ListMembersUseCase(member_repo, user_repo).execute(company_id=str(company_id), is_active=is_active)
-    return [schemas.member_out(detail) for detail in details]
+    return [member_schemas.member_out(detail) for detail in details]
 
 
-@router.post("/companies/{company_id}/members", response_model=schemas.MemberOut, status_code=201)
+@router.post("/companies/{company_id}/members", response_model=member_schemas.MemberOut, status_code=201)
 async def add_member_admin(
     company_id: UUID,
-    body: schemas.MemberAddIn,
+    body: member_schemas.MemberAddIn,
     response: Response,
     actor: models.User = Depends(deps.require_platform_admin),
     company_repo=Depends(v2_deps.get_company_repository),
@@ -55,10 +55,10 @@ async def add_member_admin(
     )
     if not result.created:
         response.status_code = 200
-    return schemas.member_out(result.detail)
+    return member_schemas.member_out(result.detail)
 
 
-@router.delete("/companies/{company_id}/members/{user_id}", response_model=schemas.MemberDeleteOut)
+@router.delete("/companies/{company_id}/members/{user_id}", response_model=member_schemas.MemberDeleteOut)
 async def remove_member_admin(
     company_id: UUID,
     user_id: UUID,
@@ -69,14 +69,14 @@ async def remove_member_admin(
     result = await RemoveMemberUseCase(member_repo, audit_log).execute(
         actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id)
     )
-    return schemas.MemberDeleteOut(deleted=result.deleted, deactivated=result.deactivated, reason=result.reason)
+    return member_schemas.MemberDeleteOut(deleted=result.deleted, deactivated=result.deactivated, reason=result.reason)
 
 
-@router.put("/companies/{company_id}/members/{user_id}/status", response_model=schemas.MemberOut)
+@router.put("/companies/{company_id}/members/{user_id}/status", response_model=member_schemas.MemberOut)
 async def set_member_status_admin(
     company_id: UUID,
     user_id: UUID,
-    body: schemas.MemberStatusIn,
+    body: member_schemas.MemberStatusIn,
     actor: models.User = Depends(deps.require_platform_admin),
     company_repo=Depends(v2_deps.get_company_repository),
     member_repo=Depends(v2_deps.get_member_repository),
@@ -86,14 +86,14 @@ async def set_member_status_admin(
     detail = await SetMemberStatusUseCase(member_repo, user_repo, audit_log, company_repo).execute(
         actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id), is_active=body.is_active
     )
-    return schemas.member_out(detail)
+    return member_schemas.member_out(detail)
 
 
-@router.put("/companies/{company_id}/members/{user_id}/role", response_model=schemas.MemberOut)
+@router.put("/companies/{company_id}/members/{user_id}/role", response_model=member_schemas.MemberOut)
 async def set_member_role_admin(
     company_id: UUID,
     user_id: UUID,
-    body: schemas.MemberRoleIn,
+    body: member_schemas.MemberRoleIn,
     actor: models.User = Depends(deps.require_platform_admin),
     company_repo=Depends(v2_deps.get_company_repository),
     member_repo=Depends(v2_deps.get_member_repository),
@@ -103,4 +103,4 @@ async def set_member_role_admin(
     detail = await SetMemberRoleUseCase(member_repo, user_repo, audit_log, company_repo).execute(
         actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id), role=body.role
     )
-    return schemas.member_out(detail)
+    return member_schemas.member_out(detail)
