@@ -16,10 +16,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # 4. DEPENDENCIAS DEL SISTEMA (Librerías necesarias para conectarse a Postgres y curl para healthchecks)
+# postgresql-client-16 (repositorio PGDG) aporta pg_dump y pg_restore de la misma version mayor que
+# el servidor: pg_dump rechaza volcar un servidor mas nuevo que el cliente. Lo usa
+# scripts/migrate_con_backup.sh (backup previo a la migracion, ADR-0010).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
     curl \
+    ca-certificates \
+    gnupg \
+    && install -d /usr/share/keyrings \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        | gpg --dearmor -o /usr/share/keyrings/postgresql.gpg \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
 
 # 5. CACHÉ DE DEPENDENCIAS (Instalamos esto ANTES de copiar el código)

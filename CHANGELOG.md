@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - Boton de ayuda siempre visible en el area autenticada: abre un panel con la lista "En esta pagina puedes:" segun la ruta y el rol activo (#181).
+- Backup automatico antes de migrar: el servicio `migrate` hace un `pg_dump -Fc` validado con `pg_restore --list` cuando hay migraciones pendientes y falla (sin arrancar `backend`) si el volcado falla. En prod va a `${BACKUP_DIR}/pre-migrate/`; en dev es temporal. Nueva variable obligatoria `DEPLOY_ENV` (`prod` o `dev`) en cada stack (#189).
 
 ### Cambiado
 

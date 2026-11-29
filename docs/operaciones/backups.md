@@ -119,6 +119,16 @@ gzip -t "$F" && echo "OK $F"
 
 Despues, comprobarla con 4.2 y copiarla a la NAS.
 
+### Backup automatico antes de migrar
+
+El servicio `migrate` ya no necesita copia manual previa (ADR-0010). Si hay migraciones pendientes, `backend/scripts/migrate_con_backup.sh` hace un `pg_dump -Fc`, lo valida con `pg_restore --list` y migra.
+
+- Nombre: `<DEPLOY_ENV>-<base>-<AAAAMMDD-HHMMSS>-rev-<revision de origen>.dump` (`base` si la BD estaba vacia).
+- Produccion (`DEPLOY_ENV=prod`): `${BACKUP_DIR}/pre-migrate/`. No se borra nunca; la retencion es manual.
+- Desarrollo (`DEPLOY_ENV=dev`): `/tmp` del contenedor `migrate`, se borra si la migracion termina bien y se conserva si falla. Dev no monta `${BACKUP_DIR}` (usa un volumen nombrado vacio), asi nunca escribe en la carpeta de backups de produccion.
+- Formato: `pg_dump -Fc` (no es el SQL plano de `pgbackups`). Se restaura con `pg_restore`, no con `psql`.
+- Si el volcado falla, `migrate` falla y `backend` no arranca.
+
 Tambien se puede forzar una copia del mecanismo normal, que escribe en la carpeta del stack y rota las anteriores: `docker exec ski-saas-prod-pgbackups /backup.sh`.
 
 ## 6. Si el backup se para
