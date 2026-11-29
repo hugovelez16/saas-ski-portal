@@ -24,8 +24,8 @@ sigue sirviendo mientras tanto (`docker-compose.prod.yml`).
   del 2026-11-29).
 - Los ficheros de backup del script van fuera del repo y sin secretos; el script
   se niega a escribir dentro de el.
-- Procedimiento de despliegue de un PR con migracion: backup de la BD, script,
-  ensayo con copia anonimizada y despliegue. Todo comando de produccion lo
+- Procedimiento de despliegue de un PR con migracion: backup de la BD
+  (automatico desde #189), script, ensayo con copia anonimizada y despliegue. Todo comando de produccion lo
   ejecuta el usuario, nunca un agente.
 - Ventana aceptada: durante los segundos en que corre `migrate`, el contenedor
   anterior sirve con el esquema ya cambiado y alguna peticion puede fallar. Por
@@ -46,6 +46,20 @@ paso manual es fijar `IMAGE_TAG`). Lo mismo con una regla sin cerrar o con
 decisiones por dato sigue la decision original (script y aborto). Primer caso:
 `b7e1a0d10016_member_is_gross` (R-TAR-07). El backup previo automatico va
 aparte.
+
+## Actualizacion (2026-11-29, #189)
+
+El backup previo deja de ser manual. `migrate` ejecuta
+`backend/scripts/migrate_con_backup.sh`: si `alembic current` difiere de
+`alembic heads`, hace `pg_dump -Fc`, lo valida con `pg_restore --list` y solo
+entonces aplica `alembic upgrade head`; si falla el volcado, `migrate` falla y
+`backend` no arranca. El entorno lo fija la variable explicita `DEPLOY_ENV`
+(`prod` o `dev`), no la presencia de `BACKUP_DIR`. En produccion el volcado va
+a `${BACKUP_DIR}/pre-migrate/` y no se borra; en dev es temporal en `/tmp` del
+contenedor, se borra si la migracion termina bien y dev nunca monta la carpeta
+de backups de produccion. Restaurar y hacer rollback siguen siendo manuales.
+La frase "backup de la BD" del procedimiento de despliegue queda cubierta por
+este mecanismo.
 
 ## Consecuencias
 

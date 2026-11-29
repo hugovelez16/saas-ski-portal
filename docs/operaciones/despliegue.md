@@ -6,6 +6,7 @@ Produccion corre siempre una version fija y conocida. `deploy-prod` ya no despli
 
 - `docker-compose.prod.yml` exige `IMAGE_TAG` en `migrate`, `backend`, `frontend` y `gateway`. Sin la variable, el stack no arranca y el error indica que falta (`required variable IMAGE_TAG is missing a value`). No existe valor por defecto ni se usa `latest`.
 - `IMAGE_TAG` es una version con prefijo `v`, por ejemplo `v0.28.0`. Se define en las variables del stack de produccion en Komodo, no en el repositorio.
+- `DEPLOY_ENV` (`prod` o `dev`) tambien es obligatoria en `migrate` y decide donde va el backup previo. Se define una vez en las variables de cada stack de Komodo; no se deduce de `BACKUP_DIR`. En el stack de produccion, ademas, `BACKUP_DIR` debe estar definida y el usuario del contenedor del backend (`saas_user`) debe poder escribir en `${BACKUP_DIR}/pre-migrate`.
 - `deploy-prod.yml` se ejecuta con cada push a `main` (y `workflow_dispatch`): construye y publica `backend`, `frontend` y `gateway` con los tags `vX.Y.Z` y `latest`, y crea el tag git `vX.Y.Z` si no existe. `latest` se sigue publicando por compatibilidad, pero produccion no debe usarlo.
 
 ## Desplegar una version
@@ -18,7 +19,7 @@ Produccion corre siempre una version fija y conocida. `deploy-prod` ya no despli
    git ls-remote --tags origin 'refs/tags/vX.Y.Z'
    ```
 
-3. Antes de desplegar, si la version lleva una migracion con paso previo (backup o script de reparacion), sigue `backups.md` y la seccion "Migraciones con paso previo" de este documento.
+3. Antes de desplegar, si la version lleva una migracion con paso previo (script de reparacion), sigue la seccion "Migraciones con paso previo" de este documento. El backup previo lo hace `migrate` solo.
 4. En Komodo, abre el stack de produccion y cambia `IMAGE_TAG` a `vX.Y.Z`.
 5. Despliega el stack (Deploy). El servicio `migrate` aplica las migraciones y `backend` arranca cuando termina bien.
 6. Verifica:
@@ -39,7 +40,7 @@ Produccion corre siempre una version fija y conocida. `deploy-prod` ya no despli
 
 Aplica a toda version con migracion Alembic que altere o borre columnas o pueda chocar con datos existentes (ADR-0010). Todo comando de produccion lo ejecuta el usuario, nunca un agente.
 
-1. **Backup manual previo**: ademas del diario de `pgbackups`, haz un `pg_dump -Fc` inmediatamente antes de desplegar (`backups.md`), verifica el volcado con `pg_restore --list <fichero> | head` y anota el `IMAGE_TAG` actual para rollback.
+1. **Backup previo (automatico)**: ya no se hace a mano. El servicio `migrate` ejecuta `backend/scripts/migrate_con_backup.sh`: si hay migraciones pendientes (`alembic current` distinto de `alembic heads`), hace un `pg_dump -Fc`, lo comprueba con `pg_restore --list` y solo entonces ejecuta `alembic upgrade head`. Si el volcado o su comprobacion fallan, `migrate` falla y `backend` no arranca. Solo anota el `IMAGE_TAG` actual para rollback. Ventana aceptada: el contenedor `backend` anterior sigue sirviendo entre el volcado y la migracion, asi que restaurar ese volcado pierde las escrituras de esos segundos. Detalle del fichero y de la retencion en `backups.md` (seccion 5).
 2. **Inventario de vistas manuales (solo lectura)**: si la migracion altera o borra columnas, revisa las vistas del esquema `public` (`pg_views`) y sus dependencias sobre las columnas afectadas (`pg_depend` y `pg_rewrite`), porque bloquean `ALTER`/`DROP`. Las migraciones que usan `backend/migration_helpers.py` guardan y restauran propietario, definicion y privilegios (`GRANT`) al recrear vistas; si aparece una vista no prevista, adaptarla es decision manual antes de migrar.
 3. **Ensayo previo con copia anonimizada (recomendado)**: levanta un Postgres 16 desechable en `127.0.0.1` sin volumenes, restaura el volcado, anonimiza antes de cualquier consulta los datos personales (`users`: `email`, `hashed_password`, `first_name`, `last_name`, `otp_secret`; `user_sessions`: `refresh_token`, `ip_address`, `device_name`) y ensaya `alembic upgrade head`, el script en `--dry-run` y la migracion. Al terminar, destruye el contenedor y el volcado temporal.
 4. **Script de reparacion de datos (`backend/scripts/`)**:
