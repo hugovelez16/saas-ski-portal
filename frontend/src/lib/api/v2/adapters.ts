@@ -9,6 +9,7 @@
  */
 import type { Company, CompanyMember, CompanyUpdatePayload, CompanyWithMembers, UserProfile } from "@/lib/types";
 import type { CompanyCreateV2, CompanyFull, CompanyFullWithMembers, CompanyFullWithMembership, CompanyReduced, CompanyUpdateV2, CompanyMemberV2, MemberOut } from "./types";
+import type { UserV2 } from "./users";
 
 const snakeToCamel = (key: string): string => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const camelToSnake = (key: string): string => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -44,6 +45,13 @@ export const fromV2CompanyWithMembers = (company: CompanyFullWithMembers): Compa
     ...(fromV2Company(company) as Company),
     members: (company.members ?? []).map(fromV2Member),
 });
+
+/** Usuario v2 (snake_case) -> `User`/`UserProfile` camelCase (solo nivel superior). */
+export const fromV2User = (user: UserV2): UserProfile => mapKeys(user, snakeToCamel) as unknown as UserProfile;
+
+/** Cuerpo camelCase de las pantallas -> cuerpo v2 de usuario (solo nivel superior). */
+export const toV2UserBody = <T extends Record<string, any>>(payload: Record<string, any>): T =>
+    mapKeys(payload, camelToSnake) as T;
 
 /** Cuerpo camelCase de las pantallas -> cuerpo v2 (solo nivel superior). */
 export const toV2CompanyBody = <T extends CompanyUpdateV2 | CompanyCreateV2>(

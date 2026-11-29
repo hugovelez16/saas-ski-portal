@@ -24,12 +24,36 @@ class UserRepositoryPort(ABC):
 
     @abstractmethod
     async def save(self, user: User) -> User:
-        pass
+        """Persiste nombre, apellido, email, rol, is_active y must_change_password; confirma la transaccion."""
 
     @abstractmethod
     async def update_status(self, user_id: str, is_active: bool) -> Optional[User]:
         pass
 
     @abstractmethod
-    async def count_active_platform_admins(self) -> int:
+    async def count_active_platform_admins(self, *, for_update: bool = False) -> int:
+        """Cuenta los PA activos; con `for_update` bloquea sus filas hasta el commit de la transaccion."""
+
+    @abstractmethod
+    async def add(
+        self,
+        *,
+        email: str,
+        first_name: Optional[str],
+        last_name: Optional[str],
+        hashed_password: str,
+        must_change_password: bool,
+    ) -> User:
+        """Crea un usuario con rol user y confirma la transaccion."""
+
+    @abstractmethod
+    async def get_password_hash(self, user_id: str) -> Optional[str]:
         pass
+
+    @abstractmethod
+    async def set_password(self, user_id: str, hashed_password: str, *, must_change_password: bool) -> None:
+        """Cambia el hash y la marca must_change_password; confirma la transaccion."""
+
+    @abstractmethod
+    async def disable_two_factor(self, user_id: str) -> None:
+        """Desactiva 2FA, borra el secreto y revoca las sesiones activas en una sola transaccion."""

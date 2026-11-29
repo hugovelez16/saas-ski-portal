@@ -27,7 +27,7 @@ from sqlalchemy import distinct, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 
-def get_user_by_email(db: Session, email: str):
+def get_user_by_email(db: Session, email: str):  # se retira en #198
     """
     Retrieves a user from the database by their email address.
 
@@ -42,43 +42,8 @@ def get_user_by_email(db: Session, email: str):
     return db.query(models.User).filter(func.lower(models.User.email) == normalized).first()
 
 
-def get_user(db: Session, user_id: str):
+def get_user(db: Session, user_id: str):  # se retira en #198
     return db.query(models.User).filter(models.User.id == user_id).first()
-
-
-def get_users(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.User).offset(skip).limit(limit).all()
-
-
-def create_user(db: Session, user: schemas.UserCreate):
-    from auth import get_password_hash
-
-    hashed_password = get_password_hash(user.password)
-    # Basic name splitting logic or defaults
-    first_name = user.first_name
-    last_name = user.last_name
-
-    # If schema has full_name but model needs split
-    if hasattr(user, "full_name") and user.full_name:
-        parts = user.full_name.split(" ", 1)
-        first_name = parts[0]
-        last_name = parts[1] if len(parts) > 1 else ""
-
-    db_user = models.User(email=user.email, hashed_password=hashed_password, first_name=first_name, last_name=last_name)
-    db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
-
-    return db_user
-
-
-def update_user_status(db: Session, user_id: str, is_active: bool):
-    user = db.query(models.User).filter(models.User.id == user_id).first()
-    if user:
-        user.is_active = is_active
-        db.commit()
-        db.refresh(user)
-    return user
 
 
 MSG_NO_ACTIVE_MEMBERSHIP = "El usuario no tiene una membresia activa en esta empresa"
@@ -1128,43 +1093,6 @@ def _finish_updated_work_log(db: Session, db_work_log: models.WorkLog, commit: b
     return db_work_log
 
 
-def count_active_platform_admins(db: Session) -> int:
-    """Cuenta los PA activos bloqueando sus filas (FOR UPDATE, orden por id).
-
-    Debe llamarse dentro de la misma transaccion que la escritura posterior: el bloqueo se libera al commit.
-    """
-    rows = (
-        db.query(models.User.id)
-        .filter(models.User.role == models.UserRole.admin, models.User.is_active.is_(True))
-        .order_by(models.User.id)
-        .with_for_update()
-        .all()
-    )
-    return len(rows)
-
-
-def ensure_platform_admin_invariants(db: Session, actor, target, *, new_role: str | None, new_is_active: bool | None):
-    """M9: el PA no puede desactivarse ni degradarse a si mismo, y la plataforma no puede quedarse sin PA activos.
-
-    `new_role` y `new_is_active` a None significan "sin cambio".
-    No hace commit: el llamador debe escribir y confirmar en la misma transaccion para que el bloqueo sea efectivo.
-    """
-    deactivates = new_is_active is False
-    removes_admin_role = new_role is not None and new_role != models.UserRole.admin.value
-
-    if actor.id == target.id:
-        if deactivates:
-            raise PolicyError(403, "No puedes desactivar tu propia cuenta")
-        if removes_admin_role:
-            raise PolicyError(403, "No puedes cambiar tu propio rol de plataforma")
-        return
-
-    target_is_active_admin = target.role == models.UserRole.admin and bool(target.is_active)
-    if target_is_active_admin and (deactivates or removes_admin_role):
-        if count_active_platform_admins(db) - 1 < 1:
-            raise PolicyError(409, "La plataforma no puede quedarse sin administradores")
-
-
 def delete_work_log(db: Session, work_log_id: str, *, company_id: Any):
     """Borra un turno solo si es de `company_id`; devuelve None si no existe o es de otra empresa."""
     db_work_log = (
@@ -1187,35 +1115,6 @@ def get_company(db: Session, company_id: Any):
     except (ValueError, TypeError, AttributeError):
         return None
     return db.query(models.Company).filter(models.Company.id == cid).first()
-
-
-def update_user(db: Session, user_id: Any, user: schemas.UserUpdate):
-    from uuid import UUID
-
-    try:
-        uid = UUID(str(user_id)) if not isinstance(user_id, UUID) else user_id
-    except ValueError:
-        return None
-
-    db_user = db.query(models.User).filter(models.User.id == uid).first()
-    if db_user:
-        # Use model_dump(exclude_unset=True) to get only provided fields
-        update_data = user.model_dump(exclude_unset=True)
-        for key, value in update_data.items():
-            if value is None and key in ["role", "is_active"]:
-                continue  # Hardening: do not allow setting role or is_active to NULL
-
-            if key == "role" and value:
-                # Convert string role to UserRole enum
-                try:
-                    setattr(db_user, key, models.UserRole(value))
-                except ValueError:
-                    logger.warning("Invalid role value for user update")
-            else:
-                setattr(db_user, key, value)
-        db.commit()
-        db.refresh(db_user)
-    return db_user
 
 
 # ─── Module & Subscription CRUD ────────────────────────────────────────────

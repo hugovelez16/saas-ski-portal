@@ -22,6 +22,7 @@ class SqlAlchemyUserMapper:
             role=role_enum,
             must_change_password=bool(orm_user.must_change_password),
             is_2fa_enabled=bool(orm_user.is_2fa_enabled),
+            has_otp_secret=bool(orm_user.otp_secret),
             created_at=orm_user.created_at,
         )
 

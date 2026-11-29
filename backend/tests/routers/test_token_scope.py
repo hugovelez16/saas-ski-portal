@@ -68,7 +68,7 @@ def _login(client, user, company_id=None):
 
 
 def _me(client):
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
     assert resp.status_code == 200, resp.text
     return resp.json()
 
@@ -225,7 +225,7 @@ def test_switch_scope_ignores_client_role(client, db, member_role, client_role, 
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
-    assert _me(client)["activeRole"] == expected_role
+    assert _me(client)["active_role"] == expected_role
 
 
 # --- 3. switch-scope exige membresia activa y empresa activa ---
@@ -276,7 +276,7 @@ def test_switch_scope_platform_admin_without_company_resets_context(client, db):
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
     assert "cid" not in _decode(_current_access(client))
-    assert _me(client)["activeCompanyId"] is None
+    assert _me(client)["active_company_id"] is None
 
 
 def test_switch_scope_platform_admin_active_company(client, db):
@@ -291,7 +291,7 @@ def test_switch_scope_platform_admin_active_company(client, db):
     payload = _decode(_current_access(client))
     assert payload["cid"] == str(company.id)
     assert "view_as" not in payload
-    assert _me(client)["activeRole"] is None
+    assert _me(client)["active_role"] is None
 
 
 def test_switch_scope_platform_admin_suspended_company_is_allowed(client, db):
@@ -331,9 +331,9 @@ def test_view_as_sets_read_only_context(client, db):
     assert payload["cid"] == str(company.id)
     assert payload["view_as"] == "worker"
     me = _me(client)
-    assert me["activeRole"] == "worker"
-    assert me["viewAs"] == "worker"
-    assert me["isReadOnlyView"] is True
+    assert me["active_role"] == "worker"
+    assert me["view_as"] == "worker"
+    assert me["is_read_only_view"] is True
 
 
 @pytest.mark.parametrize(
@@ -376,7 +376,7 @@ def test_switch_back_without_view_as_clears_read_only_mode(client, db):
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
     assert "view_as" not in _decode(_current_access(client))
-    assert _me(client)["isReadOnlyView"] is False
+    assert _me(client)["is_read_only_view"] is False
 
 
 def test_view_as_token_blocks_writes(client, db):
@@ -449,7 +449,7 @@ def test_login_user_without_memberships_has_no_cid_and_me_is_ok(client, db):
     access, _ = _login(client, user)
 
     _assert_cid(_decode(access), None)
-    assert _me(client)["activeCompanyId"] is None
+    assert _me(client)["active_company_id"] is None
 
 
 @pytest.mark.parametrize("with_company_id", [False, True], ids=["sin_company_id", "con_company_id"])
@@ -630,11 +630,11 @@ def test_cid_never_without_role(client, db, scenario):
     payload = _decode(access)
     me = _me(client)
 
-    assert (payload.get("cid") is None) == (me["activeCompanyId"] is None)
-    if me["activeRole"] is not None:
-        assert me["activeCompanyId"] is not None
-    if not me["isPlatformAdmin"]:
-        assert me["activeCompanyId"] is None or me["activeRole"] in ("worker", "manager")
+    assert (payload.get("cid") is None) == (me["active_company_id"] is None)
+    if me["active_role"] is not None:
+        assert me["active_company_id"] is not None
+    if not me["is_platform_admin"]:
+        assert me["active_company_id"] is None or me["active_role"] in ("worker", "manager")
 
 
 # --- 9. Token de impersonacion ---
@@ -656,8 +656,8 @@ def test_impersonation_token(client, db):
     assert set(payload) <= BASE_CLAIMS | {"admin_user_id"}
     _use_token(client, _cookie(resp, "access_token"))
     me = _me(client)
-    assert me["isImpersonated"] is True
-    assert me["isPlatformAdmin"] is False
+    assert me["is_impersonated"] is True
+    assert me["is_platform_admin"] is False
 
 
 def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(client, db):
@@ -688,10 +688,10 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
 
     _use_token(client, switched_access)
     me = _me(client)
-    assert me["activeCompanyId"] == str(company_b.id)
-    assert me["activeRole"] == "manager"
-    assert me["isImpersonated"] is True
-    assert me["isReadOnlyView"] is True
+    assert me["active_company_id"] == str(company_b.id)
+    assert me["active_role"] == "manager"
+    assert me["is_impersonated"] is True
+    assert me["is_read_only_view"] is True
 
     # Solo lectura durante suplantacion (R-ACC-66)
     write_resp = client.post("/work-logs", json=_work_log_body(target, company_b))

@@ -1,6 +1,7 @@
 """
-Implementacion de UserRepositoryPort y CompanyRepositoryPort con SQLAlchemy.
-El repositorio de membresias (CompanyMemberRepositoryPort) vive en company_member_repository.py.
+Implementacion de CompanyRepositoryPort con SQLAlchemy.
+El repositorio de membresias (CompanyMemberRepositoryPort) vive en company_member_repository.py
+y el de usuarios en user_repository.py.
 
 Transacciones: save y delete hacen commit (o rollback ante error). Por eso el caso de uso debe llamar
 a audit.record ANTES de save/delete: la entrada de auditoria se confirma en la misma transaccion
@@ -12,15 +13,12 @@ from typing import Dict, List, Optional
 import access_cache
 import models
 from domain.entities.company import Company
-from domain.entities.user import User
 from domain.exceptions.domain_exceptions import ConflictException
 from domain.ports.repositories.company_repository_port import CompanyRepositoryPort
-from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from infrastructure.persistence.sqlalchemy.mappers.company_mapper import (
     SqlAlchemyCompanyMapper,
     merge_stored_settings,
 )
-from infrastructure.persistence.sqlalchemy.mappers.user_mapper import SqlAlchemyUserMapper
 from redis_config import redis_manager
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -37,58 +35,6 @@ def _commit_or_rollback(db: Session) -> None:
     except SQLAlchemyError:
         db.rollback()
         raise
-
-
-class SqlAlchemyUserRepository(UserRepositoryPort):
-    def __init__(self, db: Session):
-        self.db = db
-
-    async def get_by_id(self, user_id: str) -> Optional[User]:
-        orm_user = self.db.query(models.User).filter(models.User.id == user_id).first()
-        return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
-
-    async def get_by_email(self, email: str) -> Optional[User]:
-        from sqlalchemy import func
-
-        orm_user = self.db.query(models.User).filter(func.lower(models.User.email) == email.strip().lower()).first()
-        return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
-
-    async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
-        orm_users = self.db.query(models.User).offset(skip).limit(limit).all()
-        return [SqlAlchemyUserMapper.to_domain(u) for u in orm_users]
-
-    async def save(self, user: User) -> User:
-        existing = self.db.query(models.User).filter(models.User.id == user.id).first()
-        if existing:
-            existing.first_name = user.first_name
-            existing.last_name = user.last_name
-            existing.is_active = user.is_active
-            self.db.commit()
-            self.db.refresh(existing)
-            return SqlAlchemyUserMapper.to_domain(existing)
-        else:
-            orm_user = SqlAlchemyUserMapper.to_orm(user)
-            self.db.add(orm_user)
-            self.db.commit()
-            self.db.refresh(orm_user)
-            return SqlAlchemyUserMapper.to_domain(orm_user)
-
-    async def update_status(self, user_id: str, is_active: bool) -> Optional[User]:
-        existing = self.db.query(models.User).filter(models.User.id == user_id).first()
-        if existing:
-            existing.is_active = is_active
-            self.db.commit()
-            self.db.refresh(existing)
-            return SqlAlchemyUserMapper.to_domain(existing)
-        return None
-
-    async def count_active_platform_admins(self) -> int:
-        # Platform admin = rol admin del sistema (mismo criterio que auth.py y crud.count_active_platform_admins).
-        return (
-            self.db.query(models.User)
-            .filter(models.User.role == models.UserRole.admin, models.User.is_active.is_(True))
-            .count()
-        )
 
 
 class SqlAlchemyCompanyRepository(CompanyRepositoryPort):

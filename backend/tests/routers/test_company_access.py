@@ -63,9 +63,9 @@ def test_view_as_worker_pa_cannot_list_users(client, db):
     company = make_company(db)
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
 
-    resp = client.get("/users")
+    resp = client.get("/v2/admin/users")
 
-    # PR-03: GET /users es solo PA; con "ver como" activo se rechaza (require_platform_admin).
+    # PR-03: GET /v2/admin/users es solo PA; con "ver como" activo se rechaza (require_platform_admin).
     assert resp.status_code == 403, resp.text
 
 
@@ -156,15 +156,15 @@ def test_users_me_reports_view_as_worker_as_read_only(client, db):
     company = make_company(db)
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
 
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    # PR-03: /users/me expone el modo "ver como" (campos nuevos en UserResponse).
-    assert body["viewAs"] == "worker"
-    assert body["isReadOnlyView"] is True
-    assert body["activeRole"] == "worker"
-    assert body["isPlatformAdmin"] is True
+    # PR-03: /v2/me expone el modo "ver como" (campos nuevos en UserOut).
+    assert body["view_as"] == "worker"
+    assert body["is_read_only_view"] is True
+    assert body["active_role"] == "worker"
+    assert body["is_platform_admin"] is True
 
 
 def test_users_me_pa_without_view_as_has_null_active_role(client, db):
@@ -172,13 +172,13 @@ def test_users_me_pa_without_view_as_has_null_active_role(client, db):
     company = make_company(db)
     as_user(client, pa, company, claims=PA_CLAIMS)
 
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
     # PR-03: PA con cid y sin view_as no tiene rol activo.
-    assert body["activeRole"] is None
-    assert body["isPlatformAdmin"] is True
+    assert body["active_role"] is None
+    assert body["is_platform_admin"] is True
 
 
 # --- Aislamiento entre empresas (Q1) ---
@@ -368,7 +368,7 @@ def test_pa_from_database_ignores_is_admin_false_claim(client, db):
     pa = make_user(db, role="admin")
     as_user(client, pa, claims={"is_admin": False})
 
-    resp = client.get("/users")
+    resp = client.get("/v2/admin/users")
 
     # PR-03: el PA se decide por users.role en BD; el claim is_admin se ignora.
     assert resp.status_code == 200, resp.text
@@ -378,7 +378,7 @@ def test_non_pa_with_is_admin_true_claim_is_not_pa(client, db):
     user = make_user(db, role="user")
     as_user(client, user, claims={"is_admin": True})
 
-    resp = client.get("/users")
+    resp = client.get("/v2/admin/users")
 
     # PR-03: un usuario sin role admin en BD no es PA aunque el token diga is_admin.
     assert resp.status_code == 403, resp.text
@@ -393,7 +393,7 @@ def test_expired_token_returns_401(client, db):
     client.cookies.clear()
     client.cookies.set("access_token", token)
 
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
 
     assert resp.status_code == 401, resp.text
 

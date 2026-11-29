@@ -47,12 +47,12 @@ describe('Two-factor API client', () => {
         expect(result.message).toBe('2FA disabled');
     });
 
-    it('resetUser2fa should POST /users/:id/reset-2fa', async () => {
+    it('resetUser2fa should POST /v2/admin/users/:id/reset-2fa', async () => {
         (mockedApi.post as any).mockResolvedValue({ data: { message: '2FA reset' } });
 
         const result = await resetUser2fa('user-1');
 
-        expect(mockedApi.post).toHaveBeenCalledWith('/users/user-1/reset-2fa');
+        expect(mockedApi.post).toHaveBeenCalledWith('/v2/admin/users/user-1/reset-2fa');
         expect(result.message).toBe('2FA reset');
     });
 

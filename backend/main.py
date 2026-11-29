@@ -14,8 +14,10 @@ from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
 from database import SessionLocal
 from domain.exceptions.domain_exceptions import (
+    BadRequestException,
     ConflictException,
     DomainException,
+    EmailDeliveryException,
     EntityNotFoundException,
     InactiveMembershipException,
     InvalidRateConfigurationException,
@@ -30,7 +32,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 # Import modular routers
-from routers import audit_logs, auth, companies, modules, users, v2, work_logs
+from routers import audit_logs, auth, companies, modules, v2, work_logs
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -154,6 +156,8 @@ DOMAIN_EXCEPTION_STATUS = (
     (InactiveMembershipException, 403),
     (ModuleAccessDeniedException, 403),
     (InvalidRateConfigurationException, 422),
+    (BadRequestException, 400),
+    (EmailDeliveryException, 500),
 )
 
 
@@ -224,7 +228,6 @@ app.add_middleware(
 
 # Include routers
 app.include_router(auth.router)
-app.include_router(users.router)
 app.include_router(work_logs.router)
 app.include_router(companies.router)
 app.include_router(modules.router)

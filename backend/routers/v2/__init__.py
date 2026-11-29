@@ -2,10 +2,12 @@
 
 from fastapi import APIRouter
 
-from routers.v2 import admin, companies, invitations, members
+from routers.v2 import admin, companies, invitations, me, members, users
 
 router = APIRouter(prefix="/v2")
 router.include_router(admin.router)
+router.include_router(me.router)
+router.include_router(users.router)
 router.include_router(companies.router)
 router.include_router(members.router)
 router.include_router(invitations.router)

@@ -51,3 +51,15 @@ class ValidationDomainException(DomainException):
     """Lanzada cuando los datos de entrada no cumplen las reglas de dominio."""
 
     pass
+
+
+class BadRequestException(DomainException):
+    """Lanzada ante una peticion incorrecta que no es un fallo de validacion de esquema (HTTP 400)."""
+
+    pass
+
+
+class EmailDeliveryException(DomainException):
+    """Lanzada cuando falla el envio de un correo transaccional (HTTP 500)."""
+
+    pass
