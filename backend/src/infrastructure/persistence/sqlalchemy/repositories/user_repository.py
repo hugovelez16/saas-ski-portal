@@ -11,10 +11,11 @@ from typing import List, Optional
 
 import models
 from domain.entities.user import User, UserRole
+from domain.exceptions.domain_exceptions import ConflictException
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from infrastructure.persistence.sqlalchemy.mappers.user_mapper import SqlAlchemyUserMapper
 from sqlalchemy import func
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 
@@ -25,6 +26,16 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
     def _commit_or_rollback(self) -> None:
         try:
             self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            original = getattr(exc, "orig", None)
+            diagnostic = getattr(original, "diag", None)
+            constraint_name = getattr(diagnostic, "constraint_name", None)
+            if constraint_name in {"uq_users_email_lower", "users_email_key"} or any(
+                marker in str(original).lower() for marker in ("users.email", "uq_users_email_lower")
+            ):
+                raise ConflictException("Email already registered") from exc
+            raise
         except SQLAlchemyError:
             self.db.rollback()
             raise
@@ -41,7 +52,13 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
     async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
-        orm_users = self.db.query(models.User).offset(skip).limit(limit).all()
+        orm_users = (
+            self.db.query(models.User)
+            .order_by(models.User.created_at, models.User.id)
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
         return [SqlAlchemyUserMapper.to_domain(u) for u in orm_users]
 
     async def save(self, user: User) -> User:
@@ -49,7 +66,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         if existing:
             existing.first_name = user.first_name
             existing.last_name = user.last_name
-            existing.email = user.email
+            existing.email = user.email.strip().lower()
             existing.role = models.UserRole.admin if user.role == UserRole.ADMIN else models.UserRole.user
             existing.is_active = user.is_active
             existing.must_change_password = user.must_change_password
@@ -98,7 +115,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         must_change_password: bool,
     ) -> User:
         orm_user = models.User(
-            email=email,
+            email=email.strip().lower(),
             first_name=first_name,
             last_name=last_name,
             hashed_password=hashed_password,
@@ -113,13 +130,36 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         orm_user = self._orm_user(user_id)
         return orm_user.hashed_password if orm_user else None
 
-    async def set_password(self, user_id: str, hashed_password: str, *, must_change_password: bool) -> None:
+    async def set_password(
+        self,
+        user_id: str,
+        hashed_password: str,
+        *,
+        must_change_password: bool,
+        keep_refresh_token_hash: Optional[str] = None,
+    ) -> None:
         orm_user = self._orm_user(user_id)
         if orm_user is None:
             return
         orm_user.hashed_password = hashed_password
         orm_user.must_change_password = must_change_password
-        self._commit_or_rollback()
+        try:
+            sessions_query = self.db.query(models.UserSession).filter(
+                models.UserSession.user_id == orm_user.id,
+                models.UserSession.is_active.is_(True),
+            )
+            if keep_refresh_token_hash:
+                sessions_query = sessions_query.filter(
+                    models.UserSession.refresh_token_hash != keep_refresh_token_hash
+                )
+            sessions_query.update(
+                {"is_active": False, "revoked_at": datetime.now(UTC)},
+                synchronize_session=False,
+            )
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
 
     async def disable_two_factor(self, user_id: str) -> None:
         orm_user = self._orm_user(user_id)

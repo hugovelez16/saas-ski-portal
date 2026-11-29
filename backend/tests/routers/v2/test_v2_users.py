@@ -1,13 +1,15 @@
 """Pruebas HTTP de usuarios en la API v2: `/v2/me`, `/v2/users/{id}` y `/v2/admin/users...` (#197).
 
-Reglas: R-ACC-04, R-ACC-10, R-ACC-11, R-ACC-16, R-ACC-30, R-ACC-31, R-ACC-32 (docs/dominio/acceso.md),
+Reglas: R-ACC-04, R-ACC-10, R-ACC-11, R-ACC-16, R-ACC-30, R-ACC-31, R-ACC-32, R-ACC-82 (docs/dominio/acceso.md),
 R-ACC-25 (guarda PA), R-ACC-61 (aislamiento por empresa), R-ACC-69 (dominios reservados),
 R-MEM-17 (docs/dominio/membresia.md) y R-AUD-01 (docs/dominio/auditoria.md). Cuerpos y respuestas en snake_case (ADR-0008).
 """
 
 import secrets
 import uuid
+from datetime import UTC, datetime, timedelta
 
+import auth
 import email_utils
 import models
 import pytest
@@ -166,6 +168,147 @@ def test_change_password_ok_and_wrong_current(client, db):
     assert user.must_change_password is False
 
 
+def test_change_password_revokes_other_sessions_and_keeps_current(client, db):
+    """R-ACC-82: cambiar contrasena revoca otras sesiones activas y conserva la sesion actual."""
+    current, new = _password(), _password()
+    user = make_user(db, password=current)
+    other_user = make_user(db)
+
+    current_refresh = auth.create_refresh_token({"sub": str(user.id)})
+    other_refresh = auth.create_refresh_token({"sub": str(user.id)})
+    revoked_refresh = auth.create_refresh_token({"sub": str(user.id)})
+    foreign_refresh = auth.create_refresh_token({"sub": str(other_user.id)})
+
+    current_session = auth.create_session(db, str(user.id), current_refresh)
+    other_session = auth.create_session(db, str(user.id), other_refresh)
+    already_revoked = auth.create_session(db, str(user.id), revoked_refresh)
+    earlier_ts = datetime.now(UTC) - timedelta(hours=2)
+    already_revoked.is_active = False
+    already_revoked.revoked_at = earlier_ts
+    db.commit()
+    foreign_session = auth.create_session(db, str(other_user.id), foreign_refresh)
+
+    as_user(client, user)
+    client.cookies.set("refresh_token", current_refresh)
+
+    resp = client.post("/v2/me/change-password", json={"current_password": current, "new_password": new})
+    assert resp.status_code == 200, resp.text
+
+    db.expire_all()
+    refreshed_current = db.get(models.UserSession, current_session.id)
+    refreshed_other = db.get(models.UserSession, other_session.id)
+    refreshed_already = db.get(models.UserSession, already_revoked.id)
+    refreshed_foreign = db.get(models.UserSession, foreign_session.id)
+
+    assert refreshed_current.is_active is True and refreshed_current.revoked_at is None
+    assert refreshed_other.is_active is False and refreshed_other.revoked_at is not None
+    assert refreshed_already.is_active is False and refreshed_already.revoked_at == earlier_ts
+    assert refreshed_foreign.is_active is True and refreshed_foreign.revoked_at is None
+
+    client.cookies.clear()
+    client.cookies.set("refresh_token", other_refresh)
+    assert client.post("/refresh-token").status_code == 401
+
+    client.cookies.clear()
+    client.cookies.set("refresh_token", current_refresh)
+    assert client.post("/refresh-token").status_code == 200
+
+
+def test_change_password_without_refresh_cookie_revokes_all_sessions(client, db):
+    """R-ACC-82: sin cookie refresh_token se revocan todas las sesiones activas del usuario."""
+    current, new = _password(), _password()
+    user = make_user(db, password=current)
+    s1 = auth.create_session(db, str(user.id), auth.create_refresh_token({"sub": str(user.id)}))
+    s2 = auth.create_session(db, str(user.id), auth.create_refresh_token({"sub": str(user.id)}))
+
+    as_user(client, user)
+    resp = client.post("/v2/me/change-password", json={"current_password": current, "new_password": new})
+    assert resp.status_code == 200, resp.text
+
+    db.expire_all()
+    for session_id in (s1.id, s2.id):
+        s = db.get(models.UserSession, session_id)
+        assert s.is_active is False and s.revoked_at is not None
+
+
+def test_change_password_wrong_current_keeps_all_sessions_active(client, db):
+    current = _password()
+    user = make_user(db, password=current)
+    r1 = auth.create_refresh_token({"sub": str(user.id)})
+    s1 = auth.create_session(db, str(user.id), r1)
+    s2 = auth.create_session(db, str(user.id), auth.create_refresh_token({"sub": str(user.id)}))
+
+    as_user(client, user)
+    client.cookies.set("refresh_token", r1)
+
+    resp = client.post("/v2/me/change-password", json={"current_password": _password(), "new_password": _password()})
+    assert resp.status_code == 400, resp.text
+
+    db.expire_all()
+    for session_id in (s1.id, s2.id):
+        s = db.get(models.UserSession, session_id)
+        assert s.is_active is True and s.revoked_at is None
+
+
+def test_change_password_with_foreign_refresh_cookie_revokes_all_own_sessions_only(client, db):
+    current, new = _password(), _password()
+    user = make_user(db, password=current)
+    other_user = make_user(db)
+
+    s1 = auth.create_session(db, str(user.id), auth.create_refresh_token({"sub": str(user.id)}))
+    s2 = auth.create_session(db, str(user.id), auth.create_refresh_token({"sub": str(user.id)}))
+    foreign_refresh = auth.create_refresh_token({"sub": str(other_user.id)})
+    foreign_session = auth.create_session(db, str(other_user.id), foreign_refresh)
+
+    as_user(client, user)
+    client.cookies.set("refresh_token", foreign_refresh)
+
+    resp = client.post("/v2/me/change-password", json={"current_password": current, "new_password": new})
+    assert resp.status_code == 200, resp.text
+
+    db.expire_all()
+    for session_id in (s1.id, s2.id):
+        s = db.get(models.UserSession, session_id)
+        assert s.is_active is False and s.revoked_at is not None
+    refreshed_foreign = db.get(models.UserSession, foreign_session.id)
+    assert refreshed_foreign.is_active is True and refreshed_foreign.revoked_at is None
+
+
+def test_change_password_revokes_sessions_in_same_transaction(client, db, monkeypatch):
+    """R-ACC-82: el cambio de hash y la revocacion de sesiones ocurren en un unico commit."""
+    current, new = _password(), _password()
+    user = make_user(db, password=current)
+    old_hash = user.hashed_password
+    current_refresh = auth.create_refresh_token({"sub": str(user.id)})
+    other_refresh = auth.create_refresh_token({"sub": str(user.id)})
+    current_session = auth.create_session(db, str(user.id), current_refresh)
+    other_session = auth.create_session(db, str(user.id), other_refresh)
+
+    as_user(client, user)
+    client.cookies.set("refresh_token", current_refresh)
+
+    real_commit = db.commit
+    seen: list[tuple[bool, bool, bool]] = []
+
+    def _spy_commit():
+        db.flush()
+        password_changed = db.query(models.User.hashed_password).filter_by(id=user.id).scalar() != old_hash
+        other_is_active, other_revoked_at = (
+            db.query(models.UserSession.is_active, models.UserSession.revoked_at)
+            .filter_by(id=other_session.id)
+            .one()
+        )
+        current_is_active = db.query(models.UserSession.is_active).filter_by(id=current_session.id).scalar()
+        seen.append((password_changed, other_is_active is False and other_revoked_at is not None, current_is_active is True))
+        return real_commit()
+
+    monkeypatch.setattr(db, "commit", _spy_commit)
+
+    resp = client.post("/v2/me/change-password", json={"current_password": current, "new_password": new})
+    assert resp.status_code == 200, resp.text
+    assert seen == [(True, True, True)]
+
+
 # --- /v2/users/{id} ---
 
 
@@ -255,6 +398,26 @@ def test_admin_list_and_read_users(client, world):
     assert missing.status_code == 404 and missing.json()["detail"] == "User not found"
 
 
+def test_admin_list_users_paginates_without_skipping_or_repeating(client, db, world):
+    as_user(client, world.pa)
+    created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    for _ in range(4):
+        user = make_user(db, email=f"{secrets.token_urlsafe(12)}@test.com")
+        user.created_at = created_at
+    db.commit()
+    expected_ids = [
+        str(user.id)
+        for user in db.query(models.User).order_by(models.User.created_at, models.User.id).all()
+    ]
+
+    first_page = client.get("/v2/admin/users", params={"skip": 0, "limit": 4})
+    second_page = client.get("/v2/admin/users", params={"skip": 4, "limit": 4})
+
+    assert first_page.status_code == 200, first_page.text
+    assert second_page.status_code == 200, second_page.text
+    assert [user["id"] for user in first_page.json() + second_page.json()] == expected_ids
+
+
 def test_admin_create_user_without_company(client, db, world, sent_emails):
     """R-ACC-11: solo el PA da de alta usuarios; contrasena aleatoria y cambio obligatorio."""
     as_user(client, world.pa)
@@ -312,6 +475,32 @@ def test_admin_update_user(client, db, world):
     assert resp.json()["first_name"] == "Cambiado" and resp.json()["is_active"] is False
     db.refresh(world.worker_a)
     assert world.worker_a.is_active is False
+
+
+def test_admin_update_user_duplicate_email_is_409_case_insensitively(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f" {world.worker_b.email.upper()} "},
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert "email" in resp.json()["detail"].lower()
+    db.refresh(world.worker_a)
+    assert world.worker_a.email != world.worker_b.email
+
+
+def test_admin_update_user_normalizes_email(client, db, world):
+    as_user(client, world.pa)
+
+    resp = client.put(
+        f"/v2/admin/users/{world.worker_a.id}",
+        json={"email": f"  {world.worker_a.email.upper()}  "},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["email"] == world.worker_a.email.strip().lower()
 
 
 def test_admin_update_user_unknown_is_404(client, world):
