@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
+import { HelpButton } from "@/components/help/help-button";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 
@@ -297,7 +298,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         <AppVersion />
                     </footer>
                 </main>
-
+                <HelpButton />
             </div>
         </SidebarProvider>
     );
