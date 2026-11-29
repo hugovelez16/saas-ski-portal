@@ -1,6 +1,7 @@
 """Casos de uso de usuarios con repositorios y puertos en memoria (#197)."""
 
 import logging
+import secrets
 
 import pytest
 from application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
@@ -23,6 +24,9 @@ from domain.exceptions.domain_exceptions import (
 from domain.ports.audit_port import AuditLogPort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from domain.ports.security_ports import PasswordHasherPort, TwoFactorFailureStorePort, UserMailerPort
+
+# Generada en cada ejecucion: ninguna credencial de prueba va como literal (CLAUDE.md, regla 9).
+NEW_PASSWORD = secrets.token_urlsafe(12)
 
 
 class _Journal:
@@ -474,7 +478,7 @@ async def test_change_my_password_rejects_wrong_current_password():
 
     with pytest.raises(BadRequestException, match="Incorrect current password"):
         await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
-            user_id="u-1", current_password="otra", new_password="nueva-pass-1"
+            user_id="u-1", current_password="otra", new_password=NEW_PASSWORD
         )
 
     assert repo.hashes["u-1"] == "h(correcta)"
@@ -485,8 +489,8 @@ async def test_change_my_password_updates_hash_and_clears_must_change():
     repo.seed(_user("u-1", must_change_password=True), password_hash="h(correcta)")
 
     await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
-        user_id="u-1", current_password="correcta", new_password="nueva-pass-1"
+        user_id="u-1", current_password="correcta", new_password=NEW_PASSWORD
     )
 
-    assert repo.hashes["u-1"] == "h(nueva-pass-1)"
+    assert repo.hashes["u-1"] == f"h({NEW_PASSWORD})"
     assert repo.password_flags["u-1"] is False

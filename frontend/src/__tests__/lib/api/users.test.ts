@@ -101,7 +101,7 @@ describe('Users API Client', () => {
                 companyId: 'c-1',
                 sendEmail: true,
                 role: 'user',
-                password: 'secret',
+                password: crypto.randomUUID(),
             };
             (mockedApi.post as any).mockResolvedValue({ data: { id: 'u-new', email: 'new@test.com', first_name: 'New' } });
             const result = await createUser(userData);

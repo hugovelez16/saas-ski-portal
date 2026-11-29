@@ -40,7 +40,7 @@ Plataforma SaaS de gestion de escuelas de esqui: reservas y jornadas laborales (
 8. Versionado segun ADR-0001: los PR NO tocan la version; solo anaden su linea en `## [Unreleased]` de `CHANGELOG.md` con `(#<n>)` (formato Keep a Changelog). En `develop`, `package.json` (raiz, fuente de verdad) y `frontend/package.json` guardan la proxima version. La skill `release` pasa `[Unreleased]` a `[X.Y.Z]`, abre el PR a `main` y despues sube `develop` a la siguiente version. Excepcion a la linea de CHANGELOG: cambios puramente internos de configuracion local sin efecto en despliegue ni aplicacion.
 
 ### Secretos
-9. Nunca imprimir ni copiar `.env`, claves RSA (`backend/keys/`) ni tokens a la conversacion, a ficheros versionados o a logs. Si aparece uno en claro, avisar. El hook `bloquear-env` solo deja pasar `test -f .env`, `grep -c '^CLAVE=' .env` y la lectura de los puertos y de `COMPOSE_PROJECT_NAME`.
+9. Nunca imprimir ni copiar `.env`, claves RSA (`backend/keys/`) ni tokens a la conversacion, a ficheros versionados o a logs. Si aparece uno en claro, avisar. El hook `bloquear-env` solo deja pasar `test -f .env`, `grep -c '^CLAVE=' .env` y la lectura de los puertos y de `COMPOSE_PROJECT_NAME`. Tampoco se escriben credenciales de prueba como literal (contrasenas, tokens, claves) en tests, fixtures ni scripts: se generan al ejecutar los tests (`secrets.token_urlsafe()` en Python, `crypto.randomUUID()` en TypeScript). Un literal con aspecto de secreto activa GitGuardian en cada PR y esconde las filtraciones reales.
 
 ## Flujo de trabajo con agentes
 
