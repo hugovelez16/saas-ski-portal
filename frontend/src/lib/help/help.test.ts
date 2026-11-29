@@ -1,0 +1,201 @@
+// Tests del modulo de ayuda contextual por pagina (issue #181).
+// Cubren normalizacion de rutas, seleccion de contenido por ruta y rol, y que
+// cada page.tsx de (app) tenga entrada propia o contenido por defecto explicito.
+
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+    HELP_ROUTES,
+    getHelpContent,
+    normalizeRoute,
+    resolveHelpRole,
+    type HelpRole,
+} from '@/lib/help';
+
+// Raiz de las paginas autenticadas de Next.js (App Router).
+const APP_ROOT = path.resolve(__dirname, '../../app/(app)');
+
+// Paginas que pueden caer al contenido por defecto (no requieren entrada propia).
+const ROUTES_MAY_USE_DEFAULT = ['/force-change-password', '/reports/print'];
+
+const ALL_ROLES: HelpRole[] = ['admin', 'manager', 'worker'];
+
+// Emojis: cualquier caracter de la propiedad Extended_Pictographic.
+const EMOJI_REGEX = /\p{Extended_Pictographic}/u;
+
+// Recorre recursivamente `dir` y devuelve la ruta de cada `page.tsx`.
+// Los grupos de Next.js `(nombre)` no forman parte de la URL y se descartan.
+// Los segmentos dinamicos `[x]` se conservan como marcador.
+function collectPageRoutes(dir: string, segments: string[] = []): string[] {
+    const routes: string[] = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const isGroup = entry.name.startsWith('(') && entry.name.endsWith(')');
+            const nextSegments = isGroup ? segments : [...segments, entry.name];
+            routes.push(...collectPageRoutes(fullPath, nextSegments));
+        } else if (entry.isFile() && entry.name === 'page.tsx') {
+            routes.push('/' + segments.join('/'));
+        }
+    }
+    return routes.sort();
+}
+
+// Rol adecuado para una pagina segun su prefijo de URL.
+function roleForRoute(route: string): HelpRole {
+    if (route.startsWith('/admin')) return 'admin';
+    if (route.startsWith('/manager')) return 'manager';
+    return 'worker';
+}
+
+describe('normalizeRoute', () => {
+    // Seccion "Ayuda por pagina": las rutas dinamicas se agrupan por plantilla.
+    it('sustituye segmentos dinamicos por su marcador', () => {
+        expect(normalizeRoute('/admin/companies/abc-123')).toBe('/admin/companies/[companyId]');
+        expect(normalizeRoute('/admin/modules/7')).toBe('/admin/modules/[moduleId]');
+        expect(normalizeRoute('/admin/users/u1')).toBe('/admin/users/[userId]');
+        expect(normalizeRoute('/manager/users/u1')).toBe('/manager/users/[userId]');
+    });
+
+    // Las rutas estaticas se devuelven sin cambios.
+    it('devuelve las rutas estaticas sin cambios', () => {
+        expect(normalizeRoute('/dashboard')).toBe('/dashboard');
+        expect(normalizeRoute('/reports/print')).toBe('/reports/print');
+        expect(normalizeRoute('/admin/companies')).toBe('/admin/companies');
+    });
+
+    // Quitar la barra final no debe alterar la ruta raiz.
+    it('elimina la barra final', () => {
+        expect(normalizeRoute('/dashboard/')).toBe('/dashboard');
+        expect(normalizeRoute('/admin/companies/abc-123/')).toBe('/admin/companies/[companyId]');
+        expect(normalizeRoute('/')).toBe('/');
+    });
+
+    // La query y el hash no forman parte de la clave de ayuda.
+    it('ignora query y hash', () => {
+        expect(normalizeRoute('/dashboard?tab=1')).toBe('/dashboard');
+        expect(normalizeRoute('/dashboard#seccion')).toBe('/dashboard');
+        expect(normalizeRoute('/admin/modules/7?x=1#y')).toBe('/admin/modules/[moduleId]');
+    });
+});
+
+describe('resolveHelpRole', () => {
+    // activeRole manager/worker tiene prioridad sobre los flags de admin.
+    it('usa activeRole manager o worker cuando existe', () => {
+        expect(resolveHelpRole({ activeRole: 'manager' })).toBe('manager');
+        expect(resolveHelpRole({ activeRole: 'worker' })).toBe('worker');
+        expect(resolveHelpRole({ activeRole: 'worker', isPlatformAdmin: true })).toBe('worker');
+        expect(resolveHelpRole({ activeRole: 'manager', role: 'admin' })).toBe('manager');
+    });
+
+    // Sin activeRole, el administrador de plataforma o role "admin" resuelven a admin.
+    it('resuelve admin sin activeRole si es administrador de plataforma o role admin', () => {
+        expect(resolveHelpRole({ isPlatformAdmin: true })).toBe('admin');
+        expect(resolveHelpRole({ role: 'admin' })).toBe('admin');
+        expect(resolveHelpRole({ activeRole: null, role: 'admin' })).toBe('admin');
+    });
+
+    // Cualquier otro caso no tiene rol de ayuda.
+    it('devuelve null cuando no hay rol aplicable', () => {
+        expect(resolveHelpRole(null)).toBeNull();
+        expect(resolveHelpRole(undefined)).toBeNull();
+        expect(resolveHelpRole({})).toBeNull();
+        expect(resolveHelpRole({ role: 'worker' })).toBeNull();
+        expect(resolveHelpRole({ role: 'manager' })).toBeNull();
+        expect(resolveHelpRole({ activeRole: null, isPlatformAdmin: false, role: 'manager' })).toBeNull();
+    });
+});
+
+describe('getHelpContent seleccion por rol', () => {
+    // /reports y /profile cambian de contenido segun el rol.
+    it.each(['/reports', '/profile'])('%s devuelve acciones distintas para admin, manager y worker', (route) => {
+        const contents = ALL_ROLES.map((role) => getHelpContent(route, role));
+
+        for (const content of contents) {
+            expect(content.isDefault).toBe(false);
+            expect(content.title.trim()).not.toBe('');
+            expect(content.actions.length).toBeGreaterThan(0);
+        }
+
+        const distinctActions = new Set(contents.map((c) => JSON.stringify(c.actions)));
+        expect(distinctActions.size).toBe(3);
+    });
+});
+
+describe('getHelpContent rutas desconocidas e id dinamico', () => {
+    // Una ruta sin entrada devuelve el contenido por defecto explicito.
+    it('devuelve el contenido por defecto para una ruta desconocida', () => {
+        const content = getHelpContent('/ruta-que-no-existe', 'worker');
+
+        expect(content.isDefault).toBe(true);
+        expect(content.title.trim()).not.toBe('');
+        expect(content.actions.length).toBeGreaterThan(0);
+    });
+
+    // Un id concreto debe resolver la entrada de su plantilla, no el defecto.
+    it('resuelve la entrada de la plantilla para una ruta con id dinamico', () => {
+        const concrete = getHelpContent('/admin/companies/abc-123', 'admin');
+        const template = getHelpContent('/admin/companies/[companyId]', 'admin');
+
+        expect(concrete.isDefault).toBe(false);
+        expect(concrete).toEqual(template);
+    });
+});
+
+describe('cobertura de paginas', () => {
+    const pageRoutes = collectPageRoutes(APP_ROOT);
+
+    // Garantiza que el recorrido encuentra paginas y no pasa en vacio.
+    it('encuentra las paginas del arbol app/(app)', () => {
+        expect(pageRoutes.length).toBeGreaterThan(0);
+        expect(pageRoutes).toContain('/dashboard');
+        expect(pageRoutes).toContain('/admin/companies/[companyId]');
+    });
+
+    // Cada pagina tiene ayuda con contenido no vacio. Debe tener entrada propia
+    // en HELP_ROUTES o devolver el contenido por defecto explicito.
+    it.each(pageRoutes)('%s tiene contenido de ayuda valido', (route) => {
+        const content = getHelpContent(route, roleForRoute(route));
+
+        expect(content.title.trim()).not.toBe('');
+        expect(content.actions.length).toBeGreaterThan(0);
+        content.actions.forEach((action) => expect(action.trim()).not.toBe(''));
+
+        const hasOwnEntry = HELP_ROUTES.includes(route);
+        expect(hasOwnEntry || content.isDefault).toBe(true);
+    });
+
+    // Las rutas de pagina ya llegan normalizadas (los [x] se mantienen como marcador).
+    it.each(pageRoutes)('%s coincide con su forma normalizada', (route) => {
+        expect(normalizeRoute(route)).toBe(route);
+    });
+
+    // HELP_ROUTES incluye todas las paginas salvo las que pueden usar el defecto.
+    it('HELP_ROUTES incluye todas las paginas salvo force-change-password y reports/print', () => {
+        const required = pageRoutes.filter((route) => !ROUTES_MAY_USE_DEFAULT.includes(route));
+
+        expect(required.length).toBeGreaterThan(0);
+        for (const route of required) {
+            expect(HELP_ROUTES).toContain(route);
+        }
+    });
+});
+
+describe('textos sin emojis', () => {
+    // Ningun titulo ni accion de la ayuda puede contener emojis (regla de estilo del proyecto).
+    it('ningun titulo ni accion contiene emojis', () => {
+        const pageRoutes = collectPageRoutes(APP_ROOT);
+        const routes = [...new Set([...HELP_ROUTES, ...pageRoutes, '/ruta-que-no-existe'])];
+
+        for (const route of routes) {
+            for (const role of ALL_ROLES) {
+                const content = getHelpContent(route, role);
+                expect(EMOJI_REGEX.test(content.title), `titulo de ${route} (${role})`).toBe(false);
+                for (const action of content.actions) {
+                    expect(EMOJI_REGEX.test(action), `accion de ${route} (${role}): ${action}`).toBe(false);
+                }
+            }
+        }
+    });
+});
