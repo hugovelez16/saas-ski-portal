@@ -39,6 +39,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - El boton de ayuda ya no tapa las acciones de la cabecera en escritorio: pasa a la esquina inferior derecha (#203).
 
+### Seguridad
+
+- Cambiar la contrasena propia (`POST /api/v2/me/change-password`) revoca el resto de sesiones activas del usuario en la misma transaccion, conservando la sesion actual identificada por la cookie `refresh_token` (`R-ACC-82`) (#214).
+
 ## [0.29.0] - 2026-11-28
 
 ### Tipo de Cambio SemVer

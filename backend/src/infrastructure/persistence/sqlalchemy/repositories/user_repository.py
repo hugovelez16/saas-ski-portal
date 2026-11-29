@@ -113,13 +113,36 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         orm_user = self._orm_user(user_id)
         return orm_user.hashed_password if orm_user else None
 
-    async def set_password(self, user_id: str, hashed_password: str, *, must_change_password: bool) -> None:
+    async def set_password(
+        self,
+        user_id: str,
+        hashed_password: str,
+        *,
+        must_change_password: bool,
+        keep_refresh_token_hash: Optional[str] = None,
+    ) -> None:
         orm_user = self._orm_user(user_id)
         if orm_user is None:
             return
         orm_user.hashed_password = hashed_password
         orm_user.must_change_password = must_change_password
-        self._commit_or_rollback()
+        try:
+            sessions_query = self.db.query(models.UserSession).filter(
+                models.UserSession.user_id == orm_user.id,
+                models.UserSession.is_active.is_(True),
+            )
+            if keep_refresh_token_hash:
+                sessions_query = sessions_query.filter(
+                    models.UserSession.refresh_token_hash != keep_refresh_token_hash
+                )
+            sessions_query.update(
+                {"is_active": False, "revoked_at": datetime.now(UTC)},
+                synchronize_session=False,
+            )
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
 
     async def disable_two_factor(self, user_id: str) -> None:
         orm_user = self._orm_user(user_id)
