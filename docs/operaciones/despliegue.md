@@ -47,7 +47,8 @@ Aplica a toda version con migracion Alembic que altere o borre columnas o pueda 
    - `--dry-run` es el modo por defecto (no escribe). `--apply --backup-dir /backups/repairs` aplica los cambios en una unica transaccion tras escribir el backup.
    - Codigos de salida: `0` limpio, `2` pendientes de decision manual (no se tocan automaticamente), `1` error.
    - Repite `--dry-run` tras resolver los pendientes manuales y aplicar `--apply` hasta obtener codigo `0`, y vuelve a comprobarlo justo antes de desplegar.
-5. **Si `migrate` falla**: PostgreSQL revierte la transaccion DDL y `backend` no arranca (`service_completed_successfully`). Lee el log de `migrate` (indica el script a ejecutar), corrige los datos y relanza el despliegue.
+   - Excepcion (ADR-0010, actualizacion 2026-11-29): si la regla de reparacion esta cerrada y es determinista, la migracion repara ella misma con auditoria y el script queda opcional en `--dry-run` para revisar antes. Caso actual: `b7e1a0d10016_member_is_gross` (R-TAR-07).
+5. **Si `migrate` falla**: PostgreSQL revierte la transaccion DDL y `backend` no arranca (`service_completed_successfully`). Lee el log de `migrate` (en las migraciones que abortan, indica el script a ejecutar), corrige los datos y relanza el despliegue.
 6. **Si falla tras aplicar la migracion**:
    - Con `downgrade` completo: ejecuta `docker compose -f docker-compose.prod.yml run --rm migrate python3 -m alembic downgrade -1` con la imagen NUEVA y despues cambia `IMAGE_TAG` a la version anterior.
    - Con `downgrade` incompleto (perdida de datos): para `backend` y `frontend`, restaura el backup del paso 1 (`backups.md`), cambia `IMAGE_TAG` a la version anterior y redespliega. Los ficheros de `${BACKUP_DIR}/repairs/` permiten recuperacion parcial si procede.

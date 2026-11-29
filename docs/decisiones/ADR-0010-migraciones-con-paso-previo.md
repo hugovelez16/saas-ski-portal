@@ -20,7 +20,8 @@ sigue sirviendo mientras tanto (`docker-compose.prod.yml`).
   quedan decisiones manuales y 1 si falla.
 - La migracion no repara: comprueba y aborta con `RuntimeError` si quedan datos
   sin arreglar, indicando cuantos y que script ejecutar. El DDL transaccional
-  de PostgreSQL deja la BD intacta.
+  de PostgreSQL deja la BD intacta (salvo la excepcion de la actualizacion
+  del 2026-11-29).
 - Los ficheros de backup del script van fuera del repo y sin secretos; el script
   se niega a escribir dentro de el.
 - Procedimiento de despliegue de un PR con migracion: backup de la BD, script,
@@ -32,6 +33,19 @@ sigue sirviendo mientras tanto (`docker-compose.prod.yml`).
   quitar). Las que no lo pueden ser se despliegan fuera de horas de uso.
 - Un PR con paso previo no se fusiona solo: `issue-work` no hace merge y deja la
   decision al usuario (`CLAUDE.md`, regla 3).
+
+## Actualizacion (2026-11-29, #116)
+
+Excepcion a "La migracion no repara": si la regla de reparacion ya esta
+cerrada en el dominio y es determinista (no queda decision manual por dato),
+la migracion la aplica ella misma en la misma transaccion y deja una entrada
+de auditoria por registro cambiado. No aborta y no exige script previo. El
+script de `backend/scripts/` se mantiene, opcional, para revisar en
+`--dry-run` que cambiara. Motivo: el despliegue debe ser automatico (el unico
+paso manual es fijar `IMAGE_TAG`). Lo mismo con una regla sin cerrar o con
+decisiones por dato sigue la decision original (script y aborto). Primer caso:
+`b7e1a0d10016_member_is_gross` (R-TAR-07). El backup previo automatico va
+aparte.
 
 ## Consecuencias
 
