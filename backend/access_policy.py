@@ -13,9 +13,9 @@ ROLE_WORKER = "worker"
 
 VIEW_AS_ROLES = frozenset({ROLE_WORKER, ROLE_MANAGER})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-VIEW_AS_WRITE_ALLOWLIST = frozenset({"/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"})
+VIEW_AS_WRITE_ALLOWLIST = frozenset({"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"})
 IMPERSONATION_WRITE_ALLOWLIST = frozenset(
-    {"/auth/switch-scope", "/v2/auth/logout", "/admin/stop-impersonation", "/v2/admin/stop-impersonation"}
+    {"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/stop-impersonation"}
 )
 
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"

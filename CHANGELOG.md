@@ -29,6 +29,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Acceso: el cambio de empresa activa y la suplantacion pasan a la API v2 y a casos de uso; se retiran `/api/auth/switch-scope` y `/api/admin/impersonate` (#199).
 - Acceso: login, 2FA, sesiones y contrasena olvidada pasan a la API v2 y a casos de uso; se retiran las rutas `/api/token`, `/api/verify-2fa`, etc. (#198).
 - El ajuste bruto/neto (`is_gross`) pasa de cada tipo de turno a un unico valor por miembro (`company_members.is_gross`); los miembros nuevos reciben `default_is_gross` de la empresa. La migracion pasa al `default_is_gross` de la empresa a los miembros con bruto/neto mezclado y deja un `member.rates_changed` en la auditoria; `python3 -m scripts.repair_member_is_gross` queda para revisarlo antes en modo consulta (#116).
 - El flujo de issues deja de usar el Project: el estado se deduce de worktrees, PR abiertos y la label `listo`, y se elimina `scripts/project-estado.sh` (#185).

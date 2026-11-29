@@ -57,6 +57,7 @@ describe("ViewAsBanner", () => {
   });
 
   it("muestra el banner de suplantacion y llama a stopImpersonation al salir", () => {
+    // R-ACC-68: banner visible durante la suplantacion con usuario suplantado y salida.
     mockUser = {
       id: "worker-1",
       firstName: "Ana",

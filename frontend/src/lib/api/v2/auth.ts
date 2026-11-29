@@ -25,6 +25,11 @@ export interface ResetPasswordV2 {
     new_password: string;
 }
 
+export interface SwitchScopeV2 {
+    company_id: string | null;
+    view_as?: "manager" | "worker";
+}
+
 export const devLoginV2 = async (): Promise<TokenV2> => {
     const response = await api.post<TokenV2>("/v2/auth/dev-login");
     return response.data;
@@ -83,5 +88,15 @@ export const forgotPasswordV2 = async (email: string): Promise<{ message: string
 
 export const resetPasswordV2 = async (data: ResetPasswordV2): Promise<{ message: string }> => {
     const response = await api.post<{ message: string }>("/v2/auth/reset-password", data);
+    return response.data;
+};
+
+export const switchScopeV2 = async (body: SwitchScopeV2): Promise<TokenV2> => {
+    const response = await api.post<TokenV2>("/v2/auth/switch-scope", body);
+    return response.data;
+};
+
+export const stopImpersonationV2 = async (): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>("/v2/auth/stop-impersonation");
     return response.data;
 };

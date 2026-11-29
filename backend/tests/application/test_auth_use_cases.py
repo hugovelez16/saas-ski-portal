@@ -244,6 +244,20 @@ class _FakeTokenService(TokenServicePort):
     def decode_refresh_token(self, refresh_token: str):
         return self.refresh_payloads.get(refresh_token)
 
+    def create_impersonation_tokens(
+        self,
+        *,
+        target_user_id: str,
+        admin_user_id: str,
+        company_id=None,
+        expires_at=None,
+        resolve_company: bool = True,
+    ) -> tuple[str, str, int]:
+        return f"imp-acc:{target_user_id}", f"imp-ref:{target_user_id}", 600
+
+    def extract_impersonation_ids(self, tokens):
+        return None
+
     def access_token_max_age_seconds(self) -> int:
         return 1800
 

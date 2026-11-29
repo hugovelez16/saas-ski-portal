@@ -2,9 +2,11 @@
 
 import os
 import time
-from datetime import timedelta
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Optional
+from uuid import UUID
 
 import auth
 import dev_seed
@@ -71,6 +73,74 @@ class AuthTokenService(TokenServicePort):
             )
         except auth.JWTError:
             return None
+
+    def create_impersonation_tokens(
+        self,
+        *,
+        target_user_id: str,
+        admin_user_id: str,
+        company_id: Optional[str] = None,
+        expires_at: Optional[datetime] = None,
+        resolve_company: bool = True,
+    ) -> tuple[str, str, int]:
+        active_cid = company_id
+        if resolve_company:
+            orm_user = self.db.query(models.User).filter(models.User.id == target_user_id).first()
+            if orm_user is None:
+                raise ValueError(f"User {target_user_id} not found for impersonation")
+            active_cid = auth.resolve_active_company(self.db, orm_user, None)
+
+        now = datetime.now(UTC)
+        if expires_at is None:
+            effective_exp = now + timedelta(minutes=10)
+            max_age = 600
+        else:
+            effective_exp = expires_at
+            max_age = max(int(expires_at.timestamp() - now.timestamp()), 1)
+
+        access_data = {
+            "sub": str(target_user_id),
+            "scope": "impersonated",
+            "admin_user_id": str(admin_user_id),
+        }
+        refresh_data = {
+            "sub": str(target_user_id),
+            "scope": "impersonated",
+            "admin_user_id": str(admin_user_id),
+        }
+        if active_cid is not None:
+            access_data["cid"] = str(active_cid)
+            if not resolve_company:
+                refresh_data["cid"] = str(active_cid)
+
+        access_token = auth.create_access_token(data=access_data, expires_at=effective_exp)
+        refresh_token = auth.create_refresh_token(data=refresh_data)
+        return access_token, refresh_token, max_age
+
+    def extract_impersonation_ids(self, tokens: Sequence[Optional[str]]) -> Optional[tuple[str, str]]:
+        for token in tokens:
+            if not token:
+                continue
+            try:
+                payload = auth.jwt.decode(
+                    token,
+                    auth.PUBLIC_KEY,
+                    algorithms=[auth.ALGORITHM],
+                    options={"verify_exp": False},
+                )
+            except auth.JWTError:
+                continue
+            if payload.get("scope") != "impersonated":
+                continue
+            admin_raw = payload.get("admin_user_id")
+            target_raw = payload.get("sub")
+            if not admin_raw or not target_raw:
+                continue
+            try:
+                return str(UUID(str(admin_raw))), str(UUID(str(target_raw)))
+            except (ValueError, TypeError):
+                continue
+        return None
 
     def access_token_max_age_seconds(self) -> int:
         return auth.ACCESS_TOKEN_EXPIRE_MINUTES * 60

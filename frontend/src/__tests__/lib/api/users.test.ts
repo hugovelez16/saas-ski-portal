@@ -174,11 +174,13 @@ describe('Users API Client', () => {
     });
 
     describe('Admin Functions', () => {
-        it('impersonateUser should POST /admin/impersonate/:id', async () => {
-            (mockedApi.post as any).mockResolvedValue({ data: { accessToken: 'tok' } });
+        it('impersonateUser should POST /v2/admin/impersonate/:id', async () => {
+            (mockedApi.post as any).mockResolvedValue({
+                data: { access_token: 'cookie', token_type: 'bearer', requires_2fa: false },
+            });
             const result = await impersonateUser('u-1');
-            expect(mockedApi.post).toHaveBeenCalledWith('/admin/impersonate/u-1');
-            expect(result.accessToken).toBe('tok');
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/admin/impersonate/u-1');
+            expect(result).toEqual({ accessToken: 'cookie', tokenType: 'bearer', requires2Fa: false });
         });
 
 

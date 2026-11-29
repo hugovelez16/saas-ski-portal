@@ -261,19 +261,6 @@ class CompanyResponse(Company):
     rates_config: dict[str, Any] | None = Field(None, alias="ratesConfig")
 
 
-class Token(CamelModel):
-    access_token: str
-    token_type: str
-    requires_2fa: bool = False
-
-
-class SwitchScopeRequest(CamelModel):
-    """Cuerpo de POST /auth/switch-scope. El rol de la membresia se lee de BD; no se acepta del cliente."""
-
-    company_id: UUID | None = None
-    view_as: Literal["worker", "manager"] | None = None
-
-
 class TokenData(CamelModel):
     user_id: str | None = None
     company_id: str | None = None

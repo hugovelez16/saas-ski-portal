@@ -256,23 +256,118 @@ def test_forgot_and_reset_password(client, db, monkeypatch):
     assert client.post("/v2/auth/reset-password", json={"token": reset_token, "new_password": _pw()}).status_code == 400
 
 
-# --- ADR-0006: sin imports de models/crud/sqlalchemy en routers/v2/auth* ---
+# --- /v2/auth/switch-scope, /v2/admin/impersonate y /v2/auth/stop-impersonation (#199) ---
 
 
-@pytest.mark.parametrize("rel_path", ["routers/v2/auth.py", "routers/v2/auth_schemas.py"])
+def test_impersonate_switch_scope_and_stop_impersonation_flow(client, db):
+    """R-ACC-42, R-ACC-52, R-ACC-66, R-ACC-67, R-AUD-23, R-AUD-24: flujo completo de suplantacion v2."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    company_a = make_company(db, name="Escuela A")
+    company_b = make_company(db, name="Escuela B")
+    make_member(db, target, company_a, role="worker")
+    make_member(db, target, company_b, role="manager")
+
+    as_user(client, pa)
+    pa_access = client.cookies.get("access_token")
+    pa_refresh = auth.create_refresh_token({"sub": str(pa.id), "scope": "full"})
+    client.cookies.set("refresh_token", pa_refresh)
+
+    imp = client.post(f"/v2/admin/impersonate/{target.id}")
+    assert imp.status_code == 200, imp.text
+    assert imp.json() == {"access_token": "cookie", "token_type": "bearer", "requires_2fa": False}
+    assert _cookie_header(imp, "admin_access_token") == pa_access
+    assert _cookie_header(imp, "admin_refresh_token") == pa_refresh
+    imp_access = _cookie_header(imp, "access_token")
+    imp_refresh = _cookie_header(imp, "refresh_token")
+    assert imp_access and imp_refresh
+
+    # Bloqueo de escrituras en suplantacion (R-ACC-66)
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    client.cookies.set("refresh_token", imp_refresh)
+    client.cookies.set("admin_access_token", pa_access)
+    client.cookies.set("admin_refresh_token", pa_refresh)
+    write_resp = client.post("/v2/companies", json={"name": "Prohibida"})
+    assert write_resp.status_code == 403
+
+    # Cambio de empresa durante suplantacion en snake_case
+    switched = client.post("/v2/auth/switch-scope", json={"company_id": str(company_b.id)})
+    assert switched.status_code == 200, switched.text
+    switched_access = _cookie_header(switched, "access_token")
+    switched_payload = auth.jwt.decode(switched_access, auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])
+    assert switched_payload["cid"] == str(company_b.id)
+    assert switched_payload["scope"] == "impersonated"
+
+    # Salida de suplantacion restaura cookies del PA y audita inicio/fin (R-ACC-67)
+    client.cookies.set("access_token", switched_access)
+    stop = client.post("/v2/auth/stop-impersonation")
+    assert stop.status_code == 200, stop.text
+    assert stop.json() == {"message": "Returned to admin session"}
+    assert _cookie_header(stop, "access_token") == pa_access
+    assert _cookie_header(stop, "refresh_token") == pa_refresh
+    set_cookies = " ".join(stop.headers.get_list("set-cookie"))
+    assert 'admin_access_token=""' in set_cookies
+    assert 'admin_refresh_token=""' in set_cookies
+    actions = [row.action for row in db.query(models.AuditLog).all()]
+    assert "impersonation.started" in actions
+    assert "impersonation.ended" in actions
+
+
+def test_stop_impersonation_without_backups_clears_cookies(client):
+    client.cookies.clear()
+    resp = client.post("/v2/auth/stop-impersonation")
+    assert resp.status_code == 200
+    assert resp.json() == {"message": "Impersonation ended (no backup found)"}
+    set_cookies = " ".join(resp.headers.get_list("set-cookie"))
+    assert 'access_token=""' in set_cookies
+    assert 'refresh_token=""' in set_cookies
+
+
+def test_switch_scope_multicompany_isolation(client, db):
+    """R-ACC-37, R-ACC-39, R-ACC-61: aislamiento multiempresa en switch-scope y contexto neutro del PA."""
+    user = make_user(db)
+    home = make_company(db, name="Propia")
+    other = make_company(db, name="Ajena")
+    suspended = make_company(db, name="Suspendida", is_active=False)
+    make_member(db, user, home, role="worker")
+    make_member(db, user, suspended, role="worker")
+    as_user(client, user, home)
+
+    assert client.post("/v2/auth/switch-scope", json={"company_id": str(other.id)}).status_code == 403
+    assert client.post("/v2/auth/switch-scope", json={"company_id": str(uuid.uuid4())}).status_code == 403
+    assert client.post("/v2/auth/switch-scope", json={"company_id": str(suspended.id)}).status_code == 403
+
+    pa = make_user(db, role="admin")
+    as_user(client, pa)
+    neutral = client.post("/v2/auth/switch-scope", json={})
+    assert neutral.status_code == 200
+    neutral_payload = auth.jwt.decode(_cookie_header(neutral, "access_token"), auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])
+    assert "cid" not in neutral_payload
+
+
+# --- ADR-0006: sin imports de models/crud/sqlalchemy/routers.auth en routers v2 ---
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    ["routers/v2/auth.py", "routers/v2/auth_schemas.py", "routers/v2/admin/users.py"],
+)
 def test_v2_auth_router_has_no_forbidden_imports(rel_path):
     source = (BACKEND_DIR / rel_path).read_text(encoding="utf-8")
     tree = ast.parse(source)
-    forbidden = {"models", "crud", "sqlalchemy"}
+    forbidden = {"models", "crud", "sqlalchemy", "schemas"}
     found: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.split(".")[0] in forbidden:
+                if alias.name.split(".")[0] in forbidden or alias.name in {"routers.auth", "routers.users"}:
                     found.append(alias.name)
         elif isinstance(node, ast.ImportFrom) and node.module:
-            if node.module.split(".")[0] in forbidden:
+            if node.module.split(".")[0] in forbidden or node.module in {"routers.auth", "routers.users"}:
                 found.append(node.module)
+            if node.module == "routers" and any(a.name in {"auth", "users"} for a in node.names):
+                found.append(f"routers.{{{','.join(a.name for a in node.names)}}}")
     assert not found, f"Imports prohibidos por ADR-0006 en {rel_path}: {found}"
 
 
@@ -290,6 +385,7 @@ def test_gateway_rate_limit_maps_cover_v2_auth_routes(conf_name):
     auth_patterns = re.findall(r"~(\^[^\s]+)", auth_block.group(1))
     refresh_patterns = re.findall(r"~(\^[^\s]+)", refresh_block.group(1))
 
+    assert "^/api/admin/impersonate/" not in auth_patterns
     for uri in (
         "/api/v2/auth/token",
         "/api/v2/auth/verify-2fa",
@@ -299,6 +395,7 @@ def test_gateway_rate_limit_maps_cover_v2_auth_routes(conf_name):
         "/api/v2/auth/2fa/setup",
         "/api/v2/auth/2fa/activate",
         "/api/v2/auth/2fa/disable",
+        "/api/v2/admin/impersonate/00000000-0000-0000-0000-000000000001",
     ):
         assert any(re.search(pat, uri) for pat in auth_patterns), f"{uri} sin limite en {conf_name}"
 

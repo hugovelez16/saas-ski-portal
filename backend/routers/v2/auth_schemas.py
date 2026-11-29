@@ -1,7 +1,7 @@
 """Esquemas de v2 de autenticacion (`/api/v2/auth/...`), en snake_case (ADR-0008)."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import EmailStr
@@ -55,6 +55,11 @@ class ForgotPasswordIn(V2Model):
 class ResetPasswordIn(V2Model):
     token: str
     new_password: str
+
+
+class SwitchScopeIn(V2Model):
+    company_id: UUID | None = None
+    view_as: Literal["worker", "manager"] | None = None
 
 
 def session_out(session: Any) -> SessionOut:

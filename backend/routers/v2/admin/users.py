@@ -6,16 +6,13 @@ interna repite comprobaciones inline de PA.
 
 from uuid import UUID
 
-import schemas as legacy_schemas  # se retira en #199 (solo `Token` de impersonate)
 from application.use_cases.company.list_user_companies import ListUserCompaniesUseCase
-from database import get_db
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy.orm import Session
 
-from routers import auth as auth_router
 from routers import deps
+from routers.v2 import auth_deps, auth_schemas, schemas, user_schemas
 from routers.v2 import deps as v2_deps
-from routers.v2 import schemas, user_schemas
+from routers.v2.auth import apply_auth_cookies
 
 router = APIRouter(
     prefix="/admin",
@@ -110,14 +107,38 @@ async def read_user_companies_admin(
     return [schemas.company_full_with_membership(view) for view in views]
 
 
-@router.post("/impersonate/{user_id}", response_model=legacy_schemas.Token)
+@router.post("/impersonate/{user_id}", response_model=auth_schemas.TokenOut)
 async def impersonate_user_admin(
     user_id: UUID,
     response: Response,
     request: Request,
-    db: Session = Depends(get_db),
     actor=Depends(deps.require_platform_admin),
+    use_case=Depends(auth_deps.get_impersonate_user_use_case),
 ):
-    return auth_router.execute_impersonate_user(
-        user_id=user_id, response=response, request=request, db=db, current_user=actor
+    result = await use_case.execute(
+        admin_user_id=str(actor.id),
+        admin_email=actor.email,
+        target_user_id=str(user_id),
+        current_access_token=request.cookies.get("access_token"),
+        current_refresh_token=request.cookies.get("refresh_token"),
+        existing_admin_refresh_token=request.cookies.get("admin_refresh_token"),
+        ip_address=request.client.host if request.client else None,
     )
+    if result.backup_access_token and result.backup_refresh_token:
+        response.set_cookie(
+            key="admin_access_token",
+            value=result.backup_access_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=result.backup_access_max_age,
+        )
+        response.set_cookie(
+            key="admin_refresh_token",
+            value=result.backup_refresh_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=result.backup_refresh_max_age,
+        )
+    return apply_auth_cookies(response, result.tokens)

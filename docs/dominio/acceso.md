@@ -94,11 +94,11 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-35 | Un usuario sin membresia activa en ninguna empresa activa recibe un token sin `cid` | Cerrado | 3.3 | `backend/auth.py:resolve_active_company` |
 | R-ACC-36 | Un usuario sin empresas puede iniciar sesion y ve "No estas vinculado a ninguna empresa" | Cerrado | 3.4 | `frontend/src/app/(app)/layout.tsx` |
 | R-ACC-37 | El PA inicia sesion siempre sin `cid` (no puede tener empresa activa) y opera desde `/api/v2/admin/...` indicando la empresa en cada peticion | Cerrado | 3.3, Repaso 2026-11-25 (D2) | `backend/src/application/use_cases/auth/issue_session.py:IssueAuthSessionUseCase` (`force_none`); API de admin: objetivo |
-| R-ACC-38 | La empresa activa solo cambia con `POST /auth/switch-scope`, que emite tokens nuevos; el rol nunca lo envia el cliente | Cerrado | 3.3 | `backend/routers/auth.py:switch_scope`. Hallazgo #79: el refresh la reinicia |
-| R-ACC-39 | `switch-scope` de un no PA: sin `company_id` 400; empresa inexistente o sin membresia activa 403; empresa suspendida 403 | Cerrado | 3.3 (P-4) | `backend/routers/auth.py:switch_scope`, `backend/src/application/use_cases/company/get_active_membership.py:GetActiveMembershipUseCase` |
-| R-ACC-40 | El PA no fija empresa activa con `switch-scope` (no puede tener `cid`); gestiona cualquier empresa (incluidas suspendidas; empresa inexistente responde 404) desde `/api/v2/admin/...` indicando la empresa en la peticion | Cerrado | 3.3 (P-4), Repaso 2026-11-25 (D2) | objetivo (hoy `switch-scope` emite `cid` al PA) |
+| R-ACC-38 | La empresa activa solo cambia con `POST /auth/switch-scope`, que emite tokens nuevos; el rol nunca lo envia el cliente | Cerrado | 3.3 | `backend/routers/v2/auth.py:switch_scope`, `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
+| R-ACC-39 | `switch-scope` de un no PA: sin `company_id` 400; empresa inexistente o sin membresia activa 403; empresa suspendida 403 | Cerrado | 3.3 (P-4) | `backend/routers/v2/auth.py:switch_scope`, `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
+| R-ACC-40 | El PA no fija empresa activa con `switch-scope` (no puede tener `cid`); gestiona cualquier empresa (incluidas suspendidas; empresa inexistente responde 404) desde `/api/v2/admin/...` indicando la empresa en la peticion | Cerrado | 3.3 (P-4), Repaso 2026-11-25 (D2) | `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` (hoy `switch-scope` aun emite `cid` al PA) |
 | R-ACC-41 | Con `cid`, quien no es PA recibe 403 en otra empresa hasta cambiar a ella, sea cual sea el rol exigido | Cerrado | 3.3 | `backend/routers/deps.py:authorize` |
-| R-ACC-42 | Al suplantar se entra en la primera empresa del suplantado (mismo criterio que su login, R-ACC-34) y `switch-scope` permite cambiar entre las empresas activas de ese usuario, siempre en solo lectura y dentro de los 10 min | Cerrado | Repaso 2026-11-25 (D3) | objetivo (hoy `switch-scope` responde 403 durante una suplantacion) |
+| R-ACC-42 | Al suplantar se entra en la primera empresa del suplantado (mismo criterio que su login, R-ACC-34) y `switch-scope` permite cambiar entre las empresas activas de ese usuario, siempre en solo lectura y dentro de los 10 min | Cerrado | Repaso 2026-11-25 (D3) | `backend/src/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
 | R-ACC-43 | La ultima empresa la guarda el navegador en `localStorage` (`lastCompanyId`) y se envia en el login; nada se guarda en servidor | Cerrado | 3.3 | `frontend/src/lib/last-company.ts`, `frontend/src/context/AuthContext.tsx` |
 
 ### Ver como (retirado)
@@ -110,10 +110,10 @@ usuarios demo (R-ACC-69).
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-ACC-44 | Solo el PA usa "ver como"; `switch-scope` con `view_as` de otro usuario responde 403. El manager no tiene "entrar como worker" | Retirada | 3.1, P4 | `backend/routers/auth.py:switch_scope` |
-| R-ACC-45 | "Ver como" exige empresa: `view_as` sin `company_id` responde 422 | Retirada | 3.1, P4 | `backend/routers/auth.py:switch_scope`, `backend/auth.py:generate_user_tokens` |
+| R-ACC-44 | Solo el PA usa "ver como"; `switch-scope` con `view_as` de otro usuario responde 403. El manager no tiene "entrar como worker" | Retirada | 3.1, P4 | `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
+| R-ACC-45 | "Ver como" exige empresa: `view_as` sin `company_id` responde 422 | Retirada | 3.1, P4 | `backend/src/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase`, `backend/auth.py:generate_user_tokens` |
 | R-ACC-46 | Los roles de "ver como" son `worker` y `manager` | Retirada | 3.1, P4 | `backend/access_policy.py:VIEW_AS_ROLES` |
-| R-ACC-47 | En "ver como", toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `switch-scope`, `logout` y `refresh-token`. Su sustituta para la suplantacion es R-ACC-66 | Retirada | 3.1, P4 | `backend/access_policy.py:assert_view_as_read_only` |
+| R-ACC-47 | En "ver como", toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `switch-scope`, `logout` y `refresh-token`. Su sustituta para la suplantacion es R-ACC-66 | Retirada | 3.1, P4 | `backend/access_policy.py:assert_view_as_read_only`, `VIEW_AS_WRITE_ALLOWLIST` |
 | R-ACC-48 | En "ver como" el PA tiene los permisos del rol elegido y pierde los de PA | Retirada | 3.1, P4 | `backend/routers/deps.py:acting_platform_admin`, `backend/access_policy.py:authorize_company` |
 | R-ACC-49 | En "ver como" worker, los turnos "propios" que se muestran son los del PA | Retirada | 3.1, P4 | `backend/routers/work_logs.py:_resolve_work_log_scope` |
 
@@ -121,13 +121,13 @@ usuarios demo (R-ACC-69).
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-ACC-50 | Solo el PA suplanta (`POST /admin/impersonate/{user_id}`); otro usuario recibe 403 | Cerrado | 3.4, FRD RF-07 (eliminado, ver historial de git) | `backend/routers/auth.py:impersonate_user` |
-| R-ACC-51 | El token de suplantacion lleva `scope = impersonated`, `admin_user_id` del PA y caduca a los 10 min | Cerrado | 3.4, FRD RF-07 (eliminado, ver historial de git) | `backend/routers/auth.py:impersonate_user`. Hallazgo #79: el refresh lo prolonga |
-| R-ACC-52 | La sesion del PA se guarda en `admin_access_token` y `admin_refresh_token`, y `POST /admin/stop-impersonation` la restaura | Cerrado | FRD RF-07 (eliminado, ver historial de git) | `backend/routers/auth.py:impersonate_user`, `backend/routers/auth.py:stop_impersonation` |
+| R-ACC-50 | Solo el PA suplanta (`POST /admin/impersonate/{user_id}`); otro usuario recibe 403 | Cerrado | 3.4, FRD RF-07 (eliminado, ver historial de git) | `backend/routers/v2/admin/users.py:impersonate_user_admin`, `backend/src/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
+| R-ACC-51 | El token de suplantacion lleva `scope = impersonated`, `admin_user_id` del PA y caduca a los 10 min | Cerrado | 3.4, FRD RF-07 (eliminado, ver historial de git) | `backend/src/infrastructure/security/auth_services.py:AuthTokenService.create_impersonation_tokens` |
+| R-ACC-52 | La sesion del PA se guarda en `admin_access_token` y `admin_refresh_token`, y `POST /admin/stop-impersonation` la restaura | Cerrado | FRD RF-07 (eliminado, ver historial de git) | `backend/routers/v2/admin/users.py:impersonate_user_admin`, `backend/routers/v2/auth.py:stop_impersonation`, `backend/src/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
 | R-ACC-53 | **Retirada (P4, 2026-11-22), sustituida por R-ACC-66 y R-ACC-67.** Crear, editar o borrar turnos durante una suplantacion registra en `audit_logs` el usuario suplantado y el PA. Con la suplantacion de solo lectura ya no hay escrituras que registrar | Retirada | 3.4, P4 | `backend/routers/work_logs.py:record_impersonation_audit` |
-| R-ACC-66 | Durante una suplantacion toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `stop-impersonation`, `logout` y `switch-scope` entre las empresas del suplantado (R-ACC-42); el refresh no entra aqui (#79) | Cerrado | P4, Repaso 2026-11-25 (D3) | objetivo (hoy la suplantacion escribe) |
-| R-ACC-67 | Cada suplantacion queda auditada: inicio y fin se registran en `audit_logs` con el PA y el usuario suplantado | Cerrado | P4 | objetivo (hoy solo se registran las escrituras, R-ACC-53) |
-| R-ACC-68 | Durante una suplantacion el frontend muestra un banner visible con el usuario suplantado y la salida | Cerrado | P4 | objetivo |
+| R-ACC-66 | Durante una suplantacion toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `stop-impersonation`, `logout` y `switch-scope` entre las empresas del suplantado (R-ACC-42); el refresh no entra aqui (#79) | Cerrado | P4, Repaso 2026-11-25 (D3) | `backend/access_policy.py:assert_impersonation_read_only`, `IMPERSONATION_WRITE_ALLOWLIST` |
+| R-ACC-67 | Cada suplantacion queda auditada: inicio y fin se registran en `audit_logs` con el PA y el usuario suplantado | Cerrado | P4 | `backend/src/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
+| R-ACC-68 | Durante una suplantacion el frontend muestra un banner visible con el usuario suplantado y la salida | Cerrado | P4 | `frontend/src/components/view-as-banner.tsx:ViewAsBanner` |
 | R-ACC-69 | No existe marca de "empresa de prueba". El alta inicial crea una empresa normal llamada "Demo" con un manager y un worker demo, con correos de un dominio propio (el validador rechaza `.invalid`, `.test` y `.local`) y sin correo de bienvenida; el PA los usa para ver lo que ve cada rol | Cerrado | P4, Repaso 2026-11-25 (D4, ronda 2 1.2) | objetivo |
 
 ### Que ve cada rol

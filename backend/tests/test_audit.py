@@ -157,11 +157,12 @@ def test_user_status_changed_emitted_on_put_user(db, client):
 
 
 def test_impersonation_started_and_ended_emit_audit(db, client):
+    """R-ACC-67, R-AUD-23, R-AUD-24: inicio y fin de suplantacion registran actor PA y usuario objetivo."""
     pa = make_user(db, role="admin")
     target = make_user(db)
     as_user(client, pa)
 
-    imp_resp = client.post(f"/admin/impersonate/{target.id}")
+    imp_resp = client.post(f"/v2/admin/impersonate/{target.id}")
     assert imp_resp.status_code == 200, imp_resp.text
 
     started = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.started").one()
@@ -170,7 +171,7 @@ def test_impersonation_started_and_ended_emit_audit(db, client):
 
     client.cookies.set("access_token", imp_resp.cookies.get("access_token"))
     client.cookies.set("refresh_token", imp_resp.cookies.get("refresh_token"))
-    stop_resp = client.post("/admin/stop-impersonation")
+    stop_resp = client.post("/v2/auth/stop-impersonation")
     assert stop_resp.status_code == 200, stop_resp.text
 
     ended = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").one()
@@ -179,6 +180,7 @@ def test_impersonation_started_and_ended_emit_audit(db, client):
 
 
 def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
+    """R-ACC-67, R-AUD-24: aunque el token de suplantacion este caducado, stop-impersonation audita el fin."""
     from datetime import UTC, datetime, timedelta
 
     pa = make_user(db, role="admin")
@@ -190,7 +192,7 @@ def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
     client.cookies.clear()
     client.cookies.set("access_token", expired_token)
 
-    resp = client.post("/admin/stop-impersonation")
+    resp = client.post("/v2/auth/stop-impersonation")
     assert resp.status_code == 200
 
     ended = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").one()
@@ -199,10 +201,11 @@ def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
 
 
 def test_stop_impersonation_without_impersonation_writes_no_audit(db, client):
+    """R-ACC-67, R-AUD-24: sin token impersonated no se registra impersonation.ended."""
     pa = make_user(db, role="admin")
     as_user(client, pa)
 
-    resp = client.post("/admin/stop-impersonation")
+    resp = client.post("/v2/auth/stop-impersonation")
     assert resp.status_code == 200
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 0
 

@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import audit
 from domain.ports.audit_port import AuditLogPort
+from infrastructure.persistence.sqlalchemy.repositories.company_repository import _commit_or_rollback
 from sqlalchemy.orm import Session
 
 
@@ -45,3 +46,6 @@ class SqlAlchemyAuditLog(AuditLogPort):
             reason=reason,
             extra=extra,
         )
+
+    async def commit(self) -> None:
+        _commit_or_rollback(self.db)

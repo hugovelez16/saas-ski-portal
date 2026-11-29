@@ -210,3 +210,63 @@ async def reset_password(
 ):
     await use_case.execute(token=data.token, new_password=data.new_password)
     return {"message": "Password updated successfully."}
+
+
+@router.post("/switch-scope", response_model=auth_schemas.TokenOut)
+async def switch_scope(
+    data: auth_schemas.SwitchScopeIn,
+    response: Response,
+    request: Request,
+    current_user: Any = Depends(auth.get_verified_user),
+    use_case=Depends(auth_deps.get_switch_scope_use_case),
+):
+    result = await use_case.execute(
+        user=_to_domain_user(current_user),
+        company_id=str(data.company_id) if data.company_id is not None else None,
+        view_as=data.view_as,
+        token_scope=getattr(current_user, "token_scope", None),
+        token_exp=getattr(current_user, "token_exp", None),
+        admin_user_id=getattr(current_user, "admin_user_id", None),
+        old_refresh_token=request.cookies.get("refresh_token"),
+        device_name=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
+    )
+    return apply_auth_cookies(response, result)
+
+
+@router.post("/stop-impersonation")
+async def stop_impersonation(
+    request: Request,
+    response: Response,
+    use_case=Depends(auth_deps.get_stop_impersonation_use_case),
+):
+    result = await use_case.execute(
+        access_token=auth.get_token_from_request(request),
+        refresh_token=request.cookies.get("refresh_token"),
+        admin_access_token=request.cookies.get("admin_access_token"),
+        admin_refresh_token=request.cookies.get("admin_refresh_token"),
+    )
+    if not result.restored:
+        response.delete_cookie("access_token")
+        response.delete_cookie("refresh_token")
+        return {"message": result.message}
+
+    response.set_cookie(
+        key="access_token",
+        value=result.access_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=result.access_max_age,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=result.refresh_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=result.refresh_max_age,
+    )
+    response.delete_cookie("admin_access_token")
+    response.delete_cookie("admin_refresh_token")
+    return {"message": result.message}

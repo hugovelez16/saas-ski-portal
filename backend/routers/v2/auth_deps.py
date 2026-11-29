@@ -5,6 +5,7 @@ from application.use_cases.auth.confirm_password_reset import ConfirmPasswordRes
 from application.use_cases.auth.dev_login import DevLoginUseCase
 from application.use_cases.auth.dev_status import GetDevStatusUseCase
 from application.use_cases.auth.disable_two_factor import DisableTwoFactorUseCase
+from application.use_cases.auth.impersonate_user import ImpersonateUserUseCase
 from application.use_cases.auth.issue_session import IssueAuthSessionUseCase
 from application.use_cases.auth.list_sessions import ListSessionsUseCase
 from application.use_cases.auth.login import LoginUseCase
@@ -13,9 +14,15 @@ from application.use_cases.auth.refresh_session import RefreshSessionUseCase
 from application.use_cases.auth.request_password_reset import RequestPasswordResetUseCase
 from application.use_cases.auth.revoke_session import RevokeSessionUseCase
 from application.use_cases.auth.setup_two_factor import SetupTwoFactorUseCase
+from application.use_cases.auth.stop_impersonation import StopImpersonationUseCase
+from application.use_cases.auth.switch_scope import SwitchScopeUseCase
 from application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
 from database import get_db
 from fastapi import Depends
+from infrastructure.persistence.sqlalchemy.repositories.audit_repository import SqlAlchemyAuditLog
+from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
+    SqlAlchemyCompanyMemberRepository,
+)
 from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
 from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
 from infrastructure.persistence.sqlalchemy.repositories.user_session_repository import (
@@ -105,3 +112,29 @@ def get_dev_login_use_case(db: Session = Depends(get_db)) -> DevLoginUseCase:
 
 def get_dev_status_use_case(db: Session = Depends(get_db)) -> GetDevStatusUseCase:
     return GetDevStatusUseCase(DevSeedAuthAdapter(db))
+
+
+def get_switch_scope_use_case(db: Session = Depends(get_db)) -> SwitchScopeUseCase:
+    return SwitchScopeUseCase(
+        SqlAlchemyCompanyRepository(db),
+        SqlAlchemyCompanyMemberRepository(db),
+        SqlAlchemyUserSessionRepository(db),
+        AuthTokenService(db),
+    )
+
+
+def get_impersonate_user_use_case(db: Session = Depends(get_db)) -> ImpersonateUserUseCase:
+    return ImpersonateUserUseCase(
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyUserSessionRepository(db),
+        AuthTokenService(db),
+        SqlAlchemyAuditLog(db),
+    )
+
+
+def get_stop_impersonation_use_case(db: Session = Depends(get_db)) -> StopImpersonationUseCase:
+    return StopImpersonationUseCase(
+        SqlAlchemyUserRepository(db),
+        AuthTokenService(db),
+        SqlAlchemyAuditLog(db),
+    )

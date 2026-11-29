@@ -74,7 +74,7 @@ def test_view_as_pa_can_switch_scope(client, db):
     company = make_company(db)
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
 
-    resp = client.post("/auth/switch-scope", json={})
+    resp = client.post("/v2/auth/switch-scope", json={})
 
     assert resp.status_code == 200, resp.text
 
