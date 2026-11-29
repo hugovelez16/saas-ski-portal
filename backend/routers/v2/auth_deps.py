@@ -1,5 +1,6 @@
 """Fabricas de casos de uso de autenticacion para el router `/v2/auth` (#198)."""
 
+import auth
 from application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
 from application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
 from application.use_cases.auth.dev_login import DevLoginUseCase
@@ -21,7 +22,7 @@ from application.use_cases.auth.switch_scope import SwitchScopeUseCase
 from application.use_cases.auth.verify_email import VerifyEmailUseCase
 from application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
 from database import get_db
-from fastapi import Depends
+from fastapi import Depends, Request
 from infrastructure.persistence.sqlalchemy.repositories.audit_repository import SqlAlchemyAuditLog
 from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
     SqlAlchemyCompanyMemberRepository,
@@ -141,9 +142,21 @@ def get_impersonate_user_use_case(db: Session = Depends(get_db)) -> ImpersonateU
 def get_stop_impersonation_use_case(db: Session = Depends(get_db)) -> StopImpersonationUseCase:
     return StopImpersonationUseCase(
         SqlAlchemyUserRepository(db),
+        SqlAlchemyUserSessionRepository(db),
         AuthTokenService(db),
+        RedisTokenBlacklist(),
         SqlAlchemyAuditLog(db),
     )
+
+
+async def require_stop_impersonation_auth(request: Request, db: Session = Depends(get_db)) -> None:
+    """Exige sesion para stop-impersonation (#227). Un token de suplantacion con firma valida sirve aunque
+    haya caducado (el fin de la suplantacion debe poder auditarse); en otro caso rige get_current_user (401)."""
+    access_token = auth.get_token_from_request(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if AuthTokenService(db).extract_impersonation_ids([access_token, refresh_token]) is not None:
+        return
+    await auth.get_current_user(token=access_token, db=db)
 
 
 def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUseCase:

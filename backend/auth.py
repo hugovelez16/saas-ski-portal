@@ -503,6 +503,8 @@ def create_session(
     device_name: str = None,
     ip_address: str = None,
     expires_at: datetime | None = None,
+    *,
+    commit: bool = True,
 ):
     session = models.UserSession(
         user_id=user_id,
@@ -513,7 +515,10 @@ def create_session(
         last_active=datetime.now(UTC),
     )
     db.add(session)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return session
 
 
@@ -532,7 +537,7 @@ def get_session_by_token(db: Session, refresh_token: str):
     )
 
 
-def revoke_session(db: Session, refresh_token: str):
+def revoke_session(db: Session, refresh_token: str, *, commit: bool = True):
     token_hash = hash_refresh_token(refresh_token)
     session = (
         db.query(models.UserSession)
@@ -545,7 +550,10 @@ def revoke_session(db: Session, refresh_token: str):
     if session:
         session.is_active = False
         session.revoked_at = datetime.now(UTC)
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
     return session
 
 

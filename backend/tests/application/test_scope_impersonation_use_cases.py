@@ -22,7 +22,7 @@ from domain.exceptions.domain_exceptions import (
     ValidationDomainException,
 )
 from domain.ports.audit_port import AuditLogPort
-from domain.ports.auth_ports import RefreshTokenPayload, TokenServicePort
+from domain.ports.auth_ports import RefreshTokenPayload, TokenBlacklistPort, TokenServicePort
 from domain.ports.repositories.company_repository_port import (
     CompanyMemberRepositoryPort,
     CompanyRepositoryPort,
@@ -178,10 +178,10 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         self.sessions: dict[str, UserSession] = {}
         self.by_token: dict[str, UserSession] = {}
         self.events = events if events is not None else []
+        self.rotate_calls: list[dict] = []
         self._seq = 0
 
-    async def create(self, *, user_id: str, refresh_token: str, device_name: str | None, ip_address: str | None):
-        self.events.append("session.create")
+    def _insert(self, *, user_id: str, refresh_token: str, device_name: str | None, ip_address: str | None):
         self._seq += 1
         sid = f"sess-{self._seq}"
         session = UserSession(
@@ -198,6 +198,41 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         self.by_token[refresh_token] = session
         return session
 
+    async def create(self, *, user_id: str, refresh_token: str, device_name: str | None, ip_address: str | None):
+        self.events.append("session.create")
+        return self._insert(
+            user_id=user_id, refresh_token=refresh_token, device_name=device_name, ip_address=ip_address
+        )
+
+    async def rotate(
+        self,
+        *,
+        old_refresh_token: Optional[str],
+        user_id: str,
+        refresh_token: str,
+        device_name: Optional[str],
+        ip_address: Optional[str],
+    ) -> UserSession:
+        # Un unico registro de evento: el caso de uso debe llamar a rotate y no a revoke ni a create por separado.
+        self.events.append("session.rotate")
+        self.rotate_calls.append(
+            {
+                "old_refresh_token": old_refresh_token,
+                "user_id": user_id,
+                "refresh_token": refresh_token,
+                "device_name": device_name,
+                "ip_address": ip_address,
+            }
+        )
+        if old_refresh_token:
+            old = self.by_token.get(old_refresh_token)
+            if old is not None and old.is_active:
+                old.is_active = False
+                old.revoked_at = datetime.now(UTC)
+        return self._insert(
+            user_id=user_id, refresh_token=refresh_token, device_name=device_name, ip_address=ip_address
+        )
+
     async def get_active_by_refresh_token(self, refresh_token: str):
         session = self.by_token.get(refresh_token)
         if session and session.is_active and session.revoked_at is None:
@@ -205,6 +240,7 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         return None
 
     async def revoke_by_refresh_token(self, refresh_token: str) -> bool:
+        self.events.append("session.revoke")
         session = self.by_token.get(refresh_token)
         if not session or not session.is_active:
             return False
@@ -267,7 +303,10 @@ class _FakeTokenService(TokenServicePort):
         return _tok("imp-acc"), _tok("imp-ref"), max_age
 
     def extract_impersonation_ids(self, tokens) -> Optional[tuple[str, str]]:
-        return self.extracted_ids
+        # Doble: los tokens de suplantacion generados por _tok("imp-...") llevan prefijo "imp-".
+        if any(token and str(token).startswith("imp-") for token in tokens):
+            return self.extracted_ids
+        return None
 
     def access_token_max_age_seconds(self) -> int:
         return 1800
@@ -289,6 +328,14 @@ class _FakeAuditLog(AuditLogPort):
     async def commit(self) -> None:
         self.commits += 1
         self.events.append("audit.commit")
+
+
+class _FakeBlacklist(TokenBlacklistPort):
+    def __init__(self):
+        self.blacklisted: list[tuple[str, int]] = []
+
+    def blacklist_access_token(self, token: str, *, min_ttl: int = 0) -> None:
+        self.blacklisted.append((token, min_ttl))
 
 
 def _make_user(user_id: str = "u-1", *, role: UserRole = UserRole.USER) -> User:
@@ -332,6 +379,81 @@ async def test_switch_scope_member_success_rotates_session_and_keeps_device_name
     assert tokens.generated_calls == [
         {"user_id": "u-1", "company_id": "c-1", "scope": "full", "force_none": False, "view_as": None}
     ]
+
+
+@pytest.mark.asyncio
+async def test_switch_scope_rotates_own_session_with_a_single_repository_call():
+    """R-ACC-38: la rotacion de sesion es una sola operacion atomica: no se llama a revoke ni a create por separado."""
+    company_repo = _InMemoryCompanyRepo()
+    company_repo.companies["c-1"] = Company(id="c-1", name="Uno", is_active=True)
+    member_repo = _InMemoryMemberRepo()
+    member_repo.seed(CompanyMember(user_id="u-1", company_id="c-1", role=CompanyRole.WORKER, is_active=True))
+    session_repo = _InMemorySessionRepo()
+    old_refresh = _tok("old-ref")
+    await session_repo.create(user_id="u-1", refresh_token=old_refresh, device_name="Firefox", ip_address="10.0.0.1")
+    session_repo.events.clear()
+    uc = SwitchScopeUseCase(company_repo, member_repo, session_repo, _FakeTokenService())
+
+    result = await uc.execute(
+        user=_make_user("u-1"),
+        company_id="c-1",
+        view_as=None,
+        token_scope="full",
+        token_exp=None,
+        admin_user_id=None,
+        old_refresh_token=old_refresh,
+        device_name="Chrome",
+        ip_address="127.0.0.1",
+    )
+
+    assert session_repo.events == ["session.rotate"]
+    assert session_repo.rotate_calls == [
+        {
+            "old_refresh_token": old_refresh,
+            "user_id": "u-1",
+            "refresh_token": result.refresh_token,
+            "device_name": "Firefox",
+            "ip_address": "127.0.0.1",
+        }
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("old_session_state", ["unknown_token", "foreign_user"])
+async def test_switch_scope_rotate_drops_old_refresh_when_not_own_session(old_session_state):
+    """R-ACC-38: sin sesion antigua propia, rotate recibe old_refresh_token=None y conserva el device_name de la peticion."""
+    company_repo = _InMemoryCompanyRepo()
+    company_repo.companies["c-1"] = Company(id="c-1", name="Uno", is_active=True)
+    member_repo = _InMemoryMemberRepo()
+    member_repo.seed(CompanyMember(user_id="u-1", company_id="c-1", is_active=True))
+    session_repo = _InMemorySessionRepo()
+    old_refresh = _tok("old-ref")
+    foreign_session = None
+    if old_session_state == "foreign_user":
+        foreign_session = await session_repo.create(
+            user_id="u-other", refresh_token=old_refresh, device_name="Safari", ip_address=None
+        )
+    session_repo.events.clear()
+    uc = SwitchScopeUseCase(company_repo, member_repo, session_repo, _FakeTokenService())
+
+    result = await uc.execute(
+        user=_make_user("u-1"),
+        company_id="c-1",
+        view_as=None,
+        token_scope="full",
+        token_exp=None,
+        admin_user_id=None,
+        old_refresh_token=old_refresh,
+        device_name="Chrome",
+        ip_address="127.0.0.1",
+    )
+
+    assert session_repo.events == ["session.rotate"]
+    assert session_repo.rotate_calls[0]["old_refresh_token"] is None
+    assert session_repo.rotate_calls[0]["device_name"] == "Chrome"
+    assert session_repo.rotate_calls[0]["refresh_token"] == result.refresh_token
+    if foreign_session is not None:
+        assert foreign_session.is_active is True
 
 
 @pytest.mark.asyncio
@@ -585,6 +707,54 @@ async def test_impersonate_user_missing_target_raises_not_found():
         )
 
 
+@pytest.mark.asyncio
+async def test_impersonate_user_rejects_self_target_without_session_or_audit():
+    """R-ACC-50, R-ACC-87: un PA no puede suplantarse a si mismo; no se crea sesion ni se audita el inicio."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    audit_log = _FakeAuditLog()
+    uc = ImpersonateUserUseCase(user_repo, session_repo, _FakeTokenService(), audit_log)
+
+    with pytest.raises(UnauthorizedDomainActionException):
+        await uc.execute(
+            admin_user_id="pa-1",
+            admin_email="pa@vesotel.com",
+            target_user_id="pa-1",
+            current_access_token=None,
+            current_refresh_token=None,
+            existing_admin_refresh_token=None,
+            ip_address=None,
+        )
+
+    assert session_repo.sessions == {}
+    assert audit_log.records == []
+
+
+@pytest.mark.asyncio
+async def test_impersonate_user_rejects_platform_admin_target_without_session_or_audit():
+    """R-ACC-50, R-ACC-87: un PA no puede suplantar a otro PA; no se crea sesion ni se audita el inicio."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-target", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    audit_log = _FakeAuditLog()
+    uc = ImpersonateUserUseCase(user_repo, session_repo, _FakeTokenService(), audit_log)
+
+    with pytest.raises(UnauthorizedDomainActionException):
+        await uc.execute(
+            admin_user_id="pa-1",
+            admin_email="pa@vesotel.com",
+            target_user_id="pa-target",
+            current_access_token=None,
+            current_refresh_token=None,
+            existing_admin_refresh_token=None,
+            ip_address=None,
+        )
+
+    assert session_repo.sessions == {}
+    assert audit_log.records == []
+
+
 # --- StopImpersonationUseCase ---
 
 
@@ -596,7 +766,7 @@ async def test_stop_impersonation_audits_and_restores_or_clears():
     tokens = _FakeTokenService()
     tokens.extracted_ids = ("pa-1", "u-target")
     audit_log = _FakeAuditLog()
-    uc = StopImpersonationUseCase(user_repo, tokens, audit_log)
+    uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(), tokens, _FakeBlacklist(), audit_log)
 
     admin_acc = _tok("admin-acc")
     admin_ref = _tok("admin-ref")
@@ -632,3 +802,77 @@ async def test_stop_impersonation_audits_and_restores_or_clears():
     tokens.extracted_ids = None
     await uc.execute(access_token=None, refresh_token=None, admin_access_token=None, admin_refresh_token=None)
     assert len(audit_log.records) == 2
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_blacklists_only_the_impersonated_access_token():
+    """R-ACC-66, R-ACC-67: un access token de suplantacion va a la lista negra una vez; un refresh normal no se revoca."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    blacklist = _FakeBlacklist()
+    uc = StopImpersonationUseCase(user_repo, session_repo, tokens, blacklist, _FakeAuditLog())
+    imp_access = _tok("imp-acc")
+
+    await uc.execute(
+        access_token=imp_access,
+        refresh_token=_tok("normal-ref"),
+        admin_access_token=None,
+        admin_refresh_token=None,
+    )
+
+    assert blacklist.blacklisted == [(imp_access, 0)]
+    assert "session.revoke" not in session_repo.events
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_revokes_the_impersonated_refresh_session_once():
+    """R-ACC-66, R-ACC-67: un refresh de suplantacion revoca su sesion del objetivo (una vez); el access normal no va a lista negra."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    imp_refresh = _tok("imp-ref")
+    target_session = await session_repo.create(
+        user_id="u-target", refresh_token=imp_refresh, device_name="IMPERSONATED by Admin (pa@vesotel.com)", ip_address=None
+    )
+    session_repo.events.clear()
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    blacklist = _FakeBlacklist()
+    uc = StopImpersonationUseCase(user_repo, session_repo, tokens, blacklist, _FakeAuditLog())
+
+    await uc.execute(
+        access_token=_tok("normal-acc"),
+        refresh_token=imp_refresh,
+        admin_access_token=None,
+        admin_refresh_token=None,
+    )
+
+    assert session_repo.events == ["session.revoke"]
+    assert target_session.is_active is False
+    assert blacklist.blacklisted == []
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_without_impersonated_tokens_skips_blacklist_and_revocation():
+    """R-ACC-66: sin tokens de suplantacion no hay lista negra, ni revocacion, ni auditoria de fin."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    tokens = _FakeTokenService()
+    blacklist = _FakeBlacklist()
+    audit_log = _FakeAuditLog()
+    uc = StopImpersonationUseCase(user_repo, session_repo, tokens, blacklist, audit_log)
+
+    await uc.execute(
+        access_token=_tok("normal-acc"),
+        refresh_token=_tok("normal-ref"),
+        admin_access_token=None,
+        admin_refresh_token=None,
+    )
+
+    assert blacklist.blacklisted == []
+    assert session_repo.events == []
+    assert audit_log.records == []
