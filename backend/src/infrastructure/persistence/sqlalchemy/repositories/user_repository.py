@@ -52,7 +52,13 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
     async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
-        orm_users = self.db.query(models.User).offset(skip).limit(limit).all()
+        orm_users = (
+            self.db.query(models.User)
+            .order_by(models.User.created_at, models.User.id)
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
         return [SqlAlchemyUserMapper.to_domain(u) for u in orm_users]
 
     async def save(self, user: User) -> User:
