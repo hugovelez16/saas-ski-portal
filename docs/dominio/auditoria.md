@@ -66,7 +66,7 @@ Contrastadas con `grep -n '= "' backend/audit.py` (16 acciones) y con
 | R-AUD-19 | `member.role_changed`: cambio de rol de una membresia, solo PA | Cerrado | `set_member_role` |
 | R-AUD-20 | `member.rates_changed`: cambio de tarifa, bruto/neto o impuestos propios, con valor anterior y nuevo; tambien el worker en empresa autonoma (P7) | Cerrado | `set_member_rates`; el worker: pendiente de implementar (issue de seguimiento) |
 | R-AUD-21 | `user.status_changed`: activacion o desactivacion de un usuario (ronda 2 7.3) | Cerrado | Definida en `AuditAction` y listada en `KNOWN_ACTIONS`, pero ningun caso de uso la emite: pendiente de implementar (issue de seguimiento) |
-| R-AUD-22 | `2fa_reset`: el PA resetea el 2FA de un usuario; pasa al formato comun (`record_audit`) con `actor_user_id` y `target_user_id`, sin usar `impersonated_user_id` (ronda 2 7.2) | Cerrado | pendiente de implementar (issue de seguimiento): hoy `backend/routers/users.py` escribe sin `record_audit` |
+| R-AUD-22 | `2fa_reset`: el PA resetea el 2FA de un usuario; pasa al formato comun (`record_audit`) con `actor_user_id` y `target_user_id`, sin usar `impersonated_user_id` (ronda 2 7.2) | Cerrado | `backend/src/application/use_cases/user/reset_user_two_factor.py:ResetUserTwoFactorUseCase` |
 
 Las rutas sin carpeta de la columna "Codigo" son casos de uso de
 `backend/src/application/use_cases/company/`. Todas las filas tienen el origen
