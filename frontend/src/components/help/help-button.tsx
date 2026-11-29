@@ -48,7 +48,7 @@ export function HelpButton() {
                 size="icon"
                 aria-label="Ayuda de esta página"
                 onClick={() => setOpenedPath(pathname)}
-                className="fixed bottom-24 right-4 z-40 rounded-full bg-background shadow-md sm:bottom-auto sm:top-4 sm:right-4"
+                className="fixed bottom-24 right-4 z-40 rounded-full bg-background shadow-md sm:bottom-6 sm:right-6"
             >
                 <HelpCircle className="h-5 w-5" />
             </Button>
