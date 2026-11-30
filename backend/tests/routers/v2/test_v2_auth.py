@@ -411,7 +411,13 @@ def test_switch_scope_multicompany_isolation(client, db):
 
 @pytest.mark.parametrize(
     "rel_path",
-    ["routers/v2/auth.py", "routers/v2/auth_schemas.py", "routers/v2/admin/users.py"],
+    [
+        "routers/v2/auth.py",
+        "routers/v2/auth_schemas.py",
+        "routers/v2/admin/users.py",
+        "routers/v2/admin/audit_logs.py",
+        "routers/v2/audit_schemas.py",
+    ],
 )
 def test_v2_auth_router_has_no_forbidden_imports(rel_path):
     source = (BACKEND_DIR / rel_path).read_text(encoding="utf-8")

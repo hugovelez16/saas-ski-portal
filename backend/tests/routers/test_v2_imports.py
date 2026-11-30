@@ -22,7 +22,6 @@ FORBIDDEN_ROOTS = frozenset({"models", "crud", "sqlalchemy"})
 
 # Pares (ruta relativa a routers/v2 en formato POSIX, modulo raiz prohibido).
 EXCEPCIONES: dict[str, set[str]] = {
-    "admin/audit_logs.py": {"models", "sqlalchemy"},
     "admin/companies.py": {"models"},
     "admin/invitations.py": {"models"},
     "admin/members.py": {"models"},

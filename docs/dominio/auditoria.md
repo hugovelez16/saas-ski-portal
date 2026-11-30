@@ -36,21 +36,21 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | R-AUD-02 | `reason` se recorta a 500 caracteres al registrar | Cerrado | 10 | `backend/audit.py:REASON_MAX_LENGTH` |
 | R-AUD-03 | `actor_user_id` es quien ejecuta la accion, no siempre el PA: el manager que anade o desactiva un worker (P6) o edita tipos de turno e impuestos (S1), y el worker de una empresa autonoma que edita sus tarifas (P7, S7) | Cerrado | P6, P7, S1, S7 | `backend/audit.py:record_audit` ya recibe el actor; pendiente de implementar (issue de seguimiento): hoy esas escrituras solo las hace el PA |
 | R-AUD-04 | Las columnas heredadas `admin_user_id` e `impersonated_user_id` se eliminan tras conservar su informacion en los eventos viejos; `record_audit` deja de escribir `admin_user_id` | Cerrado | 10, Repaso 2026-11-25 (ronda 2 7.2) | pendiente de implementar (issue de seguimiento): siguen en `backend/models.py:AuditLog` y `backend/audit.py:record_audit` |
-| R-AUD-05 | Cada accion usa un nombre de `AuditAction`; el listado de nombres conocidos incluye tambien las acciones heredadas (R-AUD-22, R-AUD-26) | Cerrado | 10 | `backend/routers/audit_logs.py:KNOWN_ACTIONS` |
+| R-AUD-05 | Cada accion usa un nombre de `AuditAction`; el listado de nombres conocidos incluye tambien las acciones heredadas (R-AUD-22, R-AUD-26) | Cerrado | 10 | `backend/src/audit/infrastructure/audit_query_repository.py:KNOWN_ACTIONS` |
 
 ### Consulta
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-06 | Solo el PA consulta la auditoria; manager y worker reciben 403 | Cerrado | `revision-base.md` (matriz de permisos) | `backend/routers/audit_logs.py:read_audit_logs` (`require_platform_admin`) |
-| R-AUD-07 | La consulta admite filtros por empresa, actor, usuario objetivo, accion y rango de fechas (`from`, `to`) | Cerrado | 10 | `backend/crud.py:get_audit_logs` |
-| R-AUD-08 | La consulta se pagina (`limit` 1 a 200, por defecto 50, y `offset`) y ordena por fecha descendente | Cerrado | 10 | `backend/crud.py:get_audit_logs` |
-| R-AUD-09 | Si `from` es posterior a `to`, la consulta responde 422 | Cerrado | 10 | `backend/routers/audit_logs.py:read_audit_logs` |
+| R-AUD-06 | Solo el PA consulta la auditoria; manager y worker reciben 403 | Cerrado | `revision-base.md` (matriz de permisos) | `backend/routers/v2/admin/audit_logs.py` (`require_platform_admin` en el router) |
+| R-AUD-07 | La consulta admite filtros por empresa, actor, usuario objetivo, accion y rango de fechas (`from`, `to`) | Cerrado | 10 | `backend/src/audit/application/use_cases/list_audit_logs.py:ListAuditLogsUseCase`, `backend/src/audit/infrastructure/audit_query_repository.py:SqlAlchemyAuditQuery.list_logs` |
+| R-AUD-08 | La consulta se pagina (`limit` 1 a 200, por defecto 50, y `offset`) y ordena por fecha descendente | Cerrado | 10 | `backend/src/audit/application/use_cases/list_audit_logs.py:ListAuditLogsUseCase`, `backend/src/audit/infrastructure/audit_query_repository.py:SqlAlchemyAuditQuery.list_logs` |
+| R-AUD-09 | Si `from` es posterior a `to`, la consulta responde 422 | Cerrado | 10 | `backend/src/audit/application/use_cases/list_audit_logs.py:ListAuditLogsUseCase` |
 
 ### Acciones vigentes
 
 Contrastadas con `grep -n '= "' backend/audit.py` (16 acciones) y con
-`LEGACY_ACTIONS` de `backend/routers/audit_logs.py`.
+`LEGACY_ACTIONS` de `backend/src/audit/infrastructure/audit_query_repository.py`.
 
 | ID | Regla: accion y cuando se registra | Estado | Codigo |
 |---|---|---|---|
@@ -88,14 +88,14 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejan de escribirse al retirar "ver como" y pasar a suplantacion de solo lectura (R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/routers/audit_logs.py:LEGACY_ACTIONS`; `backend/routers/work_logs.py:record_impersonation_audit` sigue escribiendo: pendiente de implementar (issue de seguimiento) |
+| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejan de escribirse al retirar "ver como" y pasar a suplantacion de solo lectura (R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; `backend/routers/work_logs.py:record_impersonation_audit` sigue escribiendo: pendiente de implementar (issue de seguimiento) |
 | R-AUD-27 | No se auditan los turnos en general (creacion, edicion ni borrado); basta el `calculation_snapshot` guardado en cada turno | Cerrado | O21, Repaso 2026-11-25 | no aplica |
 
 ### Retencion
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-28 | La auditoria se conserva siempre, sin purga automatica. El PA puede purgar a mano eligiendo una fecha: ve cuantos registros hay anteriores y confirma en un dialogo; la purga se audita (quien, hasta que fecha y cuantos) y ese apunte no se borra | Cerrado | O20, Repaso 2026-11-25 (ronda 2 7.4) | pendiente de implementar (issue de seguimiento) |
+| R-AUD-28 | La auditoria se conserva siempre, sin purga automatica. El PA puede purgar a mano eligiendo una fecha: ve cuantos registros hay anteriores y confirma en un dialogo; la purga se audita (quien, hasta que fecha y cuantos) y ese apunte no se borra | Cerrado | O20, Repaso 2026-11-25 (ronda 2 7.4) | `backend/src/audit/application/use_cases/preview_audit_purge.py`, `backend/src/audit/application/use_cases/purge_audit_logs.py:PurgeAuditLogsUseCase` |
 
 ## Casos limite
 
@@ -103,7 +103,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 |---|---|---|
 | Falla el cambio auditado | No queda evento: la transaccion se descarta | R-AUD-01 |
 | `reason` de 600 caracteres | Se guarda recortado a 500 | R-AUD-02 |
-| Manager o worker pide `GET /audit-logs` | 403 | R-AUD-06 |
+| Manager o worker pide `GET /v2/admin/audit-logs` | 403 | R-AUD-06 |
 | `from` posterior a `to` | 422 | R-AUD-09 |
 | `limit` 500 | 422 (maximo 200) | R-AUD-08 |
 | Evento de la accion `create_work_log` anterior a P4 | Se consulta como cualquier otro | R-AUD-26 |

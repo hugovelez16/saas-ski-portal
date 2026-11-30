@@ -8,7 +8,9 @@ debe llamar a audit.record ANTES de save/delete para que ambos se confirmen en l
 commit() confirma la transaccion y se usa solo cuando la auditoria es la unica escritura del caso de uso.
 """
 
+import uuid
 from typing import Any, Optional
+from uuid import UUID
 
 import audit
 from sqlalchemy.orm import Session
@@ -37,8 +39,8 @@ class SqlAlchemyAuditLog(AuditLogPort):
         new_value: Optional[dict] = None,
         reason: Optional[str] = None,
         extra: Optional[dict] = None,
-    ) -> None:
-        audit.record_audit(
+    ) -> UUID | None:
+        row = audit.record_audit(
             self.db,
             action=action,
             actor_id=actor_id,
@@ -49,6 +51,10 @@ class SqlAlchemyAuditLog(AuditLogPort):
             reason=reason,
             extra=extra,
         )
+        # El id por defecto del modelo se asigna al hacer flush; se fija aqui para devolverlo sin flush.
+        if row.id is None:
+            row.id = uuid.uuid4()
+        return row.id
 
     async def commit(self) -> None:
         commit_or_rollback(self.db)

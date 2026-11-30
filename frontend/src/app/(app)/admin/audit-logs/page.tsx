@@ -18,7 +18,7 @@ import {
     getAuditLogs,
     getAuditPurgePreview,
     purgeAuditLogs,
-} from "@/lib/api/audit-logs";
+} from "@/lib/api/v2/audit-logs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
