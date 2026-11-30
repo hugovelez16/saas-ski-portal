@@ -25,7 +25,6 @@ from domain.exceptions.domain_exceptions import (
     AuthenticationException,
     BadRequestException,
     ConflictException,
-    EmailDeliveryException,
     EntityNotFoundException,
     RateLimitExceededException,
     ServiceUnavailableException,
@@ -237,6 +236,17 @@ class _FakeHasher(PasswordHasherPort):
         return hashed == f"h:{plain}"
 
 
+class _SpyHasher(_FakeHasher):
+    """Registra cada llamada a verify como (plain, hashed) para comprobar que siempre se verifica."""
+
+    def __init__(self):
+        self.verify_calls: list[tuple[str, str]] = []
+
+    def verify(self, plain: str, hashed: str) -> bool:
+        self.verify_calls.append((plain, hashed))
+        return super().verify(plain, hashed)
+
+
 class _FakeTokenService(TokenServicePort):
     def __init__(self):
         self.refresh_payloads: dict[str, RefreshTokenPayload] = {}
@@ -338,6 +348,22 @@ class _FakeResetTokens(ResetTokenPort):
     def consume_token(self, token: str) -> bool:
         self.consumed.append(token)
         return self.tokens.pop(token, None) is not None
+
+
+class _SingleClaimResetTokens(_FakeResetTokens):
+    """Token que sigue siendo verificable, pero que solo se reclama una vez (simula el consumo atomico)."""
+
+    def __init__(self, claim_results: list[bool]):
+        super().__init__()
+        self._claim_results = list(claim_results)
+        self.claim_calls = 0
+
+    def verify_token(self, token: str):
+        return "a@vesotel.com"
+
+    def consume_token(self, token: str) -> bool:
+        self.claim_calls += 1
+        return self._claim_results.pop(0)
 
 
 class _FakeMailer(UserMailerPort):
@@ -585,8 +611,76 @@ async def test_password_reset_request_and_confirm():
             token=token, new_password=NEW_PASSWORD
         )
 
-    with pytest.raises(EmailDeliveryException):
-        await RequestPasswordResetUseCase(users, _FakeMailer(fail=True)).execute(email="a@vesotel.com")
+    # Issue #224 punto 1: un fallo de envio no debe revelar si el correo existe; el caso de uso no lanza.
+    result = await RequestPasswordResetUseCase(users, _FakeMailer(fail=True)).execute(email="a@vesotel.com")
+    assert result is None
+
+
+async def test_login_unknown_email_verifies_against_dummy_hash_once():
+    # Issue #224 punto 2: con usuario inexistente se verifica igualmente una vez (tiempo uniforme).
+    hasher = _SpyHasher()
+    uc = LoginUseCase(
+        _InMemoryUserRepo(),
+        hasher,
+        _FakeDevAuth(dev_mode=False),
+        IssueAuthSessionUseCase(_InMemorySessionRepo(), _FakeTokenService()),
+    )
+
+    with pytest.raises(AuthenticationException):
+        await uc.execute(email="nadie@vesotel.com", password=NEW_PASSWORD)
+
+    assert len(hasher.verify_calls) == 1
+    assert hasher.verify_calls[0][0] == NEW_PASSWORD
+
+
+async def test_login_user_without_password_hash_verifies_once_and_rejects():
+    # Issue #224 punto 2: un usuario sin hash de contrasena tambien pasa por verify (hash ficticio).
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="")
+    hasher = _SpyHasher()
+    uc = LoginUseCase(
+        users,
+        hasher,
+        _FakeDevAuth(dev_mode=False),
+        IssueAuthSessionUseCase(_InMemorySessionRepo(), _FakeTokenService()),
+    )
+
+    with pytest.raises(AuthenticationException):
+        await uc.execute(email="a@vesotel.com", password=NEW_PASSWORD)
+
+    assert len(hasher.verify_calls) == 1
+
+
+async def test_confirm_reset_second_use_of_same_token_is_rejected_without_writing_password():
+    # Issue #224 punto 3: el consumo es atomico; la segunda peticion con el mismo token no cambia la contrasena.
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _SingleClaimResetTokens(claim_results=[True, False])
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    await uc.execute(token="rst:mismo", new_password=NEW_PASSWORD)
+    hash_after_first = users.hashes["u1"]
+    assert hash_after_first == f"h:{NEW_PASSWORD}"
+
+    with pytest.raises(BadRequestException):
+        await uc.execute(token="rst:mismo", new_password=secrets.token_urlsafe(12))
+
+    assert users.hashes["u1"] == hash_after_first
+    assert reset_tokens.claim_calls == 2
+
+
+async def test_confirm_reset_failed_claim_rejects_before_setting_password():
+    # Issue #224 punto 3: si el token no se reclama, no se llega a set_password.
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _SingleClaimResetTokens(claim_results=[False])
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    with pytest.raises(BadRequestException):
+        await uc.execute(token="rst:mismo", new_password=NEW_PASSWORD)
+
+    assert users.hashes["u1"] == "old"
+    assert "u1" not in users.must_change
 
 
 async def test_dev_login_and_status():

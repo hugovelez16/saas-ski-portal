@@ -154,6 +154,11 @@ async def refresh_access_token(
     return {"access_token": "cookie", "token_type": "bearer"}
 
 
+def _delete_auth_cookie(response: Response, key: str) -> None:
+    """Borra una cookie de autenticacion con los mismos atributos de seguridad con los que se creo."""
+    response.delete_cookie(key=key, secure=True, httponly=True, samesite="lax")
+
+
 @router.post("/logout")
 async def logout(
     request: Request,
@@ -257,11 +262,6 @@ async def switch_scope(
         ip_address=request.client.host if request.client else None,
     )
     return apply_auth_cookies(response, result)
-
-
-def _delete_auth_cookie(response: Response, key: str) -> None:
-    """Borra una cookie de autenticacion con los mismos atributos de seguridad con los que se creo."""
-    response.delete_cookie(key=key, secure=True, httponly=True, samesite="lax")
 
 
 @router.post("/stop-impersonation")

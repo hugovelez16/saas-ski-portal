@@ -113,6 +113,7 @@ class ResetTokenPort(ABC):
 
     @abstractmethod
     def consume_token(self, token: str) -> bool:
+        """Reclama el token de forma atomica; True solo la primera vez."""
         pass
 
 

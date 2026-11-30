@@ -256,6 +256,69 @@ def test_forgot_and_reset_password(client, db, monkeypatch):
     assert client.post("/v2/auth/reset-password", json={"token": reset_token, "new_password": _pw()}).status_code == 400
 
 
+def test_forgot_password_mail_failure_keeps_uniform_response(client, db, monkeypatch):
+    # Issue #224 punto 1: un fallo de envio no revela si el correo existe ni responde 500.
+    user = make_user(db)
+
+    async def _failing_send(email: str, token: str):
+        raise RuntimeError("smtp caido")
+
+    monkeypatch.setattr(email_utils, "send_password_reset_email", _failing_send)
+
+    missing_resp = client.post("/v2/auth/forgot-password", json={"email": "nobody@vesotel.com"})
+    existing_resp = client.post("/v2/auth/forgot-password", json={"email": user.email})
+    assert missing_resp.status_code == 200
+    assert existing_resp.status_code == 200
+    assert existing_resp.json() == missing_resp.json()
+
+
+def test_logout_deletes_auth_cookies_with_secure_httponly_samesite(client, db):
+    # Issue #224 punto 4: las cookies de borrado llevan los mismos flags que las de set_cookie.
+    pw = _pw()
+    user = make_user(db, password=pw)
+    login = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert login.status_code == 200, login.text
+
+    logged_out = client.post("/v2/auth/logout")
+    assert logged_out.status_code == 200
+    for name in ("access_token", "refresh_token", "admin_access_token", "admin_refresh_token"):
+        assert _has_cookie_attrs(logged_out, name), f"cookie {name} sin Secure/HttpOnly/SameSite=lax"
+
+
+def test_reset_password_revokes_all_active_sessions(client, db, monkeypatch):
+    # R-ACC-82 (ampliado por issue #224 punto 5): restablecer por correo revoca todas las sesiones activas.
+    pw = _pw()
+    user = make_user(db, password=pw)
+
+    sent: list[tuple[str, str]] = []
+
+    async def _fake_send(email: str, token: str):
+        sent.append((email, token))
+
+    monkeypatch.setattr(email_utils, "send_password_reset_email", _fake_send)
+
+    first = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert first.status_code == 200, first.text
+    old_refresh = _cookie_header(first, "refresh_token")
+    client.cookies.clear()
+    second = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert second.status_code == 200, second.text
+    client.cookies.clear()
+
+    assert client.post("/v2/auth/forgot-password", json={"email": user.email}).status_code == 200
+    reset_token = sent[0][1]
+    reset_resp = client.post("/v2/auth/reset-password", json={"token": reset_token, "new_password": _pw()})
+    assert reset_resp.status_code == 200, reset_resp.text
+
+    db.expire_all()
+    sessions = db.query(models.UserSession).filter(models.UserSession.user_id == user.id).all()
+    assert len(sessions) >= 2
+    assert all(s.is_active is False and s.revoked_at is not None for s in sessions)
+
+    client.cookies.set("refresh_token", old_refresh)
+    assert client.post("/v2/auth/refresh-token").status_code == 401
+
+
 # --- /v2/auth/switch-scope, /v2/admin/impersonate y /v2/auth/stop-impersonation (#199) ---
 
 
