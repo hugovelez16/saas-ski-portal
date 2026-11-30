@@ -15,8 +15,15 @@ _UNSET = object()
 class _CountingRepo:
     """Doble minimo: expone get_by_id y el recuento de PA activos y registra como se piden."""
 
-    def __init__(self, active_admins: int, locked_target: object = _UNSET):
+    def __init__(
+        self,
+        active_admins: int,
+        locked_target: object = _UNSET,
+        counts: list[int] | None = None,
+    ):
         self.active_admins = active_admins
+        # Secuencia de recuentos: cada llamada devuelve el siguiente y se repite el ultimo. Sin ella, siempre active_admins.
+        self.counts = counts
         self.locked_target = locked_target
         self.calls: list[bool] = []
         self.get_by_id_calls: list[tuple[str, bool]] = []
@@ -33,7 +40,10 @@ class _CountingRepo:
     async def count_active_platform_admins(self, *, for_update: bool = False) -> int:
         self.calls.append(for_update)
         self.events.append(("count", for_update))
-        return self.active_admins
+        if self.counts is None:
+            return self.active_admins
+        index = min(len(self.calls) - 1, len(self.counts) - 1)
+        return self.counts[index]
 
 
 def _admin(user_id: str = "pa-1", *, is_active: bool = True) -> User:
@@ -112,6 +122,33 @@ async def test_non_admin_target_locks_count_first_but_never_conflicts():
     )
 
     assert repo.events == [("count", True), ("get_by_id", True)]
+
+
+async def test_recount_under_target_lock_allows_deactivating_admin_when_another_became_active():
+    """R-ACC-32 (#237): si el recuento previo al bloqueo del objetivo da 1 pero, ya con el objetivo bloqueado,
+    hay 2 PA activos, la desactivacion es valida. Orden: count, get_by_id, count."""
+    target = _admin("pa-2", is_active=True)
+    repo = _CountingRepo(active_admins=1, locked_target=target, counts=[1, 2])
+
+    result = await ensure_platform_admin_invariants(
+        repo, actor_id="pa-1", target=target, new_role=None, new_is_active=False
+    )
+
+    assert result is target
+    assert repo.events == [("count", True), ("get_by_id", True), ("count", True)]
+
+
+async def test_recount_under_target_lock_still_blocks_when_only_target_remains():
+    """R-ACC-32 (#237): si tras el segundo recuento sigue sin quedar otro PA activo, se rechaza con 409."""
+    target = _admin("pa-2", is_active=True)
+    repo = _CountingRepo(active_admins=1, locked_target=target, counts=[1, 1])
+
+    with pytest.raises(ConflictException, match="La plataforma no puede quedarse sin administradores"):
+        await ensure_platform_admin_invariants(
+            repo, actor_id="pa-1", target=target, new_role=None, new_is_active=False
+        )
+
+    assert repo.events == [("count", True), ("get_by_id", True), ("count", True)]
 
 
 async def test_inactive_admin_target_does_not_reduce_active_count():
