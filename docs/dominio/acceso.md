@@ -50,6 +50,8 @@ Claims del access token (JWT RS256).
 | R-ACC-13 | Si `DEV_LOGIN_BYPASS` esta activo fuera de `ENVIRONMENT=development`, el arranque se aborta | Cerrado | 3.4 (P-9) | `backend/dev_seed.py:assert_dev_bypass_safe` |
 | R-ACC-14 | El seed inicial solo crea PA y empresa si no existe ningun PA | Cerrado | 3.4 | `backend/seed.py:seed_initial_data` |
 | R-ACC-82 | Al cambiar la contrasena propia (`POST /api/v2/me/change-password`), se revocan en la misma transaccion el resto de sesiones activas del usuario (`user_sessions.is_active = false`, `revoked_at` relleno); la sesion actual (identificada por el hash SHA-256 de la cookie `refresh_token`) sigue valida, y si la peticion no trae cookie `refresh_token` se revocan todas las sesiones activas | Cerrado | #214 | `backend/routers/v2/me.py:change_my_password`, `backend/src/application/use_cases/user/change_my_password.py:ChangeMyPasswordUseCase`, `backend/src/infrastructure/persistence/sqlalchemy/repositories/user_repository.py:SqlAlchemyUserRepository.set_password` |
+| R-ACC-88 | Al restablecer la contrasena por correo (`POST /api/v2/auth/reset-password`), se revocan en la misma transaccion que el cambio de hash todas las sesiones activas del usuario, sin excepcion de sesion actual (quien restablece no tiene sesion). El token de reset (`type=reset`, 30 min) es de un solo uso: se reclama de forma atomica en Redis (`SET NX`) antes de cambiar la contrasena; si ya se uso, no es valido o Redis no esta disponible, responde 400 con el mismo mensaje y no cambia nada | Cerrado | #224 | `backend/src/application/use_cases/auth/confirm_password_reset.py:ConfirmPasswordResetUseCase`, `backend/auth.py:consume_reset_token`, `SqlAlchemyUserRepository.set_password` |
+| R-ACC-89 | `POST /api/v2/auth/forgot-password` responde siempre 200 con el mismo mensaje, exista o no el correo y aunque falle el envio (el fallo solo se registra en el log con el id del usuario). `POST /api/v2/auth/token` verifica la contrasena contra un hash ficticio cuando el usuario no existe o no tiene contrasena, para no revelar por tiempo de respuesta que correos existen | Cerrado | #224 | `backend/src/application/use_cases/auth/request_password_reset.py:RequestPasswordResetUseCase`, `backend/src/application/use_cases/auth/login.py:LoginUseCase` |
 
 ### Comprobaciones en cada peticion
 
@@ -198,6 +200,8 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
 | Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
 | Usuario cambia su contrasena con varias sesiones activas | Las demas sesiones quedan revocadas (`refresh` 401); la sesion actual sigue valida (sin cookie `refresh_token`, se revocan todas) | R-ACC-82 |
+| Usuario restablece la contrasena por correo con varias sesiones activas | Todas las sesiones quedan revocadas (`refresh` 401); reusar el token da 400 | R-ACC-88 |
+| `forgot-password` con correo existente y fallo del envio | 200 con el mismo mensaje que con correo inexistente | R-ACC-89 |
 | Alta publica con correo ya registrado (PA o invitacion) | 202 con mismo mensaje; no pisa la cuenta ni envia correo | R-ACC-84 |
 | Login con usuario activo sin verificar (`email_verified_at` nulo) | 403 con mensaje propio de verificacion, sin cookies | R-ACC-83 |
 | Reuso, caducidad (>24 h) o inexistencia de token en `verify-email` | 400 con el mismo mensaje generico sin distinguir | R-ACC-85 |
