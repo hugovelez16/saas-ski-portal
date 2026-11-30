@@ -9,22 +9,27 @@ import json
 import uuid
 from datetime import date
 from datetime import datetime as _dt
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
 import models
 import schemas
 import work_log_rules
 from access_policy import PolicyError
-from contracts import (
-    MissingWorklogDatesError,
-    MissingWorklogUnitError,
-    compute_grouped_net_total,
-    resolve_taxes,
-)
+from contracts import compute_grouped_net_total
 from redis_config import logger, redis_manager
 from sqlalchemy import distinct, func, or_
 from sqlalchemy.orm import Session, joinedload
+from src.work_log.domain.errors import MissingRateError, UnknownWorkLogTypeError  # noqa: F401
+from src.work_log.domain.services.work_log_calculation_service import (
+    calculate_work_log,
+    get_worklog_unit,
+)
+from src.work_log.domain.services.work_log_calculation_service import (
+    resolve_worklog_type_def as _resolve_worklog_type_def,
+)
+from src.work_log.domain.value_objects.money import round_cents as _round_cents
+from src.work_log.domain.value_objects.money import safe_decimal as _safe_decimal
 
 
 def get_user_by_email(db: Session, email: str):  # se retira en #198
@@ -49,24 +54,6 @@ def get_user(db: Session, user_id: str):  # se retira en #198
 MSG_NO_ACTIVE_MEMBERSHIP = "El usuario no tiene una membresia activa en esta empresa"
 
 
-class MissingRateError(ValueError):
-    """El turno no tiene tarifa aplicable (el router lo traduce a 400, R-TUR-14)."""
-
-
-class UnknownWorkLogTypeError(ValueError):
-    """El tipo de turno no existe en worklog_definitions de la empresa (el router lo traduce a 400, R-TUR-13)."""
-
-
-def _resolve_worklog_type_def(defs: dict | None, work_type: Any, *, require_active: bool = True) -> dict:
-    key = work_type.value if hasattr(work_type, "value") else str(work_type)
-    if not isinstance(defs, dict) or key not in defs or not isinstance(defs[key], dict):
-        raise UnknownWorkLogTypeError(f"El tipo de turno '{key}' no existe en la configuracion de la empresa.")
-    type_def = defs[key]
-    if require_active and type_def.get("is_active") is False:
-        raise UnknownWorkLogTypeError(f"El tipo de turno '{key}' esta desactivado en la empresa.")
-    return type_def
-
-
 def get_company_member(db: Session, user_id: Any, company_id: Any, *, only_active: bool = False):
     try:
         cid = uuid.UUID(str(company_id)) if not isinstance(company_id, uuid.UUID) else company_id
@@ -81,32 +68,6 @@ def get_company_member(db: Session, user_id: Any, company_id: Any, *, only_activ
     return query.first()
 
 
-def get_worklog_unit(type_def: dict) -> str:
-    unit = type_def.get("unit")
-    if not unit:
-        raise MissingWorklogUnitError("El tipo de turno no tiene unidad definida (unit)")
-    return unit
-
-
-_CENT = Decimal("0.01")
-_ONE = Decimal("1")
-_HUNDRED = Decimal("100")
-
-
-def _round_cents(value: Decimal) -> Decimal:
-    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
-
-
-def _safe_decimal(val: Any, default: str = "0") -> Decimal:
-    try:
-        if val is None or val == "" or isinstance(val, bool):
-            return Decimal(default)
-        dec = Decimal(str(val))
-        return dec if dec.is_finite() else Decimal(default)
-    except (InvalidOperation, ValueError, TypeError):
-        return Decimal(default)
-
-
 def calculate_dynamic_work_log(
     log_data: dict,
     company_def: dict,
@@ -116,160 +77,13 @@ def calculate_dynamic_work_log(
     is_gross: bool = False,
 ):
     """
-    SaaS Evolution: Dynamic calculation engine.
-    Calculates amounts based on company definitions and user rates stored in JSONB.
+    Calculo de importes de un turno. Delegacion fina en el motor de dominio
+    (`src.work_log.domain.services.work_log_calculation_service.calculate_work_log`, #230).
 
-    Opera integramente con Decimal exacto y redondeo ROUND_HALF_UP a 2 decimales (R-TAR-14).
-    Semantica de `is_gross` (P-10, R-TAR-05): es un ajuste del miembro y llega por el kwarg; una clave
-    `is_gross` dentro de `user_rate` se ignora.
-    - True: la tarifa es bruta; se descuentan todos los impuestos efectivos (empresa + overrides
-      de miembro): neto = (base + extras) * (1 - suma de tasas).
-    - False (por defecto): la tarifa es neta; no se deduce ningun impuesto y neto = base + extras.
-      El bruto devuelto es solo informativo (neto / (1 - suma de tasas) si la suma es < 1).
-    El snapshot `rate_applied` guarda `{**user_rate, "is_gross": is_gross}`.
+    `is_gross` (kwarg, ajuste del miembro): True descuenta todos los impuestos efectivos; False deja la
+    tarifa neta y el bruto es informativo. El snapshot `rate_applied` guarda `{**user_rate, "is_gross": is_gross}`.
     """
-    # 1. Extract configuration
-    unit = get_worklog_unit(company_def)
-    base_rate = _safe_decimal(user_rate.get("base_rate", 0))
-    is_gross = bool(is_gross)
-
-    # Impuestos efectivos con claves libres (override de miembro > empresa)
-    taxes: dict[str, Decimal] = {
-        name: _safe_decimal(rate)
-        for name, rate in resolve_taxes(company_tax_config, user_rate.get("tax_overrides") or {}).items()
-    }
-
-    duration = Decimal("0")
-
-    # 2. Calculate Base Amount by Unit
-    if unit == "hours":
-        duration = _safe_decimal(log_data.get("duration_hours") or 0)
-        if not duration and log_data.get("start_time") and log_data.get("end_time"):
-            st = log_data["start_time"]
-            et = log_data["end_time"]
-            start_minutes = Decimal(st.hour * 60 + st.minute) + Decimal(st.second) / Decimal(60)
-            end_minutes = Decimal(et.hour * 60 + et.minute) + Decimal(et.second) / Decimal(60)
-            diff = (end_minutes - start_minutes) / Decimal(60)
-            if diff < Decimal("0"):
-                diff += Decimal("24")
-            duration = _round_cents(diff)
-        amount_base = _round_cents(duration * base_rate)
-
-    elif unit == "days":
-        start_date = log_data.get("start_date")
-        end_date = log_data.get("end_date")
-        if not start_date or not end_date:
-            raise MissingWorklogDatesError("Un turno con unidad 'days' requiere fecha de inicio y de fin")
-        delta = end_date - start_date
-        duration = Decimal(delta.days + 1)
-        amount_base = _round_cents(duration * base_rate)
-    else:  # fixed
-        duration = Decimal("1")
-        amount_base = _round_cents(base_rate)
-
-    # 4. Handle Modifiers (Dynamic lookup in rate config)
-    extras_total = Decimal("0.00")
-    applied_extras: dict[str, Decimal] = {}
-    user_extras = user_rate.get("extras", {})
-
-    # Get extra inputs from extra_data
-    log_extras = log_data.get("extra_data", {})
-    log_options = log_extras.get("opciones", {})
-
-    for extra_key, extra_val in user_extras.items():
-        # If log has the key as True in extra_data['opciones']
-        if log_options.get(extra_key) is True:
-            # Extras can be fixed or per-unit
-            val = _safe_decimal(extra_val.get("value", 0))
-            if extra_val.get("per_unit") is True:
-                extra_amt = _round_cents(val * duration)
-            else:
-                extra_amt = _round_cents(val)
-            extras_total += extra_amt
-            applied_extras[extra_key] = extra_amt
-
-    # 5. Apply Taxes and handle Gross/Net modes
-    total_tax_rate = sum(taxes.values(), Decimal("0"))
-
-    if is_gross:
-        # Rate is Gross: Gross -> Net (se descuentan todos los impuestos efectivos)
-        gross_total = _round_cents(amount_base + extras_total)
-        net_total = _round_cents(gross_total * (_ONE - total_tax_rate))
-    else:
-        # Rate is Net: no se deduce ningun impuesto; el bruto es informativo (Net -> Gross)
-        net_total = _round_cents(amount_base + extras_total)
-        if total_tax_rate < _ONE:
-            gross_total = _round_cents(net_total / (_ONE - total_tax_rate))
-        else:
-            gross_total = net_total  # Fallback
-
-    # 6. Generate Structured Display Lines (Option A: Structured Snapshot)
-    # These are used by the frontend to render the "ticket" with proper styling.
-    display_lines = []
-
-    # Base Income line
-    base_label = f"{float(duration)} {unit}"
-    if unit == "hours":
-        base_label = f"{float(_round_cents(duration))}h x {float(base_rate)}€/h"
-    elif unit == "days":
-        base_label = f"{float(duration.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))}d x {float(base_rate)}€/d"
-
-    display_lines.append(
-        {
-            "type": "income",
-            "label": base_label if is_gross else f"{base_label} (Neto)",
-            "value": float(amount_base),
-        }
-    )
-
-    # Extras lines
-    for ex_k, ex_v in applied_extras.items():
-        display_lines.append({"type": "extra", "label": f"Extra: {ex_k}", "value": float(ex_v)})
-
-    # Gross Total line
-    display_lines.append({"type": "subtotal", "label": "Total Bruto", "value": float(gross_total)})
-
-    # Taxes lines
-    for tax_name, tax_rate in taxes.items():
-        if tax_rate > Decimal("0"):
-            tax_pct = float(_round_cents(tax_rate * _HUNDRED))
-            tax_val = _round_cents(gross_total * tax_rate)
-            display_lines.append(
-                {
-                    "type": "tax",
-                    "code": tax_name,
-                    "label": f"{tax_name} ({tax_pct}%)",
-                    "value": -float(tax_val),
-                }
-            )
-
-    # Final Net line
-    display_lines.append({"type": "total", "label": "Total Neto", "value": float(net_total)})
-
-    # 7. Build Snapshot
-    snapshot = {
-        "definition": company_def,
-        "rate_applied": {**user_rate, "is_gross": is_gross},
-        "display_lines": display_lines,
-        "calculations": {
-            "base_amount": float(amount_base),
-            "extras": {k: float(v) for k, v in applied_extras.items()},
-            "gross": float(gross_total),
-            "net": float(net_total),
-            "duration": float(duration),
-            "unit": unit,
-        },
-        "tax_applied": {name: float(rate) for name, rate in taxes.items()},
-        "version": "2.3-free-taxes",
-    }
-
-    return {
-        "net_amount": float(net_total),
-        "gross_amount": float(gross_total),
-        "rate_applied": float(base_rate),
-        "duration": float(duration),
-        "snapshot": snapshot,
-    }
+    return calculate_work_log(log_data, company_def, user_rate, company_tax_config, is_gross=is_gross)
 
 
 def _overlap_warnings(db: Session, log: models.WorkLog, *, with_user_id: bool = False) -> list[dict]:
