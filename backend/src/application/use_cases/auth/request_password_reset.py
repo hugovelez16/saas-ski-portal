@@ -2,7 +2,6 @@
 
 import logging
 
-from domain.exceptions.domain_exceptions import EmailDeliveryException
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from domain.ports.security_ports import UserMailerPort
 
@@ -23,4 +22,4 @@ class RequestPasswordResetUseCase:
             await self.mailer.send_password_reset(user.email)
         except Exception:
             logger.warning("Error sending password reset email to user %s", user.id)
-            raise EmailDeliveryException("Failed to send password reset email.")
+            return None

@@ -6,6 +6,7 @@ It uses OAuth2 with Password Flow and JWT tokens.
 """
 
 import hashlib
+import logging
 import os
 import secrets
 import uuid
@@ -26,6 +27,8 @@ from passlib.context import CryptContext
 from redis_config import redis_manager
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 # Cryptographic Configuration
 # RS256 (Asymmetric) is used for signing and verification.
@@ -120,9 +123,6 @@ def create_refresh_token(data: dict):
     return jwt.encode(to_encode, PRIVATE_KEY, algorithm=ALGORITHM)
 
 
-_consumed_reset_jtis = set()
-
-
 def create_reset_token(email: str) -> str:
     """Creates a short-lived JWT reset token (valid for 30 minutes)."""
     to_encode = {"sub": email, "type": "reset"}
@@ -132,8 +132,12 @@ def create_reset_token(email: str) -> str:
     return jwt.encode(to_encode, PRIVATE_KEY, algorithm=ALGORITHM)
 
 
+def _reset_jti_key(jti: str) -> str:
+    return f"revoked_reset_jti:{jti}"
+
+
 def verify_reset_token(token: str) -> str | None:
-    """Verifies the reset token, ensuring it has not been consumed yet."""
+    """Verifica el token de reseteo; None si es invalido, ya consumido o Redis no responde (fallo cerrado)."""
     try:
         payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
         if payload.get("type") != "reset":
@@ -141,16 +145,15 @@ def verify_reset_token(token: str) -> str | None:
         jti = payload.get("jti")
         if not jti:
             return None
-        # Check Redis if available
         try:
-            from redis_config import redis_manager
-
-            redis_client = redis_manager.get_client()
-            if redis_client and redis_client.get(f"revoked_reset_jti:{jti}"):
+            redis_client = redis_manager.client
+            if redis_client is None:
+                logger.error("Redis no disponible al verificar token de reseteo; se rechaza")
+                return None
+            if redis_client.get(_reset_jti_key(jti)):
                 return None
         except Exception:
-            pass
-        if jti in _consumed_reset_jtis:
+            logger.error("Error de Redis al verificar token de reseteo; se rechaza")
             return None
         return payload.get("sub")
     except JWTError:
@@ -158,23 +161,22 @@ def verify_reset_token(token: str) -> str | None:
 
 
 def consume_reset_token(token: str) -> bool:
-    """Marks a reset token as consumed so it cannot be replayed."""
+    """Reclamo atomico de un solo uso del token de reseteo; True solo para el primer llamante."""
     try:
         payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
         jti = payload.get("jti")
         if not jti:
             return False
-        _consumed_reset_jtis.add(jti)
-        try:
-            from redis_config import redis_manager
-
-            redis_client = redis_manager.get_client()
-            if redis_client:
-                redis_client.setex(f"revoked_reset_jti:{jti}", 3600, "consumed")
-        except Exception:
-            pass
-        return True
+        redis_client = redis_manager.client
+        if redis_client is None:
+            logger.error("Redis no disponible al consumir token de reseteo; se rechaza")
+            return False
+        claimed = redis_client.set(_reset_jti_key(jti), "consumed", nx=True, ex=3600)
+        return bool(claimed)
     except JWTError:
+        return False
+    except Exception:
+        logger.error("Error de Redis al consumir token de reseteo; se rechaza")
         return False
 
 

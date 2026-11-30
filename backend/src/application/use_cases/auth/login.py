@@ -1,5 +1,6 @@
 """Caso de uso: inicio de sesion con email y contrasena (OAuth2 password flow)."""
 
+import secrets
 from typing import Optional
 
 from application.use_cases.auth.issue_session import IssueAuthSessionUseCase
@@ -8,6 +9,17 @@ from domain.exceptions.domain_exceptions import AuthenticationException
 from domain.ports.auth_ports import DevAuthPort
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from domain.ports.security_ports import PasswordHasherPort
+
+# Hash de relleno por clase de hasher: permite verificar siempre contra un hash
+# (tiempo constante con usuario inexistente) sin contaminar hashers falsos de tests.
+_dummy_hashes: dict[type, str] = {}
+
+
+def _dummy_hash(hasher: PasswordHasherPort) -> str:
+    key = type(hasher)
+    if key not in _dummy_hashes:
+        _dummy_hashes[key] = hasher.hash(secrets.token_urlsafe(32))
+    return _dummy_hashes[key]
 
 
 class LoginUseCase:
@@ -22,6 +34,7 @@ class LoginUseCase:
         self.hasher = hasher
         self.dev_auth = dev_auth
         self.issue_session = issue_session
+        self._dummy_hash = _dummy_hash(hasher)
 
     async def execute(
         self,
@@ -40,7 +53,9 @@ class LoginUseCase:
             user = self.dev_auth.ensure_dev_admin_user()
         else:
             password_hash = await self.user_repo.get_password_hash(user.id) if user else None
-            if not user or not password_hash or not self.hasher.verify(password, password_hash):
+            # Verifica siempre contra un hash para que el tiempo no revele si el usuario existe.
+            valid = self.hasher.verify(password, password_hash or self._dummy_hash)
+            if not user or not password_hash or not valid:
                 raise AuthenticationException("Incorrect username or password", www_authenticate="Bearer")
 
         return await self.issue_session.execute(
