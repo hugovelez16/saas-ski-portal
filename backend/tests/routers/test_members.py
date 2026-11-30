@@ -8,7 +8,7 @@ viven en tests/routers/v2/test_v2_members.py. Los de usuarios viven en `/v2/me` 
 import email_utils
 import models
 import pytest
-from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 
 from tests.factories import as_user, make_company, make_member, make_user
 

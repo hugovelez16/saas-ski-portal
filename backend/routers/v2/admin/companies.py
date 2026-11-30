@@ -8,12 +8,12 @@ from typing import Literal
 from uuid import UUID
 
 import models
-from application.use_cases.company.create_company import CreateCompanyUseCase
-from application.use_cases.company.delete_company import DeleteCompanyUseCase
-from application.use_cases.company.get_worklog_definition_usage import GetWorklogDefinitionUsageUseCase
-from application.use_cases.company.list_companies import ListCompaniesUseCase
-from application.use_cases.company.update_company import UpdateCompanyUseCase
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from src.company.application.use_cases.create_company import CreateCompanyUseCase
+from src.company.application.use_cases.delete_company import DeleteCompanyUseCase
+from src.company.application.use_cases.get_worklog_definition_usage import GetWorklogDefinitionUsageUseCase
+from src.company.application.use_cases.list_companies import ListCompaniesUseCase
+from src.company.application.use_cases.update_company import UpdateCompanyUseCase
 
 from routers import deps
 from routers.v2 import deps as v2_deps

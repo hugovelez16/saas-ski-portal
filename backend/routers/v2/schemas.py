@@ -4,10 +4,6 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from application.use_cases.company.accept_invitation import AcceptInvitationResult
-from application.use_cases.company.common import CompanyView, CompanyWithMembers
-from application.use_cases.company.invitation_common import InvitationView
-from application.use_cases.company.preview_invitation import PreviewInvitationResult
 from contracts import (
     MEMBER_SETTINGS_ALLOWED_KEYS,
     CompanySettings,
@@ -18,6 +14,10 @@ from contracts import (
 )
 from pydantic import ConfigDict, EmailStr, Field, field_validator
 from schemas import limit_company_json, normalize_company_name, read_company_platform_settings, read_company_settings
+from src.company.application.use_cases.common import CompanyView, CompanyWithMembers
+from src.membership.application.use_cases.accept_invitation import AcceptInvitationResult
+from src.membership.application.use_cases.invitation_common import InvitationView
+from src.membership.application.use_cases.preview_invitation import PreviewInvitationResult
 
 from routers.v2.base_schemas import V2Model
 from routers.v2.member_schemas import CompanyMemberV2, MemberOut, _member_v2, member_out

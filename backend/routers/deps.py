@@ -15,13 +15,11 @@ import auth
 import models
 from access_policy import CompanyFacts, PolicyError
 from database import get_db
-from domain.entities.company_member import CompanyMember
 from fastapi import Depends
-from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
-    SqlAlchemyCompanyMemberRepository,
-)
-from infrastructure.persistence.sqlalchemy.repositories.module_repository import SqlAlchemyModuleRepository
 from sqlalchemy.orm import Session
+from src.membership.domain.entities.company_member import CompanyMember
+from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 
 
 @dataclass

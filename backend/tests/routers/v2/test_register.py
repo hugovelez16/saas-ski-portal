@@ -14,10 +14,8 @@ import main
 import models
 import pytest
 from fastapi.testclient import TestClient
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
-from infrastructure.persistence.sqlalchemy.repositories.email_verification_repository import (
-    SqlAlchemyEmailVerificationRepository,
-)
+from src.access.infrastructure.email_verification_repository import SqlAlchemyEmailVerificationRepository
+from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 
 from tests.factories import make_company, make_user
 

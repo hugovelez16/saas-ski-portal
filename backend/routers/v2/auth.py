@@ -3,11 +3,11 @@
 from typing import Any
 
 import auth
-from application.use_cases.auth.models import AuthTokensResult
-from domain.entities.user import User as DomainUser
-from domain.entities.user import UserRole
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
+from src.access.application.use_cases.auth.models import AuthTokensResult
+from src.access.domain.entities.user import User as DomainUser
+from src.access.domain.entities.user import UserRole
 
 from routers.v2 import auth_deps, auth_schemas
 

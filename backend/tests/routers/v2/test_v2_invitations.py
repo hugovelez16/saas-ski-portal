@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 import email_utils
 import models
 import pytest
-from domain.entities.company_invitation import ensure_utc, hash_invitation_token
 from sqlalchemy.exc import IntegrityError
+from src.membership.domain.entities.company_invitation import ensure_utc, hash_invitation_token
 
 from tests.factories import as_user, make_company, make_member, make_user
 

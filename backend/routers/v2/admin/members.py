@@ -7,12 +7,12 @@ interna repite comprobaciones inline de PA.
 from uuid import UUID
 
 import models
-from application.use_cases.company.add_member import AddMemberUseCase
-from application.use_cases.company.list_members import ListMembersUseCase
-from application.use_cases.company.remove_member import RemoveMemberUseCase
-from application.use_cases.company.set_member_role import SetMemberRoleUseCase
-from application.use_cases.company.set_member_status import SetMemberStatusUseCase
 from fastapi import APIRouter, Depends, HTTPException, Response
+from src.membership.application.use_cases.add_member import AddMemberUseCase
+from src.membership.application.use_cases.list_members import ListMembersUseCase
+from src.membership.application.use_cases.remove_member import RemoveMemberUseCase
+from src.membership.application.use_cases.set_member_role import SetMemberRoleUseCase
+from src.membership.application.use_cases.set_member_status import SetMemberStatusUseCase
 
 from routers import deps
 from routers.v2 import deps as v2_deps

@@ -6,14 +6,14 @@ from uuid import UUID
 import access_policy
 import auth
 import models
-from application.use_cases.company.accept_invitation import AcceptInvitationUseCase
-from application.use_cases.company.cancel_invitation import CancelInvitationUseCase
-from application.use_cases.company.create_invitation import CreateInvitationUseCase
-from application.use_cases.company.invitation_common import InvitationEmailDeliveryError
-from application.use_cases.company.list_invitations import ListInvitationsUseCase
-from application.use_cases.company.preview_invitation import PreviewInvitationUseCase
-from application.use_cases.company.resend_invitation import ResendInvitationUseCase
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from src.membership.application.use_cases.accept_invitation import AcceptInvitationUseCase
+from src.membership.application.use_cases.cancel_invitation import CancelInvitationUseCase
+from src.membership.application.use_cases.create_invitation import CreateInvitationUseCase
+from src.membership.application.use_cases.invitation_common import InvitationEmailDeliveryError
+from src.membership.application.use_cases.list_invitations import ListInvitationsUseCase
+from src.membership.application.use_cases.preview_invitation import PreviewInvitationUseCase
+from src.membership.application.use_cases.resend_invitation import ResendInvitationUseCase
 
 from routers import deps
 from routers.v2 import deps as v2_deps
