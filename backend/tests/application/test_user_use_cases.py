@@ -432,7 +432,8 @@ async def test_update_user_enforces_platform_admin_invariants():
     with pytest.raises(ConflictException):
         await uc.execute(actor_id="pa-1", user_id="pa-2", changes={"role": "user"})
     assert repo.users["pa-2"].role == UserRole.ADMIN
-    assert repo.count_calls == [True]
+    # #237: antes del 409 el recuento bloqueado se repite con el objetivo ya bloqueado.
+    assert repo.count_calls == [True, True]
 
 
 async def test_set_user_status_audits_only_on_change():

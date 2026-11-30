@@ -137,3 +137,40 @@ async def test_for_update_lock_blocks_second_session_until_first_commits():
             cleanup.commit()
         finally:
             cleanup.close()
+
+
+@pytest.mark.postgres
+async def test_count_for_update_locks_platform_admin_rows_until_commit():
+    """#237, R-ACC-32: count_active_platform_admins(for_update=True) bloquea a los PA activos en PostgreSQL. Otra
+    sesion que pide get_by_id(for_update=True) sobre ese PA falla con LockNotAvailable hasta el commit de la primera.
+    Usa sesiones independientes (no la fixture `db`)."""
+    email = f"pa-lock-{secrets.token_hex(8)}@test.com"
+    setup = Session(bind=engine)
+    try:
+        admin = make_user(setup, email=email, role="admin", password=secrets.token_urlsafe(16))
+        admin_id = str(admin.id)
+    finally:
+        setup.close()
+
+    sess_a = Session(bind=engine)
+    sess_b = Session(bind=engine)
+    try:
+        active_admins = await SqlAlchemyUserRepository(sess_a).count_active_platform_admins(for_update=True)
+        assert active_admins >= 1
+
+        sess_b.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        with pytest.raises(OperationalError) as exc_info:
+            await SqlAlchemyUserRepository(sess_b).get_by_id(admin_id, for_update=True)
+        assert isinstance(exc_info.value.orig, psycopg2.errors.LockNotAvailable)
+        sess_b.rollback()
+    finally:
+        sess_a.rollback()
+        sess_a.close()
+        sess_b.rollback()
+        sess_b.close()
+        cleanup = Session(bind=engine)
+        try:
+            cleanup.query(models.User).filter(models.User.id == admin_id).delete()
+            cleanup.commit()
+        finally:
+            cleanup.close()

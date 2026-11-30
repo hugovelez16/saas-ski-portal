@@ -8,6 +8,7 @@ import auth
 import models
 from domain.entities.user_session import UserSession
 from domain.ports.repositories.user_session_repository_port import UserSessionRepositoryPort
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -30,13 +31,6 @@ def _to_domain(orm: models.UserSession) -> UserSession:
 class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
     def __init__(self, db: Session):
         self.db = db
-
-    def _commit_or_rollback(self) -> None:
-        try:
-            self.db.commit()
-        except SQLAlchemyError:
-            self.db.rollback()
-            raise
 
     async def create(
         self,
@@ -118,5 +112,5 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
 
         orm.is_active = False
         orm.revoked_at = datetime.now(UTC)
-        self._commit_or_rollback()
+        commit_or_rollback(self.db)
         return True

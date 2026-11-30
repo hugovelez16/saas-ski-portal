@@ -321,6 +321,9 @@ class _FakeTokenService(TokenServicePort):
     def refresh_token_max_age_seconds(self) -> int:
         return 2592000
 
+    def extract_session_owner_id(self, access_token, refresh_token):
+        return None
+
 
 async def test_register_user_creates_unverified_user_autonomous_company_worker_and_token():
     """R-ACC-11, R-ACC-75, R-ACC-76, R-ACC-77, R-ACC-84, R-AUD-29, R-EMP-40: alta publica completa."""

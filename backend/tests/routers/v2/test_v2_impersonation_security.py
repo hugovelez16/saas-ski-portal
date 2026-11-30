@@ -106,3 +106,62 @@ def test_stop_impersonation_without_backup_clears_session_cookies_with_secure_ht
         assert "secure" in attributes, name
         assert "httponly" in attributes, name
         assert "samesite=lax" in attributes, name
+
+
+def _imp_access(pa, target) -> str:
+    return auth.create_access_token(data={"sub": str(target.id), "scope": "impersonated", "admin_user_id": str(pa.id)})
+
+
+def test_repeated_stop_impersonation_with_same_token_audits_once(client, db):
+    """R-ACC-67: repetir stop-impersonation con el mismo access de suplantacion responde 200 en ambas llamadas,
+    pero solo deja un registro impersonation.ended."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    imp_access = _imp_access(pa, target)
+
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    first = client.post("/v2/auth/stop-impersonation")
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    second = client.post("/v2/auth/stop-impersonation")
+
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 1
+
+
+def test_stop_impersonation_does_not_restore_admin_backup_of_another_user(client, db):
+    """R-ACC-52: las cookies de respaldo de un admin distinto al del token de suplantacion no se restauran."""
+    pa = make_user(db, role="admin")
+    other_admin = make_user(db, role="admin")
+    target = make_user(db)
+    client.cookies.clear()
+    client.cookies.set("access_token", _imp_access(pa, target))
+    client.cookies.set("admin_access_token", make_token(other_admin))
+    client.cookies.set("admin_refresh_token", auth.create_refresh_token({"sub": str(other_admin.id), "scope": "full"}))
+
+    resp = client.post("/v2/auth/stop-impersonation")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"message": "Impersonation ended (no backup found)"}
+
+
+def test_logout_clears_all_session_and_admin_backup_cookies_with_secure_httponly_samesite(client, db):
+    """R-ACC-66: logout borra access_token, refresh_token y las cookies de respaldo del PA con Secure, HttpOnly y
+    SameSite=lax."""
+    pa = make_user(db, role="admin")
+    client.cookies.clear()
+    client.cookies.set("access_token", make_token(pa))
+    client.cookies.set("refresh_token", auth.create_refresh_token({"sub": str(pa.id), "scope": "full"}))
+    client.cookies.set("admin_access_token", make_token(pa))
+    client.cookies.set("admin_refresh_token", auth.create_refresh_token({"sub": str(pa.id), "scope": "full"}))
+
+    resp = client.post("/v2/auth/logout")
+
+    assert resp.status_code == 200, resp.text
+    for name in ("access_token", "refresh_token", "admin_access_token", "admin_refresh_token"):
+        attributes = _cookie_attributes(resp, name)
+        assert "secure" in attributes, name
+        assert "httponly" in attributes, name
+        assert "samesite=lax" in attributes, name

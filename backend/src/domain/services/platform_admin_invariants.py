@@ -31,7 +31,11 @@ async def ensure_platform_admin_invariants(
     del objetivo (`for_update`). Asi se evitan deadlocks entre dos PA que se modifican mutuamente y se incluyen los
     PA activados por otra transaccion. El rol real del objetivo solo se conoce bajo bloqueo, por eso el recuento se
     pide aunque el objetivo resulte no ser PA. Devuelve la entidad bloqueada para que el llamador escriba sin
-    lost updates.
+    lost updates. Si el primer recuento deja la plataforma sin PA y el objetivo es PA activo, se repite el recuento
+    con el objetivo ya bloqueado, porque otra transaccion pudo activarlo entre el recuento y ese bloqueo.
+    En la rama del segundo recuento el orden de bloqueo deja de ser estrictamente monotono; si coincide con la
+    activacion concurrente de otro PA, PostgreSQL puede abortar una transaccion con deadlock (40P01), que es
+    aceptable porque no rompe la invariante.
     """
     deactivates = new_is_active is False
     removes_admin_role = new_role is not None and new_role != UserRole.ADMIN.value
@@ -53,6 +57,10 @@ async def ensure_platform_admin_invariants(
     target_is_active_admin = locked_target.role == UserRole.ADMIN and bool(locked_target.is_active)
     if target_is_active_admin and affects_pa:
         if active_admins - 1 < 1:
-            raise ConflictException("La plataforma no puede quedarse sin administradores")
+            # Otra transaccion pudo activar al objetivo como PA entre el recuento y el bloqueo de su fila; el primer
+            # recuento no lo incluye, el segundo (con el objetivo ya bloqueado) si.
+            active_admins = await user_repo.count_active_platform_admins(for_update=True)
+            if active_admins - 1 < 1:
+                raise ConflictException("La plataforma no puede quedarse sin administradores")
 
     return locked_target

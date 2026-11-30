@@ -14,6 +14,7 @@ from domain.entities.user import User, UserRole
 from domain.exceptions.domain_exceptions import ConflictException
 from domain.ports.repositories.user_repository_port import UserRepositoryPort
 from infrastructure.persistence.sqlalchemy.mappers.user_mapper import SqlAlchemyUserMapper
+from infrastructure.persistence.sqlalchemy.transaction import commit_or_rollback
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -25,12 +26,8 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
 
     def _commit_or_rollback(self, *, commit: bool = True) -> None:
         try:
-            if commit:
-                self.db.commit()
-            else:
-                self.db.flush()
+            commit_or_rollback(self.db, commit=commit)
         except IntegrityError as exc:
-            self.db.rollback()
             original = getattr(exc, "orig", None)
             diagnostic = getattr(original, "diag", None)
             constraint_name = getattr(diagnostic, "constraint_name", None)
@@ -38,9 +35,6 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
                 marker in str(original).lower() for marker in ("users.email", "uq_users_email_lower")
             ):
                 raise ConflictException("Email already registered") from exc
-            raise
-        except SQLAlchemyError:
-            self.db.rollback()
             raise
 
     def _user_query(self, user_id: str, *, for_update: bool = False):

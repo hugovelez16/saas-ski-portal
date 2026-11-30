@@ -297,6 +297,9 @@ class _FakeTokenService(TokenServicePort):
     def refresh_token_max_age_seconds(self) -> int:
         return 2592000
 
+    def extract_session_owner_id(self, access_token, refresh_token):
+        return None
+
 
 class _FakeBlacklist(TokenBlacklistPort):
     def __init__(self):
@@ -304,6 +307,9 @@ class _FakeBlacklist(TokenBlacklistPort):
 
     def blacklist_access_token(self, token: str, *, min_ttl: int = 0) -> None:
         self.blacklisted.append((token, min_ttl))
+
+    def is_blacklisted(self, token: str) -> bool:
+        return any(t == token for t, _ in self.blacklisted)
 
 
 class _FakeTotp(TotpServicePort):
