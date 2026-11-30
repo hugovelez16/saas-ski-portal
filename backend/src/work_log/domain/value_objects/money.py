@@ -3,8 +3,10 @@ Value Object Money: Manejo inmutable y de precision para importes monetarios.
 """
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
-from typing import Union
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Any, Union
+
+_CENT = Decimal("0.01")
 
 
 @dataclass(frozen=True)
@@ -50,3 +52,17 @@ class Money:
 
     def __repr__(self) -> str:
         return f"Money({self.amount})"
+
+
+def round_cents(value: Decimal) -> Decimal:
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def safe_decimal(val: Any, default: str = "0") -> Decimal:
+    try:
+        if val is None or val == "" or isinstance(val, bool):
+            return Decimal(default)
+        dec = Decimal(str(val))
+        return dec if dec.is_finite() else Decimal(default)
+    except (InvalidOperation, ValueError, TypeError):
+        return Decimal(default)

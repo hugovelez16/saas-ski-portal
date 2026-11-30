@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
+from src.work_log.domain.value_objects.money import safe_decimal
+
 
 @dataclass(frozen=True)
 class RateExtra:
@@ -37,8 +39,7 @@ class RateDefinition:
         `is_gross` viene del miembro (R-TAR-05). Una clave `is_gross` dentro de `rate_dict` se ignora.
         """
         data = rate_dict or {}
-        base_rate_raw = data.get("base_rate", 0)
-        base_rate = Decimal(str(base_rate_raw if base_rate_raw is not None and base_rate_raw != "" else 0))
+        base_rate = safe_decimal(data.get("base_rate", 0))
         is_gross = bool(is_gross)
 
         extras_dict: Dict[str, RateExtra] = {}
@@ -46,8 +47,8 @@ class RateDefinition:
         if isinstance(raw_extras, dict):
             for k, v in raw_extras.items():
                 if isinstance(v, dict):
-                    val = Decimal(str(v.get("value", 0) or 0))
-                    per_unit = bool(v.get("per_unit", False))
+                    val = safe_decimal(v.get("value", 0))
+                    per_unit = v.get("per_unit") is True
                     extras_dict[k] = RateExtra(name=k, value=val, per_unit=per_unit)
 
         return cls(

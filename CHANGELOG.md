@@ -30,6 +30,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Turnos: el calculo de importes y tarifas pasa a un servicio de dominio (sin cambio de comportamiento) (#230).
 - Reorganizacion interna de `backend/src/` por contexto (ADR-0006), sin cambios de comportamiento ni de API (#239).
 - Modulos y billing: catalogo, suscripciones y guardia de modulo pasan a casos de uso y a la API v2 (sin cambio de comportamiento); se retiran las rutas `/api/modules...` en favor de `/api/v2/modules...` y `/api/v2/admin/modules...` (#229).
 - Acceso: el cambio de empresa activa y la suplantacion pasan a la API v2 y a casos de uso; se retiran `/api/auth/switch-scope` y `/api/admin/impersonate` (#199).

@@ -144,7 +144,7 @@ Diferencias con el codigo actual, cada una con issue de seguimiento:
 | R-TUR-16 | `gross_amount` y `net_amount` existen en `WorkLog`; `settings.price_type` sigue en la vista del dashboard | pendiente de implementar (issue de seguimiento) |
 | R-TUR-20, R-TUR-21 | Recalcular con tarifa vigente existe solo dentro del dialogo de importe manual; no hay aviso con importe actual frente a nuevo | pendiente de implementar (issue de seguimiento) |
 | R-TUR-13 | Un tipo que no esta en `worklog_definitions` no se rechaza: `crud.create_work_log` usa la unidad `hours` por defecto | pendiente de implementar (issue de seguimiento) |
-| R-TUR-12 | La rama `duration_hours` de `calculate_dynamic_work_log` no se alcanza desde la API | pendiente de implementar (issue de seguimiento) |
+| R-TUR-12 | La rama `duration_hours` de `work_duration.py:compute_duration` no se alcanza desde la API | pendiente de implementar (issue de seguimiento) |
 | R-TUR-08 | La suplantacion escribe y `record_impersonation_audit` registra las escrituras | pendiente de implementar (issue de seguimiento) |
 | R-TUR-23 | `crud.py:_overlap_warnings` y `work_log_rules.py:find_overlaps` | Implementado |
 | R-TUR-24, R-TUR-26 | `Query(100, ge=1, le=2000)` y `X-Total-Count` en `read_work_logs` | Implementado |
