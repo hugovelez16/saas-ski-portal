@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCompany, getMyCompanies } from "@/lib/api/companies";
 import type { WorkLog, WorkLogCreate, WorkLogRecalculatePreview } from "@/lib/types";
 import { WorkLogForm } from "./work-log-form";
-import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/work-logs";
+import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
 import { useAuth } from "@/context/AuthContext";

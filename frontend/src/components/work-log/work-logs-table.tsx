@@ -7,7 +7,7 @@ import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { deleteWorkLog } from "@/lib/api/work-logs";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
 import { Pencil, Trash2, Sparkles, Moon } from "lucide-react";

@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCompany } from "@/lib/api/companies";
-import { previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/work-logs";
+import { previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";

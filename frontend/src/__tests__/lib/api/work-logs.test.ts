@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { WorkLog, WorkLogCreate } from '@/lib/types';
+import type { WorkLog } from '@/lib/types';
 
 // Mock the api module
 vi.mock('@/lib/api', () => ({
@@ -19,10 +19,6 @@ import {
     getWorkLogSummary,
     getWorkLogReport,
     getAllWorkLogReport,
-    createWorkLog,
-    previewWorkLogRecalculation,
-    updateWorkLog,
-    deleteWorkLog
 } from '@/lib/api/work-logs';
 
 const mockedApi = vi.mocked(api);
@@ -287,96 +283,4 @@ describe('Work Logs API Client', () => {
         });
     });
 
-    describe('createWorkLog', () => {
-        it('should POST to /work-logs with the data', async () => {
-            const newLog: WorkLogCreate = {
-                type: 'particular',
-                companyId: 'c-1',
-                userId: 'u-1',
-                startDate: '2026-01-15',
-                endDate: '2026-01-15',
-            };
-            const mockResponse = { id: 'wl-new', ...newLog };
-            (mockedApi.post as any).mockResolvedValue({ data: mockResponse });
-
-            const result = await createWorkLog(newLog);
-
-            expect(mockedApi.post).toHaveBeenCalledWith('/work-logs', newLog);
-            expect(result).toEqual(mockResponse);
-        });
-    });
-
-    describe('updateWorkLog', () => {
-        it('should PUT to /work-logs/:id with partial data', async () => {
-            const update: Partial<WorkLogCreate> = { description: 'Updated' };
-            const mockResponse = { id: 'wl-1', description: 'Updated' };
-            (mockedApi.put as any).mockResolvedValue({ data: mockResponse });
-
-            const result = await updateWorkLog('wl-1', update);
-
-            expect(mockedApi.put).toHaveBeenCalledWith('/work-logs/wl-1?apply_to_group=false', update);
-            expect(result).toEqual(mockResponse);
-        });
-
-        it('should add recalculate_with_current_rates=true when requested', async () => {
-            const update: Partial<WorkLogCreate> = { description: 'Updated' };
-            (mockedApi.put as any).mockResolvedValue({ data: { id: 'wl-1' } });
-
-            await updateWorkLog('wl-1', update, true, { recalculateWithCurrentRates: true });
-
-            expect(mockedApi.put).toHaveBeenCalledWith(
-                '/work-logs/wl-1?apply_to_group=true&recalculate_with_current_rates=true',
-                update
-            );
-        });
-
-        it('should not add recalculate_with_current_rates when the flag is false', async () => {
-            const update: Partial<WorkLogCreate> = { description: 'Updated' };
-            (mockedApi.put as any).mockResolvedValue({ data: { id: 'wl-1' } });
-
-            await updateWorkLog('wl-1', update, false, { recalculateWithCurrentRates: false });
-
-            expect(mockedApi.put).toHaveBeenCalledWith('/work-logs/wl-1?apply_to_group=false', update);
-        });
-    });
-
-    describe('previewWorkLogRecalculation', () => {
-        it('should POST to /work-logs/:id/recalculate-preview with query flags', async () => {
-            const previewResponse = {
-                workLogId: 'wl-1',
-                currentNetAmount: 40,
-                currentGrossAmount: 45,
-                currentDuration: 2,
-                newNetAmount: 60,
-                newGrossAmount: 68,
-                newDuration: 2,
-                applyToGroup: true,
-                groupCount: 2,
-            };
-            (mockedApi.post as any).mockResolvedValue({ data: previewResponse });
-
-            const result = await previewWorkLogRecalculation(
-                'wl-1',
-                { type: 'tutorial' },
-                true,
-                { recalculateWithCurrentRates: true }
-            );
-
-            expect(mockedApi.post).toHaveBeenCalledWith(
-                '/work-logs/wl-1/recalculate-preview?apply_to_group=true&recalculate_with_current_rates=true',
-                { type: 'tutorial' }
-            );
-            expect(result).toEqual(previewResponse);
-        });
-    });
-
-    describe('deleteWorkLog', () => {
-        it('should DELETE /work-logs/:id', async () => {
-            (mockedApi.delete as any).mockResolvedValue({});
-
-            await deleteWorkLog('wl-1');
-
-            expect(mockedApi.delete).toHaveBeenCalledWith('/work-logs/wl-1');
-        });
-    });
 });

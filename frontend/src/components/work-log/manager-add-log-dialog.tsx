@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
-import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -19,7 +18,7 @@ import { PlusCircle, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { WorkLog, WorkLogCreate, WorkLogBulkCreate, WorkLogRecalculatePreview } from "@/lib/types";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
-import { previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/work-logs";
+import { createWorkLog, createWorkLogBulk, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -260,17 +259,17 @@ export function ManagerAddWorkLogDialog({
         setIsLoading(true);
         try {
             if (selectedUserIds.length === 1) {
-                const response = await api.post("/work-logs", { ...sharedData, userId: selectedUserIds[0] });
+                const created = await createWorkLog({ ...sharedData, userId: selectedUserIds[0] });
                 toast({ title: "Éxito", description: "Registro añadido correctamente." });
-                notifyWorkLogWarnings(toast, response?.data);
+                notifyWorkLogWarnings(toast, created);
             } else {
                 const bulkData: WorkLogBulkCreate = {
                     ...sharedData,
                     userIds: selectedUserIds,
                 } as any;
-                const response = await api.post("/work-logs/bulk", bulkData);
+                const created = await createWorkLogBulk(bulkData);
                 toast({ title: "Éxito", description: `${selectedUserIds.length} registros añadidos correctamente.` });
-                notifyWorkLogWarnings(toast, response?.data);
+                notifyWorkLogWarnings(toast, created);
             }
 
             setOpen(false);
