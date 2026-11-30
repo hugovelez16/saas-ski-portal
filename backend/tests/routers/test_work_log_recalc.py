@@ -1,6 +1,6 @@
 """
-Recalculo de turnos al editar (R-TUR-19, R-TUR-20, R-TUR-21): PUT /work-logs/{id} y
-POST /work-logs/{id}/recalculate-preview.
+Recalculo de turnos al editar (R-TUR-19, R-TUR-20, R-TUR-21): PUT /v2/work-logs/{id} y
+POST /v2/work-logs/{id}/recalculate-preview.
 
 Contrato vigente:
 - Por defecto, una edicion usa el snapshot del turno (rate_applied, definition, tax_applied). Cambiar
@@ -8,7 +8,7 @@ Contrato vigente:
 - Un cambio de `type` recalcula con la tarifa vigente del miembro. Si la membresia esta inactiva -> 403.
   Si no hay tarifa -> 400. Si el tipo no existe en worklog_definitions -> 400.
 - `?recalculate_with_current_rates=true` (solo manager/PA) recalcula con tarifa y definicion vigentes.
-- `POST /work-logs/{id}/recalculate-preview` calcula el importe actual frente al nuevo sin guardar cambios.
+- `POST /v2/work-logs/{id}/recalculate-preview` calcula el importe actual frente al nuevo sin guardar cambios.
 """
 
 import copy
@@ -64,19 +64,19 @@ def _calc_body(user, company):
     """Turno de 09:00 a 11:00 sin importe manual: el importe sale de la tarifa del miembro."""
     return {
         "type": "particular",
-        "startDate": "2026-01-10",
-        "endDate": "2026-01-10",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "userId": str(user.id),
-        "companyId": str(company.id),
+        "start_date": "2026-01-10",
+        "end_date": "2026-01-10",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "user_id": str(user.id),
+        "company_id": str(company.id),
     }
 
 
 def _create(client, db, manager, company, worker):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
-    resp = client.post("/work-logs", json=_calc_body(worker, company))
-    assert resp.status_code == 200, resp.text
+    resp = client.post("/v2/work-logs", json=_calc_body(worker, company))
+    assert resp.status_code == 201, resp.text
     return uuid.UUID(resp.json()["id"])
 
 
@@ -132,7 +132,7 @@ def test_description_only_keeps_amounts_and_snapshot_after_rate_change(client, d
     _set_member_rates(db, worker, company, _rates(particular_base=50.0, tutorial_base=100.0))
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"description": "Correccion de texto"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"description": "Correccion de texto"})
 
     assert resp.status_code == 200, resp.text
     assert _stored(db, log_id).description == "Correccion de texto"
@@ -151,7 +151,7 @@ def test_resending_stored_net_amount_is_ignored_and_keeps_snapshot(client, db):
     assert round(float(stored_net), 2) == 33.3
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"netAmount": 999.0, "description": "x"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"net_amount": 999.0, "description": "x"})
 
     assert resp.status_code == 200, resp.text
     assert round(float(_stored(db, log_id).net_amount), 2) == 33.3
@@ -171,7 +171,7 @@ def test_end_time_change_uses_snapshot_rate_and_definition(client, db):
     _set_company(db, company, worklog_definitions=_definitions(particular_unit="fixed"))
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     amounts = _amounts(db, log_id)
@@ -192,7 +192,7 @@ def test_end_time_change_uses_snapshot_tax_applied_even_if_company_taxes_change(
     _set_company(db, company, tax_config={"social_security": 0.30})
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     # Con el impuesto del snapshot (0.0648) el neto es 60 * 0.9352 = 56.112; con el vigente seria 42.0
@@ -211,7 +211,7 @@ def test_old_snapshot_without_tax_applied_uses_resolve_taxes(client, db):
     _set_snapshot(db, log_id, snapshot)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     # resolve_taxes(company.tax_config, rate_applied.tax_overrides) = 0.0648 + 0.15 = 0.2148
@@ -230,7 +230,7 @@ def test_type_change_uses_current_member_rate(client, db):
     _set_member_rates(db, worker, company, _rates(particular_base=20.0, tutorial_base=120.0))
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"type": "tutorial"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"type": "tutorial"})
 
     assert resp.status_code == 200, resp.text
     stored = _stored(db, log_id)
@@ -249,7 +249,7 @@ def test_type_change_with_inactive_membership_returns_403(client, db):
     _set_member_active(db, worker, company, False)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"type": "tutorial"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"type": "tutorial"})
 
     assert resp.status_code == 403, resp.text
     assert _stored(db, log_id).type == "particular"
@@ -263,7 +263,7 @@ def test_type_change_without_rate_returns_400(client, db):
     before = _amounts(db, log_id)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"type": "tutorial"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"type": "tutorial"})
 
     assert resp.status_code == 400, resp.text
     assert MSG_NO_RATE in str(resp.json()["detail"])
@@ -287,7 +287,7 @@ def test_recalculate_flag_uses_current_rate_and_definition(client, db, role):
     as_user(client, editor, company, claims=claims)
 
     resp = client.put(
-        f"/work-logs/{log_id}",
+        f"/v2/work-logs/{log_id}",
         params={"recalculate_with_current_rates": "true"},
         json={"description": "Recalculo con tarifa vigente"},
     )
@@ -336,7 +336,7 @@ def test_end_time_change_keeps_snapshot_is_gross_after_member_changes_it(client,
     _set_member_is_gross(db, worker, company, False)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     # 3 h x 20 = 60 bruto con el modo del snapshot (bruto): neto = 60 * 0.9352
@@ -353,7 +353,7 @@ def test_end_time_change_keeps_net_snapshot_after_member_becomes_gross(client, d
     _set_member_is_gross(db, worker, company, True)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
@@ -371,7 +371,7 @@ def test_end_time_change_with_snapshot_rate_without_is_gross_key_is_net(client, 
     _set_snapshot(db, log_id, snapshot)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"endTime": "12:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "12:00:00"})
 
     assert resp.status_code == 200, resp.text
     assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
@@ -387,7 +387,7 @@ def test_recalculate_flag_uses_current_member_is_gross(client, db):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
     resp = client.put(
-        f"/work-logs/{log_id}",
+        f"/v2/work-logs/{log_id}",
         params={"recalculate_with_current_rates": "true"},
         json={"description": "Recalculo"},
     )
@@ -406,7 +406,7 @@ def test_type_change_uses_current_member_is_gross(client, db):
     _set_member_is_gross(db, worker, company, False)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_id}", json={"type": "tutorial"})
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"type": "tutorial"})
 
     assert resp.status_code == 200, resp.text
     assert float(_stored(db, log_id).net_amount) == pytest.approx(100.0, abs=0.01)
@@ -440,7 +440,7 @@ def test_recalculate_flag_is_forbidden_for_worker(client, db):
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
     resp = client.put(
-        f"/work-logs/{log_id}",
+        f"/v2/work-logs/{log_id}",
         params={"recalculate_with_current_rates": "true"},
         json={"description": "Intento de recalculo"},
     )
@@ -469,19 +469,19 @@ def test_preview_recalculate_with_current_rates_compares_without_saving(client, 
     as_user(client, editor, company, claims=claims)
 
     resp = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "true"},
         json={},
     )
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["workLogId"] == str(log_id)
-    assert body["currentNetAmount"] == pytest.approx(before_amounts["net"], abs=0.01)
-    assert body["currentGrossAmount"] == pytest.approx(before_amounts["gross"], abs=0.01)
-    assert body["newGrossAmount"] == pytest.approx(50.0, abs=0.01)
-    assert body["newNetAmount"] == pytest.approx(46.76, abs=0.01)
-    assert body["newDuration"] == pytest.approx(1.0)
+    assert body["work_log_id"] == str(log_id)
+    assert body["current_net_amount"] == pytest.approx(before_amounts["net"], abs=0.01)
+    assert body["current_gross_amount"] == pytest.approx(before_amounts["gross"], abs=0.01)
+    assert body["new_gross_amount"] == pytest.approx(50.0, abs=0.01)
+    assert body["new_net_amount"] == pytest.approx(46.76, abs=0.01)
+    assert body["new_duration"] == pytest.approx(1.0)
     # No persiste cambios en BD
     assert _amounts(db, log_id) == pytest.approx(before_amounts, abs=0.01)
     assert _snapshot(db, log_id) == before_snapshot
@@ -496,15 +496,15 @@ def test_preview_type_change_is_allowed_for_autonomous_worker(client, db):
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
     resp = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "false"},
         json={"type": "tutorial"},
     )
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["currentNetAmount"] == pytest.approx(before_amounts["net"], abs=0.01)
-    assert body["newNetAmount"] == pytest.approx(112.22, abs=0.01)
+    assert body["current_net_amount"] == pytest.approx(before_amounts["net"], abs=0.01)
+    assert body["new_net_amount"] == pytest.approx(112.22, abs=0.01)
     assert _stored(db, log_id).type == "particular"
 
 
@@ -516,7 +516,7 @@ def test_preview_recalculate_with_current_rates_is_forbidden_for_worker(client, 
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
     resp = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "true"},
         json={},
     )
@@ -533,7 +533,7 @@ def test_preview_with_inactive_membership_returns_403(client, db):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
     resp = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "true"},
         json={},
     )
@@ -549,12 +549,12 @@ def test_preview_with_unknown_type_or_missing_rate_returns_400(client, db):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
     unknown = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "false"},
         json={"type": "inexistente"},
     )
     missing_rate = client.post(
-        f"/work-logs/{log_id}/recalculate-preview",
+        f"/v2/work-logs/{log_id}/recalculate-preview",
         params={"recalculate_with_current_rates": "false"},
         json={"type": "tutorial"},
     )
@@ -573,16 +573,16 @@ def test_preview_group_recalculate_returns_group_totals(client, db):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
     resp = client.post(
-        f"/work-logs/{log_ids[0]}/recalculate-preview",
+        f"/v2/work-logs/{log_ids[0]}/recalculate-preview",
         params={"apply_to_group": "true", "recalculate_with_current_rates": "true"},
         json={},
     )
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["applyToGroup"] is True
-    assert body["groupCount"] == 2
-    assert body["newGroupGrossAmount"] == pytest.approx(140.0, abs=0.01)
+    assert body["apply_to_group"] is True
+    assert body["group_count"] == 2
+    assert body["new_group_gross_amount"] == pytest.approx(140.0, abs=0.01)
 
 
 # --- Edicion de grupo: todo o nada ---
@@ -590,11 +590,11 @@ def test_preview_group_recalculate_returns_group_totals(client, db):
 
 def _create_group(client, db, manager, company, workers):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
-    body = {k: v for k, v in _calc_body(workers[0], company).items() if k != "userId"}
-    body["userIds"] = [str(w.id) for w in workers]
-    resp = client.post("/work-logs/bulk", json=body)
-    assert resp.status_code == 200, resp.text
-    group_id = resp.json()["groupId"]
+    body = {k: v for k, v in _calc_body(workers[0], company).items() if k != "user_id"}
+    body["user_ids"] = [str(w.id) for w in workers]
+    resp = client.post("/v2/work-logs/bulk", json=body)
+    assert resp.status_code == 201, resp.text
+    group_id = resp.json()["group_id"]
     logs = db.query(models.WorkLog).filter(models.WorkLog.company_id == company.id).all()
     return [log.id for log in logs if (log.extra_data or {}).get("group_id") == group_id]
 
@@ -610,7 +610,7 @@ def test_group_edit_failure_rolls_back_whole_group_and_names_the_worker(client, 
     before = {i: _amounts(db, i) for i in log_ids}
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_ids[0]}", params={"apply_to_group": "true"}, json={"type": "tutorial"})
+    resp = client.put(f"/v2/work-logs/{log_ids[0]}", params={"apply_to_group": "true"}, json={"type": "tutorial"})
 
     assert resp.status_code == 403, resp.text
     assert "Test User" in resp.json()["detail"]
@@ -626,7 +626,7 @@ def test_group_edit_success_updates_every_log(client, db):
     log_ids = _create_group(client, db, manager, company, workers)
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.put(f"/work-logs/{log_ids[0]}", params={"apply_to_group": "true"}, json={"endTime": "13:00:00"})
+    resp = client.put(f"/v2/work-logs/{log_ids[0]}", params={"apply_to_group": "true"}, json={"end_time": "13:00:00"})
 
     assert resp.status_code == 200, resp.text
     for log_id in log_ids:

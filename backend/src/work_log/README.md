@@ -1,35 +1,47 @@
 # Contexto work_log (turnos, tarifa y calculo)
 
-Responsabilidad: el turno (`work_logs`) y su importe: creacion de turno con
-calculo de bruto y neto, tarifa por tipo, extras e impuestos, y la foto del
-calculo (`calculation_snapshot`).
+Responsabilidad: el turno (`work_logs`) y su importe: alta, alta masiva,
+edicion (con grupo), vista previa de recalculo y borrado, con calculo de bruto
+y neto, tarifa por tipo, extras e impuestos, y la foto del calculo
+(`calculation_snapshot`).
 
-Estructura: `application/use_cases/create_work_log_use_case.py`,
-`domain/entities/work_log.py`, `domain/ports/work_log_repository_port.py`,
-`domain/errors.py`, `domain/services/work_log_calculation_service.py` (motor
-unico de importes: `calculate_work_log`, al que delega
-`crud.calculate_dynamic_work_log`, #230), `domain/value_objects/`
-(`money`, `work_duration`, `rate_definition`, `tax_configuration`,
-`calculation_snapshot`), `infrastructure/` (repositorio y mapper SQLAlchemy).
+Estructura:
+- `application/use_cases/`: `create_work_log.py`, `create_work_log_bulk.py`,
+  `update_work_log.py`, `preview_work_log_recalculation.py`,
+  `delete_work_log.py`; auxiliares en `compute_updated_values.py` y
+  `write_common.py` (#231).
+- `domain/`: `entities/work_log.py`, `errors.py`, `ports/`
+  (`work_log_repository_port.py`, `dashboard_cache_port.py`), `services/`
+  (`work_log_calculation_service.py`, motor unico de importes
+  `calculate_work_log`, #230; `overlap.py`), `value_objects/` (`money`,
+  `work_duration`, `rate_definition`, `tax_configuration`,
+  `calculation_snapshot`, `worklog_dates`).
+- `infrastructure/`: repositorio y mapper SQLAlchemy, `dashboard_cache.py`
+  (invalidacion de `dashboard_summary:{company_id}:*` en Redis; un fallo se
+  registra y no rompe la escritura).
 
 ## Reglas
 
 - `R-TUR` (`docs/dominio/turno.md`) y `R-TAR` (`docs/dominio/tarifa.md`):
   entre otras R-TAR-10 y R-TAR-15.
 - `R-MEM-13` (turnos de una membresia inactiva).
-- La mayor parte de R-TUR sigue en v1 (`backend/crud.py`,
-  `backend/routers/work_logs.py`); su migracion es la de la serie O4.
+- Las lecturas de turnos (listados, resumen, informes, billing) siguen en v1
+  (`backend/crud.py`, `backend/routers/work_logs.py`): serie O4 (T3, T4).
 
 ## Puertos
 
-- Expone: `WorkLogRepositoryPort`, `WorkLogCalculationService`.
+- Expone: `WorkLogRepositoryPort`, `DashboardCachePort`, `calculate_work_log`.
 - Consume de otros contextos: `CompanyRepositoryPort` (company),
-  `CompanyMemberRepositoryPort` (membership), excepciones (shared).
+  `CompanyMemberRepositoryPort` (membership), `UserRepositoryPort` (access),
+  excepciones (shared).
 
 ## Endpoints
 
-- Ninguno en v2 todavia. Los turnos se sirven en v1
-  (`backend/routers/work_logs.py`).
+- v2 (`backend/routers/v2/work_logs.py`): `POST /v2/work-logs`,
+  `POST /v2/work-logs/bulk`, `PUT /v2/work-logs/{id}`,
+  `POST /v2/work-logs/{id}/recalculate-preview`, `DELETE /v2/work-logs/{id}`.
+  La autorizacion vive en el router.
+- Lecturas en v1 (`backend/routers/work_logs.py`).
 
 ## Tests
 

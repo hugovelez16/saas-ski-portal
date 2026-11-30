@@ -1,4 +1,4 @@
-"""Reglas puras de turnos (sin acceso a base de datos)."""
+"""Reglas puras de solape de turnos (sin acceso a base de datos)."""
 
 from datetime import datetime, time
 

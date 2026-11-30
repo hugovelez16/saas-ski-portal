@@ -4,7 +4,8 @@ export const dynamic = "force-dynamic";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getUsers, getUser, getUserCompanies } from "@/lib/api/users";
-import { getWorkLogs, deleteWorkLog } from "@/lib/api/work-logs";
+import { getWorkLogs } from "@/lib/api/work-logs";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getMyCompanies, updateMemberRates, updateMemberStatus } from "@/lib/api/companies";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Button } from "@/components/ui/button";

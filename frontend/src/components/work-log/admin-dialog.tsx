@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
-import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -19,6 +18,7 @@ import { PlusCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { APP_ID } from "@/lib/config";
 import type { UserProfile, UserSettings, WorkLog, WorkLogCreate } from "@/lib/types";
+import { createWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
 
 interface AdminCreateWorkLogDialogProps {
@@ -95,7 +95,7 @@ export function AdminCreateWorkLogDialog({ users, allUserSettings, onLogUpdate, 
         // Calculations are done in the backend now
 
         try {
-            await api.post("/work-logs", logData);
+            await createWorkLog(logData);
             toast({ title: "Éxito", description: "Registro de trabajo añadido correctamente." });
             setOpen(false);
             resetForm();

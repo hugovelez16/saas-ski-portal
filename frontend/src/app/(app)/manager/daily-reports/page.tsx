@@ -6,7 +6,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, addDays, subDays, isSameDay, parseISO, startOfDay } from "date-fns";
 import { getUsers, getUserCompanies } from "@/lib/api/users";
-import { deleteWorkLog } from "@/lib/api/work-logs";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getDailyReport, getMyCompanies } from "@/lib/api/companies";
 import { useModules } from "@/hooks/useModules";
 import { Button } from "@/components/ui/button";

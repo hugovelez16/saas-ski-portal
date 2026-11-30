@@ -493,16 +493,16 @@ def test_creating_work_log_invalidates_summary_cache(client, db, small, fake_red
 
     body = {
         "type": "particular",
-        "startDate": "2026-03-05",
-        "endDate": "2026-03-05",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "netAmount": 40.0,
-        "userId": str(small.worker_a.id),
-        "companyId": str(small.company.id),
+        "start_date": "2026-03-05",
+        "end_date": "2026-03-05",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "net_amount": 40.0,
+        "user_id": str(small.worker_a.id),
+        "company_id": str(small.company.id),
     }
-    created = client.post("/work-logs", json=body)
-    assert created.status_code == 200, created.text
+    created = client.post("/v2/work-logs", json=body)
+    assert created.status_code == 201, created.text
 
     assert _summary_cache_keys(fake_redis, small.company.id) == []
     after = _get_summary(client, company_id=small.company.id)

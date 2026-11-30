@@ -7,8 +7,8 @@
  * ya es snake_case en v1 y se entrega tal cual. Las claves ausentes siguen ausentes
  * (la vista reducida no debe ganar `isActive`, `createdAt`, etc.).
  */
-import type { AppModule, Company, CompanyMember, CompanyUpdatePayload, CompanyWithMembers, ModuleSubscription, UserProfile } from "@/lib/types";
-import type { CompanyCreateV2, CompanyFull, CompanyFullWithMembers, CompanyFullWithMembership, CompanyReduced, CompanyUpdateV2, CompanyMemberV2, MemberOut } from "./types";
+import type { AppModule, Company, CompanyMember, CompanyUpdatePayload, CompanyWithMembers, ModuleSubscription, UserProfile, WorkLog, WorkLogRecalculatePreview, WorkLogWarning } from "@/lib/types";
+import type { CompanyCreateV2, CompanyFull, CompanyFullWithMembers, CompanyFullWithMembership, CompanyReduced, CompanyUpdateV2, CompanyMemberV2, MemberOut, WorkLogRecalculatePreviewV2, WorkLogV2, WorkLogWarningV2 } from "./types";
 import type { ModuleV2, SubscriptionV2 } from "./modules";
 import type { UserV2 } from "./users";
 
@@ -77,3 +77,26 @@ export const fromV2Subscription = (subscription: SubscriptionV2): ModuleSubscrip
     }
     return out as unknown as ModuleSubscription;
 };
+
+/** Cuerpo camelCase de turnos -> cuerpo v2 (solo nivel superior; `extraData` -> `extra_data` con su contenido intacto). */
+export const toV2WorkLogInput = <T = Record<string, any>>(payload: Record<string, any>): T => mapKeys(payload, camelToSnake) as T;
+
+const fromV2WorkLogWarning = (warning: WorkLogWarningV2): WorkLogWarning =>
+    mapKeys(warning, snakeToCamel) as unknown as WorkLogWarning;
+
+/**
+ * Turno v2 -> `WorkLog` camelCase (solo nivel superior y cada aviso de `warnings`).
+ * `extra_data` y `calculation_snapshot` conservan su contenido; una clave ausente sigue ausente.
+ */
+export const fromV2WorkLog = (log: WorkLogV2): WorkLog => {
+    const { warnings, ...rest } = log;
+    const out: Record<string, any> = mapKeys(rest, snakeToCamel);
+    if ("warnings" in log) {
+        out.warnings = warnings ? warnings.map(fromV2WorkLogWarning) : warnings;
+    }
+    return out as unknown as WorkLog;
+};
+
+/** Respuesta de recalculate-preview v2 -> `WorkLogRecalculatePreview` camelCase (solo nivel superior). */
+export const fromV2RecalculatePreview = (preview: WorkLogRecalculatePreviewV2): WorkLogRecalculatePreview =>
+    mapKeys(preview, snakeToCamel) as unknown as WorkLogRecalculatePreview;

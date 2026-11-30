@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useAuth } from "@/context/AuthContext";
 import api, { describeLoadError } from "@/lib/api";
 import { getUserRates } from "@/lib/api/settings";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getCompany } from "@/lib/api/companies";
 import type { WorkLog, UserCompanyRate, Company, CompanyMember } from "@/lib/types";
 import { mapMemberToLegacyRate } from "@/lib/utils/rates";
@@ -275,7 +276,7 @@ export default function ListPage() {
   const handleDeleteLog = async (logId: string) => {
     if (confirm("Are you sure you want to delete this log?")) {
       try {
-        await api.delete(`/work-logs/${logId}`);
+        await deleteWorkLog(logId);
         fetchLogs();
       } catch (error) {
         console.error("Error deleting log", error);

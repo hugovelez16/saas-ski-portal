@@ -33,6 +33,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Auditoria: la consulta y la purga de los registros pasan a casos de uso y a la API v2 de administracion (sin cambio de comportamiento). Los campos de `/v2/admin/audit-logs` pasan a `snake_case` y se retiran las rutas `/audit-logs` de v1 (#234).
 - Turnos: el calculo de importes y tarifas pasa a un servicio de dominio (sin cambio de comportamiento) (#230).
 - Reorganizacion interna de `backend/src/` por contexto (ADR-0006), sin cambios de comportamiento ni de API (#239).
+- Turnos: alta, alta masiva, edicion, recalculo y borrado pasan a casos de uso y a la API v2 (sin cambio de comportamiento) (#231).
 - Modulos y billing: catalogo, suscripciones y guardia de modulo pasan a casos de uso y a la API v2 (sin cambio de comportamiento); se retiran las rutas `/api/modules...` en favor de `/api/v2/modules...` y `/api/v2/admin/modules...` (#229).
 - Acceso: el cambio de empresa activa y la suplantacion pasan a la API v2 y a casos de uso; se retiran `/api/auth/switch-scope` y `/api/admin/impersonate` (#199).
 - Acceso: login, 2FA, sesiones y contrasena olvidada pasan a la API v2 y a casos de uso; se retiran las rutas `/api/token`, `/api/verify-2fa`, etc. (#198).

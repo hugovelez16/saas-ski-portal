@@ -19,8 +19,14 @@ vi.mock('@/lib/api/companies', () => ({
 
 vi.mock('@/lib/api/work-logs', () => ({
     getWorkLogs: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/lib/api/v2/work-logs', () => ({
     previewWorkLogRecalculation: vi.fn(),
     updateWorkLog: vi.fn(),
+    createWorkLog: vi.fn(),
+    createWorkLogBulk: vi.fn(),
+    deleteWorkLog: vi.fn(),
 }));
 
 vi.mock('@/lib/api/settings', () => ({

@@ -9,16 +9,21 @@ de estado para que el fallo sea siempre por la razon correcta y no por un assert
 No se mockea la logica: se usan el TestClient (`client`), la sesion `db` y las fabricas de tests/factories.py.
 """
 
+import asyncio
 import copy
 import re
 import uuid
 from datetime import date, time
 from types import SimpleNamespace
 
-import crud
 import models
 import pytest
-import schemas
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
+from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.work_log.application.use_cases.create_work_log import CreateWorkLogUseCase
+from src.work_log.infrastructure.dashboard_cache import RedisDashboardCache
+from src.work_log.infrastructure.work_log_repository import SqlAlchemyWorkLogRepository
 
 from tests.factories import as_user, make_company, make_member, make_token, make_user, make_work_log
 
@@ -1425,18 +1430,29 @@ def test_saved_work_log_does_not_change_when_company_taxes_are_edited(client, db
         role="worker",
         rates_config={"particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}},
     )
-    work_log = crud.create_work_log(
-        db,
-        schemas.WorkLogCreate(
-            type="particular",
-            start_date=date(2026, 1, 10),
-            end_date=date(2026, 1, 10),
-            start_time=time(9, 0),
-            end_time=time(11, 0),
-            user_id=worker.id,
-            company_id=company.id,
-        ),
+    use_case = CreateWorkLogUseCase(
+        work_log_repo=SqlAlchemyWorkLogRepository(db),
+        company_repo=SqlAlchemyCompanyRepository(db),
+        member_repo=SqlAlchemyCompanyMemberRepository(db),
+        user_repo=SqlAlchemyUserRepository(db),
+        cache=RedisDashboardCache(),
     )
+    work_log = asyncio.run(
+        use_case.execute(
+            data={
+                "type": "particular",
+                "start_date": date(2026, 1, 10),
+                "end_date": date(2026, 1, 10),
+                "start_time": time(9, 0),
+                "end_time": time(11, 0),
+                "duration": None,
+                "extra_data": {},
+                "description": None,
+                "user_id": worker.id,
+                "company_id": company.id,
+            }
+        )
+    ).log
     work_log_id = work_log.id
     net_before = float(work_log.net_amount)
     snapshot_before = copy.deepcopy(work_log.calculation_snapshot)
@@ -1610,7 +1626,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # Worker no puede crear nuevos turnos ni en lote con el tipo desactivado
     as_user(client, world.worker, world.company)
     create_resp = client.post(
-        "/work-logs",
+        "/v2/work-logs",
         json={
             "company_id": str(cid),
             "user_id": str(world.worker.id),
@@ -1627,7 +1643,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # Tampoco un manager puede crear turnos en lote con el tipo desactivado
     as_user(client, world.manager, world.company)
     bulk_resp = client.post(
-        "/work-logs/bulk",
+        "/v2/work-logs/bulk",
         json={
             "company_id": str(cid),
             "user_ids": [str(world.worker.id)],
@@ -1644,7 +1660,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # El turno existente sigue pudiendo editarse sin cambiar de tipo
     as_user(client, world.worker, world.company)
     edit_existing = client.put(
-        f"/work-logs/{existing.id}",
+        f"/v2/work-logs/{existing.id}",
         json={"description": "Actualizado tras desactivar tipo"},
     )
     assert edit_existing.status_code == 200, edit_existing.text
@@ -1663,7 +1679,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
 
     as_user(client, world.worker, world.company)
     retry = client.post(
-        "/work-logs",
+        "/v2/work-logs",
         json={
             "company_id": str(cid),
             "user_id": str(world.worker.id),
@@ -1674,7 +1690,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
             "end_time": "11:00:00",
         },
     )
-    assert retry.status_code == 200, retry.text
+    assert retry.status_code == 201, retry.text
 
 
 def test_delete_shift_type_blocked_with_work_logs_and_cleans_rates_when_unused(client, db, world):

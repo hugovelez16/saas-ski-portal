@@ -1,11 +1,9 @@
 import api from '../api';
 import {
     WorkLog,
-    WorkLogCreate,
     BillingSummaryItem,
     WorkLogSummary,
     WorkLogReportResponse,
-    WorkLogRecalculatePreview,
 } from '@/lib/types';
 
 export interface WorkLogsPageParams {
@@ -192,42 +190,3 @@ export const getBillingSummary = async (params: {
     return response.data;
 };
 
-
-export const createWorkLog = async (data: WorkLogCreate): Promise<WorkLog> => {
-    const response = await api.post('/work-logs', data);
-    return response.data;
-};
-
-export interface UpdateWorkLogOptions {
-    /** Recalcula el importe con las tarifas actuales (solo manager y platform admin). */
-    recalculateWithCurrentRates?: boolean;
-}
-
-export const previewWorkLogRecalculation = async (
-    id: string,
-    data: Partial<WorkLogCreate> = {},
-    applyToGroup: boolean = false,
-    options?: UpdateWorkLogOptions
-): Promise<WorkLogRecalculatePreview> => {
-    const recalculate = options?.recalculateWithCurrentRates ?? true;
-    const response = await api.post<WorkLogRecalculatePreview>(
-        `/work-logs/${id}/recalculate-preview?apply_to_group=${applyToGroup}&recalculate_with_current_rates=${recalculate}`,
-        data
-    );
-    return response.data;
-};
-
-export const updateWorkLog = async (
-    id: string,
-    data: Partial<WorkLogCreate>,
-    applyToGroup: boolean = false,
-    options?: UpdateWorkLogOptions
-): Promise<WorkLog> => {
-    const rateQuery = options?.recalculateWithCurrentRates ? '&recalculate_with_current_rates=true' : '';
-    const response = await api.put(`/work-logs/${id}?apply_to_group=${applyToGroup}${rateQuery}`, data);
-    return response.data;
-};
-
-export const deleteWorkLog = async (id: string): Promise<void> => {
-    await api.delete(`/work-logs/${id}`);
-};

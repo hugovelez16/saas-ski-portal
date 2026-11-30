@@ -181,3 +181,75 @@ export interface InvitationAcceptOut {
     company_name: string;
     membership: MemberOut;
 }
+
+/** Aviso de `warnings` de un turno (`/v2/work-logs`). */
+export interface WorkLogWarningV2 {
+    code: string;
+    message: string;
+    conflicting_log_ids: string[];
+    user_id?: string | null;
+}
+
+/**
+ * Turno de `/v2/work-logs` (respuesta). `extra_data` y `calculation_snapshot` se entregan
+ * tal cual: su contenido no se convierte a camelCase.
+ */
+export interface WorkLogV2 {
+    id: string;
+    user_id: string;
+    company_id: string;
+    type: string;
+    start_date: string;
+    end_date: string;
+    start_time?: string | null;
+    end_time?: string | null;
+    duration?: number | null;
+    extra_data: Record<string, any>;
+    description?: string | null;
+    net_amount: number;
+    gross_amount: number;
+    group_id?: string | null;
+    warnings?: WorkLogWarningV2[];
+    calculation_snapshot?: Record<string, any> | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+}
+
+/** Cuerpo de `POST /v2/work-logs`. */
+export interface WorkLogCreateV2 {
+    type: string;
+    start_date: string;
+    end_date: string;
+    start_time?: string | null;
+    end_time?: string | null;
+    duration?: number | null;
+    extra_data?: Record<string, any>;
+    description?: string | null;
+    company_id: string;
+    user_id: string;
+}
+
+/** Cuerpo de `POST /v2/work-logs/bulk`: igual que el simple pero con `user_ids`. */
+export interface WorkLogBulkCreateV2 extends Omit<WorkLogCreateV2, "user_id"> {
+    user_ids: string[];
+}
+
+/** Cuerpo parcial de `PUT /v2/work-logs/{id}`. */
+export type WorkLogUpdateV2 = Partial<WorkLogCreateV2>;
+
+/** Respuesta de `POST /v2/work-logs/{id}/recalculate-preview`. */
+export interface WorkLogRecalculatePreviewV2 {
+    work_log_id: string;
+    current_net_amount: number;
+    current_gross_amount: number;
+    current_duration: number;
+    new_net_amount: number;
+    new_gross_amount: number;
+    new_duration: number;
+    apply_to_group: boolean;
+    group_count: number;
+    current_group_net_amount?: number | null;
+    current_group_gross_amount?: number | null;
+    new_group_net_amount?: number | null;
+    new_group_gross_amount?: number | null;
+}

@@ -3,7 +3,7 @@
 Prefijo: `R-TAR`. Tabla: `company_members` (columna `rates_config`). Modelo: `CompanyMember` (`backend/models.py`).
 Valores de dominio: `backend/src/work_log/domain/value_objects/rate_definition.py`, `tax_configuration.py` y
 `calculation_snapshot.py`; motor (unico, #230): `backend/src/work_log/domain/services/work_log_calculation_service.py`
-(`calculate_work_log`, al que delega `crud.calculate_dynamic_work_log`, y `WorkLogCalculationService.calculate`, que
+(`calculate_work_log`, que usan los casos de uso de escritura de turnos (#231), y `WorkLogCalculationService.calculate`, que
 comparten el mismo nucleo `_liquidate`).
 
 La tarifa ([glosario](../glosario.md)) es el precio de un miembro por tipo de turno. Con los impuestos de la

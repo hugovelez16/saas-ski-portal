@@ -1,14 +1,14 @@
 """
 Calculo de impuestos con claves libres (PR-10).
 
-`crud.calculate_dynamic_work_log` con impuestos de empresa y overrides de miembro de nombre libre;
+`calculate_work_log` con impuestos de empresa y overrides de miembro de nombre libre;
 semantica de `is_gross`; lineas del ticket y snapshot. La validacion de `taxConfig` y de
 `tax_overrides` por HTTP y la no regresion de turnos guardados estan en tests/routers/v2/
 (retirada de los endpoints de empresa de v1, PR-21).
 """
 
-import crud
 import pytest
+from src.work_log.domain.services.work_log_calculation_service import calculate_work_log
 
 HOURS_DEF = {"unit": "hours", "label": "Particular", "fields": []}
 FIXED_DEF = {"unit": "fixed", "label": "Fijo", "fields": []}
@@ -25,7 +25,7 @@ def _calc(rate, taxes=None, *, hours=2.0, definition=HOURS_DEF, log=None):
     # conservan su forma compacta ("is_gross" en el dict) y el helper lo traslada al kwarg.
     rate = dict(rate)
     is_gross = bool(rate.pop("is_gross", False))
-    return crud.calculate_dynamic_work_log(
+    return calculate_work_log(
         log if log is not None else _log(hours), definition, rate, taxes, is_gross=is_gross
     )
 
@@ -35,7 +35,7 @@ def _calc(rate, taxes=None, *, hours=2.0, definition=HOURS_DEF, log=None):
 
 def test_is_gross_kwarg_true_deducts_taxes():
     # R-TAR-05
-    result = crud.calculate_dynamic_work_log(_log(2.0), HOURS_DEF, {"base_rate": 100.0}, COMPANY_TAXES, is_gross=True)
+    result = calculate_work_log(_log(2.0), HOURS_DEF, {"base_rate": 100.0}, COMPANY_TAXES, is_gross=True)
 
     assert result["gross_amount"] == pytest.approx(200.0)
     assert result["net_amount"] == pytest.approx(round(200.0 * (1 - sum(COMPANY_TAXES.values())), 2))
@@ -43,14 +43,14 @@ def test_is_gross_kwarg_true_deducts_taxes():
 
 def test_is_gross_defaults_to_false_without_kwarg():
     # R-TAR-05
-    result = crud.calculate_dynamic_work_log(_log(2.0), HOURS_DEF, {"base_rate": 100.0}, COMPANY_TAXES)
+    result = calculate_work_log(_log(2.0), HOURS_DEF, {"base_rate": 100.0}, COMPANY_TAXES)
 
     assert result["net_amount"] == pytest.approx(200.0)
 
 
 def test_is_gross_key_inside_user_rate_is_ignored():
     # R-TAR-05: la clave heredada de la entrada no activa el modo bruto
-    result = crud.calculate_dynamic_work_log(
+    result = calculate_work_log(
         _log(2.0), HOURS_DEF, {"base_rate": 100.0, "is_gross": True}, COMPANY_TAXES
     )
 
@@ -60,7 +60,7 @@ def test_is_gross_key_inside_user_rate_is_ignored():
 
 def test_is_gross_key_inside_user_rate_does_not_override_kwarg_true():
     # R-TAR-05
-    result = crud.calculate_dynamic_work_log(
+    result = calculate_work_log(
         _log(2.0), HOURS_DEF, {"base_rate": 100.0, "is_gross": False}, COMPANY_TAXES, is_gross=True
     )
 
@@ -73,7 +73,7 @@ def test_snapshot_rate_applied_keeps_user_rate_and_stores_member_is_gross(flag):
     # R-TAR-05: rate_applied = {**user_rate, "is_gross": is_gross}
     rate = {"base_rate": 100.0, "tax_overrides": {"IRPF": 0.1}}
 
-    result = crud.calculate_dynamic_work_log(_log(2.0), HOURS_DEF, rate, COMPANY_TAXES, is_gross=flag)
+    result = calculate_work_log(_log(2.0), HOURS_DEF, rate, COMPANY_TAXES, is_gross=flag)
 
     assert result["snapshot"]["rate_applied"] == {**rate, "is_gross": flag}
 
