@@ -21,7 +21,7 @@ const {
     auth: { user: null as any, loading: false },
 }));
 
-vi.mock("@/lib/api/audit-logs", () => ({
+vi.mock("@/lib/api/v2/audit-logs", () => ({
     getAuditLogs,
     getAuditActions,
     getAuditPurgePreview,
