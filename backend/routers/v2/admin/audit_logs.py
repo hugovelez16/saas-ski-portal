@@ -7,14 +7,11 @@ interna repite comprobaciones inline de PA.
 from datetime import datetime
 from uuid import UUID
 
-import models
-import schemas as legacy_schemas
-from database import get_db
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
 
-from routers import audit_logs as audit_router
 from routers import deps
+from routers.v2 import audit_schemas
+from routers.v2 import deps as v2_deps
 
 router = APIRouter(
     prefix="/admin",
@@ -23,8 +20,8 @@ router = APIRouter(
 )
 
 
-@router.get("/audit-logs", response_model=legacy_schemas.AuditLogPage)
-def read_audit_logs_admin(
+@router.get("/audit-logs", response_model=audit_schemas.AuditLogPageOut)
+async def read_audit_logs_admin(
     company_id: UUID | None = None,
     actor_user_id: UUID | None = None,
     target_user_id: UUID | None = None,
@@ -33,10 +30,9 @@ def read_audit_logs_admin(
     to_date: datetime | None = Query(None, alias="to"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0, le=2_147_483_647),
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+    use_case=Depends(v2_deps.get_list_audit_logs_use_case),
 ):
-    return audit_router.read_audit_logs(
+    total, items = await use_case.execute(
         company_id=company_id,
         actor_user_id=actor_user_id,
         target_user_id=target_user_id,
@@ -45,29 +41,33 @@ def read_audit_logs_admin(
         to_date=to_date,
         limit=limit,
         offset=offset,
-        db=db,
-        current_user=actor,
+    )
+    return audit_schemas.AuditLogPageOut(
+        total=total, items=[audit_schemas.AuditLogItemOut.model_validate(item) for item in items]
     )
 
 
 @router.get("/audit-logs/actions", response_model=list[str])
-def read_audit_actions_admin():
-    return audit_router.KNOWN_ACTIONS
+async def read_audit_actions_admin(use_case=Depends(v2_deps.get_list_audit_actions_use_case)):
+    return await use_case.execute()
 
 
-@router.get("/audit-logs/purge-preview", response_model=legacy_schemas.AuditLogPurgePreview)
-def preview_audit_purge_admin(
+@router.get("/audit-logs/purge-preview", response_model=audit_schemas.AuditLogPurgePreviewOut)
+async def preview_audit_purge_admin(
     before: datetime = Query(...),
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+    use_case=Depends(v2_deps.get_preview_audit_purge_use_case),
 ):
-    return audit_router.preview_audit_purge(before=before, db=db, current_user=actor)
+    before_utc, count = await use_case.execute(before=before)
+    return audit_schemas.AuditLogPurgePreviewOut(before=before_utc, count=count)
 
 
-@router.post("/audit-logs/purge", response_model=legacy_schemas.AuditLogPurgeResponse)
-def purge_audit_logs_admin(
-    body: legacy_schemas.AuditLogPurgeRequest,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.post("/audit-logs/purge", response_model=audit_schemas.AuditLogPurgeOut)
+async def purge_audit_logs_admin(
+    body: audit_schemas.AuditLogPurgeIn,
+    actor=Depends(deps.require_platform_admin),
+    use_case=Depends(v2_deps.get_purge_audit_logs_use_case),
 ):
-    return audit_router.purge_audit_logs(body=body, db=db, current_user=actor)
+    result = await use_case.execute(actor_id=actor.id, before=body.before, reason=body.reason)
+    return audit_schemas.AuditLogPurgeOut(
+        before=result.before, deleted_count=result.deleted_count, audit_log_id=result.audit_log_id
+    )

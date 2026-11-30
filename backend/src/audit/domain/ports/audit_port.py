@@ -6,6 +6,7 @@ propio caso de uso mediante commit() cuando la auditoria es la unica escritura d
 
 from abc import ABC, abstractmethod
 from typing import Any, Optional
+from uuid import UUID
 
 
 class AuditLogPort(ABC):
@@ -21,8 +22,8 @@ class AuditLogPort(ABC):
         new_value: Optional[dict] = None,
         reason: Optional[str] = None,
         extra: Optional[dict] = None,
-    ) -> None:
-        pass
+    ) -> UUID | None:
+        """Anade el evento a la transaccion y devuelve su id (None si la implementacion no lo conoce)."""
 
     @abstractmethod
     async def commit(self) -> None:
