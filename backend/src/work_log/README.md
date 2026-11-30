@@ -6,7 +6,9 @@ calculo (`calculation_snapshot`).
 
 Estructura: `application/use_cases/create_work_log_use_case.py`,
 `domain/entities/work_log.py`, `domain/ports/work_log_repository_port.py`,
-`domain/services/work_log_calculation_service.py`, `domain/value_objects/`
+`domain/errors.py`, `domain/services/work_log_calculation_service.py` (motor
+unico de importes: `calculate_work_log`, al que delega
+`crud.calculate_dynamic_work_log`, #230), `domain/value_objects/`
 (`money`, `work_duration`, `rate_definition`, `tax_configuration`,
 `calculation_snapshot`), `infrastructure/` (repositorio y mapper SQLAlchemy).
 
