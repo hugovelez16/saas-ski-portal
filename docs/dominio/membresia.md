@@ -56,7 +56,7 @@ retirada (P2).
 | R-MEM-10 | Desactivar o eliminar: el PA cualquier membresia; el manager solo las de workers de su empresa activa (403 si el destino es manager) | Cerrado | P6, R-ACC-64 | `backend/routers/v2/members.py:set_member_status`, `backend/routers/v2/members.py:remove_member`, `backend/src/membership/application/use_cases/set_member_status.py:SetMemberStatusUseCase.execute` |
 | R-MEM-11 | Un worker desactivado lo reactivan el manager de su empresa y el PA. Un manager desactivado lo reactiva solo el PA | Cerrado | Decision 2026-11-22 (O8), Repaso 2026-11-25 | `backend/routers/v2/members.py:set_member_status`, `backend/src/membership/application/use_cases/set_member_status.py:SetMemberStatusUseCase.execute` |
 | R-MEM-12 | Reactivar una membresia no cambia su rol: conserva el que tenia | Cerrado | Decision 2026-11-22 (O8) | `backend/src/membership/application/use_cases/set_member_status.py:SetMemberStatusUseCase.execute`, `backend/src/membership/application/use_cases/add_member.py:AddMemberUseCase.execute`, `backend/src/membership/application/use_cases/accept_invitation.py:AcceptInvitationUseCase.execute` |
-| R-MEM-13 | Los turnos de una membresia inactiva se conservan y cuentan en los totales, marcados como inactivos (O6). No se crean turnos nuevos a su nombre (regla de `R-TUR`, #68) | Cerrado | 5, O6 | `backend/src/work_log/application/use_cases/create_work_log_use_case.py` |
+| R-MEM-13 | Los turnos de una membresia inactiva se conservan y cuentan en los totales, marcados como inactivos (O6). No se crean turnos nuevos a su nombre (regla de `R-TUR`, #68) | Cerrado | 5, O6 | `backend/src/work_log/application/use_cases/create_work_log.py`, `create_work_log_bulk.py` |
 
 ### Roles
 
