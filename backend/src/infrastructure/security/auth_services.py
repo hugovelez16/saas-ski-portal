@@ -148,6 +148,33 @@ class AuthTokenService(TokenServicePort):
     def refresh_token_max_age_seconds(self) -> int:
         return auth.REFRESH_TOKEN_EXPIRE_DAYS * 86400
 
+    def extract_session_owner_id(self, access_token: Optional[str], refresh_token: Optional[str]) -> Optional[str]:
+        # La caducidad del access no se exige porque el refresh la renueva.
+        if not access_token or not refresh_token:
+            return None
+        non_session_scopes = {"impersonated", "2fa_pending"}
+        try:
+            access_payload = auth.jwt.decode(
+                access_token,
+                auth.PUBLIC_KEY,
+                algorithms=[auth.ALGORITHM],
+                options={"verify_exp": False},
+            )
+            refresh_payload = auth.jwt.decode(refresh_token, auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])
+        except auth.JWTError:
+            return None
+        if access_payload.get("type") != "access" or refresh_payload.get("type") != "refresh":
+            return None
+        if access_payload.get("scope") in non_session_scopes or refresh_payload.get("scope") in non_session_scopes:
+            return None
+        access_sub = access_payload.get("sub")
+        refresh_sub = refresh_payload.get("sub")
+        if not access_sub or not refresh_sub:
+            return None
+        if str(access_sub) != str(refresh_sub):
+            return None
+        return str(access_sub)
+
 
 class RedisTokenBlacklist(TokenBlacklistPort):
     def blacklist_access_token(self, token: str, *, min_ttl: int = 0) -> None:
@@ -155,13 +182,33 @@ class RedisTokenBlacklist(TokenBlacklistPort):
             auth.blacklist_token(token)
             return
         try:
-            payload = auth.jwt.decode(token, auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])
+            payload = auth.jwt.decode(
+                token,
+                auth.PUBLIC_KEY,
+                algorithms=[auth.ALGORITHM],
+                options={"verify_exp": False},
+            )
             jti = payload.get("jti")
             if jti:
                 ttl = max(int(payload.get("exp", 0) - time.time()), min_ttl)
                 auth.redis_manager.set(f"bl_{jti}", "1", ex=ttl)
         except auth.JWTError:
             pass
+
+    def is_blacklisted(self, token: str) -> bool:
+        try:
+            payload = auth.jwt.decode(
+                token,
+                auth.PUBLIC_KEY,
+                algorithms=[auth.ALGORITHM],
+                options={"verify_exp": False},
+            )
+        except auth.JWTError:
+            return False
+        jti = payload.get("jti")
+        if not jti:
+            return False
+        return bool(auth.redis_manager.get(f"bl_{jti}"))
 
 
 class AuthTotpService(TotpServicePort):

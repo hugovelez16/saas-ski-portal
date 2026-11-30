@@ -62,11 +62,26 @@ class TokenServicePort(ABC):
     def refresh_token_max_age_seconds(self) -> int:
         pass
 
+    @abstractmethod
+    def extract_session_owner_id(self, access_token: Optional[str], refresh_token: Optional[str]) -> Optional[str]:
+        """Devuelve el sub comun de un par access/refresh de sesion normal, o None si no son validos o no coinciden.
+
+        La caducidad del access no se exige porque el refresh la renueva.
+        """
+
 
 class TokenBlacklistPort(ABC):
     @abstractmethod
     def blacklist_access_token(self, token: str, *, min_ttl: int = 0) -> None:
-        """Registra el jti del access token en la lista negra hasta su expiracion."""
+        """Registra el jti del token firmado (access o refresh).
+
+        Con `min_ttl == 0` solo registra tokens no caducados, hasta su expiracion. Con `min_ttl > 0` tambien registra
+        tokens ya caducados y los mantiene en la lista negra durante al menos `min_ttl` segundos.
+        """
+
+    @abstractmethod
+    def is_blacklisted(self, token: str) -> bool:
+        """True si el jti del token (firma valida, aunque haya caducado) esta en la lista negra."""
 
 
 class TotpServicePort(ABC):

@@ -260,6 +260,8 @@ class _FakeTokenService(TokenServicePort):
         self.generated_calls: list[dict] = []
         self.impersonation_calls: list[dict] = []
         self.extracted_ids: tuple[str, str] | None = None
+        # Dueno (sub) comun de access y refresh del admin de respaldo; None = tokens invalidos o de otro usuario.
+        self.session_owner_id: str | None = None
 
     def create_provisional_2fa_token(self, user_id: str, *, expires_minutes: int = 5) -> str:
         return _tok("prov")
@@ -308,6 +310,12 @@ class _FakeTokenService(TokenServicePort):
             return self.extracted_ids
         return None
 
+    def extract_session_owner_id(self, access_token, refresh_token) -> Optional[str]:
+        # Doble: el dueno solo existe si ambos tokens estan presentes (firma, type y scope se prueban en infraestructura).
+        if access_token is None or refresh_token is None:
+            return None
+        return self.session_owner_id
+
     def access_token_max_age_seconds(self) -> int:
         return 1800
 
@@ -331,11 +339,16 @@ class _FakeAuditLog(AuditLogPort):
 
 
 class _FakeBlacklist(TokenBlacklistPort):
-    def __init__(self):
+    def __init__(self, events: list[str] | None = None):
         self.blacklisted: list[tuple[str, int]] = []
+        self.events = events if events is not None else []
 
     def blacklist_access_token(self, token: str, *, min_ttl: int = 0) -> None:
+        self.events.append("blacklist.add")
         self.blacklisted.append((token, min_ttl))
+
+    def is_blacklisted(self, token: str) -> bool:
+        return any(blocked == token for blocked, _ in self.blacklisted)
 
 
 def _make_user(user_id: str = "u-1", *, role: UserRole = UserRole.USER) -> User:
@@ -765,6 +778,7 @@ async def test_stop_impersonation_audits_and_restores_or_clears():
     user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
     tokens = _FakeTokenService()
     tokens.extracted_ids = ("pa-1", "u-target")
+    tokens.session_owner_id = "pa-1"
     audit_log = _FakeAuditLog()
     uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(), tokens, _FakeBlacklist(), audit_log)
 
@@ -823,7 +837,7 @@ async def test_stop_impersonation_blacklists_only_the_impersonated_access_token(
         admin_refresh_token=None,
     )
 
-    assert blacklist.blacklisted == [(imp_access, 0)]
+    assert blacklist.blacklisted == [(imp_access, 2592000)]
     assert "session.revoke" not in session_repo.events
 
 
@@ -852,7 +866,8 @@ async def test_stop_impersonation_revokes_the_impersonated_refresh_session_once(
 
     assert session_repo.events == ["session.revoke"]
     assert target_session.is_active is False
-    assert blacklist.blacklisted == []
+    # El refresh de suplantacion tambien va a la lista negra (R-ACC-67); el access normal no.
+    assert blacklist.blacklisted == [(imp_refresh, 2592000)]
 
 
 @pytest.mark.asyncio
@@ -876,3 +891,154 @@ async def test_stop_impersonation_without_impersonated_tokens_skips_blacklist_an
     assert blacklist.blacklisted == []
     assert session_repo.events == []
     assert audit_log.records == []
+
+
+@pytest.mark.asyncio
+async def test_repeated_stop_impersonation_with_same_tokens_audits_once():
+    """R-ACC-67: repetir el fin de suplantacion con los mismos tokens no duplica IMPERSONATION_ENDED ni el commit."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    tokens.session_owner_id = "pa-1"
+    audit_log = _FakeAuditLog()
+    uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(), tokens, _FakeBlacklist(), audit_log)
+    imp_access = _tok("imp-acc")
+    imp_refresh = _tok("imp-ref")
+    admin_acc = _tok("admin-acc")
+    admin_ref = _tok("admin-ref")
+
+    first = await uc.execute(
+        access_token=imp_access,
+        refresh_token=imp_refresh,
+        admin_access_token=admin_acc,
+        admin_refresh_token=admin_ref,
+    )
+    second = await uc.execute(
+        access_token=imp_access,
+        refresh_token=imp_refresh,
+        admin_access_token=admin_acc,
+        admin_refresh_token=admin_ref,
+    )
+
+    assert first.restored is True
+    assert second.restored is True
+    assert [r["action"] for r in audit_log.records] == [AuditAction.IMPERSONATION_ENDED]
+    assert audit_log.commits == 1
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_blacklists_access_and_refresh_only_after_audit_commit():
+    """R-ACC-67: tras registrar y confirmar la auditoria, el access y el refresh de suplantacion van a la lista negra
+    con min_ttl igual a la duracion del refresh."""
+    events: list[str] = []
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    tokens.session_owner_id = "pa-1"
+    blacklist = _FakeBlacklist(events)
+    audit_log = _FakeAuditLog(events)
+    uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(events), tokens, blacklist, audit_log)
+    imp_access = _tok("imp-acc")
+    imp_refresh = _tok("imp-ref")
+
+    await uc.execute(
+        access_token=imp_access,
+        refresh_token=imp_refresh,
+        admin_access_token=None,
+        admin_refresh_token=None,
+    )
+
+    assert blacklist.blacklisted == [(imp_access, 2592000), (imp_refresh, 2592000)]
+    ordered = [event for event in events if event in ("audit.commit", "blacklist.add")]
+    assert ordered == ["audit.commit", "blacklist.add", "blacklist.add"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("owner", ["otro", None], ids=["dueno_distinto", "tokens_invalidos"])
+async def test_stop_impersonation_does_not_restore_admin_backup_owned_by_another_user(owner):
+    """R-ACC-52, R-ACC-67: si el access/refresh del PA de respaldo no pertenecen al admin del token de suplantacion
+    (o no son validos), no se restaura nada, pero la suplantacion se audita igualmente."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    tokens.session_owner_id = owner
+    audit_log = _FakeAuditLog()
+    uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(), tokens, _FakeBlacklist(), audit_log)
+
+    res = await uc.execute(
+        access_token=_tok("imp-acc"),
+        refresh_token=_tok("imp-ref"),
+        admin_access_token=_tok("admin-acc"),
+        admin_refresh_token=_tok("admin-ref"),
+    )
+
+    assert res.restored is False
+    assert res.message == "Impersonation ended (no backup found)"
+    assert res.access_token is None
+    assert res.refresh_token is None
+    assert len(audit_log.records) == 1
+    assert audit_log.records[0]["action"] == AuditAction.IMPERSONATION_ENDED
+    assert audit_log.commits == 1
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_with_access_already_blacklisted_skips_audit_but_blacklists_new_refresh():
+    """R-ACC-67: si el access de suplantacion ya estaba en la lista negra no se audita de nuevo, pero un refresh de
+    suplantacion nuevo entra en la lista negra y su sesion se revoca."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    session_repo = _InMemorySessionRepo()
+    imp_access = _tok("imp-acc")
+    imp_refresh = _tok("imp-ref")
+    target_session = await session_repo.create(
+        user_id="u-target", refresh_token=imp_refresh, device_name="IMPERSONATED by Admin (pa@vesotel.com)", ip_address=None
+    )
+    session_repo.events.clear()
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    blacklist = _FakeBlacklist()
+    blacklist.blacklisted.append((imp_access, 2592000))
+    audit_log = _FakeAuditLog()
+    uc = StopImpersonationUseCase(user_repo, session_repo, tokens, blacklist, audit_log)
+
+    await uc.execute(
+        access_token=imp_access,
+        refresh_token=imp_refresh,
+        admin_access_token=None,
+        admin_refresh_token=None,
+    )
+
+    assert audit_log.records == []
+    assert audit_log.commits == 0
+    assert (imp_refresh, 2592000) in blacklist.blacklisted
+    assert target_session.is_active is False
+    assert session_repo.events == ["session.revoke"]
+
+
+@pytest.mark.asyncio
+async def test_stop_impersonation_does_not_restore_blacklisted_admin_access_token():
+    """R-ACC-52, R-ACC-67: un access de respaldo del PA que esta en la lista negra no se devuelve como cookie, aunque
+    access y refresh de respaldo sean del mismo dueno."""
+    user_repo = _InMemoryUserRepo()
+    user_repo.seed(_make_user("pa-1", role=UserRole.ADMIN))
+    tokens = _FakeTokenService()
+    tokens.extracted_ids = ("pa-1", "u-target")
+    tokens.session_owner_id = "pa-1"
+    admin_acc = _tok("admin-acc")
+    blacklist = _FakeBlacklist()
+    blacklist.blacklisted.append((admin_acc, 2592000))
+    uc = StopImpersonationUseCase(user_repo, _InMemorySessionRepo(), tokens, blacklist, _FakeAuditLog())
+
+    res = await uc.execute(
+        access_token=_tok("imp-acc"),
+        refresh_token=_tok("imp-ref"),
+        admin_access_token=admin_acc,
+        admin_refresh_token=_tok("admin-ref"),
+    )
+
+    assert res.restored is False
+    assert res.access_token is None
+    assert res.refresh_token is None

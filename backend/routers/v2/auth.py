@@ -164,10 +164,10 @@ async def logout(
         access_token=request.cookies.get("access_token"),
         refresh_token=request.cookies.get("refresh_token"),
     )
-    response.delete_cookie("access_token")
-    response.delete_cookie("refresh_token")
-    response.delete_cookie("admin_access_token")
-    response.delete_cookie("admin_refresh_token")
+    _delete_auth_cookie(response, "access_token")
+    _delete_auth_cookie(response, "refresh_token")
+    _delete_auth_cookie(response, "admin_access_token")
+    _delete_auth_cookie(response, "admin_refresh_token")
     return {"message": "Logged out successfully"}
 
 
