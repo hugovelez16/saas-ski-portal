@@ -1,7 +1,7 @@
 # Turno
 
 Prefijo: `R-TUR`. Tabla: `work_logs`. Modelo: `WorkLog` (`backend/models.py`).
-Entidad de dominio: `backend/src/domain/entities/work_log.py`.
+Entidad de dominio: `backend/src/work_log/domain/entities/work_log.py`.
 
 Un turno (work log, ver [glosario](../glosario.md)) es el trabajo de un usuario
 en una empresa: tipo, fechas, horas e importes. De el salen el parte diario, el

@@ -2,7 +2,7 @@
 
 Prefijo: `R-AUD`. Tabla: `audit_logs`. Modelo: `AuditLog` (`backend/models.py`).
 Helper: `backend/audit.py` (`AuditAction`, `record_audit`, `REASON_MAX_LENGTH`).
-Puerto de dominio: `backend/src/domain/ports/audit_port.py`.
+Puerto de dominio: `backend/src/audit/domain/ports/audit_port.py`.
 
 La [auditoria](../glosario.md) es el registro de quien hizo que, cuando y sobre
 quien o que. Solo la consulta el administrador de plataforma (PA). Este fichero
@@ -66,10 +66,11 @@ Contrastadas con `grep -n '= "' backend/audit.py` (16 acciones) y con
 | R-AUD-19 | `member.role_changed`: cambio de rol de una membresia, solo PA | Cerrado | `set_member_role` |
 | R-AUD-20 | `member.rates_changed`: cambio de tarifa, bruto/neto o impuestos propios, con valor anterior y nuevo; tambien el worker en empresa autonoma (P7) | Cerrado | `set_member_rates`; el worker: pendiente de implementar (issue de seguimiento) |
 | R-AUD-21 | `user.status_changed`: activacion o desactivacion de un usuario (ronda 2 7.3) | Cerrado | Definida en `AuditAction` y listada en `KNOWN_ACTIONS`, pero ningun caso de uso la emite: pendiente de implementar (issue de seguimiento) |
-| R-AUD-22 | `2fa_reset`: el PA resetea el 2FA de un usuario; pasa al formato comun (`record_audit`) con `actor_user_id` y `target_user_id`, sin usar `impersonated_user_id` (ronda 2 7.2) | Cerrado | `backend/src/application/use_cases/user/reset_user_two_factor.py:ResetUserTwoFactorUseCase` |
+| R-AUD-22 | `2fa_reset`: el PA resetea el 2FA de un usuario; pasa al formato comun (`record_audit`) con `actor_user_id` y `target_user_id`, sin usar `impersonated_user_id` (ronda 2 7.2) | Cerrado | `backend/src/access/application/use_cases/user/reset_user_two_factor.py:ResetUserTwoFactorUseCase` |
 
 Las rutas sin carpeta de la columna "Codigo" son casos de uso de
-`backend/src/application/use_cases/company/`. Todas las filas tienen el origen
+`backend/src/company/application/use_cases/` (R-AUD-10 a R-AUD-16) y de
+`backend/src/membership/application/use_cases/` (R-AUD-17 a R-AUD-20). Todas las filas tienen el origen
 en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git), salvo lo que cita una decision
 (P6, P7, S1, S7, Repaso 2026-11-25).
 
@@ -77,11 +78,11 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-23 | `impersonation.started`: el inicio de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
-| R-AUD-24 | `impersonation.ended`: el fin de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
+| R-AUD-23 | `impersonation.started`: el inicio de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
+| R-AUD-24 | `impersonation.ended`: el fin de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/access/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
 | R-AUD-25 | `user.platform_admin_granted`: la concesion del rol de PA, por seed o comando de servidor, se registra en `audit_logs` (R-ACC-65) | Cerrado | P5, O22, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): el seed no escribe en `audit_logs` |
-| R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
-| R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
+| R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
+| R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
 
 ### Acciones historicas de turnos
 

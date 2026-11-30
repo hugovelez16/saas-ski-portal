@@ -45,11 +45,11 @@ facturacion y costes) no es un modulo: sus reglas estan en `R-TAR`.
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-MOD-01 | `code_name` es unico en el catalogo; crear un modulo con un `code_name` existente es un error | Cerrado | 8 | `backend/models.py:AppModule`, `backend/src/application/use_cases/module/create_module.py:CreateModuleUseCase` (responde 400) |
+| R-MOD-01 | `code_name` es unico en el catalogo; crear un modulo con un `code_name` existente es un error | Cerrado | 8 | `backend/models.py:AppModule`, `backend/src/module/application/use_cases/create_module.py:CreateModuleUseCase` (responde 400) |
 | R-MOD-02 | Solo el PA crea y edita modulos del catalogo; el manager y el worker reciben 403 | Cerrado | 8, matriz de revision-base.md | `backend/routers/v2/admin/modules.py` (guardia `deps.require_platform_admin` en la entrada del router) |
 | R-MOD-03 | Los modulos vendidos y vigentes son dos: `worker_daily_report` (con `name` y `description` de "Cuadrante compartido" en el catalogo) e Informes (`reports`). El modulo de notificaciones push (`push_notifications`) se crea ya en el catalogo como inactivo (`is_active = false`) | Cerrado | P17, O26, Repaso 2026-11-25; `planes-y-precios.md` | `backend/migrations/versions/2314c15d1a0f_seed_default_modules.py`, `0fb22f01dd7d_seed_billing_and_reports_modules.py`; nombre y `push_notifications`: pendiente de implementar (issue de seguimiento) |
 | R-MOD-04 | `billing` no es un modulo del catalogo hasta el billing avanzado (O11); se retira del catalogo y del menu | Cerrado | P17 | menu retirado en `frontend/src/app/(app)/layout.tsx`; catalogo en BD pendiente de migracion (#142): `0fb22f01dd7d_seed_billing_and_reports_modules.py` siembra `billing` |
-| R-MOD-05 | Un modulo con `is_active = false` no vale como modulo contratado y no se puede suscribir | Cerrado | 8, Repaso 2026-11-25 | `backend/src/infrastructure/persistence/sqlalchemy/repositories/module_repository.py:company_has_live_module_sync` (ignora el inactivo), `backend/src/application/use_cases/module/create_subscription.py:CreateSubscriptionUseCase` y `update_subscription.py:UpdateSubscriptionUseCase` (400 al suscribir o reactivar un modulo inactivo) |
+| R-MOD-05 | Un modulo con `is_active = false` no vale como modulo contratado y no se puede suscribir | Cerrado | 8, Repaso 2026-11-25 | `backend/src/module/infrastructure/module_repository.py:company_has_live_module_sync` (ignora el inactivo), `backend/src/module/application/use_cases/create_subscription.py:CreateSubscriptionUseCase` y `update_subscription.py:UpdateSubscriptionUseCase` (400 al suscribir o reactivar un modulo inactivo) |
 | R-MOD-06 | Cualquier usuario verificado lista el catalogo activo; solo el PA ve tambien los inactivos | Cerrado | 8, Repaso 2026-11-25 | `backend/routers/v2/modules.py:list_modules` (`GET /api/v2/modules`) |
 
 ### Suscripciones
@@ -60,8 +60,8 @@ facturacion y costes) no es un modulo: sus reglas estan en `R-TAR`.
 | R-MOD-08 | Solo el PA crea, cambia o cancela suscripciones; el manager y el worker reciben 403 | Cerrado | 8, matriz | `backend/routers/v2/admin/modules.py` (`POST` y `PUT /api/v2/admin/modules/subscriptions`) |
 | R-MOD-09 | Cancelar una suscripcion es pasarla a `cancelled`; el registro se conserva | Cerrado | 8, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): hoy existe tambien `DELETE /modules/subscriptions/{sub_id}`, que borra la fila |
 | R-MOD-10 | El manager lista solo las suscripciones de su empresa activa (sin datos de usuario) y no las modifica | Cerrado | 8, matriz | `backend/routers/v2/modules.py:list_subscriptions` (`GET /api/v2/modules/subscriptions`, `SubscriptionManagerOut`) |
-| R-MOD-11 | Una suscripcion `active` o `trial` y no vencida es vigente; `cancelled`, `expired` o con `expires_at` pasado no valen | Cerrado | 8 | `backend/src/domain/entities/module_subscription.py` (`LIVE_SUBSCRIPTION_STATUSES`, `ModuleSubscription.is_live`) |
-| R-MOD-12 | Crear o reactivar una suscripcion `active` o `trial` de la misma empresa y modulo que otra vigente responde 409 | Cerrado | 8 | `backend/src/application/use_cases/module/create_subscription.py`, `update_subscription.py` (`ModuleSubscriptionRepositoryPort.exists_live`) |
+| R-MOD-11 | Una suscripcion `active` o `trial` y no vencida es vigente; `cancelled`, `expired` o con `expires_at` pasado no valen | Cerrado | 8 | `backend/src/module/domain/entities/module_subscription.py` (`LIVE_SUBSCRIPTION_STATUSES`, `ModuleSubscription.is_live`) |
+| R-MOD-12 | Crear o reactivar una suscripcion `active` o `trial` de la misma empresa y modulo que otra vigente responde 409 | Cerrado | 8 | `backend/src/module/application/use_cases/create_subscription.py`, `update_subscription.py` (`ModuleSubscriptionRepositoryPort.exists_live`) |
 
 ### Guardia y modulos efectivos
 
@@ -70,7 +70,7 @@ facturacion y costes) no es un modulo: sus reglas estan en `R-TAR`.
 | R-MOD-13 | Un endpoint de modulo responde 403 si la empresa activa no tiene el modulo vigente; el PA actuando pasa | Cerrado | 3.2 n.8, R-ACC-24 | `backend/routers/deps.py:require_module`, `deps.authorize` (`module=`), via `ModuleRepositoryPort.company_has_live_module_sync`; pendiente de implementar (issue de seguimiento): hoy cuenta tambien el modulo del usuario (R-MOD-17) |
 | R-MOD-14 | `worker_daily_report` se exige en el backend en los endpoints del parte diario | Cerrado | P17, R-ACC-78 | `backend/routers/companies.py` (`require_company(..., module="worker_daily_report")`) |
 | R-MOD-15 | `reports` se exige en el backend en los datos del modulo Informes | Cerrado | P17 | `backend/routers/work_logs.py:get_work_logs_report` (`deps.authorize(..., module="reports")`) |
-| R-MOD-16 | Los modulos efectivos de una sesion son los de la empresa activa del token; si la empresa esta suspendida, no hay ninguno (R-ACC-19) | Cerrado | R-ACC-19, P10 | `backend/routers/v2/modules.py:list_my_modules` (`GET /api/v2/modules/me`), `backend/src/application/use_cases/module/list_company_modules.py`; pendiente de implementar (issue de seguimiento): hoy suma los modulos del usuario y, sin empresa en contexto, el PA recibe todos los activos |
+| R-MOD-16 | Los modulos efectivos de una sesion son los de la empresa activa del token; si la empresa esta suspendida, no hay ninguno (R-ACC-19) | Cerrado | R-ACC-19, P10 | `backend/routers/v2/modules.py:list_my_modules` (`GET /api/v2/modules/me`), `backend/src/module/application/use_cases/list_company_modules.py`; pendiente de implementar (issue de seguimiento): hoy suma los modulos del usuario y, sin empresa en contexto, el PA recibe todos los activos |
 
 ### Retiradas
 
