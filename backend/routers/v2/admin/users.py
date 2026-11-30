@@ -6,8 +6,8 @@ interna repite comprobaciones inline de PA.
 
 from uuid import UUID
 
-from application.use_cases.company.list_user_companies import ListUserCompaniesUseCase
 from fastapi import APIRouter, Depends, Request, Response
+from src.company.application.use_cases.list_user_companies import ListUserCompaniesUseCase
 
 from routers import deps
 from routers.v2 import auth_deps, auth_schemas, schemas, user_schemas

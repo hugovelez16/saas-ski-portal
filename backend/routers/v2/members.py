@@ -4,16 +4,16 @@ from uuid import UUID
 
 import access_policy
 import models
-from application.use_cases.company.add_member import AddMemberUseCase
-from application.use_cases.company.list_members import ListMembersUseCase
-from application.use_cases.company.list_rates import ListRatesUseCase
-from application.use_cases.company.remove_member import RemoveMemberUseCase
-from application.use_cases.company.reorder_members import ReorderMembersUseCase
-from application.use_cases.company.set_member_rates import SetMemberRatesUseCase
-from application.use_cases.company.set_member_role import SetMemberRoleUseCase
-from application.use_cases.company.set_member_settings import SetMemberSettingsUseCase
-from application.use_cases.company.set_member_status import SetMemberStatusUseCase
 from fastapi import APIRouter, Depends, Response
+from src.membership.application.use_cases.add_member import AddMemberUseCase
+from src.membership.application.use_cases.list_members import ListMembersUseCase
+from src.membership.application.use_cases.list_rates import ListRatesUseCase
+from src.membership.application.use_cases.remove_member import RemoveMemberUseCase
+from src.membership.application.use_cases.reorder_members import ReorderMembersUseCase
+from src.membership.application.use_cases.set_member_rates import SetMemberRatesUseCase
+from src.membership.application.use_cases.set_member_role import SetMemberRoleUseCase
+from src.membership.application.use_cases.set_member_settings import SetMemberSettingsUseCase
+from src.membership.application.use_cases.set_member_status import SetMemberStatusUseCase
 
 from routers import deps
 from routers.v2 import deps as v2_deps

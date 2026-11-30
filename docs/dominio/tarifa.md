@@ -1,8 +1,8 @@
 # Tarifa
 
 Prefijo: `R-TAR`. Tabla: `company_members` (columna `rates_config`). Modelo: `CompanyMember` (`backend/models.py`).
-Valores de dominio: `backend/src/domain/value_objects/rate_definition.py`, `tax_configuration.py` y
-`calculation_snapshot.py`; motor: `backend/src/domain/services/work_log_calculation_service.py`.
+Valores de dominio: `backend/src/work_log/domain/value_objects/rate_definition.py`, `tax_configuration.py` y
+`calculation_snapshot.py`; motor: `backend/src/work_log/domain/services/work_log_calculation_service.py`.
 
 La tarifa ([glosario](../glosario.md)) es el precio de un miembro por tipo de turno. Con los impuestos de la
 empresa y el bruto o neto del miembro da el importe de cada turno (liquidacion). Este fichero recoge tambien la
@@ -49,7 +49,7 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 |---|---|---|---|---|
 | R-TAR-08 | En empresa gestionada el miembro no toca impuestos y solo existen los de la empresa (R-ACC-74). En empresa autonoma cambia los porcentajes de los impuestos de la empresa (0 a 1 o `null`) y puede crear impuestos propios con nombre nuevo (solo aplican a sus turnos). Si la empresa pasa a gestionada, se conservan pero el miembro deja de editarlos; el manager decide si los quita | Cerrado | S4, O9, Repaso 2026-11-25 (D5) | valor: `backend/contracts.py:validate_tax_overrides`; nombres segun modo: pendiente de implementar (issue de seguimiento) |
 | R-TAR-09 | Los impuestos efectivos son los de la empresa mas los overrides del miembro con valor. Para la misma clave manda el miembro, tambien con 0 | Cerrado | O9, S4 | `backend/contracts.py:resolve_taxes` |
-| R-TAR-10 | Una empresa sin impuestos (`tax_config: {}`, R-EMP-36) liquida sin deducciones: bruto y neto salen iguales. El seed no trae impuestos (R-EMP-37) | Cerrado | revision-base 8 ("Seed") | `backend/src/domain/value_objects/tax_configuration.py` |
+| R-TAR-10 | Una empresa sin impuestos (`tax_config: {}`, R-EMP-36) liquida sin deducciones: bruto y neto salen iguales. El seed no trae impuestos (R-EMP-37) | Cerrado | revision-base 8 ("Seed") | `backend/src/work_log/domain/value_objects/tax_configuration.py` |
 
 ### Liquidacion de un turno
 
@@ -61,7 +61,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 | R-TAR-12 | Con tarifa bruta: bruto = base + extras; neto = bruto x (1 - S) | Cerrado | S2, S3 | `work_log_calculation_service.py:calculate` |
 | R-TAR-13 | Con tarifa neta no se deduce nada: neto = base + extras; bruto = neto / (1 - S) si `S` < 1, y bruto = neto si `S` >= 1 (`S` nunca supera 1 al guardar, R-TAR-16) | Cerrado | S2, S3, O28, Repaso 2026-11-25 | `work_log_calculation_service.py:calculate` |
 | R-TAR-14 | Cada importe se calcula con decimales exactos (nunca coma flotante) y se redondea a 2 decimales, con la mitad hacia arriba | Cerrado | 7, Repaso 2026-11-25 (ronda 2 5.2) | `work_log_calculation_service.py` (`ROUND_HALF_UP`); `crud.calculate_dynamic_work_log` usa `float`: pendiente de implementar (issue de seguimiento) |
-| R-TAR-15 | Cada turno guarda `gross_amount` y `net_amount` (R-TUR-16) y un `calculation_snapshot` con la tarifa, los extras y los impuestos usados | Cerrado | S3, T5 | `backend/src/domain/value_objects/calculation_snapshot.py` |
+| R-TAR-15 | Cada turno guarda `gross_amount` y `net_amount` (R-TUR-16) y un `calculation_snapshot` con la tarifa, los extras y los impuestos usados | Cerrado | S3, T5 | `backend/src/work_log/domain/value_objects/calculation_snapshot.py` |
 | R-TAR-16 | Se rechaza guardar impuestos (de empresa o de miembro) si la suma de tasas efectivas supera 1 (100 %). El editor de impuestos muestra la suma de los porcentajes y avisa si pasa del 100 % | Cerrado | R-TAR-12, O28, Repaso 2026-11-25 (ronda 2 5.3) | pendiente de implementar (issue de seguimiento): `backend/contracts.py:TaxConfig` solo acota cada tasa |
 | R-TAR-30 | El servidor calcula siempre los totales de cualquier periodo (tambien al cambiar de periodo en la vista): agrupa los turnos por trabajador y por conjunto de impuestos efectivo, suma el bruto de cada grupo, aplica la retencion una sola vez y redondea; el total neto del periodo es la suma de esos netos. El `net_amount` de cada turno queda como orientativo | Cerrado | Repaso 2026-11-25 (ronda 2 5.2) | pendiente de implementar (issue de seguimiento): hoy se suma `net_amount` turno a turno |
 

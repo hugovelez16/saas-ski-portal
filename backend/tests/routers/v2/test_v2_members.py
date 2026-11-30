@@ -395,8 +395,8 @@ def test_add_member_rejects_platform_admin_with_4xx(client, db):
 
 async def test_add_member_use_case_rejects_platform_admin_with_validation_error(db):
     """R-ACC-26: AddMemberUseCase rechaza a un PA con ValidationDomainException."""
-    from domain.exceptions.domain_exceptions import ValidationDomainException
     from routers.v2 import deps as v2_deps
+    from src.shared.domain.domain_exceptions import ValidationDomainException
 
     s = _scenario(db)
     use_case = v2_deps.get_add_member_use_case(db)

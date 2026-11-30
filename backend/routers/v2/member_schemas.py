@@ -4,9 +4,9 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from application.use_cases.company.common import MemberDetail
 from contracts import RatesConfig, validate_allowed_email_domain, validate_member_settings
 from pydantic import EmailStr, Field, field_validator
+from src.company.application.use_cases.common import MemberDetail
 
 from routers.v2.base_schemas import V2Model
 

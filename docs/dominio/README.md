@@ -65,7 +65,7 @@ Copia este bloque en `docs/dominio/<entidad>.md`:
 # <Entidad>
 
 Prefijo: `R-<ENT>`. Tabla: `<tabla>`. Modelo: `<Clase>` (`backend/models.py`).
-Entidad de dominio: `backend/src/domain/entities/<fichero>.py` (si existe).
+Entidad de dominio: `backend/src/<contexto>/domain/entities/<fichero>.py` (si existe).
 
 <Una o dos frases: que es y para que sirve. Enlace al termino del glosario.>
 

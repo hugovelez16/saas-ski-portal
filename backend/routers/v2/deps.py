@@ -4,45 +4,43 @@ La autorizacion no vive aqui: los routers de v2 reutilizan `routers.deps.require
 `routers.deps.require_platform_admin` y `access_policy`.
 """
 
-from application.use_cases.company.add_member import AddMemberUseCase
-from application.use_cases.company.check_member_limit import CheckMemberLimitUseCase
-from application.use_cases.company.get_active_membership import GetActiveMembershipUseCase
-from application.use_cases.company.get_user_membership_flags import GetUserMembershipFlagsUseCase
-from application.use_cases.module.create_module import CreateModuleUseCase
-from application.use_cases.module.create_subscription import CreateSubscriptionUseCase
-from application.use_cases.module.get_module import GetModuleUseCase
-from application.use_cases.module.list_company_modules import ListCompanyModulesUseCase
-from application.use_cases.module.list_modules import ListModulesUseCase
-from application.use_cases.module.list_subscriptions import ListSubscriptionsUseCase
-from application.use_cases.module.update_module import UpdateModuleUseCase
-from application.use_cases.module.update_subscription import UpdateSubscriptionUseCase
-from application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
-from application.use_cases.user.create_user import CreateUserUseCase
-from application.use_cases.user.get_my_profile import GetMyProfileUseCase
-from application.use_cases.user.get_user import GetUserUseCase
-from application.use_cases.user.list_users import ListUsersUseCase
-from application.use_cases.user.reset_user_password import ResetUserPasswordUseCase
-from application.use_cases.user.reset_user_two_factor import ResetUserTwoFactorUseCase
-from application.use_cases.user.set_user_status import SetUserStatusUseCase
-from application.use_cases.user.update_my_profile import UpdateMyProfileUseCase
-from application.use_cases.user.update_user import UpdateUserUseCase
 from database import get_db
 from fastapi import Depends
-from infrastructure.persistence.sqlalchemy.repositories.audit_repository import SqlAlchemyAuditLog
-from infrastructure.persistence.sqlalchemy.repositories.company_invitation_repository import (
-    SqlAlchemyCompanyInvitationRepository,
-)
-from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
-    SqlAlchemyCompanyMemberRepository,
-)
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
-from infrastructure.persistence.sqlalchemy.repositories.module_repository import SqlAlchemyModuleRepository
-from infrastructure.persistence.sqlalchemy.repositories.module_subscription_repository import (
-    SqlAlchemyModuleSubscriptionRepository,
-)
-from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
-from infrastructure.security.auth_adapters import AuthPasswordHasher, EmailUserMailer, RedisTwoFactorFailureStore
 from sqlalchemy.orm import Session
+from src.access.application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
+from src.access.application.use_cases.user.create_user import CreateUserUseCase
+from src.access.application.use_cases.user.get_my_profile import GetMyProfileUseCase
+from src.access.application.use_cases.user.get_user import GetUserUseCase
+from src.access.application.use_cases.user.list_users import ListUsersUseCase
+from src.access.application.use_cases.user.reset_user_password import ResetUserPasswordUseCase
+from src.access.application.use_cases.user.reset_user_two_factor import ResetUserTwoFactorUseCase
+from src.access.application.use_cases.user.set_user_status import SetUserStatusUseCase
+from src.access.application.use_cases.user.update_my_profile import UpdateMyProfileUseCase
+from src.access.application.use_cases.user.update_user import UpdateUserUseCase
+from src.access.infrastructure.security.auth_adapters import (
+    AuthPasswordHasher,
+    EmailUserMailer,
+    RedisTwoFactorFailureStore,
+)
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
+from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
+from src.membership.application.use_cases.add_member import AddMemberUseCase
+from src.membership.application.use_cases.check_member_limit import CheckMemberLimitUseCase
+from src.membership.application.use_cases.get_active_membership import GetActiveMembershipUseCase
+from src.membership.application.use_cases.get_user_membership_flags import GetUserMembershipFlagsUseCase
+from src.membership.infrastructure.company_invitation_repository import SqlAlchemyCompanyInvitationRepository
+from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.module.application.use_cases.create_module import CreateModuleUseCase
+from src.module.application.use_cases.create_subscription import CreateSubscriptionUseCase
+from src.module.application.use_cases.get_module import GetModuleUseCase
+from src.module.application.use_cases.list_company_modules import ListCompanyModulesUseCase
+from src.module.application.use_cases.list_modules import ListModulesUseCase
+from src.module.application.use_cases.list_subscriptions import ListSubscriptionsUseCase
+from src.module.application.use_cases.update_module import UpdateModuleUseCase
+from src.module.application.use_cases.update_subscription import UpdateSubscriptionUseCase
+from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
+from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
 
 
 def get_company_repository(db: Session = Depends(get_db)) -> SqlAlchemyCompanyRepository:

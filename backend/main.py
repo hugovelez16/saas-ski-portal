@@ -13,7 +13,17 @@ from contextlib import asynccontextmanager
 from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
 from database import SessionLocal
-from domain.exceptions.domain_exceptions import (
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+# Import modular routers
+from routers import audit_logs, companies, v2, work_logs
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+from src.shared.domain.domain_exceptions import (
     AuthenticationException,
     BadRequestException,
     ConflictException,
@@ -28,16 +38,6 @@ from domain.exceptions.domain_exceptions import (
     UnauthorizedDomainActionException,
     ValidationDomainException,
 )
-from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-
-# Import modular routers
-from routers import audit_logs, companies, v2, work_logs
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
 
 
 def perform_session_cleanup():

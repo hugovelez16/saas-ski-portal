@@ -8,8 +8,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from domain.entities.app_module import AppModule
-from domain.entities.module_subscription import SubscriptionView
+from src.module.domain.entities.app_module import AppModule
+from src.module.domain.entities.module_subscription import SubscriptionView
 
 from routers.v2.base_schemas import V2Model
 

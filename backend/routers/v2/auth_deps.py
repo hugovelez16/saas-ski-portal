@@ -1,49 +1,47 @@
 """Fabricas de casos de uso de autenticacion para el router `/v2/auth` (#198)."""
 
 import auth
-from application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
-from application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
-from application.use_cases.auth.dev_login import DevLoginUseCase
-from application.use_cases.auth.dev_status import GetDevStatusUseCase
-from application.use_cases.auth.disable_two_factor import DisableTwoFactorUseCase
-from application.use_cases.auth.impersonate_user import ImpersonateUserUseCase
-from application.use_cases.auth.issue_session import IssueAuthSessionUseCase
-from application.use_cases.auth.list_sessions import ListSessionsUseCase
-from application.use_cases.auth.login import LoginUseCase
-from application.use_cases.auth.logout import LogoutUseCase
-from application.use_cases.auth.refresh_session import RefreshSessionUseCase
-from application.use_cases.auth.register_user import RegisterUserUseCase
-from application.use_cases.auth.request_password_reset import RequestPasswordResetUseCase
-from application.use_cases.auth.resend_verification import ResendVerificationUseCase
-from application.use_cases.auth.revoke_session import RevokeSessionUseCase
-from application.use_cases.auth.setup_two_factor import SetupTwoFactorUseCase
-from application.use_cases.auth.stop_impersonation import StopImpersonationUseCase
-from application.use_cases.auth.switch_scope import SwitchScopeUseCase
-from application.use_cases.auth.verify_email import VerifyEmailUseCase
-from application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
 from database import get_db
 from fastapi import Depends, Request
-from infrastructure.persistence.sqlalchemy.repositories.audit_repository import SqlAlchemyAuditLog
-from infrastructure.persistence.sqlalchemy.repositories.company_member_repository import (
-    SqlAlchemyCompanyMemberRepository,
+from sqlalchemy.orm import Session
+from src.access.application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
+from src.access.application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
+from src.access.application.use_cases.auth.dev_login import DevLoginUseCase
+from src.access.application.use_cases.auth.dev_status import GetDevStatusUseCase
+from src.access.application.use_cases.auth.disable_two_factor import DisableTwoFactorUseCase
+from src.access.application.use_cases.auth.impersonate_user import ImpersonateUserUseCase
+from src.access.application.use_cases.auth.issue_session import IssueAuthSessionUseCase
+from src.access.application.use_cases.auth.list_sessions import ListSessionsUseCase
+from src.access.application.use_cases.auth.login import LoginUseCase
+from src.access.application.use_cases.auth.logout import LogoutUseCase
+from src.access.application.use_cases.auth.refresh_session import RefreshSessionUseCase
+from src.access.application.use_cases.auth.register_user import RegisterUserUseCase
+from src.access.application.use_cases.auth.request_password_reset import RequestPasswordResetUseCase
+from src.access.application.use_cases.auth.resend_verification import ResendVerificationUseCase
+from src.access.application.use_cases.auth.revoke_session import RevokeSessionUseCase
+from src.access.application.use_cases.auth.setup_two_factor import SetupTwoFactorUseCase
+from src.access.application.use_cases.auth.stop_impersonation import StopImpersonationUseCase
+from src.access.application.use_cases.auth.switch_scope import SwitchScopeUseCase
+from src.access.application.use_cases.auth.verify_email import VerifyEmailUseCase
+from src.access.application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
+from src.access.infrastructure.email_verification_repository import SqlAlchemyEmailVerificationRepository
+from src.access.infrastructure.security.auth_adapters import (
+    AuthPasswordHasher,
+    EmailUserMailer,
+    EmailVerificationMailer,
 )
-from infrastructure.persistence.sqlalchemy.repositories.company_repository import SqlAlchemyCompanyRepository
-from infrastructure.persistence.sqlalchemy.repositories.email_verification_repository import (
-    SqlAlchemyEmailVerificationRepository,
-)
-from infrastructure.persistence.sqlalchemy.repositories.user_repository import SqlAlchemyUserRepository
-from infrastructure.persistence.sqlalchemy.repositories.user_session_repository import (
-    SqlAlchemyUserSessionRepository,
-)
-from infrastructure.security.auth_adapters import AuthPasswordHasher, EmailUserMailer, EmailVerificationMailer
-from infrastructure.security.auth_services import (
+from src.access.infrastructure.security.auth_services import (
     AuthResetTokenService,
     AuthTokenService,
     AuthTotpService,
     DevSeedAuthAdapter,
     RedisTokenBlacklist,
 )
-from sqlalchemy.orm import Session
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.access.infrastructure.user_session_repository import SqlAlchemyUserSessionRepository
+from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
+from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
+from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
 
 
 def get_issue_auth_session_use_case(db: Session = Depends(get_db)) -> IssueAuthSessionUseCase:
