@@ -110,13 +110,13 @@ def _assert_cid(payload, expected_company_id):
 def _work_log_body(user, company):
     return {
         "type": "particular",
-        "startDate": "2026-01-10",
-        "endDate": "2026-01-10",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "netAmount": 40.0,
-        "userId": str(user.id),
-        "companyId": str(company.id),
+        "start_date": "2026-01-10",
+        "end_date": "2026-01-10",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "net_amount": 40.0,
+        "user_id": str(user.id),
+        "company_id": str(company.id),
     }
 
 
@@ -393,7 +393,7 @@ def test_view_as_token_blocks_writes(client, db):
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
     _use_token(client, _cookie(resp, "access_token"))
 
-    resp = client.post("/work-logs", json=_work_log_body(worker, company))
+    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
 
     assert resp.status_code == 403, resp.text
 
@@ -707,7 +707,7 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
     assert me["is_read_only_view"] is True
 
     # Solo lectura durante suplantacion (R-ACC-66)
-    write_resp = client.post("/work-logs", json=_work_log_body(target, company_b))
+    write_resp = client.post("/v2/work-logs", json=_work_log_body(target, company_b))
     assert write_resp.status_code == 403, write_resp.text
 
     # No se puede renovar el refresh tras cambiar de empresa

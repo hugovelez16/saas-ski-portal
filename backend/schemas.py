@@ -7,7 +7,7 @@ It ensures that data sent to and received from the API conforms to the expected 
 
 import json
 from datetime import date as dt_date
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from typing import Any, Literal
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from contracts import (
     WorklogDefinitions,
 )
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from src.work_log.domain.value_objects.worklog_dates import validate_worklog_dates
 
 
 def to_camel(string: str) -> str:
@@ -46,20 +47,6 @@ class WorkLogBase(CamelModel):
     company_id: UUID | None = Field(None, alias="companyId")
 
 
-MIN_WORKLOG_DATE = dt_date(2000, 1, 1)
-MAX_WORKLOG_FUTURE_DAYS = 730
-
-
-def _validate_worklog_dates(start: dt_date | None, end: dt_date | None) -> None:
-    """Rango de fechas de un turno: ordenadas y entre 2000-01-01 y hoy + 730 dias."""
-    max_date = dt_date.today() + timedelta(days=MAX_WORKLOG_FUTURE_DAYS)
-    for value in (start, end):
-        if value is not None and not (MIN_WORKLOG_DATE <= value <= max_date):
-            raise ValueError(f"Las fechas deben estar entre {MIN_WORKLOG_DATE.isoformat()} y {max_date.isoformat()}")
-    if start is not None and end is not None and start > end:
-        raise ValueError("start_date no puede ser posterior a end_date")
-
-
 class WorkLogInput(WorkLogBase):
     """Reglas de entrada de turnos. Los importes los calcula siempre el servidor (R-TUR-17, R-TUR-18)."""
 
@@ -67,7 +54,7 @@ class WorkLogInput(WorkLogBase):
 
     @model_validator(mode="after")
     def _check_dates(self):
-        _validate_worklog_dates(self.start_date, self.end_date)
+        validate_worklog_dates(self.start_date, self.end_date)
         return self
 
     @model_validator(mode="after")
@@ -113,7 +100,7 @@ class WorkLogUpdate(CamelModel):
 
     @model_validator(mode="after")
     def _check_dates(self):
-        _validate_worklog_dates(self.start_date, self.end_date)
+        validate_worklog_dates(self.start_date, self.end_date)
         return self
 
 

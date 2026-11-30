@@ -31,13 +31,13 @@ WORKER_CLAIMS = {"role": "worker"}
 def _work_log_body(user, company):
     return {
         "type": "particular",
-        "startDate": "2026-01-10",
-        "endDate": "2026-01-10",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "netAmount": 40.0,
-        "userId": str(user.id),
-        "companyId": str(company.id),
+        "start_date": "2026-01-10",
+        "end_date": "2026-01-10",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "net_amount": 40.0,
+        "user_id": str(user.id),
+        "company_id": str(company.id),
     }
 
 
@@ -51,7 +51,7 @@ def test_view_as_worker_pa_cannot_create_work_log_with_read_only_message(client,
     make_member(db, worker, company, role="worker")
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
 
-    resp = client.post("/work-logs", json=_work_log_body(worker, company))
+    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
 
     # PR-03: los metodos no seguros se rechazan en modo "ver como" con MSG_VIEW_AS_READONLY.
     assert resp.status_code == 403, resp.text
@@ -120,7 +120,7 @@ def test_view_as_manager_pa_cannot_create_work_log(client, db):
     make_member(db, worker, company, role="worker")
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
 
-    resp = client.post("/work-logs", json=_work_log_body(worker, company))
+    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
 
     assert resp.status_code == 403, resp.text
     assert MSG_VIEW_AS_READONLY_FRAGMENT in resp.json()["detail"]
@@ -134,7 +134,7 @@ def test_view_as_manager_pa_cannot_delete_work_log(client, db):
     work_log = make_work_log(db, worker, company)
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
 
-    resp = client.delete(f"/work-logs/{work_log.id}")
+    resp = client.delete(f"/v2/work-logs/{work_log.id}")
 
     assert resp.status_code == 403, resp.text
     assert db.query(models.WorkLog).filter_by(id=work_log.id).count() == 1
@@ -146,9 +146,9 @@ def test_view_as_claim_ignored_for_non_platform_admin_manager_can_write(client, 
     make_member(db, manager, company, role="manager")
     as_user(client, manager, company, claims={**MANAGER_CLAIMS, "view_as": "worker"})
 
-    resp = client.post("/work-logs", json=_work_log_body(manager, company))
+    resp = client.post("/v2/work-logs", json=_work_log_body(manager, company))
 
-    assert resp.status_code == 200, resp.text
+    assert resp.status_code == 201, resp.text
 
 
 def test_users_me_reports_view_as_worker_as_read_only(client, db):
@@ -465,7 +465,7 @@ def test_member_of_a_and_b_with_token_b_cannot_create_work_log_in_a(client, db, 
     user, company_a, company_b = _member_of_a_and_b(db, role)
     as_user(client, user, company_b, claims={"role": role})
 
-    resp = client.post("/work-logs", json=_work_log_body(user, company_a))
+    resp = client.post("/v2/work-logs", json=_work_log_body(user, company_a))
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_SWITCH_COMPANY
@@ -479,7 +479,7 @@ def test_member_of_a_and_b_with_token_b_cannot_update_work_log_of_a(client, db, 
     work_log = make_work_log(db, other, company_a)
     as_user(client, user, company_b, claims={"role": role})
 
-    resp = client.put(f"/work-logs/{work_log.id}", json=_work_log_body(other, company_a))
+    resp = client.put(f"/v2/work-logs/{work_log.id}", json=_work_log_body(other, company_a))
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_SWITCH_COMPANY
@@ -494,7 +494,7 @@ def test_member_of_a_and_b_with_token_b_cannot_delete_work_log_of_a(client, db, 
     work_log = make_work_log(db, other, company_a)
     as_user(client, user, company_b, claims={"role": role})
 
-    resp = client.delete(f"/work-logs/{work_log.id}")
+    resp = client.delete(f"/v2/work-logs/{work_log.id}")
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_SWITCH_COMPANY
@@ -528,8 +528,8 @@ def test_manager_of_a_and_b_with_token_a_can_write_company_a(client, db):
     work_log = make_work_log(db, other, company_a)
     as_user(client, user, company_a, claims=MANAGER_CLAIMS)
 
-    assert client.post("/work-logs", json=_work_log_body(user, company_a)).status_code == 200
-    assert client.put(f"/work-logs/{work_log.id}", json=_work_log_body(other, company_a)).status_code == 200
+    assert client.post("/v2/work-logs", json=_work_log_body(user, company_a)).status_code == 201
+    assert client.put(f"/v2/work-logs/{work_log.id}", json=_work_log_body(other, company_a)).status_code == 200
     # R-MEM-10/11 (#139): el manager desactiva workers de su empresa activa; no cambia roles (403) ni managers (403).
     status_resp = client.put(f"/v2/companies/{company_a.id}/members/{other.id}/status", json={"is_active": False})
     assert status_resp.status_code == 200, status_resp.text
@@ -544,16 +544,16 @@ def test_manager_of_a_and_b_with_token_a_can_write_company_a(client, db):
         json={"rates_config": {"particular": {"base_rate": 20.0}}},
     )
     assert rates_resp.status_code == 200, rates_resp.text
-    assert client.delete(f"/work-logs/{work_log.id}").status_code == 200
+    assert client.delete(f"/v2/work-logs/{work_log.id}").status_code == 200
 
 
 def test_worker_of_a_and_b_with_token_a_can_create_own_work_log_in_a(client, db):
     user, company_a, company_b = _member_of_a_and_b(db, "worker")
     as_user(client, user, company_a, claims=WORKER_CLAIMS)
 
-    resp = client.post("/work-logs", json=_work_log_body(user, company_a))
+    resp = client.post("/v2/work-logs", json=_work_log_body(user, company_a))
 
-    assert resp.status_code == 200, resp.text
+    assert resp.status_code == 201, resp.text
 
 
 def test_manager_of_a_and_b_with_token_b_lists_only_b_work_logs_without_company_id(client, db):
