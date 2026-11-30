@@ -23,6 +23,11 @@ from src.access.infrastructure.security.auth_adapters import (
     RedisTwoFactorFailureStore,
 )
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.audit.application.use_cases.list_audit_actions import ListAuditActionsUseCase
+from src.audit.application.use_cases.list_audit_logs import ListAuditLogsUseCase
+from src.audit.application.use_cases.preview_audit_purge import PreviewAuditPurgeUseCase
+from src.audit.application.use_cases.purge_audit_logs import PurgeAuditLogsUseCase
+from src.audit.infrastructure.audit_query_repository import SqlAlchemyAuditQuery
 from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.application.use_cases.add_member import AddMemberUseCase
@@ -186,3 +191,28 @@ def get_update_subscription_use_case(
     sub_repo=Depends(get_module_subscription_repository),
 ) -> UpdateSubscriptionUseCase:
     return UpdateSubscriptionUseCase(module_repo, sub_repo)
+
+
+# --- Auditoria (#234) ---
+
+
+def get_audit_query(db: Session = Depends(get_db)) -> SqlAlchemyAuditQuery:
+    return SqlAlchemyAuditQuery(db)
+
+
+def get_list_audit_logs_use_case(query=Depends(get_audit_query)) -> ListAuditLogsUseCase:
+    return ListAuditLogsUseCase(query)
+
+
+def get_list_audit_actions_use_case(query=Depends(get_audit_query)) -> ListAuditActionsUseCase:
+    return ListAuditActionsUseCase(query)
+
+
+def get_preview_audit_purge_use_case(query=Depends(get_audit_query)) -> PreviewAuditPurgeUseCase:
+    return PreviewAuditPurgeUseCase(query)
+
+
+def get_purge_audit_logs_use_case(
+    query=Depends(get_audit_query), audit_log=Depends(get_audit_log)
+) -> PurgeAuditLogsUseCase:
+    return PurgeAuditLogsUseCase(query, audit_log)

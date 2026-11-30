@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 # Import modular routers
-from routers import audit_logs, companies, v2, work_logs
+from routers import companies, v2, work_logs
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from src.shared.domain.domain_exceptions import (
@@ -236,7 +236,6 @@ app.add_middleware(
 # Include routers
 app.include_router(work_logs.router)
 app.include_router(companies.router)
-app.include_router(audit_logs.router)
 app.include_router(v2.router)
 
 if __name__ == "__main__":
