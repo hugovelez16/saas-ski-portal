@@ -1,9 +1,8 @@
 """
 Implementacion de WorkLogRepositoryPort utilizando SQLAlchemy.
-"""
 
-from datetime import date
-from typing import List, Optional
+Toda consulta de escritura filtra por empresa. `add*` y `update*` confirman; ante un error hacen rollback.
+"""
 
 import models
 from sqlalchemy.orm import Session
@@ -17,79 +16,83 @@ class SqlAlchemyWorkLogRepository(WorkLogRepositoryPort):
     def __init__(self, db: Session):
         self.db = db
 
-    async def get_by_id(self, log_id: str) -> Optional[WorkLog]:
+    def _in_company(self, log_id: str, company_id: str | None):
+        return self.db.query(models.WorkLog).filter(
+            models.WorkLog.id == log_id, models.WorkLog.company_id == company_id
+        )
+
+    async def get_by_id(self, log_id: str) -> WorkLog | None:
         orm_log = self.db.query(models.WorkLog).filter(models.WorkLog.id == log_id).first()
         return SqlAlchemyWorkLogMapper.to_domain(orm_log) if orm_log else None
 
-    async def list_logs(
-        self,
-        company_id: Optional[str] = None,
-        user_id: Optional[str] = None,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        log_type: Optional[str] = None,
-        skip: int = 0,
-        limit: int = 100,
-    ) -> List[WorkLog]:
-        query = self.db.query(models.WorkLog)
-        if company_id:
-            query = query.filter(models.WorkLog.company_id == company_id)
-        if user_id:
-            query = query.filter(models.WorkLog.user_id == user_id)
-        if start_date:
-            query = query.filter(models.WorkLog.start_date >= start_date)
-        if end_date:
-            query = query.filter(models.WorkLog.start_date <= end_date)
-        if log_type:
-            query = query.filter(models.WorkLog.type == log_type)
+    async def get_in_company(self, log_id: str, company_id: str | None) -> WorkLog | None:
+        orm_log = self._in_company(log_id, company_id).first()
+        return SqlAlchemyWorkLogMapper.to_domain(orm_log) if orm_log else None
 
+    async def list_group(self, company_id: str | None, group_id: str) -> list[WorkLog]:
         orm_logs = (
-            query.order_by(models.WorkLog.start_date.desc(), models.WorkLog.start_time.desc())
-            .offset(skip)
-            .limit(limit)
+            self.db.query(models.WorkLog)
+            .filter(
+                models.WorkLog.company_id == company_id,
+                models.WorkLog.extra_data["group_id"].as_string() == str(group_id),
+            )
             .all()
         )
         return [SqlAlchemyWorkLogMapper.to_domain(log) for log in orm_logs]
 
-    async def save(self, log: WorkLog) -> WorkLog:
-        existing = self.db.query(models.WorkLog).filter(models.WorkLog.id == log.id).first()
-        if existing:
-            # Actualizacion
-            existing.type = log.type
-            existing.start_date = log.start_date
-            existing.end_date = log.end_date
-            existing.start_time = log.start_time
-            existing.end_time = log.end_time
-            existing.duration_hours = log.duration_hours
-            existing.description = log.description
-            existing.gross_amount = log.gross_amount.to_float()
-            existing.net_amount = log.net_amount.to_float()
-            existing.extra_data = log.extra_data
-            if log.calculation_snapshot:
-                existing.calculation_snapshot = log.calculation_snapshot.to_dict()
-            self.db.commit()
-            self.db.refresh(existing)
-            return SqlAlchemyWorkLogMapper.to_domain(existing)
-        else:
-            # Creacion
-            orm_log = SqlAlchemyWorkLogMapper.to_orm(log)
-            self.db.add(orm_log)
-            self.db.commit()
-            self.db.refresh(orm_log)
-            return SqlAlchemyWorkLogMapper.to_domain(orm_log)
+    async def list_overlap_candidates(self, log: WorkLog) -> list[WorkLog]:
+        orm_logs = (
+            self.db.query(models.WorkLog)
+            .filter(
+                models.WorkLog.user_id == log.user_id,
+                models.WorkLog.company_id == log.company_id,
+                models.WorkLog.id != log.id,
+                models.WorkLog.start_date <= log.end_date,
+                models.WorkLog.end_date >= log.start_date,
+            )
+            .all()
+        )
+        return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
 
-    async def save_bulk(self, logs: List[WorkLog]) -> List[WorkLog]:
+    async def add(self, log: WorkLog) -> WorkLog:
+        return (await self.add_many([log]))[0]
+
+    async def add_many(self, logs: list[WorkLog]) -> list[WorkLog]:
         orm_logs = [SqlAlchemyWorkLogMapper.to_orm(log) for log in logs]
-        self.db.add_all(orm_logs)
-        self.db.commit()
-        for log in orm_logs:
-            self.db.refresh(log)
-        return [SqlAlchemyWorkLogMapper.to_domain(log) for log in orm_logs]
-
-    async def delete(self, log_id: str) -> bool:
-        orm_log = self.db.query(models.WorkLog).filter(models.WorkLog.id == log_id).first()
-        if orm_log:
-            self.db.delete(orm_log)
+        try:
+            self.db.add_all(orm_logs)
             self.db.commit()
-            return True
-        return False
+        except Exception:
+            self.db.rollback()
+            raise
+        for orm_log in orm_logs:
+            self.db.refresh(orm_log)
+        return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
+
+    async def update(self, log: WorkLog) -> WorkLog:
+        return (await self.update_many([log]))[0]
+
+    async def update_many(self, logs: list[WorkLog]) -> list[WorkLog]:
+        try:
+            orm_logs = []
+            for log in logs:
+                orm_log = self._in_company(log.id, log.company_id).first()
+                if orm_log is None:
+                    raise LookupError("Work log not found")
+                SqlAlchemyWorkLogMapper.apply_to_orm(log, orm_log)
+                orm_logs.append(orm_log)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        for orm_log in orm_logs:
+            self.db.refresh(orm_log)
+        return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
+
+    async def delete_in_company(self, log_id: str, company_id: str | None) -> bool:
+        orm_log = self._in_company(log_id, company_id).first()
+        if orm_log is None:
+            return False
+        self.db.delete(orm_log)
+        self.db.commit()
+        return True

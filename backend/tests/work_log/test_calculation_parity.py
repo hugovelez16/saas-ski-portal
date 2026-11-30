@@ -1,4 +1,4 @@
-"""Paridad de calculo entre `crud.calculate_dynamic_work_log` (referencia) y el motor de `src/` (PR-18.0).
+"""Paridad de calculo entre `calculate_work_log` (referencia, antes `crud.calculate_dynamic_work_log`) y el motor de `src/` (PR-18.0).
 
 La rejilla combina:
 - Unidad y duracion: hours con duration_hours, hours con cruce de medianoche (22:00-02:00), hours en el
@@ -34,9 +34,8 @@ from datetime import date, time, timedelta
 from decimal import Decimal
 from typing import Any, Optional
 
-import crud
 import pytest
-from src.work_log.domain.services.work_log_calculation_service import WorkLogCalculationService
+from src.work_log.domain.services.work_log_calculation_service import WorkLogCalculationService, calculate_work_log
 from src.work_log.domain.value_objects.rate_definition import RateDefinition
 from src.work_log.domain.value_objects.tax_configuration import TaxConfiguration
 from src.work_log.domain.value_objects.work_duration import WorkDuration, WorkUnit
@@ -166,8 +165,8 @@ GRID_IDS: list[str] = [caso.id for caso in GRID]
 
 
 def run_crud(case: Case) -> dict[str, Any]:
-    """Ejecuta la referencia `crud.calculate_dynamic_work_log` y devuelve los campos comparados."""
-    snap = crud.calculate_dynamic_work_log(
+    """Ejecuta la referencia `calculate_work_log` y devuelve los campos comparados."""
+    snap = calculate_work_log(
         dict(case.log_data),
         {"unit": case.unidad, "label": case.unidad, "fields": []},
         dict(case.user_rate),

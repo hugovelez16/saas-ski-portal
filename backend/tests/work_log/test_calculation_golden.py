@@ -28,8 +28,8 @@ from datetime import date, time, timedelta
 from pathlib import Path
 
 import contracts
-import crud
 import pytest
+from src.work_log.domain.services.work_log_calculation_service import calculate_work_log
 
 from tests.work_log.test_calculation_parity import GRID
 
@@ -186,7 +186,7 @@ def test_dominio_reproduce_el_dorado(entrada, dorado):
 @pytest.mark.parametrize("entrada", ENTRADAS, ids=IDS)
 def test_crud_reproduce_el_dorado(entrada, dorado):
     # #230: la referencia actual sigue reproduciendo el dorado (red de seguridad del refactor)
-    obtenido = invocar(crud.calculate_dynamic_work_log, entrada)
+    obtenido = invocar(calculate_work_log, entrada)
     assert json.dumps(obtenido) == json.dumps(dorado[entrada["id"]])
 
 
@@ -229,14 +229,6 @@ def test_resolucion_acepta_enum_y_get_worklog_unit():
     assert servicio.get_worklog_unit({"unit": "days"}) == "days"
     with pytest.raises(contracts.MissingWorklogUnitError):
         servicio.get_worklog_unit({})
-
-
-def test_errores_de_rate_y_tipo_son_los_del_dominio():
-    # R-TUR-13 / R-TUR-14: crud reexporta las excepciones del dominio, no las duplica
-    from src.work_log.domain import errors
-
-    assert crud.MissingRateError is errors.MissingRateError
-    assert crud.UnknownWorkLogTypeError is errors.UnknownWorkLogTypeError
 
 
 def test_aislamiento_entre_empresas_con_llamadas_intercaladas():
