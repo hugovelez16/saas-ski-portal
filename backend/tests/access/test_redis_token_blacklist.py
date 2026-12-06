@@ -46,7 +46,7 @@ def test_expired_impersonated_access_token_is_blacklisted_with_min_ttl(fake_redi
 
     jti = auth.jwt.get_unverified_claims(token)["jti"]
     assert fake_redis.store.get(f"bl_{jti}") == "1"
-    assert fake_redis.ttl[f"bl_{jti}"] == MIN_TTL
+    assert fake_redis.ttls[f"bl_{jti}"] == MIN_TTL
     assert blacklist.is_blacklisted(token) is True
 
 
