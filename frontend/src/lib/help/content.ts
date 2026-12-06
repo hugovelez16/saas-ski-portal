@@ -5,6 +5,8 @@
 // (avisos de rol o de reglas). Describen solo el comportamiento actual de la
 // aplicación y citan los textos de la interfaz tal como aparecen en pantalla.
 
+import { ASSISTANT_NAME } from "@/lib/assistant-name";
+
 export type HelpRole = "admin" | "manager" | "worker";
 
 export interface HelpEntry {
@@ -416,5 +418,20 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
                 "La suma de impuestos no puede superar el 100%.",
             ],
         },
+    },
+    "/help": {
+        title: ASSISTANT_NAME,
+        summary:
+            "Un chat para preguntar cómo usar la aplicación y recibir respuestas del asistente.",
+        actions: [
+            "Escribir la pregunta en el campo \"Pregunta\" y pulsar \"Enviar\".",
+            "Continuar la conversación con nuevas preguntas: el asistente tiene en cuenta los últimos mensajes.",
+            "Reintentar la pregunta si aparece un aviso de error.",
+        ],
+        notes: [
+            "La conversación no se guarda: se pierde al recargar la página.",
+            "Si se alcanza el límite de preguntas, el aviso indica cuánto esperar.",
+            "Si el asistente no está disponible, inténtalo más tarde.",
+        ],
     },
 };
