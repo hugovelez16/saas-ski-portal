@@ -10,6 +10,7 @@ Al terminar un despliegue, marcar la casilla con la fecha.
 |---|---|---|---|---|
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Variable (no secreto) de GitHub Actions del repositorio (Settings > Secrets and variables > Actions > Variables); la usan `deploy-dev.yml` y `deploy-prod.yml` como `build-arg` del frontend. No va en Komodo: se incrusta en el build, que ocurre en GitHub. Para desarrollo local, `.env`/entorno del contenedor de frontend. | PR-19 | No, pero conviene | El correo del administrador no se muestra en la pantalla "No estas vinculado a ninguna empresa" ni en el dialogo "Request Access" del login. No hay valor por defecto en el codigo. |
 | `PRIVATE_KEY` y `PUBLIC_KEY` | `.env` del servidor de cada entorno (dev y produccion), en Komodo. Par RSA en formato PEM; los saltos de linea pueden ir escapados como `\n`. Si la clave privada va cifrada, tambien `JWT_PRIVATE_KEY_PASSPHRASE`. | #170 | Si (paso previo al despliegue) | El backend no arranca (`RuntimeError` al importar `auth`). Antes generaba un par distinto por worker y provocaba 401 intermitentes. |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `GOOGLE_OAUTH_REDIRECT_URI` | `.env` del servidor de cada entorno (dev y produccion), en Komodo. Cliente OAuth de Vesotel; la URL de retorno es `https://<host del portal>/api/v2/auth/google/callback` de cada entorno. | #202 | No, pero sin ellas no hay alta ni acceso con Google | Los endpoints `/api/v2/auth/google/start` y `/callback` responden 503 ("El acceso con Google no esta configurado"); el registro con correo y contrasena sigue funcionando. |
 
 Notas:
 - Las variables `NEXT_PUBLIC_*` de Next.js se incrustan en el build: cambiar el secreto exige volver a construir y publicar la imagen del frontend (merge a `develop` o `main`), no basta con reiniciar el contenedor.
@@ -21,10 +22,12 @@ Notas:
 ### develop (dev)
 - [ ] Antes de desplegar #170: comprobar que el `.env` del servidor dev define `PRIVATE_KEY` y `PUBLIC_KEY` (par RSA PEM, sin imprimirlos; por ejemplo `grep -c '^PRIVATE_KEY=' .env` y `grep -c '^PUBLIC_KEY=' .env` deben dar 1). Sin ellas el backend no arrancara. `ALLOW_EPHEMERAL_JWT_KEYS` no debe estar activado.
 - [ ] Crear la variable `NEXT_PUBLIC_CONTACT_EMAIL` en GitHub (Settings > Secrets and variables > Actions > Variables) antes del merge de PR-19 a `develop`.
+- [ ] #202: en la consola de Google del cliente OAuth de Vesotel, anadir como URI de redireccion autorizada `https://<host dev>/api/v2/auth/google/callback`, y definir `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `GOOGLE_OAUTH_REDIRECT_URI` (esa misma URL) en el `.env` de dev. Hasta entonces el boton "Continuar con Google" falla con 503.
 
 ### main (produccion)
 - [ ] Antes de desplegar #170: comprobar que el `.env` de produccion define `PRIVATE_KEY` y `PUBLIC_KEY` (mismas comprobaciones que en dev). Sin ellas el backend no arrancara. `ALLOW_EPHEMERAL_JWT_KEYS` no debe estar activado.
 - [ ] Comprobar que la variable `NEXT_PUBLIC_CONTACT_EMAIL` existe antes del merge a `main` (es la misma variable de repositorio).
+- [ ] #202: anadir `https://<host produccion>/api/v2/auth/google/callback` como URI de redireccion autorizada del cliente OAuth de Vesotel y definir las tres variables `GOOGLE_OAUTH_*` en el `.env` de produccion antes de desplegar.
 - [ ] Bloques con migracion y script de reparacion (PR-06, PR-09, PR-10, PR-11, PR-23): backup y `--apply` previos, segun las secciones 9 y 10 del plan.
 
 ## Cambios de comportamiento a comunicar
