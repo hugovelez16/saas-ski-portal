@@ -38,6 +38,19 @@ def _patch_verification_mailer(monkeypatch, *, fail: bool = False) -> list[dict]
     return sent
 
 
+REGISTER_COMPANY_NAME = "Empresa de Ana Lopez"
+
+
+def _tokens_for(db, emails: list[str]) -> int:
+    """Tokens de verificacion de los correos dados (no globales: otros workers de xdist confirman los suyos)."""
+    return (
+        db.query(models.EmailVerificationToken)
+        .join(models.User, models.User.id == models.EmailVerificationToken.user_id)
+        .filter(models.User.email.in_(emails))
+        .count()
+    )
+
+
 def _register(client, email: str):
     return client.post(
         REGISTER_URL,
@@ -140,10 +153,10 @@ def test_register_returns_503_and_creates_nothing_when_redis_is_down(client, db,
     resp = _register(client, email)
 
     assert resp.status_code == 503, resp.text
+    # Aserciones acotadas a esta alta: con `pytest -n auto` sobre PostgreSQL otros workers confirman filas propias.
     assert db.query(models.User).filter(models.User.email == email).count() == 0
-    assert db.query(models.Company).count() == 0
-    assert db.query(models.CompanyMember).count() == 0
-    assert db.query(models.EmailVerificationToken).count() == 0
+    assert db.query(models.Company).filter(models.Company.name == REGISTER_COMPANY_NAME).count() == 0
+    assert _tokens_for(db, [email]) == 0
     assert sent == []
 
 
@@ -172,9 +185,10 @@ def test_register_rejects_disposable_domains_with_generic_422(client, db, monkey
     for email in candidates:
         _assert_disposable_rejection(_register(client, email))
 
-    assert db.query(models.User).count() == 0
-    assert db.query(models.Company).count() == 0
-    assert db.query(models.EmailVerificationToken).count() == 0
+    lowered = [email.lower() for email in candidates]
+    assert db.query(models.User).filter(models.User.email.in_(lowered)).count() == 0
+    assert db.query(models.Company).filter(models.Company.name == REGISTER_COMPANY_NAME).count() == 0
+    assert _tokens_for(db, lowered) == 0
     assert sent == []
     assert not any(key.startswith("abuse:") for key in fake_redis.store)
 
@@ -195,7 +209,7 @@ def test_resend_rejects_disposable_domain_with_generic_422(client, db, monkeypat
 
     _assert_disposable_rejection(_resend(client, email))
 
-    assert db.query(models.EmailVerificationToken).count() == 0
+    assert _tokens_for(db, [email]) == 0
     assert sent == []
     assert not any(key.startswith("abuse:") for key in fake_redis.store)
 
