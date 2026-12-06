@@ -1,5 +1,5 @@
 """
-Pruebas HTTP de la vista de supervisor de GET /work-logs (PR-03): manager que ve la empresa,
+Pruebas HTTP de la vista de supervisor de GET /v2/work-logs (PR-03): manager que ve la empresa,
 worker con modulo worker_daily_report y filtros por empresa y usuario.
 
 Los casos marcados con `# PR-03:` describen un comportamiento que cambia respecto a la
@@ -48,7 +48,7 @@ def test_supervisor_with_explicit_company_id(client, db):
     company, manager, _, log_manager, log_worker = _setup(db)
     as_user(client, manager, company)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     log_ids = _ids(resp)
@@ -63,7 +63,7 @@ def test_supervisor_with_implicit_company_id(client, db):
     company, manager, _, log_manager, log_worker = _setup(db)
     as_user(client, manager, company)
 
-    resp = client.get("/work-logs")
+    resp = client.get("/v2/work-logs")
 
     # PR-03: con cid en el token la empresa es efectiva aunque no se pase company_id; el manager ve
     # los turnos de todos los usuarios de la empresa (antes solo veia los propios).
@@ -92,14 +92,15 @@ def test_worker_with_daily_report_module_explicit_company_id(client, db):
     db.add(subscription)
     db.commit()
 
-    # PR-14: el modulo ya no da vista de empresa en GET /work-logs (la da /companies/{id}/daily-report);
+    # PR-14: el modulo ya no da vista de empresa en GET /v2/work-logs (la da /v2/companies/{id}/daily-report);
     # el worker solo ve sus propios turnos, con o sin company_id explicito.
+    # R-TUR-28: el worker no ve turnos ajenos en GET /v2/work-logs; los ajenos solo en el parte diario (R-TUR-31)
     as_user(client, worker, company)
-    resp_explicit = client.get("/work-logs", params={"company_id": str(company.id)})
+    resp_explicit = client.get("/v2/work-logs", params={"company_id": str(company.id)})
     assert resp_explicit.status_code == 200, resp_explicit.text
     assert _ids(resp_explicit) == {str(log_worker.id)}
 
-    resp_implicit = client.get("/work-logs")
+    resp_implicit = client.get("/v2/work-logs")
     assert resp_implicit.status_code == 200, resp_implicit.text
     assert _ids(resp_implicit) == {str(log_worker.id)}
     assert str(log_manager.id) not in _ids(resp_implicit)

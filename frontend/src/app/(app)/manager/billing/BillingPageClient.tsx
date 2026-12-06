@@ -5,7 +5,7 @@ import { DateRange } from "react-day-picker";
 import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
 import { DateRangeFilter } from "@/components/manager/date-range-filter";
 import { BillingTable } from "@/components/manager/billing-table";
-import { getBillingSummary } from "@/lib/api/work-logs";
+import { getBillingSummary } from "@/lib/api/v2/work-log-queries";
 import { getCompaniesDetailed, getCompany } from "@/lib/api/companies";
 import { useQuery } from "@tanstack/react-query";
 import { BillingSummaryItem, DynamicBillingRow } from "@/lib/types";

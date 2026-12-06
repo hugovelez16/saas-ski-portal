@@ -10,7 +10,7 @@ import json
 import logging
 import math
 from collections.abc import Iterable
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError, field_validator, model_validator
@@ -57,17 +57,6 @@ def _validate_tax_rate(name: str, value: Any) -> float | int:
     if not math.isfinite(value) or not 0 <= value <= 1:
         raise ValueError(f"La tasa de '{name}' debe estar entre 0 y 1")
     return value
-
-
-def _to_decimal_safe(value: Any) -> Decimal:
-    """Convierte un valor numerico o texto en Decimal finito (0 si es nulo o invalido)."""
-    if value is None or value == "" or isinstance(value, bool):
-        return Decimal("0")
-    try:
-        dec = Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return Decimal("0")
-    return dec if dec.is_finite() else Decimal("0")
 
 
 def _validate_tax_sum(rates: Iterable[float | int]) -> None:
@@ -152,65 +141,6 @@ def validate_tax_overrides(
 def resolve_taxes(company_tax_config: dict | None, tax_overrides: dict | None) -> dict[str, float]:
     """Impuestos efectivos: empresa + overrides de miembro (un override None no sustituye)."""
     return {**(company_tax_config or {}), **{k: v for k, v in (tax_overrides or {}).items() if v is not None}}
-
-
-def _extract_snapshot_tax_info(snapshot: Any) -> tuple[bool, tuple[tuple[str, Decimal], ...] | None, Decimal]:
-    """Extrae si aplica calculo agrupado por impuestos y su clave canonica a partir de `calculation_snapshot`."""
-    if not isinstance(snapshot, dict):
-        return False, None, Decimal("0")
-    tax_applied = snapshot.get("tax_applied")
-    if not isinstance(tax_applied, dict):
-        return False, None, Decimal("0")
-
-    rate_applied = snapshot.get("rate_applied")
-    metadata = snapshot.get("metadata")
-    if isinstance(rate_applied, dict):
-        is_gross = bool(rate_applied.get("is_gross", False))
-    elif isinstance(metadata, dict):
-        is_gross = bool(metadata.get("is_gross", False))
-    else:
-        is_gross = True
-
-    if not is_gross:
-        return False, None, Decimal("0")
-
-    normalized: list[tuple[str, Decimal]] = []
-    for key, raw_rate in sorted(tax_applied.items()):
-        rate = _to_decimal_safe(raw_rate)
-        if rate != Decimal("0"):
-            normalized.append((str(key), rate))
-    tax_sum = sum((rate for _, rate in normalized), Decimal("0"))
-    return True, tuple(normalized), tax_sum
-
-
-def compute_grouped_net_total(items: Iterable[tuple[Any, Any, Any, Any]]) -> Decimal:
-    """Calcula el total neto agrupando por trabajador y conjunto efectivo de impuestos (R-TAR-27, R-TAR-30).
-
-    Cada elemento de `items` es `(user_id, gross_amount, net_amount, calculation_snapshot)`.
-    Para turnos con tarifa bruta y `tax_applied` en el snapshot, suma el bruto del grupo
-    `(user_id, conjunto_impuestos)`, aplica la retencion una sola vez y redondea con `ROUND_HALF_UP`.
-    Para turnos con tarifa neta (R-TAR-13) o sin `tax_applied` en el snapshot, suma `net_amount`.
-    """
-    gross_groups: dict[tuple[str, tuple[tuple[str, Decimal], ...]], tuple[Decimal, Decimal]] = {}
-    fallback_net = Decimal("0")
-
-    for user_id, gross_amount, net_amount, snapshot in items:
-        use_grouped, tax_key, tax_sum = _extract_snapshot_tax_info(snapshot)
-        if not use_grouped or tax_key is None:
-            fallback_net += _to_decimal_safe(net_amount)
-            continue
-
-        group_key = (str(user_id), tax_key)
-        gross_dec = _to_decimal_safe(gross_amount)
-        prev_gross, _ = gross_groups.get(group_key, (Decimal("0"), tax_sum))
-        gross_groups[group_key] = (prev_gross + gross_dec, tax_sum)
-
-    total = fallback_net.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if fallback_net else Decimal("0.00")
-    for group_gross, tax_sum in gross_groups.values():
-        factor = max(Decimal("0"), Decimal("1") - tax_sum)
-        group_net = (group_gross * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        total += group_net
-    return total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _json_size_bytes(value: Any) -> int:

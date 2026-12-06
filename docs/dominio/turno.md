@@ -152,4 +152,4 @@ Diferencias con el codigo actual, cada una con issue de seguimiento:
 | R-TUR-19 a R-TUR-21 | `src/work_log/application/use_cases/compute_updated_values.py`, `update_work_log.py` y `preview_work_log_recalculation.py` (`POST /v2/work-logs/{id}/recalculate-preview`) (#231) | Implementado |
 | R-TUR-23 | `src/work_log/application/use_cases/write_common.py:overlap_warnings` y `src/work_log/domain/services/overlap.py:find_overlaps` | Implementado |
 | R-TUR-24, R-TUR-26 | `Query(100, ge=1, le=2000)` y `X-Total-Count` en `read_work_logs` | Implementado |
-| R-TUR-32 | `routers/companies.py:read_daily_report` con `DailyReportFullResponse` y `DailyReportWorkerResponse` | Implementado |
+| R-TUR-32 | `routers/v2/daily_report.py:read_daily_report` (`GET /v2/companies/{id}/daily-report`) con `DailyReportFullOut` y `DailyReportWorkerOut` (`routers/v2/work_log_read_schemas.py`) y `src/work_log/application/use_cases/get_daily_report.py` | Implementado |

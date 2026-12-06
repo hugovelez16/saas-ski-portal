@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { getCompany, getCompanyMembers, getCompaniesDetailed } from "@/lib/api/companies";
 import { getUsers } from "@/lib/api/users";
-import { getAllWorkLogReport, getWorkLogReport } from "@/lib/api/work-logs";
+import { getAllWorkLogReport, getWorkLogReport } from "@/lib/api/v2/work-log-queries";
 import { useModules } from "@/hooks/useModules";
 import { Company } from "@/lib/types";
 

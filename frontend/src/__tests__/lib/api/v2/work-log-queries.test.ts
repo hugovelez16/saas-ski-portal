@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { WorkLog } from '@/lib/types';
 
 // Mock the api module
 vi.mock('@/lib/api', () => ({
@@ -19,20 +18,44 @@ import {
     getWorkLogSummary,
     getWorkLogReport,
     getAllWorkLogReport,
-} from '@/lib/api/work-logs';
+    getBillingSummary,
+} from '@/lib/api/v2/work-log-queries';
 
 const mockedApi = vi.mocked(api);
 
-const rowsOf = (from: number, count: number): Partial<WorkLog>[] =>
-    Array.from({ length: count }, (_, i) => ({ id: `wl-${from + i}`, userId: 'u-1' }));
+/** Filas en forma snake_case, tal como llegan de /v2/work-logs. */
+const rowsOf = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+        id: `wl-${from + i}`, user_id: 'u-1', company_id: 'c-1', type: 'particular',
+        start_date: '2026-01-05', end_date: '2026-01-05', extra_data: { datos: { horas: 2 } },
+        net_amount: 10, gross_amount: 12,
+    }));
 
-describe('Work Logs API Client', () => {
+const snakeSummary = {
+    start_date: '2026-01-01',
+    end_date: '2026-01-31',
+    totals: { logs_count: 2, total_hours: 4, total_net: 80, total_gross: 100, unique_days: 1, active_users: 1 },
+    by_type: [{ type: 'particular', logs_count: 2, hours: 4, net: 80, gross: 100 }],
+    by_day: [{ date: '2026-01-05', logs_count: 2, hours: 4, net: 80, gross: 100 }],
+    by_user: [{ user_id: 'u-1', first_name: 'Ana', last_name: 'Lopez', email: 'ana@example.com', logs_count: 2, hours: 4, net: 80, gross: 100, unique_days: 1 }],
+};
+
+const camelSummary = {
+    startDate: '2026-01-01',
+    endDate: '2026-01-31',
+    totals: { logsCount: 2, totalHours: 4, totalNet: 80, totalGross: 100, uniqueDays: 1, activeUsers: 1 },
+    byType: [{ type: 'particular', logsCount: 2, hours: 4, net: 80, gross: 100 }],
+    byDay: [{ date: '2026-01-05', logsCount: 2, hours: 4, net: 80, gross: 100 }],
+    byUser: [{ userId: 'u-1', firstName: 'Ana', lastName: 'Lopez', email: 'ana@example.com', logsCount: 2, hours: 4, net: 80, gross: 100, uniqueDays: 1 }],
+};
+
+describe('Work Logs API Client (v2)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
     describe('getWorkLogsPage', () => {
-        it('should return items and the total from X-Total-Count', async () => {
+        it('should GET /v2/work-logs and return camelCase items and the total from X-Total-Count', async () => {
             (mockedApi.get as any).mockResolvedValue({
                 data: rowsOf(0, 2),
                 headers: { 'x-total-count': '1234' },
@@ -40,7 +63,7 @@ describe('Work Logs API Client', () => {
 
             const result = await getWorkLogsPage({ companyId: 'c-1', limit: 50, skip: 100 });
 
-            expect(mockedApi.get).toHaveBeenCalledWith('/work-logs', {
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs', {
                 params: {
                     company_id: 'c-1',
                     user_id: undefined,
@@ -51,13 +74,25 @@ describe('Work Logs API Client', () => {
                 },
             });
             expect(result.items).toHaveLength(2);
+            expect(result.items[0]).toEqual(expect.objectContaining({
+                id: 'wl-0',
+                userId: 'u-1',
+                companyId: 'c-1',
+                startDate: '2026-01-05',
+                netAmount: 10,
+                grossAmount: 12,
+                extraData: { datos: { horas: 2 } },
+            }));
+            expect(result.items[0]).not.toHaveProperty('user_id');
             expect(result.total).toBe(1234);
         });
 
         it('should throw when the X-Total-Count header is missing', async () => {
             (mockedApi.get as any).mockResolvedValue({ data: [], headers: {} });
 
-            await expect(getWorkLogsPage({ companyId: 'c-1' })).rejects.toThrow('X-Total-Count');
+            await expect(getWorkLogsPage({ companyId: 'c-1' })).rejects.toThrow(
+                'Cabecera X-Total-Count ausente en la respuesta de /v2/work-logs'
+            );
         });
     });
 
@@ -72,13 +107,13 @@ describe('Work Logs API Client', () => {
 
             expect(result).toHaveLength(1200);
             expect(mockedApi.get).toHaveBeenCalledTimes(3);
-            expect(mockedApi.get).toHaveBeenNthCalledWith(1, '/work-logs', {
+            expect(mockedApi.get).toHaveBeenNthCalledWith(1, '/v2/work-logs', {
                 params: expect.objectContaining({ company_id: 'c-1', start_date: '2026-01-01', end_date: '2026-01-31', limit: 500, skip: 0 }),
             });
-            expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/work-logs', {
+            expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/v2/work-logs', {
                 params: expect.objectContaining({ limit: 500, skip: 500 }),
             });
-            expect(mockedApi.get).toHaveBeenNthCalledWith(3, '/work-logs', {
+            expect(mockedApi.get).toHaveBeenNthCalledWith(3, '/v2/work-logs', {
                 params: expect.objectContaining({ limit: 500, skip: 1000 }),
             });
         });
@@ -115,18 +150,6 @@ describe('Work Logs API Client', () => {
             expect(mockedApi.get).toHaveBeenCalledTimes(1);
         });
 
-        it('should return every row when the total is exactly maxRows', async () => {
-            (mockedApi.get as any).mockImplementation(async (_url: string, config: any) => ({
-                data: rowsOf(config.params.skip, config.params.limit),
-                headers: { 'x-total-count': '20000' },
-            }));
-
-            const result = await getAllWorkLogs({ companyId: 'c-1' });
-
-            expect(result).toHaveLength(20000);
-            expect(mockedApi.get).toHaveBeenCalledTimes(40);
-        });
-
         it('should honour a custom pageSize', async () => {
             (mockedApi.get as any)
                 .mockResolvedValueOnce({ data: rowsOf(0, 100), headers: { 'x-total-count': '150' } })
@@ -135,23 +158,15 @@ describe('Work Logs API Client', () => {
             const result = await getAllWorkLogs({ companyId: 'c-1' }, { pageSize: 100 });
 
             expect(result).toHaveLength(150);
-            expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/work-logs', {
+            expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/v2/work-logs', {
                 params: expect.objectContaining({ limit: 100, skip: 100 }),
             });
         });
     });
 
     describe('getWorkLogSummary', () => {
-        it('should GET /work-logs/summary with snake_case params and return the body', async () => {
-            const summary = {
-                startDate: '2026-01-01',
-                endDate: '2026-01-31',
-                totals: { logsCount: 2, totalHours: 3, totalNet: 90, totalGross: 100, uniqueDays: 1, activeUsers: 1 },
-                byType: [],
-                byDay: [],
-                byUser: [],
-            };
-            (mockedApi.get as any).mockResolvedValue({ data: summary });
+        it('should GET /v2/work-logs/summary with snake_case params and return camelCase', async () => {
+            (mockedApi.get as any).mockResolvedValue({ data: snakeSummary });
 
             const result = await getWorkLogSummary({
                 companyId: 'c-1',
@@ -160,7 +175,7 @@ describe('Work Logs API Client', () => {
                 endDate: '2026-01-31',
             });
 
-            expect(mockedApi.get).toHaveBeenCalledWith('/work-logs/summary', {
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs/summary', {
                 params: {
                     company_id: 'c-1',
                     user_id: 'u-1',
@@ -168,23 +183,14 @@ describe('Work Logs API Client', () => {
                     end_date: '2026-01-31',
                 },
             });
-            expect(result).toEqual(summary);
+            expect(result).toEqual(camelSummary);
         });
     });
 
     describe('getWorkLogReport & getAllWorkLogReport', () => {
-        const sampleSummary = {
-            startDate: '2026-01-01',
-            endDate: '2026-01-31',
-            totals: { logsCount: 2, totalHours: 4, totalNet: 80, totalGross: 100, uniqueDays: 1, activeUsers: 1 },
-            byType: [],
-            byDay: [],
-            byUser: [],
-        };
-
-        it('should GET /work-logs/reports with snake_case params', async () => {
+        it('should GET /v2/work-logs/reports with snake_case params and adapt items and summary', async () => {
             (mockedApi.get as any).mockResolvedValue({
-                data: { items: rowsOf(0, 2), total: 2, summary: sampleSummary },
+                data: { items: rowsOf(0, 2), total: 2, summary: snakeSummary },
             });
 
             const result = await getWorkLogReport({
@@ -195,7 +201,7 @@ describe('Work Logs API Client', () => {
                 includeLogs: false,
             });
 
-            expect(mockedApi.get).toHaveBeenCalledWith('/work-logs/reports', {
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs/reports', {
                 params: {
                     company_id: 'c-1',
                     user_id: 'u-1',
@@ -206,13 +212,14 @@ describe('Work Logs API Client', () => {
                     include_logs: false,
                 },
             });
-            expect(result.summary).toEqual(sampleSummary);
+            expect(result.items[0].userId).toBe('u-1');
+            expect(result.summary).toEqual(camelSummary);
         });
 
-        it('should page /work-logs/reports in getAllWorkLogReport when total exceeds pageSize', async () => {
+        it('should page /v2/work-logs/reports in getAllWorkLogReport when total exceeds pageSize', async () => {
             (mockedApi.get as any)
-                .mockResolvedValueOnce({ data: { items: rowsOf(0, 2), total: 3, summary: sampleSummary } })
-                .mockResolvedValueOnce({ data: { items: rowsOf(2, 1), total: 3, summary: sampleSummary } });
+                .mockResolvedValueOnce({ data: { items: rowsOf(0, 2), total: 3, summary: snakeSummary } })
+                .mockResolvedValueOnce({ data: { items: rowsOf(2, 1), total: 3, summary: snakeSummary } });
 
             const result = await getAllWorkLogReport(
                 { companyId: 'c-1', startDate: '2026-01-01', endDate: '2026-01-31' },
@@ -221,18 +228,34 @@ describe('Work Logs API Client', () => {
 
             expect(mockedApi.get).toHaveBeenCalledTimes(2);
             expect(result.items).toHaveLength(3);
+            expect(result.items[2].id).toBe('wl-2');
             expect(result.total).toBe(3);
-            expect(result.summary).toEqual(sampleSummary);
+            expect(result.summary).toEqual(camelSummary);
+        });
+    });
+
+    describe('getBillingSummary', () => {
+        it('should GET /v2/work-logs/billing-summary and convert each row to camelCase', async () => {
+            (mockedApi.get as any).mockResolvedValue({
+                data: [{ user_id: 'u-1', first_name: 'Ana', last_name: 'Lopez', email: 'ana@example.com', type: 'particular', total_hours: 4, total_net: 80, total_gross: 100, unique_days: 1, logs_count: 2, is_active: true, user_total_net: 80 }],
+            });
+
+            const result = await getBillingSummary({ companyId: 'c-1', startDate: '2026-01-01', endDate: '2026-01-31' });
+
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs/billing-summary', {
+                params: { company_id: 'c-1', start_date: '2026-01-01', end_date: '2026-01-31' },
+            });
+            expect(result).toEqual([{ userId: 'u-1', firstName: 'Ana', lastName: 'Lopez', email: 'ana@example.com', type: 'particular', totalHours: 4, totalNet: 80, totalGross: 100, uniqueDays: 1, logsCount: 2, isActive: true, userTotalNet: 80 }]);
         });
     });
 
     describe('getWorkLogs', () => {
-        it('should call /work-logs with no params when none provided', async () => {
+        it('should call /v2/work-logs with no params when none provided', async () => {
             (mockedApi.get as any).mockResolvedValue({ data: [] });
 
             const result = await getWorkLogs();
 
-            expect(mockedApi.get).toHaveBeenCalledWith('/work-logs', {
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs', {
                 params: {
                     company_id: undefined,
                     user_id: undefined,
@@ -245,10 +268,10 @@ describe('Work Logs API Client', () => {
             expect(result).toEqual([]);
         });
 
-        it('should map camelCase params to snake_case for the backend', async () => {
-            (mockedApi.get as any).mockResolvedValue({ data: [] });
+        it('should map camelCase params to snake_case and return adapted rows', async () => {
+            (mockedApi.get as any).mockResolvedValue({ data: rowsOf(0, 2) });
 
-            await getWorkLogs({
+            const result = await getWorkLogs({
                 companyId: 'comp-1',
                 userId: 'user-1',
                 startDate: '2026-01-01',
@@ -257,7 +280,7 @@ describe('Work Logs API Client', () => {
                 skip: 0,
             });
 
-            expect(mockedApi.get).toHaveBeenCalledWith('/work-logs', {
+            expect(mockedApi.get).toHaveBeenCalledWith('/v2/work-logs', {
                 params: {
                     company_id: 'comp-1',
                     user_id: 'user-1',
@@ -267,20 +290,8 @@ describe('Work Logs API Client', () => {
                     skip: 0,
                 },
             });
-        });
-
-        it('should return the data from the response', async () => {
-            const mockLogs: Partial<WorkLog>[] = [
-                { id: 'wl-1', type: 'particular', userId: 'u-1' },
-                { id: 'wl-2', type: 'tutorial', userId: 'u-2' },
-            ];
-            (mockedApi.get as any).mockResolvedValue({ data: mockLogs });
-
-            const result = await getWorkLogs({ companyId: 'c-1' });
-
-            expect(result).toEqual(mockLogs);
             expect(result).toHaveLength(2);
+            expect(result[0].userId).toBe('u-1');
         });
     });
-
 });

@@ -17,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FileText, AlertCircle, Loader2 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, setMonth, setYear } from "date-fns";
 import { mkConfig, generateCsv, download } from "export-to-csv";
-import { getAllWorkLogs } from "@/lib/api/work-logs";
+import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { Company } from "@/lib/types";
 
 interface ReportGenerationDialogProps {

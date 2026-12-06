@@ -1,5 +1,5 @@
 """
-Resumen de facturacion (GET /work-logs/billing-summary) por HTTP.
+Resumen de facturacion (GET /v2/work-logs/billing-summary) por HTTP.
 
 Requiere PostgreSQL: la consulta usa la funcion SQL `get_billing_summary`. Se salta sin TEST_DATABASE_URL.
 Los casos marcados con `# PR-03:` cambian respecto al codigo anterior.
@@ -108,7 +108,7 @@ def test_manager_can_access_billing_summary(client, db, billing):
     as_user(client, billing.user_manager, billing.company, claims=MANAGER_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(billing.company.id), **BILLING_PARAMS},
     )
 
@@ -118,26 +118,26 @@ def test_manager_can_access_billing_summary(client, db, billing):
     assert len(body) >= 2
 
     # Find the items by user_id
-    worker_item = next((x for x in body if x["userId"] == str(billing.user_worker.id)), None)
-    manager_item = next((x for x in body if x["userId"] == str(billing.user_manager.id)), None)
+    worker_item = next((x for x in body if x["user_id"] == str(billing.user_worker.id)), None)
+    manager_item = next((x for x in body if x["user_id"] == str(billing.user_manager.id)), None)
 
     assert worker_item is not None
     assert worker_item["type"] == "particular"
-    assert worker_item["totalHours"] == 8.0
-    assert worker_item["totalNet"] == 160.0
-    assert worker_item["totalGross"] == 200.0
-    assert worker_item["uniqueDays"] == 1
-    assert worker_item["logsCount"] == 1
-    assert worker_item["isActive"] is True
+    assert worker_item["total_hours"] == 8.0
+    assert worker_item["total_net"] == 160.0
+    assert worker_item["total_gross"] == 200.0
+    assert worker_item["unique_days"] == 1
+    assert worker_item["logs_count"] == 1
+    assert worker_item["is_active"] is True
 
     assert manager_item is not None
     assert manager_item["type"] is None
-    assert manager_item["totalHours"] == 0.0
-    assert manager_item["totalNet"] == 0.0
-    assert manager_item["totalGross"] == 0.0
-    assert manager_item["uniqueDays"] == 0
-    assert manager_item["logsCount"] == 0
-    assert manager_item["isActive"] is True
+    assert manager_item["total_hours"] == 0.0
+    assert manager_item["total_net"] == 0.0
+    assert manager_item["total_gross"] == 0.0
+    assert manager_item["unique_days"] == 0
+    assert manager_item["logs_count"] == 0
+    assert manager_item["is_active"] is True
 
 
 @pytest.mark.postgres
@@ -145,7 +145,7 @@ def test_worker_cannot_access_billing_summary(client, db, billing):
     as_user(client, billing.user_worker, billing.company, claims=WORKER_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(billing.company.id), **BILLING_PARAMS},
     )
 
@@ -157,7 +157,7 @@ def test_admin_can_access_billing_summary(client, db, billing):
     as_user(client, billing.user_admin, claims=PA_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(billing.company.id), **BILLING_PARAMS},
     )
 
@@ -170,6 +170,7 @@ def test_admin_can_access_billing_summary(client, db, billing):
 @pytest.mark.postgres
 def test_billing_summary_includes_inactive_members_only_with_logs_in_period(client, db, billing):
     """R-TAR-29: miembros inactivos con turnos en el periodo se incluyen marcados como inactivos."""
+    # R-TUR-27: los totales y el desglose incluyen al miembro inactivo, marcado con is_active False
     inactive_with_logs = models.User(
         email=f"inact_logs_{uuid.uuid4().hex[:6]}@test.com",
         hashed_password="dummy_password",
@@ -230,16 +231,16 @@ def test_billing_summary_includes_inactive_members_only_with_logs_in_period(clie
 
     as_user(client, billing.user_manager, billing.company, claims=MANAGER_CLAIMS)
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(billing.company.id), **BILLING_PARAMS},
     )
 
     assert resp.status_code == 200, resp.text
-    by_uid = {item["userId"]: item for item in resp.json()}
+    by_uid = {item["user_id"]: item for item in resp.json()}
     assert str(inactive_with_logs.id) in by_uid
-    assert by_uid[str(inactive_with_logs.id)]["isActive"] is False
-    assert by_uid[str(inactive_with_logs.id)]["totalHours"] == 4.0
-    assert by_uid[str(inactive_with_logs.id)]["totalGross"] == 100.0
+    assert by_uid[str(inactive_with_logs.id)]["is_active"] is False
+    assert by_uid[str(inactive_with_logs.id)]["total_hours"] == 4.0
+    assert by_uid[str(inactive_with_logs.id)]["total_gross"] == 100.0
     assert str(inactive_without_logs.id) not in by_uid
 
 
@@ -303,14 +304,14 @@ def test_billing_summary_groups_net_by_worker_and_effective_tax_set(client, db, 
 
     as_user(client, billing.user_manager, billing.company, claims=MANAGER_CLAIMS)
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(billing.company.id), **BILLING_PARAMS},
     )
     assert resp.status_code == 200, resp.text
-    rows = [item for item in resp.json() if item["userId"] == str(worker2.id)]
+    rows = [item for item in resp.json() if item["user_id"] == str(worker2.id)]
     by_type = {item["type"]: item for item in rows}
-    assert by_type["particular"]["totalNet"] == 8.59
-    assert by_type["particular"]["totalGross"] == 10.10
-    assert by_type["tutorial"]["totalNet"] == 8.53
-    assert by_type["particular"]["userTotalNet"] == 17.11
-    assert by_type["tutorial"]["userTotalNet"] == 17.11
+    assert by_type["particular"]["total_net"] == 8.59
+    assert by_type["particular"]["total_gross"] == 10.10
+    assert by_type["tutorial"]["total_net"] == 8.53
+    assert by_type["particular"]["user_total_net"] == 17.11
+    assert by_type["tutorial"]["user_total_net"] == 17.11

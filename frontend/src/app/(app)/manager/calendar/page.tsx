@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-dialog";
-import { getAllWorkLogs } from "@/lib/api/work-logs";
+import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getCompaniesDetailed, getMyCompanies } from "@/lib/api/companies";
 import { useAuth } from "@/context/AuthContext";

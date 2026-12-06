@@ -68,8 +68,8 @@ facturacion y costes) no es un modulo: sus reglas estan en `R-TAR`.
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-MOD-13 | Un endpoint de modulo responde 403 si la empresa activa no tiene el modulo vigente; el PA actuando pasa | Cerrado | 3.2 n.8, R-ACC-24 | `backend/routers/deps.py:require_module`, `deps.authorize` (`module=`), via `ModuleRepositoryPort.company_has_live_module_sync`; pendiente de implementar (issue de seguimiento): hoy cuenta tambien el modulo del usuario (R-MOD-17) |
-| R-MOD-14 | `worker_daily_report` se exige en el backend en los endpoints del parte diario | Cerrado | P17, R-ACC-78 | `backend/routers/companies.py` (`require_company(..., module="worker_daily_report")`) |
-| R-MOD-15 | `reports` se exige en el backend en los datos del modulo Informes | Cerrado | P17 | `backend/routers/work_logs.py:get_work_logs_report` (`deps.authorize(..., module="reports")`) |
+| R-MOD-14 | `worker_daily_report` se exige en el backend en los endpoints del parte diario | Cerrado | P17, R-ACC-78 | `backend/routers/v2/daily_report.py` (`require_company(..., module="worker_daily_report")`) |
+| R-MOD-15 | `reports` se exige en el backend en los datos del modulo Informes | Cerrado | P17 | `backend/routers/v2/work_logs_read.py:get_work_log_report` (`deps.authorize(..., module="reports")`) |
 | R-MOD-16 | Los modulos efectivos de una sesion son los de la empresa activa del token; si la empresa esta suspendida, no hay ninguno (R-ACC-19) | Cerrado | R-ACC-19, P10 | `backend/routers/v2/modules.py:list_my_modules` (`GET /api/v2/modules/me`), `backend/src/module/application/use_cases/list_company_modules.py`; pendiente de implementar (issue de seguimiento): hoy suma los modulos del usuario y, sin empresa en contexto, el PA recibe todos los activos |
 
 ### Retiradas

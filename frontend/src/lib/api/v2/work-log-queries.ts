@@ -1,10 +1,18 @@
-import api from '../api';
+/**
+ * Consultas de turnos sobre `/api/v2/work-logs` (listados, resumen, informes y facturacion).
+ * Mismas firmas y constantes que la antigua `lib/api/work-logs.ts` (v1). Las respuestas
+ * snake_case se adaptan a los tipos camelCase de `lib/types` que consume la UI.
+ */
+import api from "@/lib/api";
+import type { BillingSummaryItem, WorkLog, WorkLogReportResponse, WorkLogSummary } from "@/lib/types";
+import { fromV2WorkLog } from "./adapters";
+import type { WorkLogV2 } from "./types";
+import type { BillingSummaryItemV2, WorkLogReportResponseV2, WorkLogSummaryV2 } from "./work-log-query-types";
 import {
-    WorkLog,
-    BillingSummaryItem,
-    WorkLogSummary,
-    WorkLogReportResponse,
-} from '@/lib/types';
+    fromV2BillingSummaryItem,
+    fromV2WorkLogReport,
+    fromV2WorkLogSummary,
+} from "./work-log-query-adapters";
 
 export interface WorkLogsPageParams {
     companyId?: string;
@@ -32,8 +40,8 @@ export const getWorkLogs = async (params?: WorkLogsPageParams): Promise<WorkLog[
         limit: params?.limit,
         skip: params?.skip
     };
-    const response = await api.get('/work-logs', { params: apiParams });
-    return response.data;
+    const response = await api.get<WorkLogV2[]>("/v2/work-logs", { params: apiParams });
+    return response.data.map((log) => fromV2WorkLog(log));
 };
 
 /**
@@ -49,13 +57,13 @@ export const getWorkLogsPage = async (params?: WorkLogsPageParams): Promise<Work
         limit: params?.limit,
         skip: params?.skip
     };
-    const response = await api.get('/work-logs', { params: apiParams });
-    const raw = response.headers?.['x-total-count'];
+    const response = await api.get<WorkLogV2[]>("/v2/work-logs", { params: apiParams });
+    const raw = response.headers?.["x-total-count"];
     const total = Number(raw);
-    if (raw === undefined || raw === null || raw === '' || !Number.isFinite(total)) {
-        throw new Error('Cabecera X-Total-Count ausente en la respuesta de /work-logs');
+    if (raw === undefined || raw === null || raw === "" || !Number.isFinite(total)) {
+        throw new Error("Cabecera X-Total-Count ausente en la respuesta de /v2/work-logs");
     }
-    return { items: response.data, total };
+    return { items: response.data.map((log) => fromV2WorkLog(log)), total };
 };
 
 /**
@@ -65,7 +73,7 @@ export const getWorkLogsPage = async (params?: WorkLogsPageParams): Promise<Work
  * Si el total supera `maxRows` lanza un Error (no trunca en silencio).
  */
 export const getAllWorkLogs = async (
-    params?: Omit<WorkLogsPageParams, 'limit' | 'skip'>,
+    params?: Omit<WorkLogsPageParams, "limit" | "skip">,
     opts?: { pageSize?: number; maxRows?: number }
 ): Promise<WorkLog[]> => {
     const pageSize = opts?.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -104,8 +112,8 @@ export const getWorkLogSummary = async (params: {
         start_date: params.startDate,
         end_date: params.endDate
     };
-    const response = await api.get<WorkLogSummary>('/work-logs/summary', { params: apiParams });
-    return response.data;
+    const response = await api.get<WorkLogSummaryV2>("/v2/work-logs/summary", { params: apiParams });
+    return fromV2WorkLogSummary(response.data);
 };
 
 export interface WorkLogReportParams {
@@ -119,7 +127,7 @@ export interface WorkLogReportParams {
 }
 
 /**
- * Una pagina de datos de informe (resumen + filas) desde GET /work-logs/reports.
+ * Una pagina de datos de informe (resumen + filas) desde GET /v2/work-logs/reports.
  * Exige modulo 'reports' en backend (salvo PA actuando).
  */
 export const getWorkLogReport = async (params: WorkLogReportParams): Promise<WorkLogReportResponse> => {
@@ -132,16 +140,16 @@ export const getWorkLogReport = async (params: WorkLogReportParams): Promise<Wor
         limit: params.limit,
         include_logs: params.includeLogs,
     };
-    const response = await api.get<WorkLogReportResponse>('/work-logs/reports', { params: apiParams });
-    return response.data;
+    const response = await api.get<WorkLogReportResponseV2>("/v2/work-logs/reports", { params: apiParams });
+    return fromV2WorkLogReport(response.data);
 };
 
 /**
- * Descarga el informe completo (summary + todas las filas paginadas) desde GET /work-logs/reports.
+ * Descarga el informe completo (summary + todas las filas paginadas) desde GET /v2/work-logs/reports.
  * Si includeLogs es false solo hace una peticion y devuelve items vacio junto al summary.
  */
 export const getAllWorkLogReport = async (
-    params: Omit<WorkLogReportParams, 'skip' | 'limit'>,
+    params: Omit<WorkLogReportParams, "skip" | "limit">,
     opts?: { pageSize?: number; maxRows?: number }
 ): Promise<WorkLogReportResponse> => {
     if (params.includeLogs === false) {
@@ -186,7 +194,6 @@ export const getBillingSummary = async (params: {
         start_date: params.startDate,
         end_date: params.endDate
     };
-    const response = await api.get('/work-logs/billing-summary', { params: apiParams });
-    return response.data;
+    const response = await api.get<BillingSummaryItemV2[]>("/v2/work-logs/billing-summary", { params: apiParams });
+    return response.data.map((item) => fromV2BillingSummaryItem(item));
 };
-

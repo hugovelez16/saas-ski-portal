@@ -117,7 +117,7 @@ usuarios demo (R-ACC-69).
 | R-ACC-46 | Los roles de "ver como" son `worker` y `manager` | Retirada | 3.1, P4 | `backend/access_policy.py:VIEW_AS_ROLES` |
 | R-ACC-47 | En "ver como", toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `switch-scope`, `logout` y `refresh-token`. Su sustituta para la suplantacion es R-ACC-66 | Retirada | 3.1, P4 | `backend/access_policy.py:assert_view_as_read_only`, `VIEW_AS_WRITE_ALLOWLIST` |
 | R-ACC-48 | En "ver como" el PA tiene los permisos del rol elegido y pierde los de PA | Retirada | 3.1, P4 | `backend/routers/deps.py:acting_platform_admin`, `backend/access_policy.py:authorize_company` |
-| R-ACC-49 | En "ver como" worker, los turnos "propios" que se muestran son los del PA | Retirada | 3.1, P4 | `backend/routers/work_logs.py:_resolve_work_log_scope` |
+| R-ACC-49 | En "ver como" worker, los turnos "propios" que se muestran son los del PA | Retirada | 3.1, P4 | `backend/routers/v2/work_log_scope.py:resolve_work_log_scope` |
 
 ### Suplantacion
 
@@ -145,7 +145,7 @@ usuarios demo (R-ACC-69).
 | R-ACC-59 | Empresas de otro usuario: el PA ve todas; el worker recibe 403 | Cerrado | 9 | `backend/routers/v2/companies.py:read_user_companies` |
 | R-ACC-60 | Empresas de otro usuario, para el manager: solo ve su empresa activa y ninguna otra del usuario | Cerrado | 9, O14 | `read_user_companies` limita a la empresa del token |
 | R-ACC-61 | En las rutas normales, empresa inexistente, ajena o sin membresia responde el mismo 403; el 404 solo lo recibe el PA en la API de administracion (`/api/v2/admin/...`) | Cerrado | 9 (P-5), Repaso 2026-11-25 (D2) | `backend/access_policy.py:authorize_company` |
-| R-ACC-62 | El parte diario del worker no incluye las claves de importe (en el modulo, solo descripcion, horas y tipo de turnos ajenos, R-ACC-78); el de manager y PA si | Cerrado | 9 (P-14), S8 | `backend/routers/companies.py:read_daily_report` |
+| R-ACC-62 | El parte diario del worker no incluye las claves de importe (en el modulo, solo descripcion, horas y tipo de turnos ajenos, R-ACC-78); el de manager y PA si | Cerrado | 9 (P-14), S8 | `backend/routers/v2/daily_report.py:read_daily_report` |
 | R-ACC-63 | Los 403 no devuelven datos internos (`is_manager`, ids de usuario); el `detail` es un texto claro | Cerrado | 9 | `backend/access_policy.py` (`MSG_*`) |
 | R-ACC-78 | Se separan las paginas del parte diario: `/daily-report` es la del modulo `worker_daily_report` (el worker ve descripcion, horas y tipo de los turnos ajenos, sin importes y sin abrir el detalle, R-ACC-62); el manager tiene su calendario (`/manager/calendar` o similar) con vista de dia por defecto que hace de parte diario | Cerrado | S8, Repaso 2026-11-25 (D8, ronda 2 1.4) | objetivo; ver R-ACC-62 |
 | R-ACC-81 | El selector de empresas (`GET /v2/me/companies`) devuelve solo `id` de empresa, `name` y `role` del usuario, sacados de sus membresias activas; ningun otro dato sale de una empresa que no es la activa | Cerrado | Repaso 2026-11-25 (D9, ronda 2 1.5) | objetivo (hoy `read_my_companies` devuelve `CompanyReduced` completo) |
