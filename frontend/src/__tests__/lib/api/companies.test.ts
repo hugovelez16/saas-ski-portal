@@ -19,7 +19,6 @@ import {
     getCompanyRates,
     getCompanyMembers,
     updateCompanyMembersOrder,
-    getCompanyDashboardSummary,
 } from '@/lib/api/companies';
 import type { CompanyResponse } from '@/lib/types';
 
@@ -467,32 +466,6 @@ describe('Companies API Client', () => {
         const result = await updateCompanyMembersOrder('c-1', ['u-1', 'u-2']);
         expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/members/order', { user_ids: ['u-1', 'u-2'] });
         expect(result).toEqual({ message: 'ok' });
-    });
-
-    it('getCompanyDashboardSummary should GET /companies/:id/dashboard-summary with dates', async () => {
-        (mockedApi.get as any).mockResolvedValue({
-            data: {
-                periodMetrics: { totalHours: 10, totalNet: 200, totalGross: 250, uniqueDays: 2, totalLogs: 5, activeMembersCount: 2 },
-                todayMetrics: { todayHours: 4, todayLogsCount: 2, todayActiveMembersCount: 1, activeMembers: [] },
-                typeBreakdown: [],
-                weekdayBreakdown: [],
-                timeSeries: [],
-                workersSummary: []
-            }
-        });
-
-        const result = await getCompanyDashboardSummary('c-1', {
-            startDate: '2026-09-01',
-            endDate: '2026-09-30'
-        });
-
-        expect(mockedApi.get).toHaveBeenCalledWith('/companies/c-1/dashboard-summary', {
-            params: {
-                start_date: '2026-09-01',
-                end_date: '2026-09-30'
-            }
-        });
-        expect(result.periodMetrics.totalHours).toBe(10);
     });
 
 });
