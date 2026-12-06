@@ -1,7 +1,7 @@
 """
 Bloque del periodo del dashboard del manager (#233): metricas, desglose por tipo y por dia, y estadisticas por usuario.
 
-Funciones puras sobre DashboardLogRow. Mismo calculo que el legado crud.get_dashboard_summary: totales en Decimal
+Funciones puras sobre DashboardLogRow. Mismo calculo que el antiguo get_dashboard_summary de v1, retirado: totales en Decimal
 exacto, redondeo a centimos solo al exponer, neto agrupado por trabajador y conjunto de impuestos (R-TAR-30).
 """
 

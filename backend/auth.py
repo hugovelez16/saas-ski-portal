@@ -13,10 +13,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import access_policy
-import crud
 import models
 import pyotp
-import schemas
 from cryptography.fernet import Fernet
 from database import get_db
 from fastapi import Depends, HTTPException, Request, status
@@ -27,6 +25,8 @@ from passlib.context import CryptContext
 from redis_config import redis_manager
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from src.access.infrastructure.token_data import TokenData
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -262,7 +262,7 @@ def generate_user_tokens(
     return access_token, refresh_token
 
 
-def _attach_context(db: Session, user: models.User, token_data: schemas.TokenData, view_as_claim, request: Request | None):
+def _attach_context(db: Session, user: models.User, token_data: TokenData, view_as_claim, request: Request | None):
     """Fija en el usuario (transitorio) el contexto de la peticion.
 
     El rol de plataforma sale de BD (el claim `is_admin` se ignora) y el rol activo de la
@@ -325,7 +325,7 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
         if jti and redis_manager.get(f"bl_{jti}"):
             raise credentials_exception
 
-        token_data = schemas.TokenData(
+        token_data = TokenData(
             user_id=user_id,
             company_id=payload.get("cid"),
             scope=payload.get("scope", "full"),
@@ -336,7 +336,7 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
     except JWTError:
         raise credentials_exception
 
-    user = crud.get_user(db, user_id=token_data.user_id)
+    user = SqlAlchemyUserRepository(db).get_orm_by_id(token_data.user_id)
     if user is None:
         raise credentials_exception
     if user.is_active is False:
@@ -389,7 +389,7 @@ async def get_verified_user(
         if scope == "2fa_pending":
             raise two_fa_exception
 
-        token_data = schemas.TokenData(
+        token_data = TokenData(
             user_id=user_id,
             company_id=payload.get("cid"),
             scope=payload.get("scope", "full"),
@@ -400,7 +400,7 @@ async def get_verified_user(
     except JWTError:
         raise credentials_exception
 
-    user = crud.get_user(db, user_id=token_data.user_id)
+    user = SqlAlchemyUserRepository(db).get_orm_by_id(token_data.user_id)
     if user is None:
         raise credentials_exception
     if user.is_active is False:

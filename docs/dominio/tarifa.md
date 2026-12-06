@@ -80,7 +80,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-21 | **Retirada.** El importe manual (y `allow_manual_amount`) se elimina por completo: la liquidacion sale siempre de tarifa e impuestos (`count = 0` en produccion, R-TUR-18) | Retirada | S6, T2, O23, Repaso 2026-11-25 (ronda 2 4.3) | pendiente de implementar (issue de seguimiento): rama `manual_override` de `crud.py` y del motor de dominio |
+| R-TAR-21 | **Retirada.** El importe manual (y `allow_manual_amount`) se elimina por completo: la liquidacion sale siempre de tarifa e impuestos (`count = 0` en produccion, R-TUR-18) | Retirada | S6, T2, O23, Repaso 2026-11-25 (ronda 2 4.3) | implementado: ya no existe en el codigo (ni `manual_override` ni `allow_manual_amount` en `backend/` ni en `frontend/src/`; comprobado en #235) |
 | R-TAR-22 | **Retirada.** `price_type` ya no existe: el panel muestra siempre bruto y neto, sustituida por R-TAR-15 | Retirada | S3, T5 | pendiente de implementar (issue de seguimiento): `backend/contracts.py:BusinessLogic` |
 
 ### Acceso y trazabilidad

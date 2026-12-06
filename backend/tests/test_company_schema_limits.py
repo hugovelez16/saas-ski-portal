@@ -1,13 +1,13 @@
 """Tope de tamano del JSON de empresa (settings y worklog_definitions) en los schemas de escritura de la API v2."""
 
 import pytest
-import schemas
 from pydantic import ValidationError
 from routers.v2 import schemas as v2_schemas
+from routers.v2.company_fields import COMPANY_JSON_MAX_BYTES
 
 
 def _big():
-    return {"k": "x" * (schemas.COMPANY_JSON_MAX_BYTES + 1)}
+    return {"k": "x" * (COMPANY_JSON_MAX_BYTES + 1)}
 
 
 @pytest.mark.parametrize("field", ["settings", "platform_settings", "worklog_definitions"])

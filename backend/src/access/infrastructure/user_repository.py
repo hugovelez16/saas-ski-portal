@@ -51,8 +51,19 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         orm_user = self._orm_user(user_id, for_update=for_update)
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
+    def get_orm_by_id(self, user_id: str) -> Optional[models.User]:
+        """Entidad ORM por id. Sincrona: la usan adaptadores que necesitan models.User (auth.py)."""
+        return self._orm_user(user_id)
+
+    def get_orm_by_email(self, email: str) -> Optional[models.User]:
+        """Entidad ORM por email (sin distinguir mayusculas ni espacios de los extremos).
+
+        Sincrona: la usan adaptadores que necesitan models.User (scripts/grant_platform_admin.py).
+        """
+        return self.db.query(models.User).filter(func.lower(models.User.email) == email.strip().lower()).first()
+
     async def get_by_email(self, email: str) -> Optional[User]:
-        orm_user = self.db.query(models.User).filter(func.lower(models.User.email) == email.strip().lower()).first()
+        orm_user = self.get_orm_by_email(email)
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
     async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
