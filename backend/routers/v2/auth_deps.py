@@ -76,7 +76,13 @@ def get_refresh_session_use_case(db: Session = Depends(get_db)) -> RefreshSessio
 
 
 def get_logout_use_case(db: Session = Depends(get_db)) -> LogoutUseCase:
-    return LogoutUseCase(SqlAlchemyUserSessionRepository(db), RedisTokenBlacklist())
+    return LogoutUseCase(
+        SqlAlchemyUserSessionRepository(db),
+        RedisTokenBlacklist(),
+        AuthTokenService(db),
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyAuditLog(db),
+    )
 
 
 def get_setup_two_factor_use_case(db: Session = Depends(get_db)) -> SetupTwoFactorUseCase:
@@ -149,7 +155,8 @@ def get_stop_impersonation_use_case(db: Session = Depends(get_db)) -> StopImpers
 
 async def require_stop_impersonation_auth(request: Request, db: Session = Depends(get_db)) -> None:
     """Exige sesion para stop-impersonation (#227). Un token de suplantacion con firma valida sirve aunque
-    haya caducado (el fin de la suplantacion debe poder auditarse); en otro caso rige get_current_user (401)."""
+    haya caducado (el fin de la suplantacion debe poder auditarse), siempre que su iat no sea anterior a la
+    vida del refresh (#242); en otro caso rige get_current_user (401)."""
     access_token = auth.get_token_from_request(request)
     refresh_token = request.cookies.get("refresh_token")
     if AuthTokenService(db).extract_impersonation_ids([access_token, refresh_token]) is not None:

@@ -2,6 +2,7 @@
 
 import base64
 import json
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import auth
@@ -129,6 +130,53 @@ def test_repeated_stop_impersonation_with_same_token_audits_once(client, db):
     assert first.status_code == 200, first.text
     assert second.status_code == 200, second.text
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 1
+
+
+def test_logout_during_impersonation_audits_end_once_and_later_stop_does_not(client, db):
+    """R-ACC-67, R-AUD-01: el logout durante una suplantacion audita el fin una sola vez; un stop-impersonation
+    posterior con el mismo access no vuelve a auditarlo."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    imp_access = _imp_access(pa, target)
+
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    logout = client.post("/v2/auth/logout")
+
+    assert logout.status_code == 200, logout.text
+    assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 1
+
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    stop = client.post("/v2/auth/stop-impersonation")
+
+    assert stop.status_code == 200, stop.text
+    assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 1
+
+
+def test_stop_impersonation_rejects_token_older_than_refresh_lifetime(client, db):
+    """R-ACC-67: un token de suplantacion con firma valida pero iat anterior a la vida del refresh no sirve para
+    stop-impersonation (401) y no deja registro impersonation.ended."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    iat = datetime.now(UTC) - timedelta(days=auth.REFRESH_TOKEN_EXPIRE_DAYS + 1)
+    claims = {
+        "sub": str(target.id),
+        "scope": "impersonated",
+        "admin_user_id": str(pa.id),
+        "type": "access",
+        "jti": secrets.token_urlsafe(16),
+        "iat": int(iat.timestamp()),
+        "exp": int((iat + timedelta(minutes=15)).timestamp()),
+    }
+    old_token = jose_jwt.encode(claims, auth.PRIVATE_KEY, algorithm=auth.ALGORITHM)
+
+    client.cookies.clear()
+    client.cookies.set("access_token", old_token)
+    resp = client.post("/v2/auth/stop-impersonation")
+
+    assert resp.status_code == 401, resp.text
+    assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 0
 
 
 def test_stop_impersonation_does_not_restore_admin_backup_of_another_user(client, db):
