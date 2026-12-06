@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { parse } from "date-fns";
 import { useAuth } from "@/context/AuthContext";
 import { getCompany, getCompaniesDetailed } from "@/lib/api/companies";
-import { getAllWorkLogReport } from "@/lib/api/work-logs";
+import { getAllWorkLogReport } from "@/lib/api/v2/work-log-queries";
 import { useModules } from "@/hooks/useModules";
 import { PrintableReport } from "@/components/reports/PrintableReport";
 import { AlertCircle, Loader2 } from "lucide-react";

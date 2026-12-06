@@ -14,7 +14,7 @@ import {
 } from "@/components/event-calendar";
 import { Button } from "@/components/ui/button";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
-import { getWorkLogs } from "@/lib/api/work-logs";
+import { getWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { getUserRates } from "@/lib/api/settings";
 
 import { useAuth } from "@/context/AuthContext";
