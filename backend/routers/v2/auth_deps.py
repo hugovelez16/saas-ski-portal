@@ -9,6 +9,7 @@ from src.access.application.use_cases.auth.confirm_password_reset import Confirm
 from src.access.application.use_cases.auth.dev_login import DevLoginUseCase
 from src.access.application.use_cases.auth.dev_status import GetDevStatusUseCase
 from src.access.application.use_cases.auth.disable_two_factor import DisableTwoFactorUseCase
+from src.access.application.use_cases.auth.google_sign_in import GoogleSignInUseCase
 from src.access.application.use_cases.auth.impersonate_user import ImpersonateUserUseCase
 from src.access.application.use_cases.auth.issue_session import IssueAuthSessionUseCase
 from src.access.application.use_cases.auth.list_sessions import ListSessionsUseCase
@@ -24,7 +25,9 @@ from src.access.application.use_cases.auth.stop_impersonation import StopImperso
 from src.access.application.use_cases.auth.switch_scope import SwitchScopeUseCase
 from src.access.application.use_cases.auth.verify_email import VerifyEmailUseCase
 from src.access.application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
+from src.access.domain.ports.oauth_provider_port import GoogleOAuthProviderPort
 from src.access.infrastructure.email_verification_repository import SqlAlchemyEmailVerificationRepository
+from src.access.infrastructure.google_oauth_provider import AuthlibGoogleOAuthProvider
 from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
 from src.access.infrastructure.security.auth_adapters import (
     AuthPasswordHasher,
@@ -175,6 +178,22 @@ def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUse
         EmailVerificationMailer(),
         SqlAlchemyAuditLog(db),
         RedisRateLimiter(),
+    )
+
+
+def get_google_oauth_provider() -> GoogleOAuthProviderPort:
+    return AuthlibGoogleOAuthProvider()
+
+
+def get_google_sign_in_use_case(db: Session = Depends(get_db)) -> GoogleSignInUseCase:
+    return GoogleSignInUseCase(
+        SqlAlchemyUserRepository(db),
+        SqlAlchemyCompanyRepository(db),
+        SqlAlchemyCompanyMemberRepository(db),
+        SqlAlchemyAuditLog(db),
+        AuthPasswordHasher(),
+        get_issue_auth_session_use_case(db),
+        SqlAlchemyEmailVerificationRepository(db),
     )
 
 

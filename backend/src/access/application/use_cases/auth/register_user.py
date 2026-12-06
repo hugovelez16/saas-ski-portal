@@ -10,6 +10,7 @@ from audit import AuditAction
 from src.access.application.use_cases.auth.abuse_limits import enforce_email_limit
 from src.access.application.use_cases.auth.models import VerificationEmailTask
 from src.access.domain.entities.email_verification import EmailVerificationToken, generate_verification_token
+from src.access.domain.entities.user import User
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
 from src.access.domain.ports.rate_limiter_port import RateLimiterPort
@@ -42,6 +43,77 @@ def default_public_worklog_definitions() -> dict[str, dict[str, Any]]:
         "por_dias": {"unit": "days", "label": "Por dias", "options": [], "is_active": True},
         "fijo": {"unit": "fixed", "label": "Fijo", "options": [], "is_active": True},
     }
+
+
+async def create_autonomous_account(
+    *,
+    user_repo: UserRepositoryPort,
+    company_repo: CompanyRepositoryPort,
+    member_repo: CompanyMemberRepositoryPort,
+    audit_log: AuditLogPort,
+    email: str,
+    first_name: str,
+    last_name: str,
+    hashed_password: str,
+    verified: bool,
+    source: str,
+) -> Optional[tuple[User, Company]]:
+    """Crea usuario, empresa autonoma (R-ACC-75), membresia worker y auditoria USER_REGISTERED sin confirmar.
+
+    Todas las escrituras usan `commit=False`: el llamador confirma o revierte la transaccion. Devuelve None si el
+    correo ya existe (ConflictException); en ese caso la sesion ya queda revertida por el repositorio.
+    """
+    try:
+        user = await user_repo.add(
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            hashed_password=hashed_password,
+            must_change_password=False,
+            verified=verified,
+            commit=False,
+        )
+    except ConflictException:
+        return None
+
+    company = Company(
+        id=str(uuid.uuid4()),
+        name=build_autonomous_company_name(first_name, last_name),
+        tax_config={},
+        worklog_definitions=default_public_worklog_definitions(),
+        settings={},
+        platform_settings={},
+        is_active=True,
+        is_managed=False,
+    )
+    await company_repo.save(company, commit=False)
+
+    member = CompanyMember(
+        user_id=user.id,
+        company_id=company.id,
+        role=CompanyRole.WORKER,
+        is_active=True,
+        sort_order=DEFAULT_MEMBER_SORT_ORDER,
+        is_gross=False,
+        rates_config={},
+        settings={},
+    )
+    await member_repo.save(member, commit=False)
+
+    await audit_log.record(
+        action=AuditAction.USER_REGISTERED,
+        actor_id=user.id,
+        company_id=company.id,
+        target_user_id=user.id,
+        new_value={
+            "email": user.email,
+            "company_name": company.name,
+            "is_managed": False,
+            "member_role": CompanyRole.WORKER.value,
+        },
+        extra={"source": source},
+    )
+    return user, company
 
 
 class RegisterUserUseCase:
@@ -84,43 +156,22 @@ class RegisterUserUseCase:
             return None
 
         try:
-            try:
-                user = await self.user_repo.add(
-                    email=normalized_email,
-                    first_name=clean_first,
-                    last_name=clean_last,
-                    hashed_password=hashed_password,
-                    must_change_password=False,
-                    verified=False,
-                    commit=False,
-                )
-            except ConflictException:
+            created = await create_autonomous_account(
+                user_repo=self.user_repo,
+                company_repo=self.company_repo,
+                member_repo=self.member_repo,
+                audit_log=self.audit_log,
+                email=normalized_email,
+                first_name=clean_first,
+                last_name=clean_last,
+                hashed_password=hashed_password,
+                verified=False,
+                source="public_register",
+            )
+            if created is None:
                 await self.verification_repo.rollback()
                 return None
-
-            company = Company(
-                id=str(uuid.uuid4()),
-                name=build_autonomous_company_name(clean_first, clean_last),
-                tax_config={},
-                worklog_definitions=default_public_worklog_definitions(),
-                settings={},
-                platform_settings={},
-                is_active=True,
-                is_managed=False,
-            )
-            await self.company_repo.save(company, commit=False)
-
-            member = CompanyMember(
-                user_id=user.id,
-                company_id=company.id,
-                role=CompanyRole.WORKER,
-                is_active=True,
-                sort_order=DEFAULT_MEMBER_SORT_ORDER,
-                is_gross=False,
-                rates_config={},
-                settings={},
-            )
-            await self.member_repo.save(member, commit=False)
+            user, _company = created
 
             now = datetime.now(UTC)
             token_entity = EmailVerificationToken(
@@ -129,20 +180,6 @@ class RegisterUserUseCase:
                 expires_at=EmailVerificationToken.default_expires_at(now),
             )
             await self.verification_repo.create_token(token_entity, commit=False)
-
-            await self.audit_log.record(
-                action=AuditAction.USER_REGISTERED,
-                actor_id=user.id,
-                company_id=company.id,
-                target_user_id=user.id,
-                new_value={
-                    "email": user.email,
-                    "company_name": company.name,
-                    "is_managed": False,
-                    "member_role": CompanyRole.WORKER.value,
-                },
-                extra={"source": "public_register"},
-            )
             await self.verification_repo.commit()
             return VerificationEmailTask(
                 user_id=user.id,
