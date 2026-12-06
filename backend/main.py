@@ -18,6 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_exception_handler
 
 # Import modular routers
 from routers import v2
@@ -172,7 +173,12 @@ async def domain_exception_handler(request: Request, exc: DomainException):
     """Traduce las excepciones de dominio (v2) a HTTP; una DomainException sin mapear sale como 400."""
     status_code = next((code for cls, code in DOMAIN_EXCEPTION_STATUS if isinstance(exc, cls)), 400)
     headers = {"WWW-Authenticate": exc.www_authenticate} if isinstance(exc, AuthenticationException) and exc.www_authenticate else None
-    return JSONResponse(status_code=status_code, content={"detail": exc.message}, headers=headers)
+    content = {"detail": exc.message}
+    if status_code >= 500:
+        request_id = getattr(request.state, "request_id", None)
+        content["request_id"] = request_id
+        headers = {**(headers or {}), REQUEST_ID_HEADER: request_id}
+    return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
 @app.exception_handler(MissingWorklogUnitError)
@@ -209,14 +215,18 @@ def health_check():
     return {"status": "ok", "version": os.getenv("APP_VERSION", "dev")}
 
 
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     origin = request.headers.get("origin")
-    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin}")
+    request_id = getattr(request.state, "request_id", None)
+    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin} | request_id={request_id}")
     try:
         return await call_next(request)
     except Exception as e:
-        print(f"Request Failed: {e}")
+        print(f"Request Failed: request_id={request_id} | {e}")
         raise e
 
 
@@ -230,8 +240,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Count"],
+    expose_headers=["X-Total-Count", REQUEST_ID_HEADER],
 )
+# Se registra despues de CORS: queda como el middleware mas externo (issue #59).
+app.add_middleware(RequestIdMiddleware)
 
 # Include routers
 app.include_router(v2.router)
