@@ -20,6 +20,25 @@ import { Loader2, Terminal } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { CONTACT_EMAIL } from "@/lib/config"
 import { LegalFooter } from "@/components/legal-footer"
+import { googleSignInUrl, resendVerificationV2 } from "@/lib/api/v2/auth"
+import { isSafeInternalPath } from "@/lib/safe-internal-path"
+
+const UNVERIFIED_TITLE = "Tu cuenta aún no está verificada"
+const SUSPENDED_MESSAGE = "Tu cuenta ha sido suspendida. Contacta con soporte"
+
+// El backend responde 403 con detail que menciona "verificar" cuando el correo no esta confirmado
+function isUnverifiedError(err: unknown): boolean {
+  const response = (err as { response?: { status?: number; data?: { detail?: unknown } } })?.response
+  return response?.status === 403 && typeof response.data?.detail === "string" && response.data.detail.includes("verificar")
+}
+
+// Mensajes de error de retorno desde Google (query google_error)
+function googleErrorMessage(code: string): string {
+  if (code === "account_unverified") return UNVERIFIED_TITLE
+  if (code === "suspended") return SUSPENDED_MESSAGE
+  if (code === "google_email_unverified") return "Google no ha confirmado tu correo"
+  return "No se pudo completar el acceso con Google. Inténtalo de nuevo"
+}
 
 // Mensaje de error segun el estado devuelto por /v2/auth/verify-2fa
 function twoFactorErrorMessage(err: unknown): string {
@@ -32,8 +51,9 @@ function twoFactorErrorMessage(err: unknown): string {
 
 // Mensaje de error segun el estado devuelto por /v2/auth/token (R-ACC-10)
 function loginErrorMessage(err: unknown): string {
+  if (isUnverifiedError(err)) return UNVERIFIED_TITLE
   const status = (err as { response?: { status?: number } })?.response?.status
-  if (status === 403) return "Tu cuenta ha sido suspendida. Contacta con soporte"
+  if (status === 403) return SUSPENDED_MESSAGE
   return "Credenciales inválidas, código incorrecto o error de conexión"
 }
 
@@ -49,6 +69,23 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isDevMode, setIsDevMode] = useState(false)
   const [devEmail, setDevEmail] = useState("admin@vesotel.com")
+  const [unverified, setUnverified] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendSent, setResendSent] = useState(false)
+  const [returnPath, setReturnPath] = useState<string | undefined>(undefined)
+
+  // Retornos de Google: errores por query (google_error) y paso 2FA (google_2fa=1)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const next = params.get("next")
+    if (isSafeInternalPath(next)) setReturnPath(next)
+    const googleError = params.get("google_error")
+    if (googleError) {
+      setError(googleErrorMessage(googleError))
+      setUnverified(googleError === "account_unverified")
+    }
+    if (params.get("google_2fa") === "1") setShowTwoFactor(true)
+  }, [])
 
   // Comprobar si estamos en entorno de desarrollo y auto-iniciar sesion
   useEffect(() => {
@@ -85,13 +122,15 @@ export default function LoginPage() {
   const getNextPath = () => {
     if (typeof window === "undefined") return undefined
     const next = new URLSearchParams(window.location.search).get("next")
-    return next && next.startsWith("/") && !next.startsWith("//") ? next : undefined
+    return isSafeInternalPath(next) ? next : undefined
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     setError("")
+    setUnverified(false)
+    setResendSent(false)
     const nextPath = getNextPath()
 
     try {
@@ -115,10 +154,29 @@ export default function LoginPage() {
           ? twoFactorErrorMessage(err)
           : loginErrorMessage(err)
       );
+      setUnverified(!showTwoFactor && isUnverifiedError(err));
     } finally {
       setIsLoading(false)
     }
   }
+
+  const handleResendVerification = async () => {
+    setResending(true)
+    try {
+      await resendVerificationV2(email.trim())
+    } catch {
+      // Respuesta neutra: no se revela el estado del correo
+    } finally {
+      setResending(false)
+      setResendSent(true)
+    }
+  }
+
+  const handleGoogleSignIn = () => {
+    window.location.href = googleSignInUrl(returnPath)
+  }
+
+  const registerHref = returnPath ? `/register?next=${encodeURIComponent(returnPath)}` : "/register"
 
   return (
     <div
@@ -251,14 +309,49 @@ export default function LoginPage() {
               </div>
             )}
             {error && (
-              <div className="text-sm text-red-500 font-medium">
-                {error}
+              <div role="alert" className="text-sm text-red-500 font-medium">
+                <p>{error}</p>
+                {unverified && <p className="text-xs font-normal text-slate-700">Revisa tu correo o pide un nuevo enlace.</p>}
               </div>
+            )}
+            {unverified && !showTwoFactor && (
+              resendSent ? (
+                <p className="text-sm text-center text-slate-700">
+                  Si el correo está pendiente de verificación, te hemos enviado un nuevo enlace.
+                </p>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={resending || !email.trim()}
+                  onClick={handleResendVerification}
+                >
+                  {resending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Reenviar correo de verificación
+                </Button>
+              )
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isLoading ? "Signing in..." : isDevMode ? "Entrar como Administrador (Dev)" : "Sign In"}
             </Button>
+            {!showTwoFactor && (
+              <>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span>o</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                  Continuar con Google
+                </Button>
+                <p className="text-center text-sm text-muted-foreground">
+                  ¿No tienes cuenta?{" "}
+                  <Link href={registerHref} className="underline underline-offset-4 hover:text-foreground">Crear cuenta</Link>
+                </p>
+              </>
+            )}
             <p className="text-center text-xs text-muted-foreground">
               Consulta los{" "}
               <Link href="/terminos" className="underline underline-offset-4 hover:text-foreground">términos de uso</Link>{" "}

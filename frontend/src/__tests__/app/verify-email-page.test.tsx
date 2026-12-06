@@ -1,0 +1,88 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import React from "react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+const { verifyEmailMock, resendMock, tokenState } = vi.hoisted(() => ({
+  verifyEmailMock: vi.fn(),
+  resendMock: vi.fn(),
+  tokenState: { token: null as string | null },
+}));
+
+vi.mock("@/lib/api/v2/auth", () => ({
+  verifyEmailV2: verifyEmailMock,
+  resendVerificationV2: resendMock,
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => ({
+    get: (key: string) => (key === "token" ? tokenState.token : null),
+  }),
+}));
+
+vi.mock("next/image", () => ({
+  default: ({ alt, priority: _priority, ...props }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt={alt} {...props} />
+  ),
+}));
+
+import VerifyEmailPage from "@/app/(auth)/verify-email/page";
+
+// R-ACC-80: verificacion del correo tras el alta
+describe("VerifyEmailPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokenState.token = crypto.randomUUID();
+  });
+
+  // R-AUTH-VER-01 / R-ACC-85: token valido confirma el correo y ofrece ir a login
+  it("muestra 'Correo verificado' y enlace a /login cuando el token es valido", async () => {
+    verifyEmailMock.mockResolvedValueOnce({ message: "ok" });
+
+    render(<VerifyEmailPage />);
+
+    expect(await screen.findByText(/Correo verificado/)).toBeInTheDocument();
+    expect(document.querySelector('a[href="/login"]')).not.toBeNull();
+  });
+
+  // R-AUTH-VER-02: el token se consume una sola vez con el valor de la URL
+  it("llama a verifyEmailV2 una sola vez con el token de la URL", async () => {
+    const token = tokenState.token;
+    verifyEmailMock.mockResolvedValueOnce({ message: "ok" });
+
+    render(<VerifyEmailPage />);
+
+    await screen.findByText(/Correo verificado/);
+    expect(verifyEmailMock).toHaveBeenCalledTimes(1);
+    expect(verifyEmailMock).toHaveBeenCalledWith(token);
+  });
+
+  // R-AUTH-VER-03 / R-ACC-86 (reenvio): token caducado o ya usado muestra error y formulario de reenvio
+  it("muestra error de enlace caducado y reenvia el enlace al email indicado", async () => {
+    verifyEmailMock.mockRejectedValueOnce({ response: { status: 400 } });
+    resendMock.mockResolvedValueOnce({ message: "ok" });
+
+    render(<VerifyEmailPage />);
+
+    expect(await screen.findByText(/caducado|ya se ha usado/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pendiente@escuela.es" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
+
+    await waitFor(() => {
+      expect(resendMock).toHaveBeenCalledWith("pendiente@escuela.es");
+    });
+    expect(await screen.findByText(/Si el correo/)).toBeInTheDocument();
+  });
+
+  // R-AUTH-VER-04: sin token no se llama al backend y se indica enlace no valido
+  it("sin token muestra enlace no valido y no llama a verifyEmailV2", () => {
+    tokenState.token = null;
+
+    render(<VerifyEmailPage />);
+
+    expect(screen.getByText(/enlace no válido/i)).toBeInTheDocument();
+    expect(verifyEmailMock).not.toHaveBeenCalled();
+  });
+});

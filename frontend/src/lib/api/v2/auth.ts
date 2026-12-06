@@ -100,3 +100,29 @@ export const stopImpersonationV2 = async (): Promise<{ message: string }> => {
     const response = await api.post<{ message: string }>("/v2/auth/stop-impersonation");
     return response.data;
 };
+
+export interface RegisterV2 {
+    email: string;
+    password: string;
+    first_name: string;
+    last_name: string;
+}
+
+export const registerV2 = async (body: RegisterV2): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>("/v2/auth/register", body);
+    return response.data;
+};
+
+export const verifyEmailV2 = async (token: string): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>("/v2/auth/verify-email", { token });
+    return response.data;
+};
+
+export const resendVerificationV2 = async (email: string): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>("/v2/auth/resend-verification", { email });
+    return response.data;
+};
+
+// Navegacion de pagina completa hacia el inicio de sesion con Google (no es una llamada axios).
+export const googleSignInUrl = (next?: string): string =>
+    "/api/v2/auth/google/start" + (next ? "?next=" + encodeURIComponent(next) : "");
