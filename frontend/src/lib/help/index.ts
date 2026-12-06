@@ -7,6 +7,7 @@ import {
 } from "./content";
 
 export type { HelpRole } from "./content";
+export * from "./tutorial";
 
 export interface HelpContent extends HelpEntry {
     /** true cuando la ruta no tiene entrada propia y se usa el contenido por defecto. */

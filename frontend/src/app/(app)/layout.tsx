@@ -14,6 +14,7 @@ import { useModules } from "@/hooks/useModules";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
+import { TutorialProvider } from "@/components/help/tutorial";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 
@@ -284,23 +285,25 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }
 
     return (
-        <SidebarProvider>
-            <div className="flex min-h-screen flex-col md:flex-row bg-slate-50">
-                <Sidebar
-                    navGroups={navGroups}
-                />
-                <main className="flex flex-1 flex-col overflow-x-hidden">
-                    <ViewAsBanner />
-                    <div className="flex-1 p-4 md:p-8">
-                        {children}
-                    </div>
-                    <footer className="px-4 py-1.5 text-center md:px-8">
-                        <AppVersion />
-                    </footer>
-                </main>
-                <HelpButton />
-            </div>
-        </SidebarProvider>
+        <TutorialProvider>
+            <SidebarProvider>
+                <div className="flex min-h-screen flex-col md:flex-row bg-slate-50">
+                    <Sidebar
+                        navGroups={navGroups}
+                    />
+                    <main className="flex flex-1 flex-col overflow-x-hidden">
+                        <ViewAsBanner />
+                        <div data-tutorial="content" className="flex-1 p-4 md:p-8">
+                            {children}
+                        </div>
+                        <footer className="px-4 py-1.5 text-center md:px-8">
+                            <AppVersion />
+                        </footer>
+                    </main>
+                    <HelpButton />
+                </div>
+            </SidebarProvider>
+        </TutorialProvider>
     );
 }
 

@@ -291,7 +291,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                 {/* Company Switcher Area (Removed) */}
 
-                <nav className="flex-1 p-4 overflow-x-hidden overflow-y-auto custom-scrollbar">
+                <nav data-tutorial="menu" className="flex-1 p-4 overflow-x-hidden overflow-y-auto custom-scrollbar">
                     {navGroups.map((group, i) => (
                         <div key={i} className="mb-2">
                             {/* Divider if not first and not collapsed mode (or divider in collapsed too?) */}
@@ -365,7 +365,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         </button>
                     )}
 
-                    <Link href="/profile" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
+                    <Link href="/profile" data-tutorial="context" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
                         {!expanded ? (
                             <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold">
                                 {user?.firstName?.[0]}

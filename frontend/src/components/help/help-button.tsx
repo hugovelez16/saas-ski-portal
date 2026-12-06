@@ -7,6 +7,7 @@ import { HelpCircle } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { getHelpContent, resolveHelpRole } from "@/lib/help"
 import { Button } from "@/components/ui/button"
+import { useTutorial } from "@/components/help/tutorial"
 import {
     Sheet,
     SheetContent,
@@ -24,6 +25,7 @@ export function HelpButton() {
     const [openedPath, setOpenedPath] = useState<string | null>(null)
     const open = openedPath !== null && openedPath === pathname
     const [isDesktop, setIsDesktop] = useState(false)
+    const { start } = useTutorial()
 
     useEffect(() => {
         // Entornos sin matchMedia (jsdom): se queda la hoja inferior.
@@ -47,6 +49,7 @@ export function HelpButton() {
                 variant="outline"
                 size="icon"
                 aria-label="Ayuda de esta página"
+                data-tutorial="help-button"
                 onClick={() => setOpenedPath(pathname)}
                 className="fixed bottom-24 right-4 z-40 rounded-full bg-background shadow-md sm:bottom-6 sm:right-6"
             >
@@ -85,8 +88,17 @@ export function HelpButton() {
                             </ul>
                         </>
                     )}
-                    {/* Reservado para el botón "Ver tutorial". Lo rellena la issue #192. */}
-                    <div data-slot="help-tutorial" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                            setOpenedPath(null)
+                            // Tras cerrar el Sheet, Radix devuelve el foco al disparador; se abre el tutorial despues.
+                            setTimeout(start, 0)
+                        }}
+                    >
+                        Ver tutorial
+                    </Button>
                 </SheetContent>
             </Sheet>
         </>
