@@ -5,6 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from audit import AuditAction
 from src.access.application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
 from src.access.application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
 from src.access.application.use_cases.auth.dev_login import DevLoginUseCase
@@ -32,6 +33,7 @@ from src.access.domain.ports.auth_ports import (
 from src.access.domain.ports.security_ports import PasswordHasherPort, UserMailerPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.access.domain.ports.user_session_repository_port import UserSessionRepositoryPort
+from src.audit.domain.ports.audit_port import AuditLogPort
 from src.company.domain.entities.company import Company
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
 from src.shared.domain.domain_exceptions import (
@@ -252,6 +254,8 @@ class _FakeTokenService(TokenServicePort):
     def __init__(self):
         self.refresh_payloads: dict[str, RefreshTokenPayload] = {}
         self.generated_calls: list[dict] = []
+        # token -> (admin_id, target_id) de los tokens de suplantacion conocidos por el fake.
+        self.impersonation_tokens: dict[str, tuple[str, str]] = {}
 
     def create_provisional_2fa_token(self, user_id: str, *, expires_minutes: int = 5) -> str:
         return f"prov:{user_id}:{expires_minutes}"
@@ -290,6 +294,9 @@ class _FakeTokenService(TokenServicePort):
         return f"imp-acc:{target_user_id}", f"imp-ref:{target_user_id}", 600
 
     def extract_impersonation_ids(self, tokens):
+        for token in tokens:
+            if token in self.impersonation_tokens:
+                return self.impersonation_tokens[token]
         return None
 
     def access_token_max_age_seconds(self) -> int:
@@ -302,6 +309,14 @@ class _FakeTokenService(TokenServicePort):
         return None
 
 
+def _register_impersonation(tokens: _FakeTokenService, *, admin_id: str, target_id: str) -> tuple[str, str]:
+    """Registra un par access/refresh de suplantacion en el fake y devuelve ambos tokens."""
+    access, refresh = f"imp-acc:{target_id}", f"imp-ref:{target_id}"
+    tokens.impersonation_tokens[access] = (admin_id, target_id)
+    tokens.impersonation_tokens[refresh] = (admin_id, target_id)
+    return access, refresh
+
+
 class _FakeBlacklist(TokenBlacklistPort):
     def __init__(self):
         self.blacklisted: list[tuple[str, int]] = []
@@ -311,6 +326,18 @@ class _FakeBlacklist(TokenBlacklistPort):
 
     def is_blacklisted(self, token: str) -> bool:
         return any(t == token for t, _ in self.blacklisted)
+
+
+class _FakeAuditLog(AuditLogPort):
+    def __init__(self):
+        self.records: list[dict] = []
+        self.commits = 0
+
+    async def record(self, **kwargs) -> None:
+        self.records.append(kwargs)
+
+    async def commit(self) -> None:
+        self.commits += 1
 
 
 class _FakeTotp(TotpServicePort):
@@ -541,14 +568,83 @@ async def test_refresh_session_pa_drops_missing_company_and_blocks_impersonated(
 
 
 async def test_logout_blacklists_access_and_revokes_session():
+    # R-ACC-67: un token que no es de suplantacion no audita y entra en la lista negra con min_ttl 0.
     sessions = _InMemorySessionRepo()
     await sessions.create(user_id="u1", refresh_token="r1", device_name=None, ip_address=None)
     blacklist = _FakeBlacklist()
+    audit = _FakeAuditLog()
 
-    await LogoutUseCase(sessions, blacklist).execute(access_token="a1", refresh_token="r1")
+    await LogoutUseCase(sessions, blacklist, _FakeTokenService(), _InMemoryUserRepo(), audit).execute(
+        access_token="a1", refresh_token="r1"
+    )
 
     assert blacklist.blacklisted == [("a1", 0)]
     assert await sessions.get_active_by_refresh_token("r1") is None
+    assert audit.records == []
+    assert audit.commits == 0
+
+
+async def test_logout_during_impersonation_audits_end_once_and_blacklists_with_refresh_lifetime():
+    # R-ACC-67, R-AUD-01: el fin de la suplantacion se audita con commit, ambos tokens de suplantacion quedan en la
+    # lista negra con min_ttl de la vida del refresh y el refresh se revoca.
+    sessions = _InMemorySessionRepo()
+    users = _InMemoryUserRepo()
+    users.seed(User(id="pa1", email="pa@vesotel.com"))
+    tokens = _FakeTokenService()
+    access, refresh = _register_impersonation(tokens, admin_id="pa1", target_id="u-target")
+    await sessions.create(user_id="u-target", refresh_token=refresh, device_name=None, ip_address=None)
+    blacklist = _FakeBlacklist()
+    audit = _FakeAuditLog()
+
+    await LogoutUseCase(sessions, blacklist, tokens, users, audit).execute(access_token=access, refresh_token=refresh)
+
+    assert len(audit.records) == 1
+    assert audit.records[0]["action"] == AuditAction.IMPERSONATION_ENDED
+    assert audit.records[0]["actor_id"] == "pa1"
+    assert audit.records[0]["target_user_id"] == "u-target"
+    assert audit.commits == 1
+    lifetime = tokens.refresh_token_max_age_seconds()
+    assert sorted(blacklist.blacklisted) == sorted([(access, lifetime), (refresh, lifetime)])
+    assert await sessions.get_active_by_refresh_token(refresh) is None
+
+
+async def test_logout_during_impersonation_with_unknown_admin_audits_with_null_actor():
+    # R-ACC-67: si el administrador ya no existe, el fin de la suplantacion se audita con actor_id None.
+    sessions = _InMemorySessionRepo()
+    tokens = _FakeTokenService()
+    access, refresh = _register_impersonation(tokens, admin_id="pa-borrado", target_id="u-target")
+    audit = _FakeAuditLog()
+
+    await LogoutUseCase(sessions, _FakeBlacklist(), tokens, _InMemoryUserRepo(), audit).execute(
+        access_token=access, refresh_token=refresh
+    )
+
+    assert len(audit.records) == 1
+    assert audit.records[0]["action"] == AuditAction.IMPERSONATION_ENDED
+    assert audit.records[0]["actor_id"] is None
+    assert audit.records[0]["target_user_id"] == "u-target"
+
+
+@pytest.mark.parametrize("listed", ["access", "refresh"])
+async def test_logout_during_impersonation_already_blacklisted_does_not_audit_again(listed):
+    # R-ACC-67: si alguno de los tokens de suplantacion ya esta en la lista negra, el fin ya se audito: no se repite.
+    sessions = _InMemorySessionRepo()
+    users = _InMemoryUserRepo()
+    users.seed(User(id="pa1", email="pa@vesotel.com"))
+    tokens = _FakeTokenService()
+    access, refresh = _register_impersonation(tokens, admin_id="pa1", target_id="u-target")
+    await sessions.create(user_id="u-target", refresh_token=refresh, device_name=None, ip_address=None)
+    blacklist = _FakeBlacklist()
+    blacklist.blacklist_access_token(
+        access if listed == "access" else refresh, min_ttl=tokens.refresh_token_max_age_seconds()
+    )
+    audit = _FakeAuditLog()
+
+    await LogoutUseCase(sessions, blacklist, tokens, users, audit).execute(access_token=access, refresh_token=refresh)
+
+    assert audit.records == []
+    assert audit.commits == 0
+    assert await sessions.get_active_by_refresh_token(refresh) is None
 
 
 async def test_two_factor_setup_activate_and_disable():

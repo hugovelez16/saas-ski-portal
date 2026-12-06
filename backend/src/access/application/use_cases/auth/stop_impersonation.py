@@ -2,8 +2,7 @@
 
 from typing import Optional
 
-from audit import AuditAction
-
+from src.access.application.use_cases.auth.impersonation_end import end_impersonation
 from src.access.application.use_cases.auth.models import StopImpersonationResult
 from src.access.domain.ports.auth_ports import TokenBlacklistPort, TokenServicePort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
@@ -34,31 +33,14 @@ class StopImpersonationUseCase:
         admin_access_token: Optional[str],
         admin_refresh_token: Optional[str],
     ) -> StopImpersonationResult:
-        # Un unico extract por token: el primero valido (en orden access, refresh) fija admin y objetivo.
-        ids_by_token = {
-            t: self.token_service.extract_impersonation_ids([t]) for t in (access_token, refresh_token) if t
-        }
-        impersonation_tokens = [t for t, ids in ids_by_token.items() if ids is not None]
-        impersonation_ids = next((ids for ids in ids_by_token.values() if ids is not None), None)
-        # R-ACC-67: el jti en la lista negra marca la suplantacion como terminada; si ya lo estaba, no se
-        # vuelve a auditar.
-        already_ended = any(self.blacklist.is_blacklisted(t) for t in impersonation_tokens)
-        if impersonation_ids is not None and not already_ended:
-            admin_id, target_id = impersonation_ids
-            admin_exists = await self.user_repo.get_by_id(admin_id) is not None
-            await self.audit_log.record(
-                action=AuditAction.IMPERSONATION_ENDED,
-                actor_id=admin_id if admin_exists else None,
-                target_user_id=target_id,
-            )
-            await self.audit_log.commit()
-
-        # La lista negra se aplica siempre que haya tokens de suplantacion (es idempotente): un refresh nuevo
-        # debe quedar invalidado aunque el access ya estuviera registrado y no se audite de nuevo.
-        if impersonation_tokens:
-            min_ttl = self.token_service.refresh_token_max_age_seconds()
-            for token in impersonation_tokens:
-                self.blacklist.blacklist_access_token(token, min_ttl=min_ttl)
+        impersonation_ids, impersonation_tokens = await end_impersonation(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_service=self.token_service,
+            blacklist=self.blacklist,
+            user_repo=self.user_repo,
+            audit_log=self.audit_log,
+        )
 
         # El refresh de suplantacion revoca su sesion; la operacion es idempotente.
         if refresh_token in impersonation_tokens:
