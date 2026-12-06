@@ -131,7 +131,8 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
 
     const isResetPasswordPage =
       typeof window !== "undefined" &&
-      window.location.pathname.startsWith("/reset-password");
+      (window.location.pathname.startsWith("/reset-password") ||
+        window.location.pathname.startsWith("/verify-email"));
 
     posthog.init(apiKey, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",

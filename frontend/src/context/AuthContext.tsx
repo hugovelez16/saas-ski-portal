@@ -8,6 +8,7 @@ import type { UserV2 } from "@/lib/api/v2/users";
 import { devLoginV2, loginWithPasswordV2, logoutV2, stopImpersonationV2, switchScopeV2, verify2faV2 } from "@/lib/api/v2/auth";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
+import { isSafeInternalPath } from "@/lib/safe-internal-path";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 
@@ -65,11 +66,10 @@ export function homePathFor(u: UserProfile | null | undefined): string {
 
 // Rutas que un visitante sin sesion puede abrir: un 401 en ellas no cierra sesion ni redirige a /login.
 const VISITOR_PATHS: string[] = ['/', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
-const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/forgot-password', '/reset-password'];
+const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
 function safeInternalPath(path?: string): string | null {
-    if (!path || !path.startsWith('/') || path.startsWith('//')) return null;
-    return path;
+    return isSafeInternalPath(path) ? path : null;
 }
 
 // Un PA o una sesion suplantada no guardan empresa recordada.
