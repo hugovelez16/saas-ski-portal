@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Backend de reportes de soporte: `POST /api/v2/support/reports` (autenticado, empresa y usuario del token, limite de 5 reportes por usuario y hora), tabla `support_reports` (migracion `b7e1a0d10018`), aviso por correo a la nueva variable `SUPPORT_EMAIL` y middleware `X-Request-ID` (cabecera en toda respuesta, cuerpo de los errores 5xx y logs) (#59).
 - Base PWA con identidad propia: manifest "Clases Vesotel", iconos generados desde el triangulo de Vesotel (`scripts/generate_pwa_icons.sh`), `sw.js` minimo sin cache ni push, cabeceras de gateway para `/sw.js` y `/manifest.webmanifest`, y pantalla guiada de instalacion y permiso por plataforma (F0 de #60) (#95).
 - Alta publica con correo y contrasena (`POST /api/v2/auth/register`), creacion transaccional de empresa autonoma propia con tres tipos de turno iniciales y membresia `worker`, confirmacion de correo por enlace de un solo uso de 24 h (`POST /api/v2/auth/verify-email`), reenvio uniforme (`POST /api/v2/auth/resend-verification`) y bloqueo 403 en login hasta verificar el correo (oculto en el frontend hasta el PR 3) (#200).
 - Tutorial guiado de bienvenida por rol (administrador de plataforma, manager y trabajador): se lanza la primera vez que el usuario entra en cada navegador, se puede saltar en cualquier paso y se relanza desde "Ver tutorial" en el panel de ayuda (#192).
