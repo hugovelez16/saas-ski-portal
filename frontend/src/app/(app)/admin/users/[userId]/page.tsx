@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getUser, getUserCompanies } from "@/lib/api/users";
-import { getWorkLogsPage } from "@/lib/api/work-logs";
+import { getWorkLogsPage } from "@/lib/api/v2/work-log-queries";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { updateMemberRates, updateMemberRole, updateMemberStatus, MemberRole } from "@/lib/api/companies";
 import { useParams, useRouter } from "next/navigation";

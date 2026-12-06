@@ -17,7 +17,7 @@ vi.mock('@/lib/api/companies', () => ({
     getCompany: vi.fn(),
 }));
 
-vi.mock('@/lib/api/work-logs', () => ({
+vi.mock('@/lib/api/v2/work-log-queries', () => ({
     getWorkLogs: vi.fn().mockResolvedValue([]),
 }));
 

@@ -9,7 +9,9 @@ Estructura:
 - `application/use_cases/`: `create_work_log.py`, `create_work_log_bulk.py`,
   `update_work_log.py`, `preview_work_log_recalculation.py`,
   `delete_work_log.py`; auxiliares en `compute_updated_values.py` y
-  `write_common.py` (#231).
+  `write_common.py` (#231). Lecturas (#232): `list_work_logs.py`,
+  `get_work_log_summary.py`, `get_work_log_report.py`,
+  `get_billing_summary.py`, `get_daily_report.py`.
 - `domain/`: `entities/work_log.py`, `errors.py`, `ports/`
   (`work_log_repository_port.py`, `dashboard_cache_port.py`), `services/`
   (`work_log_calculation_service.py`, motor unico de importes
@@ -25,12 +27,15 @@ Estructura:
 - `R-TUR` (`docs/dominio/turno.md`) y `R-TAR` (`docs/dominio/tarifa.md`):
   entre otras R-TAR-10 y R-TAR-15.
 - `R-MEM-13` (turnos de una membresia inactiva).
-- Las lecturas de turnos (listados, resumen, informes, billing) siguen en v1
-  (`backend/crud.py`, `backend/routers/work_logs.py`): serie O4 (T3, T4).
+- Las lecturas de turnos (listados, resumen, informes, billing, parte diario)
+  estan en casos de uso y API v2 (#232); el dashboard sigue en v1
+  (`backend/crud.py`, `backend/routers/companies.py`): serie O4 (T3, T4).
 
 ## Puertos
 
-- Expone: `WorkLogRepositoryPort`, `DashboardCachePort`, `calculate_work_log`.
+- Expone: `WorkLogRepositoryPort`, `WorkLogQueryPort`, `DashboardCachePort`,
+  `WorkLogSummaryCachePort` (adaptador `RedisDashboardCache`),
+  `calculate_work_log`.
 - Consume de otros contextos: `CompanyRepositoryPort` (company),
   `CompanyMemberRepositoryPort` (membership), `UserRepositoryPort` (access),
   excepciones (shared).
@@ -41,7 +46,9 @@ Estructura:
   `POST /v2/work-logs/bulk`, `PUT /v2/work-logs/{id}`,
   `POST /v2/work-logs/{id}/recalculate-preview`, `DELETE /v2/work-logs/{id}`.
   La autorizacion vive en el router.
-- Lecturas en v1 (`backend/routers/work_logs.py`).
+- Lecturas (#232): `backend/routers/v2/work_logs_read.py` (`GET /v2/work-logs`,
+  `/summary`, `/reports`, `/billing-summary`) y `backend/routers/v2/daily_report.py`
+  (`GET /v2/companies/{id}/daily-report`).
 
 ## Tests
 

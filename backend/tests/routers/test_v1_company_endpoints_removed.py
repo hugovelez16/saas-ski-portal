@@ -5,8 +5,8 @@ Los endpoints de /companies y /users/{id}/companies (gestion de empresas, membre
 de empresa) se eliminan de v1; su sustituto es la API v2 (/v2/...). Se comprueba en dos niveles:
 el esquema OpenAPI de la aplicacion no contiene la operacion y una peticion real responde 404 o 405.
 
-Los endpoints que se mantienen en v1 (dashboard-summary y daily-report) se comprueban en positivo para
-detectar retiradas por error.
+El endpoint que se mantiene en v1 (dashboard-summary) se comprueba en positivo para detectar retiradas por
+error. El parte diario (GET /companies/{id}/daily-report) se retira en #232 y pasa a /v2/companies/{id}/daily-report.
 """
 
 import re
@@ -37,11 +37,11 @@ RETIRED_OPERATIONS = [
     ("GET", "/companies/{}/rates-v2"),
     ("GET", "/users/me/companies"),
     ("GET", "/users/{}/companies"),
+    ("GET", "/companies/{}/daily-report"),
 ]
 
 KEPT_OPERATIONS = [
     ("GET", "/companies/{}/dashboard-summary"),
-    ("GET", "/companies/{}/daily-report"),
 ]
 
 

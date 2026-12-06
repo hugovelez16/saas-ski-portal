@@ -123,6 +123,7 @@ def dashboard(db):
 
 
 def test_get_dashboard_summary_metrics(client, db, dashboard):
+    # R-TUR-29: el panel devuelve siempre bruto y neto (totalGross y totalNet), sin elegir tipo de precio
     as_user(client, dashboard.manager_user, dashboard.company)
     today = date.today()
 

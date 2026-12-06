@@ -1,6 +1,6 @@
 """
-Reglas de turnos (PR-08.0): contrato HTTP de POST/PUT/DELETE /work-logs, POST /work-logs/bulk,
-GET /work-logs y funciones de crud asociadas.
+Reglas de turnos (PR-08.0): contrato HTTP de POST/PUT/DELETE /v2/work-logs, POST /v2/work-logs/bulk,
+GET /v2/work-logs y funciones de crud asociadas.
 
 Tests de contrato escritos antes de PR-08.1. Los casos que fallan hoy describen comportamiento
 aun no implementado (membresia activa obligatoria, solo lectura en empresas gestionadas,
@@ -428,11 +428,11 @@ def test_t4_group_id_is_exposed_from_extra_data_in_list_and_update(client, db):
     log = make_work_log(db, worker, company, extra_data={"group_id": group})
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    listed = client.get("/work-logs", params={"company_id": str(company.id)})
+    listed = client.get("/v2/work-logs", params={"company_id": str(company.id)})
 
     assert listed.status_code == 200, listed.text
     item = next(i for i in listed.json() if i["id"] == str(log.id))
-    assert item["groupId"] == group
+    assert item["group_id"] == group
 
     updated = client.put(f"/v2/work-logs/{log.id}", json=_body(worker, company, net_amount=45.0))
 
@@ -456,6 +456,7 @@ def test_t6_start_date_after_end_date_returns_422(client, db):
 
 
 def test_t6_date_beyond_max_horizon_returns_422(client, db):
+    # R-TUR-11: fecha 2062 por encima de hoy + 730 dias da 422
     company = make_company(db)
     manager = _member(db, company, role="manager")
     worker = _member(db, company)
@@ -468,6 +469,7 @@ def test_t6_date_beyond_max_horizon_returns_422(client, db):
 
 
 def test_t6_date_before_min_returns_422(client, db):
+    # R-TUR-11: fecha 1999-12-31 por debajo de 2000-01-01 da 422
     company = make_company(db)
     manager = _member(db, company, role="manager")
     worker = _member(db, company)
@@ -568,11 +570,12 @@ def test_t6_malformed_work_log_id_returns_422_on_delete_and_put(client, db):
 
 
 def test_t6_read_limit_above_max_returns_422(client, db):
+    # R-TUR-24: limit 2001 supera el maximo de 2000 y da 422
     company = make_company(db)
     manager = _member(db, company, role="manager")
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id), "limit": 2001})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id), "limit": 2001})
 
     assert resp.status_code == 422, resp.text
 
@@ -582,12 +585,13 @@ def test_t6_read_limit_zero_returns_422(client, db):
     manager = _member(db, company, role="manager")
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id), "limit": 0})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id), "limit": 0})
 
     assert resp.status_code == 422, resp.text
 
 
 def test_t6_read_limit_2000_returns_real_total_count_not_the_cap(client, db):
+    # R-TUR-24: limit 2000 es valido (limite incluido); R-TUR-26: X-Total-Count es el total real, no el limite
     company = make_company(db)
     manager = _member(db, company, role="manager")
     worker = _member(db, company)
@@ -613,7 +617,7 @@ def test_t6_read_limit_2000_returns_real_total_count_not_the_cap(client, db):
     db.commit()
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id), "limit": 2000})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id), "limit": 2000})
 
     assert resp.status_code == 200, resp.text
     assert len(resp.json()) == 2000

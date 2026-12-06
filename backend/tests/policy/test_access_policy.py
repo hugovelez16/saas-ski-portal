@@ -278,12 +278,12 @@ def test_view_as_manager_with_other_token_company_gets_switch_company_403():
 def test_view_as_worker_post_to_work_logs_is_rejected_read_only_403():
     """R-ACC-47: en modo ver como, un metodo no seguro responde 403."""
     with pytest.raises(PolicyError) as exc_info:
-        assert_view_as_read_only(ROLE_WORKER, "POST", "/work-logs")
+        assert_view_as_read_only(ROLE_WORKER, "POST", "/v2/work-logs")
     _assert_policy_error(exc_info, 403, MSG_VIEW_AS_READONLY)
 
 
 def test_view_as_worker_get_is_allowed():
-    assert_view_as_read_only(ROLE_WORKER, "GET", "/work-logs")
+    assert_view_as_read_only(ROLE_WORKER, "GET", "/v2/work-logs")
 
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
@@ -305,7 +305,7 @@ def test_view_as_post_to_allowlisted_path_is_allowed(path):
 
 
 def test_without_view_as_write_is_allowed():
-    assert_view_as_read_only(None, "POST", "/work-logs")
+    assert_view_as_read_only(None, "POST", "/v2/work-logs")
 
 
 # ---------------------------------------------------------------------------
@@ -315,14 +315,14 @@ def test_without_view_as_write_is_allowed():
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
 def test_impersonation_safe_methods_are_allowed(method):
-    assert_impersonation_read_only("impersonated", method, "/work-logs")
+    assert_impersonation_read_only("impersonated", method, "/v2/work-logs")
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
 def test_impersonation_unsafe_methods_are_rejected(method):
     """R-ACC-66: durante suplantacion, todo metodo distinto de GET/HEAD/OPTIONS responde 403."""
     with pytest.raises(PolicyError) as exc_info:
-        assert_impersonation_read_only("impersonated", method, "/work-logs")
+        assert_impersonation_read_only("impersonated", method, "/v2/work-logs")
     _assert_policy_error(exc_info, 403, MSG_IMPERSONATION_READONLY)
 
 
@@ -334,7 +334,7 @@ def test_impersonation_post_to_allowlisted_path_is_allowed(path):
 
 @pytest.mark.parametrize("scope", ["full", None])
 def test_non_impersonated_scope_allows_writes(scope):
-    assert_impersonation_read_only(scope, "POST", "/work-logs")
+    assert_impersonation_read_only(scope, "POST", "/v2/work-logs")
 
 
 # ---------------------------------------------------------------------------

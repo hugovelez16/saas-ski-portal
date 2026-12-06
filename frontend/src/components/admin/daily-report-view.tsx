@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getWorkLogs } from "@/lib/api/work-logs";
+import { getWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { getCompanyMembers } from "@/lib/api/companies";
 import { format, addDays, startOfDay, endOfDay, isSameDay, parseISO } from "date-fns";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";

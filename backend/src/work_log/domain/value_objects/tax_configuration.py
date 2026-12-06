@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional
 
 
 def _to_decimal(val: Any) -> Decimal:
-    """Como `crud._safe_float`: un valor vacio o no numerico (dato heredado sucio) cuenta como 0."""
+    """Un valor vacio o no numerico (dato heredado sucio) cuenta como 0."""
     if val is None or val == "":
         return Decimal("0")
     try:

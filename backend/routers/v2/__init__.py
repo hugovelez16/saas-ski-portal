@@ -2,7 +2,19 @@
 
 from fastapi import APIRouter
 
-from routers.v2 import admin, auth, companies, invitations, me, members, modules, users, work_logs
+from routers.v2 import (
+    admin,
+    auth,
+    companies,
+    daily_report,
+    invitations,
+    me,
+    members,
+    modules,
+    users,
+    work_logs,
+    work_logs_read,
+)
 
 router = APIRouter(prefix="/v2")
 router.include_router(admin.router)
@@ -13,7 +25,9 @@ router.include_router(companies.router)
 router.include_router(members.router)
 router.include_router(invitations.router)
 router.include_router(modules.router)
+router.include_router(work_logs_read.router)
 router.include_router(work_logs.router)
+router.include_router(daily_report.router)
 
 
 @router.get("/ping", tags=["v2"])

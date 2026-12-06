@@ -88,7 +88,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejan de escribirse al retirar "ver como" y pasar a suplantacion de solo lectura (R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; `backend/routers/work_logs.py:record_impersonation_audit` sigue escribiendo: pendiente de implementar (issue de seguimiento) |
+| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejan de escribirse al retirar "ver como" y pasar a suplantacion de solo lectura (R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; la escritura de turnos v2 (`backend/routers/v2/work_logs.py`) no escribe auditoria |
 | R-AUD-27 | No se auditan los turnos en general (creacion, edicion ni borrado); basta el `calculation_snapshot` guardado en cada turno | Cerrado | O21, Repaso 2026-11-25 | no aplica |
 
 ### Retencion

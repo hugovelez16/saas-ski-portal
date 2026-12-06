@@ -1,5 +1,5 @@
 import api from "@/lib/api";
-import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, DailyReportResponse, DashboardSummaryResponse, MyCompany } from "@/lib/types";
+import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, DashboardSummaryResponse, MyCompany } from "@/lib/types";
 import { fromV2Company, fromV2CompanyWithMembers, fromV2Member, toV2CompanyBody } from "@/lib/api/v2/adapters";
 import * as v2Companies from "@/lib/api/v2/companies";
 import * as v2Members from "@/lib/api/v2/members";
@@ -109,16 +109,6 @@ export const getCompaniesDetailed = async (options?: { asAdmin?: boolean } | obj
         })
     );
 };
-
-// Parte diario de un dia (date: YYYY-MM-DD). Los importes solo vienen a manager y platform admin.
-export const getDailyReport = async (companyId: string, date: string): Promise<DailyReportResponse> => {
-    const response = await api.get<DailyReportResponse>(`/companies/${companyId}/daily-report`, {
-        params: { date }
-    });
-    return response.data;
-};
-
-
 
 export const getMyCompanies = async (): Promise<MyCompany[]> => {
     return v2Companies.listMyCompanies();
