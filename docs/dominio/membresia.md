@@ -73,7 +73,7 @@ R-ACC-29 (solo el PA cambia el rol) viven en `acceso.md`.
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-MEM-17 | Son tres estados independientes y cada uno corta el acceso por si solo: `User.is_active` (no autentica, R-ACC-10 y R-ACC-16), `CompanyMember.is_active` (no accede a esa empresa, R-ACC-18) y `Company.is_active` (nadie accede salvo el PA, R-ACC-19). Cambiar uno no modifica los otros | Cerrado | 2.3 | `backend/crud.py:update_user_status` solo toca el usuario |
+| R-MEM-17 | Son tres estados independientes y cada uno corta el acceso por si solo: `User.is_active` (no autentica, R-ACC-10 y R-ACC-16), `CompanyMember.is_active` (no accede a esa empresa, R-ACC-18) y `Company.is_active` (nadie accede salvo el PA, R-ACC-19). Cambiar uno no modifica los otros | Cerrado | 2.3 | `backend/src/access/application/use_cases/user/set_user_status.py` solo toca el usuario |
 
 ### Orden y lista
 
