@@ -1,0 +1,265 @@
+// Tests del tutorial guiado de bienvenida por rol (issue #192).
+// Cubren los pasos por rol, la clave de almacenamiento por usuario, el marcado
+// de "visto" y el comportamiento ante un almacenamiento que lanza excepciones.
+// El tutorial no se relanza automaticamente tras verse: el relanzamiento manual
+// no consulta el almacenamiento (ver el test de getTutorialSteps).
+
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+    getTutorialSteps,
+    tutorialStorageKey,
+    hasSeenTutorial,
+    markTutorialSeen,
+    shouldAutoStartTutorial,
+    type HelpRole,
+} from '@/lib/help';
+
+const ROLES: HelpRole[] = ['admin', 'manager', 'worker'];
+const ALL_VARIANTS: (HelpRole | null)[] = [...ROLES, null];
+
+// Selector del boton de ayuda: el ultimo paso de cada recorrido debe apuntar a el.
+const HELP_BUTTON_TARGET = '[data-tutorial="help-button"]';
+
+// Emojis: cualquier caracter de la propiedad Extended_Pictographic.
+const EMOJI_REGEX = /\p{Extended_Pictographic}/u;
+
+// Almacenamiento falso en memoria con la forma de Storage que usa el modulo.
+function createFakeStorage(): Storage & { store: Map<string, string> } {
+    const store = new Map<string, string>();
+    return {
+        store,
+        get length() {
+            return store.size;
+        },
+        clear: () => store.clear(),
+        key: (index: number) => Array.from(store.keys())[index] ?? null,
+        getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+        setItem: (key: string, value: string) => {
+            store.set(key, String(value));
+        },
+        removeItem: (key: string) => {
+            store.delete(key);
+        },
+    };
+}
+
+// Almacenamiento que lanza en cualquier acceso (modo privado, cuota, etc.).
+function createThrowingStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+    const fail = () => {
+        throw new Error('storage no disponible');
+    };
+    return { getItem: fail, setItem: fail };
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('tutorialStorageKey', () => {
+    // Seccion "Tutorial de bienvenida": el estado de visto es por usuario.
+    it('genera una clave con el prefijo tutorial-seen y el id de usuario', () => {
+        const userId = crypto.randomUUID();
+        expect(tutorialStorageKey(userId)).toBe(`tutorial-seen:${userId}`);
+    });
+
+    it('usa una clave distinta para cada usuario', () => {
+        const userA = crypto.randomUUID();
+        const userB = crypto.randomUUID();
+        expect(tutorialStorageKey(userA)).not.toBe(tutorialStorageKey(userB));
+    });
+});
+
+describe('hasSeenTutorial y markTutorialSeen', () => {
+    // Un usuario que nunca ha visto el tutorial debe verlo.
+    it('devuelve false la primera vez y true tras markTutorialSeen', () => {
+        const storage = createFakeStorage();
+        const userId = crypto.randomUUID();
+
+        expect(hasSeenTutorial(userId, storage)).toBe(false);
+
+        markTutorialSeen(userId, storage);
+
+        expect(hasSeenTutorial(userId, storage)).toBe(true);
+    });
+
+    // markTutorialSeen escribe el valor "1" bajo la clave del usuario.
+    it('guarda el valor "1" bajo la clave del usuario', () => {
+        const storage = createFakeStorage();
+        const userId = crypto.randomUUID();
+
+        markTutorialSeen(userId, storage);
+
+        expect(storage.store.get(tutorialStorageKey(userId))).toBe('1');
+    });
+
+    // Marcar el tutorial de un usuario no debe afectar a otro usuario.
+    it('no altera el estado de otro usuario', () => {
+        const storage = createFakeStorage();
+        const userA = crypto.randomUUID();
+        const userB = crypto.randomUUID();
+
+        markTutorialSeen(userA, storage);
+
+        expect(hasSeenTutorial(userA, storage)).toBe(true);
+        expect(hasSeenTutorial(userB, storage)).toBe(false);
+    });
+
+    // Cualquier valor distinto de "1" no cuenta como visto.
+    it('no considera visto un valor distinto de "1"', () => {
+        const storage = createFakeStorage();
+        const userId = crypto.randomUUID();
+        storage.setItem(tutorialStorageKey(userId), '0');
+
+        expect(hasSeenTutorial(userId, storage)).toBe(false);
+    });
+
+    // Usa window.localStorage cuando no se pasa almacenamiento explicito.
+    it('usa window.localStorage por defecto', () => {
+        const storage = createFakeStorage();
+        vi.stubGlobal('window', { localStorage: storage });
+        const userId = crypto.randomUUID();
+
+        expect(hasSeenTutorial(userId)).toBe(false);
+
+        markTutorialSeen(userId);
+
+        expect(storage.store.get(tutorialStorageKey(userId))).toBe('1');
+        expect(hasSeenTutorial(userId)).toBe(true);
+    });
+});
+
+describe('shouldAutoStartTutorial', () => {
+    // El arranque automatico solo ocurre si el usuario aun no lo ha visto.
+    it('es true la primera vez y false tras marcarlo como visto', () => {
+        const storage = createFakeStorage();
+        const userId = crypto.randomUUID();
+
+        expect(shouldAutoStartTutorial(userId, storage)).toBe(true);
+
+        markTutorialSeen(userId, storage);
+
+        expect(shouldAutoStartTutorial(userId, storage)).toBe(false);
+    });
+
+    // Un usuario distinto que no lo ha visto sigue teniendo arranque automatico.
+    it('sigue siendo true para otro usuario que no lo ha visto', () => {
+        const storage = createFakeStorage();
+        const userA = crypto.randomUUID();
+        const userB = crypto.randomUUID();
+
+        markTutorialSeen(userA, storage);
+
+        expect(shouldAutoStartTutorial(userB, storage)).toBe(true);
+    });
+});
+
+describe('almacenamiento que lanza excepciones', () => {
+    // Seccion "Tutorial de bienvenida": ante fallo de almacenamiento no se
+    // molesta al usuario (hasSeen devuelve true).
+    it('hasSeenTutorial devuelve true si getItem lanza', () => {
+        const userId = crypto.randomUUID();
+        expect(hasSeenTutorial(userId, createThrowingStorage())).toBe(true);
+    });
+
+    // Con hasSeen true, shouldAutoStart no arranca el tutorial.
+    it('shouldAutoStartTutorial devuelve false si getItem lanza', () => {
+        const userId = crypto.randomUUID();
+        expect(shouldAutoStartTutorial(userId, createThrowingStorage())).toBe(false);
+    });
+
+    // markTutorialSeen traga la excepcion y no interrumpe la interfaz.
+    it('markTutorialSeen no lanza si setItem lanza', () => {
+        const userId = crypto.randomUUID();
+        expect(() => markTutorialSeen(userId, createThrowingStorage())).not.toThrow();
+    });
+
+    // Si no existe window.localStorage (entorno sin almacenamiento) tampoco se
+    // molesta al usuario.
+    it('hasSeenTutorial devuelve true si no hay almacenamiento disponible', () => {
+        vi.stubGlobal('window', undefined);
+        const userId = crypto.randomUUID();
+        expect(hasSeenTutorial(userId)).toBe(true);
+    });
+});
+
+describe('relanzar el tutorial manualmente', () => {
+    // Relanzar el tutorial a mano no depende del estado de "visto":
+    // getTutorialSteps recibe solo el rol y no consulta el almacenamiento.
+    it('getTutorialSteps no consulta el almacenamiento', () => {
+        const fake = createFakeStorage();
+        const getItemSpy = vi.spyOn(fake, 'getItem');
+        vi.stubGlobal('window', { localStorage: fake });
+        vi.stubGlobal('localStorage', fake);
+
+        const userId = crypto.randomUUID();
+        markTutorialSeen(userId, fake);
+        expect(hasSeenTutorial(userId, fake)).toBe(true);
+        getItemSpy.mockClear();
+
+        for (const role of ALL_VARIANTS) {
+            expect(getTutorialSteps(role).length).toBeGreaterThan(0);
+        }
+
+        expect(getItemSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe('getTutorialSteps', () => {
+    // Cada variante de rol (y la de null) ofrece un recorrido de 4 a 6 pasos.
+    it.each(ALL_VARIANTS)('devuelve entre 4 y 6 pasos para el rol %s', (role) => {
+        const steps = getTutorialSteps(role);
+        expect(steps.length).toBeGreaterThanOrEqual(4);
+        expect(steps.length).toBeLessThanOrEqual(6);
+    });
+
+    // Los ids de paso deben ser unicos dentro de cada recorrido.
+    it.each(ALL_VARIANTS)('los ids de paso son unicos para el rol %s', (role) => {
+        const ids = getTutorialSteps(role).map((step) => step.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    // Cada paso tiene id, titulo y descripcion no vacios, y target string o null.
+    it.each(ALL_VARIANTS)('cada paso tiene campos completos para el rol %s', (role) => {
+        for (const step of getTutorialSteps(role)) {
+            expect(step.id.trim().length).toBeGreaterThan(0);
+            expect(step.title.trim().length).toBeGreaterThan(0);
+            expect(step.description.trim().length).toBeGreaterThan(0);
+            expect(step.target === null || typeof step.target === 'string').toBe(true);
+        }
+    });
+
+    // El ultimo paso apunta al boton de ayuda para cerrar el recorrido.
+    it.each(ALL_VARIANTS)('el ultimo paso apunta al boton de ayuda para el rol %s', (role) => {
+        const steps = getTutorialSteps(role);
+        expect(steps[steps.length - 1].target).toBe(HELP_BUTTON_TARGET);
+    });
+
+    // Los textos no deben contener emojis.
+    it.each(ALL_VARIANTS)('los textos no contienen emojis para el rol %s', (role) => {
+        for (const step of getTutorialSteps(role)) {
+            expect(EMOJI_REGEX.test(step.title)).toBe(false);
+            expect(EMOJI_REGEX.test(step.description)).toBe(false);
+        }
+    });
+
+    // Las variantes por rol deben diferir en sus pasos (ids o textos).
+    it('las variantes admin, manager y worker difieren en ids y textos', () => {
+        const signature = (role: HelpRole) =>
+            JSON.stringify(
+                getTutorialSteps(role).map((step) => [step.id, step.title, step.description]),
+            );
+
+        const admin = signature('admin');
+        const manager = signature('manager');
+        const worker = signature('worker');
+
+        expect(admin).not.toBe(manager);
+        expect(admin).not.toBe(worker);
+        expect(manager).not.toBe(worker);
+    });
+
+    // Sin rol (null) se usa la variante worker.
+    it('role null devuelve la variante worker', () => {
+        expect(getTutorialSteps(null)).toEqual(getTutorialSteps('worker'));
+    });
+});
