@@ -1,0 +1,165 @@
+import type { HelpRole } from "./content";
+
+export interface TutorialStep {
+    id: string;
+    title: string;
+    description: string;
+    /** Selector CSS del elemento a resaltar; null para un paso centrado. */
+    target: string | null;
+}
+
+const MENU = '[data-tutorial="menu"]';
+const CONTEXT = '[data-tutorial="context"]';
+const CONTENT = '[data-tutorial="content"]';
+const HELP_BUTTON = '[data-tutorial="help-button"]';
+
+const HELP_STEP: TutorialStep = {
+    id: "help",
+    title: "Ayuda en cualquier momento",
+    description:
+        "Este botón abre la ayuda de la página en la que estás. Desde ahí puedes volver a ver este tutorial cuando quieras.",
+    target: HELP_BUTTON,
+};
+
+const STEPS: Record<HelpRole, TutorialStep[]> = {
+    admin: [
+        {
+            id: "welcome",
+            title: "Te damos la bienvenida",
+            description:
+                "Como administrador de la plataforma gestionas empresas, usuarios, módulos y auditoría. Te mostramos lo esencial en unos pasos.",
+            target: null,
+        },
+        {
+            id: "menu",
+            title: "Menú de administración",
+            description:
+                "Desde el menú lateral accedes a la gestión de empresas, usuarios, módulos y al registro de auditoría.",
+            target: MENU,
+        },
+        {
+            id: "context",
+            title: "Tu perfil y contexto",
+            description:
+                "Aquí ves tu usuario y puedes cambiar de contexto para actuar como responsable o trabajador de una empresa.",
+            target: CONTEXT,
+        },
+        {
+            id: "content",
+            title: "Gestión de empresas",
+            description:
+                "En la página de inicio administras las empresas de la plataforma: crearlas, editarlas y revisar su estado.",
+            target: CONTENT,
+        },
+        HELP_STEP,
+    ],
+    manager: [
+        {
+            id: "welcome",
+            title: "Te damos la bienvenida",
+            description:
+                "Como responsable gestionas tu empresa: dashboard, calendario, turnos, usuarios y facturación. Te mostramos lo esencial.",
+            target: null,
+        },
+        {
+            id: "menu",
+            title: "Menú de la empresa",
+            description:
+                "El menú lateral reúne el dashboard, el calendario, los turnos, los usuarios y la facturación de tu empresa.",
+            target: MENU,
+        },
+        {
+            id: "context",
+            title: "Empresa activa",
+            description:
+                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa o de rol.",
+            target: CONTEXT,
+        },
+        {
+            id: "content",
+            title: "Dashboard del responsable",
+            description:
+                "En el dashboard consultas la actividad de tu equipo y accedes rápido a las tareas habituales.",
+            target: CONTENT,
+        },
+        HELP_STEP,
+    ],
+    worker: [
+        {
+            id: "welcome",
+            title: "Te damos la bienvenida",
+            description:
+                "Como trabajador registras tu jornada y consultas tu actividad. Te mostramos lo esencial en unos pasos.",
+            target: null,
+        },
+        {
+            id: "menu",
+            title: "Tu menú",
+            description:
+                "Desde el menú lateral accedes a tu dashboard, a tus registros de jornada (Work Logs) y al calendario.",
+            target: MENU,
+        },
+        {
+            id: "context",
+            title: "Empresa activa",
+            description:
+                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa.",
+            target: CONTEXT,
+        },
+        {
+            id: "content",
+            title: "Tu dashboard",
+            description:
+                "En tu dashboard ves un resumen de tu actividad y puedes añadir un nuevo registro de jornada.",
+            target: CONTENT,
+        },
+        HELP_STEP,
+    ],
+};
+
+/** Pasos del tutorial para un rol; sin rol reconocible se usa la variante worker. */
+export function getTutorialSteps(role: HelpRole | null): TutorialStep[] {
+    return STEPS[role ?? "worker"].map((step) => ({ ...step }));
+}
+
+export function tutorialStorageKey(userId: string): string {
+    return `tutorial-seen:${userId}`;
+}
+
+function defaultStorage(): Storage | undefined {
+    if (typeof window === "undefined" || !window) return undefined;
+    return window.localStorage;
+}
+
+/** true si el usuario ya vio el tutorial o si no hay almacenamiento utilizable. */
+export function hasSeenTutorial(
+    userId: string,
+    storage?: Pick<Storage, "getItem">,
+): boolean {
+    try {
+        const store = storage ?? defaultStorage();
+        if (!store) return true;
+        return store.getItem(tutorialStorageKey(userId)) === "1";
+    } catch {
+        return true;
+    }
+}
+
+export function markTutorialSeen(
+    userId: string,
+    storage?: Pick<Storage, "setItem">,
+): void {
+    try {
+        const store = storage ?? defaultStorage();
+        store?.setItem(tutorialStorageKey(userId), "1");
+    } catch {
+        // Sin almacenamiento: no se molesta al usuario.
+    }
+}
+
+export function shouldAutoStartTutorial(
+    userId: string,
+    storage?: Pick<Storage, "getItem">,
+): boolean {
+    return !hasSeenTutorial(userId, storage);
+}
