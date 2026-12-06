@@ -1,11 +1,11 @@
 """
 Dashboard de empresa con miembros inactivos y con Redis caido (T11).
 
-GET /companies/{cid}/dashboard-summary:
+GET /v2/companies/{cid}/dashboard-summary:
 - Con Redis caido responde 200 con la misma forma (y contenido) que con cache.
-- periodMetrics incluye los turnos de miembros inactivos.
-- workersSummary incluye a los miembros inactivos con isActive == false (y los activos con true).
-- Un miembro inactivo sin turnos hoy no aparece en todayMetrics.todayActiveMembers.
+- period_metrics incluye los turnos de miembros inactivos.
+- workers_summary incluye a los miembros inactivos con is_active == false (y los activos con true).
+- Un miembro inactivo sin turnos hoy no aparece en today_metrics.today_active_members.
 
 Tests escritos antes de la implementacion.
 """
@@ -64,7 +64,7 @@ def _seed(db):
 
 def _get_summary(client, seed):
     return client.get(
-        f"/companies/{seed.company.id}/dashboard-summary",
+        f"/v2/companies/{seed.company.id}/dashboard-summary",
         params={"start_date": seed.start, "end_date": seed.end},
     )
 
@@ -92,10 +92,10 @@ def test_period_metrics_include_logs_of_inactive_members(client, db):
     resp = _get_summary(client, seed)
 
     assert resp.status_code == 200, resp.text
-    period = resp.json()["periodMetrics"]
+    period = resp.json()["period_metrics"]
     # 2 h del activo (hoy) + 3 h del inactivo (ayer)
-    assert period["totalHours"] == 5.0
-    assert period["totalLogs"] == 2
+    assert period["total_hours"] == 5.0
+    assert period["total_logs"] == 2
 
 
 def test_workers_summary_flags_active_and_inactive_members(client, db):
@@ -105,14 +105,14 @@ def test_workers_summary_flags_active_and_inactive_members(client, db):
     resp = _get_summary(client, seed)
 
     assert resp.status_code == 200, resp.text
-    workers = {w["userId"]: w for w in resp.json()["workersSummary"]}
+    workers = {w["user_id"]: w for w in resp.json()["workers_summary"]}
     assert len(workers) == 4
-    assert workers[str(seed.active.id)]["isActive"] is True
-    assert workers[str(seed.manager.id)]["isActive"] is True
-    assert workers[str(seed.inactive.id)]["isActive"] is False
-    assert workers[str(seed.idle_inactive.id)]["isActive"] is False
+    assert workers[str(seed.active.id)]["is_active"] is True
+    assert workers[str(seed.manager.id)]["is_active"] is True
+    assert workers[str(seed.inactive.id)]["is_active"] is False
+    assert workers[str(seed.idle_inactive.id)]["is_active"] is False
     # Las estadisticas del inactivo tambien cuentan en su fila
-    assert workers[str(seed.inactive.id)]["totalHours"] == 3.0
+    assert workers[str(seed.inactive.id)]["total_hours"] == 3.0
 
 
 def test_inactive_member_without_logs_today_is_not_in_today_active_members(client, db):
@@ -122,7 +122,7 @@ def test_inactive_member_without_logs_today_is_not_in_today_active_members(clien
     resp = _get_summary(client, seed)
 
     assert resp.status_code == 200, resp.text
-    today_ids = {m["userId"] for m in resp.json()["todayMetrics"]["todayActiveMembers"]}
+    today_ids = {m["user_id"] for m in resp.json()["today_metrics"]["today_active_members"]}
     assert str(seed.idle_inactive.id) not in today_ids
     assert str(seed.inactive.id) not in today_ids
     assert today_ids == {str(seed.active.id)}
