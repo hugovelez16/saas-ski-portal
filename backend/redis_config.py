@@ -80,6 +80,24 @@ class RedisManager:
             logger.error(f"Redis SET error for key {key}: {e}")
         return False
 
+    def incr_with_expire(self, key: str, ttl: int) -> int | None:
+        """
+        Incrementa un contador. Al crearse (valor 1) fija su TTL. Devuelve None si Redis falla.
+        """
+        if self._in_backoff():
+            return None
+        try:
+            client = self.client
+            if client:
+                value = client.incr(key)
+                if value == 1:
+                    client.expire(key, ttl)
+                return value
+        except Exception as e:
+            self._mark_down()
+            logger.error(f"Redis INCR error for key {key}: {e}")
+        return None
+
     def delete(self, key: str) -> bool:
         """
         Safely deletes a key from Redis.

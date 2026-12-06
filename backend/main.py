@@ -18,6 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_exception_handler
 
 # Import modular routers
 from routers import v2
@@ -176,7 +177,12 @@ async def domain_exception_handler(request: Request, exc: DomainException):
         headers["WWW-Authenticate"] = exc.www_authenticate
     if isinstance(exc, RateLimitExceededException) and exc.retry_after is not None:
         headers["Retry-After"] = str(exc.retry_after)
-    return JSONResponse(status_code=status_code, content={"detail": exc.message}, headers=headers or None)
+    content = {"detail": exc.message}
+    if status_code >= 500:
+        request_id = getattr(request.state, "request_id", None)
+        content["request_id"] = request_id
+        headers[REQUEST_ID_HEADER] = request_id
+    return JSONResponse(status_code=status_code, content=content, headers=headers or None)
 
 
 @app.exception_handler(MissingWorklogUnitError)
@@ -213,14 +219,18 @@ def health_check():
     return {"status": "ok", "version": os.getenv("APP_VERSION", "dev")}
 
 
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     origin = request.headers.get("origin")
-    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin}")
+    request_id = getattr(request.state, "request_id", None)
+    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin} | request_id={request_id}")
     try:
         return await call_next(request)
     except Exception as e:
-        print(f"Request Failed: {e}")
+        print(f"Request Failed: request_id={request_id} | {e}")
         raise e
 
 
@@ -234,8 +244,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Count"],
+    expose_headers=["X-Total-Count", REQUEST_ID_HEADER],
 )
+# Se registra despues de CORS: queda como el middleware mas externo (issue #59).
+app.add_middleware(RequestIdMiddleware)
 
 # Include routers
 app.include_router(v2.router)
