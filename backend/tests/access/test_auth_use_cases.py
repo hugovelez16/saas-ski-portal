@@ -1,5 +1,6 @@
 """Pruebas unitarias de los casos de uso de autenticacion con dobles en memoria (#198)."""
 
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -587,15 +588,23 @@ async def test_list_and_revoke_sessions():
 
 
 async def test_password_reset_request_and_confirm():
+    # Issue #240 (R-ACC-89): execute solo decide (no envia); el envio va en send_password_reset_email.
+    from src.access.application.use_cases.auth.models import PasswordResetEmailTask
+
     users = _InMemoryUserRepo()
     user = users.seed(User(id="u1", email="a@vesotel.com", must_change_password=True), password_hash="old")
     reset_tokens = _FakeResetTokens()
     mailer = _FakeMailer()
+    uc = RequestPasswordResetUseCase(users, mailer)
 
-    await RequestPasswordResetUseCase(users, mailer).execute(email="missing@vesotel.com")
+    assert await uc.execute(email="missing@vesotel.com") is None
     assert mailer.sent == []
 
-    await RequestPasswordResetUseCase(users, mailer).execute(email="a@vesotel.com")
+    pending = await uc.execute(email="a@vesotel.com")
+    assert pending == PasswordResetEmailTask(user_id="u1", email="a@vesotel.com")
+    assert mailer.sent == []
+
+    await uc.send_password_reset_email(pending)
     assert mailer.sent == ["a@vesotel.com"]
     token = reset_tokens.create_token("a@vesotel.com")
 
@@ -611,9 +620,37 @@ async def test_password_reset_request_and_confirm():
             token=token, new_password=NEW_PASSWORD
         )
 
-    # Issue #224 punto 1: un fallo de envio no debe revelar si el correo existe; el caso de uso no lanza.
-    result = await RequestPasswordResetUseCase(users, _FakeMailer(fail=True)).execute(email="a@vesotel.com")
-    assert result is None
+
+async def test_send_password_reset_email_failure_logs_only_user_id(caplog):
+    # Issue #224 punto 1 y #240 (R-ACC-89): un fallo de envio no lanza y el log solo contiene el id de usuario.
+    from src.access.application.use_cases.auth.models import PasswordResetEmailTask
+
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    uc = RequestPasswordResetUseCase(users, _FakeMailer(fail=True))
+    pending = await uc.execute(email="a@vesotel.com")
+    assert isinstance(pending, PasswordResetEmailTask)
+
+    with caplog.at_level(logging.WARNING):
+        await uc.send_password_reset_email(pending)
+
+    assert "u1" in caplog.text
+    assert "a@vesotel.com" not in caplog.text
+
+
+async def test_confirm_reset_valid_token_for_deleted_user_returns_uniform_bad_request():
+    # Issue #240 (R-ACC-88): token valido de un usuario ya borrado responde igual que un token invalido (400, no 404).
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _FakeResetTokens()
+    token = reset_tokens.create_token("borrado@vesotel.com")
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    with pytest.raises(BadRequestException) as exc_info:
+        await uc.execute(token=token, new_password=NEW_PASSWORD)
+
+    assert exc_info.value.message == "Invalid or expired reset token."
+    assert users.hashes == {"u1": "old"}
 
 
 async def test_login_unknown_email_verifies_against_dummy_hash_once():

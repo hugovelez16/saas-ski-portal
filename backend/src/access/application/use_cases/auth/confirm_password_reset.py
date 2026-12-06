@@ -3,7 +3,7 @@
 from src.access.domain.ports.auth_ports import ResetTokenPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
-from src.shared.domain.domain_exceptions import BadRequestException, EntityNotFoundException
+from src.shared.domain.domain_exceptions import BadRequestException
 
 
 class ConfirmPasswordResetUseCase:
@@ -24,7 +24,8 @@ class ConfirmPasswordResetUseCase:
 
         user = await self.user_repo.get_by_email(email)
         if not user:
-            raise EntityNotFoundException("User not found.")
+            # Respuesta uniforme con token invalido (R-ACC-88): no revela si el usuario existe.
+            raise BadRequestException("Invalid or expired reset token.")
 
         # Reclamo atomico antes de cambiar la contrasena: solo una peticion gana el token.
         if not self.reset_tokens.consume_token(token):

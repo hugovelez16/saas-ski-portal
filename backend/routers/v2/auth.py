@@ -227,9 +227,12 @@ async def revoke_session(
 @router.post("/forgot-password")
 async def forgot_password(
     data: auth_schemas.ForgotPasswordIn,
+    background_tasks: BackgroundTasks,
     use_case=Depends(auth_deps.get_request_password_reset_use_case),
 ):
-    await use_case.execute(email=str(data.email))
+    pending = await use_case.execute(email=str(data.email))
+    if pending is not None:
+        background_tasks.add_task(use_case.send_password_reset_email, pending)
     return {"message": "If the email exists, a reset link has been sent."}
 
 
