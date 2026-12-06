@@ -212,7 +212,8 @@ const EXPANDED: [string, HelpRole][] = [
     ]),
     ['/manager/dashboard', 'manager'],
     ['/manager/shifts', 'manager'],
-    ['/manager/daily-reports', 'manager'],
+    ['/manager/calendar', 'manager'],
+    ['/daily-report', 'worker'],
     ['/manager/users', 'manager'],
     ['/manager/users/[userId]', 'manager'],
     ['/manager/settings', 'manager'],
@@ -227,7 +228,6 @@ const NOT_EXPANDED: string[] = [
     '/admin/audit-logs',
     '/admin/modules',
     '/admin/modules/[moduleId]',
-    '/manager/calendar',
     '/manager/billing',
 ];
 

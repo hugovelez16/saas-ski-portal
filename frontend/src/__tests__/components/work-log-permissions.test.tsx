@@ -37,8 +37,9 @@ vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn() }),
 }));
 
-vi.mock('@/components/event-calendar', () => ({
-    EventCalendar: () => null,
+vi.mock('@/components/work-log-calendar', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/components/work-log-calendar')>()),
+    WorkLogCalendar: () => null,
 }));
 
 vi.mock('@/components/work-log/user-dialog', () => ({
@@ -143,7 +144,7 @@ describe('Permisos de turnos en la UI', () => {
     });
 
     describe('CalendarPage: alta de turnos', () => {
-        it('worker en empresa gestionada no ve Add Work Log y ve el aviso del equipo gestor', async () => {
+        it('worker en empresa gestionada no ve Añadir registro y ve el aviso del equipo gestor', async () => {
             authState.user = { ...baseUser, activeRole: 'worker' };
             mockedGetCompany.mockResolvedValue(company({ isManaged: true }));
             render(<CalendarPage />, { wrapper: makeWrapper() });
@@ -151,36 +152,36 @@ describe('Permisos de turnos en la UI', () => {
             expect(
                 await screen.findByText('En esta empresa los turnos los registra el equipo gestor'),
             ).toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: 'Add Work Log' })).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Añadir registro' })).toBeNull();
         });
 
-        it('worker en empresa autonoma ve Add Work Log', async () => {
+        it('worker en empresa autonoma ve Añadir registro', async () => {
             authState.user = { ...baseUser, activeRole: 'worker' };
             mockedGetCompany.mockResolvedValue(company({ isManaged: false }));
             render(<CalendarPage />, { wrapper: makeWrapper() });
 
-            expect(await screen.findByRole('button', { name: 'Add Work Log' })).toBeInTheDocument();
+            expect(await screen.findByRole('button', { name: 'Añadir registro' })).toBeInTheDocument();
             await waitFor(() => expect(mockedGetCompany).toHaveBeenCalledWith(COMPANY_ID));
-            expect(screen.getByRole('button', { name: 'Add Work Log' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Añadir registro' })).toBeInTheDocument();
         });
 
-        it('manager ve Add Work Log en empresa gestionada', async () => {
+        it('manager ve Añadir registro en empresa gestionada', async () => {
             authState.user = { ...baseUser, activeRole: 'manager' };
             mockedGetCompany.mockResolvedValue(company({ isManaged: true }));
             render(<CalendarPage />, { wrapper: makeWrapper() });
 
-            expect(await screen.findByRole('button', { name: 'Add Work Log' })).toBeInTheDocument();
+            expect(await screen.findByRole('button', { name: 'Añadir registro' })).toBeInTheDocument();
             await waitFor(() => expect(mockedGetCompany).toHaveBeenCalledWith(COMPANY_ID));
-            expect(screen.getByRole('button', { name: 'Add Work Log' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Añadir registro' })).toBeInTheDocument();
         });
 
-        it('PA en vista de solo lectura nunca ve Add Work Log', async () => {
+        it('PA en vista de solo lectura nunca ve Añadir registro', async () => {
             authState.user = { ...baseUser, role: 'admin', isPlatformAdmin: true, activeRole: null, isReadOnlyView: true };
             mockedGetCompany.mockResolvedValue(company({ isManaged: false }));
             render(<CalendarPage />, { wrapper: makeWrapper() });
 
             await waitFor(() => expect(mockedGetCompany).toHaveBeenCalledWith(COMPANY_ID));
-            expect(screen.queryByRole('button', { name: 'Add Work Log' })).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Añadir registro' })).toBeNull();
             expect(
                 screen.queryByText('En esta empresa los turnos los registra el equipo gestor'),
             ).toBeNull();
