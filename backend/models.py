@@ -400,3 +400,28 @@ class EmailVerificationToken(Base):
     )
 
     user = relationship("User")
+
+
+class SupportReport(Base):
+    """Reporte de soporte enviado desde la aplicacion: manual (usuario) o de error (issue #59)."""
+
+    __tablename__ = "support_reports"
+    __table_args__ = (
+        Index("ix_support_reports_user_created", "user_id", "created_at"),
+        CheckConstraint("type IN ('manual', 'error')", name="ck_support_reports_type"),
+        CheckConstraint("status IN ('nuevo', 'resuelto')", name="ck_support_reports_status"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id"), nullable=True)
+    type = Column(String(20), nullable=False)
+    subject = Column(String(200), nullable=True)
+    description = Column(Text, nullable=True)
+    url = Column(String(2000), nullable=True)
+    technical_detail = Column(JSONB, nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    status = Column(String(20), nullable=False, default="nuevo", server_default=text("'nuevo'"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
