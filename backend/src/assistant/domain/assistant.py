@@ -1,0 +1,71 @@
+"""Modelo del asistente de ayuda (#251): rol efectivo, puertos y excepciones.
+
+Sin FastAPI, subprocess, asyncio ni os. La configuracion del proveedor la lee la capa de infraestructura.
+Reglas: ADR-0013 (el rol sale de BD y se aplica el menor privilegio).
+"""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from enum import StrEnum
+
+from src.shared.domain.domain_exceptions import ServiceUnavailableException
+
+
+class AssistantRole(StrEnum):
+    """Rol con el que el asistente responde. Los valores coinciden con los de la API."""
+
+    WORKER = "worker"
+    MANAGER = "manager"
+    PLATFORM_ADMIN = "platform_admin"
+
+
+@dataclass(frozen=True)
+class ConversationTurn:
+    """Turno de la conversacion previa. `role` es "user" o "assistant"."""
+
+    role: str
+    content: str
+
+
+class AssistantPort(ABC):
+    """Puerto del proveedor de respuestas (la implementacion real es un adaptador de infraestructura)."""
+
+    @abstractmethod
+    async def ask(
+        self,
+        question: str,
+        role: AssistantRole,
+        history: list[ConversationTurn],
+        context_docs: list[str],
+    ) -> str:
+        """Devuelve la respuesta en texto para la pregunta, el rol, el historial y los documentos dados."""
+
+
+class KnowledgeSourcePort(ABC):
+    """Puerto de la fuente de documentacion. La implementacion real llega con #252."""
+
+    @abstractmethod
+    def find_relevant(self, question: str, role: AssistantRole) -> list[str]:
+        """Devuelve los fragmentos de documentacion relevantes para la pregunta y el rol."""
+
+
+def resolve_assistant_role(is_platform_admin: bool, membership_role: str | None) -> AssistantRole:
+    """Calcula el rol efectivo del asistente a partir de datos ya leidos de BD.
+
+    El administrador de plataforma siempre es PLATFORM_ADMIN, tenga o no membresia. Si no, solo la
+    membresia de gestor da MANAGER; cualquier otro caso (trabajador, sin membresia o valor
+    desconocido) da WORKER, el menor privilegio.
+    """
+    if is_platform_admin:
+        return AssistantRole.PLATFORM_ADMIN
+    if membership_role == "manager":
+        return AssistantRole.MANAGER
+    return AssistantRole.WORKER
+
+
+class AssistantNotConfiguredException(ServiceUnavailableException):
+    """Falta o es invalida la configuracion del proveedor del asistente (503)."""
+
+
+class AssistantUnavailableException(ServiceUnavailableException):
+    """El proveedor del asistente fallo: timeout, codigo de salida distinto de cero o salida vacia (503)."""
