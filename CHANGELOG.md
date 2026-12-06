@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- CLI `claude` en la imagen del backend (version fijada, binario nativo copiado desde una etapa `node:22-slim`) y guia `docs/operaciones/asistente.md`: token de suscripcion por variable de entorno de Komodo, limites de la suscripcion y paso a API key; sin credencial el asistente sigue respondiendo 503 (#255).
 - Frontend del asistente de ayuda: entrada "Ayuda" en el menu de worker, manager y administrador de plataforma y pagina `/help` con el chat "Asistente de ayuda" (sin persistencia, `history` acotado a 10 turnos, respuesta como texto plano, avisos de error, 429 con tiempo de espera y 503) y cliente `askAssistant` en `lib/api/v2/assistant.ts` (#254).
 - Frontend de reportes de soporte: entrada "Soporte" en el menu de usuario con dialogo de reporte manual, boton "Enviar a soporte" en los avisos de error de servidor (5xx y fallo de red) desde el interceptor de `api.ts`, y en los error boundaries de React; el detalle tecnico solo lleva endpoint, metodo, estado, mensaje y `X-Request-ID` (#94).
 - Backend del asistente de ayuda: contexto `assistant` con puerto intercambiable, adaptador que invoca `claude -p` sin herramientas ni shell, rol resuelto desde BD y `POST /api/v2/assistant/ask` (sesion obligatoria; 503 si `ASSISTANT_PROVIDER` no esta configurado). Decision en ADR-0013 (#251).

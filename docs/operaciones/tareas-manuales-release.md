@@ -10,6 +10,7 @@ Al terminar un despliegue, marcar la casilla con la fecha.
 |---|---|---|---|---|
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Variable (no secreto) de GitHub Actions del repositorio (Settings > Secrets and variables > Actions > Variables); la usan `deploy-dev.yml` y `deploy-prod.yml` como `build-arg` del frontend. No va en Komodo: se incrusta en el build, que ocurre en GitHub. Para desarrollo local, `.env`/entorno del contenedor de frontend. | PR-19 | No, pero conviene | El correo del administrador no se muestra en la pantalla "No estas vinculado a ninguna empresa" ni en el dialogo "Request Access" del login. No hay valor por defecto en el codigo. |
 | `PRIVATE_KEY` y `PUBLIC_KEY` | `.env` del servidor de cada entorno (dev y produccion), en Komodo. Par RSA en formato PEM; los saltos de linea pueden ir escapados como `\n`. Si la clave privada va cifrada, tambien `JWT_PRIVATE_KEY_PASSPHRASE`. | #170 | Si (paso previo al despliegue) | El backend no arranca (`RuntimeError` al importar `auth`). Antes generaba un par distinto por worker y provocaba 401 intermitentes. |
+| `ASSISTANT_PROVIDER` y `CLAUDE_CODE_OAUTH_TOKEN` | Variables del stack de cada entorno en Komodo (el token como secreto). Generacion y limites en `asistente.md`. | #255 | No | `POST /api/v2/assistant/ask` responde 503; el resto de la aplicacion funciona. |
 
 Notas:
 - Las variables `NEXT_PUBLIC_*` de Next.js se incrustan en el build: cambiar el secreto exige volver a construir y publicar la imagen del frontend (merge a `develop` o `main`), no basta con reiniciar el contenedor.

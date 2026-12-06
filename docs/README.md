@@ -18,6 +18,7 @@ Las reglas generales estan en [../CLAUDE.md](../CLAUDE.md).
 | [frontend/evaluacion-librerias-calendario.md](frontend/evaluacion-librerias-calendario.md) | Comparativa entre FullCalendar, Schedule-X y `@event-calendar/core`, y decision vigente: FullCalendar solo MIT (`components/work-log-calendar/`) | Tareas del calendario del manager (`/manager/calendar`) o de `/daily-report` (`R-ACC-78`) |
 | [operaciones/backups.md](operaciones/backups.md) | Backups de produccion y restauracion | Tareas de infra, migraciones destructivas o despliegue |
 | [operaciones/despliegue.md](operaciones/despliegue.md) | Despliegue, paso previo de migraciones y rollback de produccion cambiando `IMAGE_TAG` en Komodo, y versiones publicadas | Releases, migraciones con riesgo, despliegue o rollback de produccion |
+| [operaciones/asistente.md](operaciones/asistente.md) | CLI `claude` en la imagen, token de suscripcion, variables en Komodo, limites y paso a API key | Tareas del asistente de ayuda o su despliegue |
 | [operaciones/gateway-ip-real.md](operaciones/gateway-ip-real.md) | IP real tras los proxies (`TRUSTED_PROXIES`) y rate limit del gateway | Tareas del gateway, auth o despliegue |
 | [operaciones/tareas-manuales-release.md](operaciones/tareas-manuales-release.md) | Variables, secretos y pasos manuales por entorno | Antes de una release |
 | [legal/](legal/) | Textos legales y contrato de encargado del tratamiento | Tareas de paginas legales, RGPD o datos personales |

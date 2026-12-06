@@ -1,9 +1,10 @@
 # ADR-0013: Asistente de ayuda con `claude -p` detras de un puerto
 
 Estado: Aceptada (2026-12-06). Puerto, adaptador `claude -p`, caso de uso y
-endpoint: implementados (#251). Fuentes de conocimiento (#252), limite de
-peticiones (#253), interfaz (#254) y CLI con credencial en la imagen (#255):
-pendientes (issue paraguas #182).
+endpoint: implementados (#251). CLI en la imagen y guia de credencial y
+despliegue: `docs/operaciones/asistente.md` (#255). Fuentes de conocimiento
+(#252), limite de peticiones (#253) e interfaz (#254): ver sus issues (issue
+paraguas #182).
 
 ## Contexto
 
