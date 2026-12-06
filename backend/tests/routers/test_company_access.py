@@ -106,7 +106,7 @@ def test_view_as_manager_pa_can_read_billing_summary(client, db):
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(company.id), "start_date": "2026-01-01", "end_date": "2026-01-31"},
     )
 
@@ -206,7 +206,7 @@ def test_manager_of_a_cannot_read_billing_summary_of_b(client, db):
     as_user(client, manager, company_a, claims=MANAGER_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(company_b.id), "start_date": "2026-01-01", "end_date": "2026-01-31"},
     )
 
@@ -223,7 +223,7 @@ def test_worker_of_a_cannot_list_work_logs_of_b(client, db):
     make_work_log(db, worker_b, company_b)
     as_user(client, worker_a, company_a, claims=WORKER_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company_b.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company_b.id)})
 
     # PR-03: sin membresia activa en B, el worker recibe 403 y no ve turnos de B.
     assert resp.status_code == 403, resp.text
@@ -248,7 +248,7 @@ def test_suspended_company_blocks_worker_work_logs_listing(client, db):
     make_member(db, worker, company, role="worker")
     as_user(client, worker, company, claims=WORKER_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id)})
 
     # PR-03: empresa suspendida bloquea el listado de turnos para no-PA.
     assert resp.status_code == 403, resp.text
@@ -263,7 +263,7 @@ def test_suspended_company_blocks_manager_billing_summary(client, db):
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(company.id), "start_date": "2026-01-01", "end_date": "2026-01-31"},
     )
 
@@ -290,7 +290,7 @@ def test_suspended_company_still_readable_by_pa_work_logs(client, db):
     pa = make_user(db, role="admin")
     as_user(client, pa, company, claims=PA_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
 
@@ -312,7 +312,7 @@ def test_suspended_company_still_readable_by_pa_billing_summary(client, db):
     as_user(client, pa, company, claims=PA_CLAIMS)
 
     resp = client.get(
-        "/work-logs/billing-summary",
+        "/v2/work-logs/billing-summary",
         params={"company_id": str(company.id), "start_date": "2026-01-01", "end_date": "2026-01-31"},
     )
 
@@ -398,14 +398,14 @@ def test_expired_token_returns_401(client, db):
     assert resp.status_code == 401, resp.text
 
 
-# --- Limites de paginacion en GET /work-logs (tope de limit 2000 desde PR-08) ---
+# --- Limites de paginacion en GET /v2/work-logs (tope de limit 2000 desde PR-08) ---
 
 
 def test_work_logs_negative_skip_returns_422(client, db):
     user = make_user(db)
     as_user(client, user)
 
-    resp = client.get("/work-logs", params={"skip": -1})
+    resp = client.get("/v2/work-logs", params={"skip": -1})
 
     assert resp.status_code == 422, resp.text
 
@@ -414,7 +414,7 @@ def test_work_logs_zero_limit_returns_422(client, db):
     user = make_user(db)
     as_user(client, user)
 
-    resp = client.get("/work-logs", params={"limit": 0})
+    resp = client.get("/v2/work-logs", params={"limit": 0})
 
     assert resp.status_code == 422, resp.text
 
@@ -424,7 +424,7 @@ def test_work_logs_limit_above_cap_returns_422(client, db):
     user = make_user(db)
     as_user(client, user)
 
-    resp = client.get("/work-logs", params={"limit": 5000})
+    resp = client.get("/v2/work-logs", params={"limit": 5000})
 
     assert resp.status_code == 422, resp.text
 
@@ -454,7 +454,7 @@ def test_member_of_a_and_b_with_token_b_cannot_list_work_logs_of_a(client, db, r
     make_work_log(db, user, company_a)
     as_user(client, user, company_b, claims={"role": role})
 
-    resp = client.get("/work-logs", params={"company_id": str(company_a.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company_a.id)})
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_SWITCH_COMPANY
@@ -518,7 +518,7 @@ def test_member_of_a_and_b_with_token_a_reads_company_a(client, db, role):
     make_work_log(db, user, company_a)
     as_user(client, user, company_a, claims={"role": role})
 
-    assert client.get("/work-logs", params={"company_id": str(company_a.id)}).status_code == 200
+    assert client.get("/v2/work-logs", params={"company_id": str(company_a.id)}).status_code == 200
     assert client.get(f"/v2/companies/{company_a.id}").status_code == 200
 
 
@@ -563,13 +563,13 @@ def test_manager_of_a_and_b_with_token_b_lists_only_b_work_logs_without_company_
     log_b = make_work_log(db, user, company_b)
     as_user(client, user, company_b, claims=MANAGER_CLAIMS)
 
-    resp = client.get("/work-logs")
+    resp = client.get("/v2/work-logs")
 
     assert resp.status_code == 200, resp.text
     ids = {item["id"] for item in resp.json()}
     assert str(log_b.id) in ids
     assert str(log_a.id) not in ids
-    assert {item["companyId"] for item in resp.json()} == {str(company_b.id)}
+    assert {item["company_id"] for item in resp.json()} == {str(company_b.id)}
 
 
 def test_pa_with_token_b_accesses_company_a(client, db):
@@ -580,7 +580,7 @@ def test_pa_with_token_b_accesses_company_a(client, db):
     log_a = make_work_log(db, other_a, company_a)
     as_user(client, pa, company_b, claims=PA_CLAIMS)
 
-    resp = client.get("/work-logs", params={"company_id": str(company_a.id)})
+    resp = client.get("/v2/work-logs", params={"company_id": str(company_a.id)})
 
     assert resp.status_code == 200, resp.text
     assert str(log_a.id) in {item["id"] for item in resp.json()}

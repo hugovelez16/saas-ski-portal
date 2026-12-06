@@ -1,4 +1,4 @@
-"""Tests del registro de auditoria: helper `audit.record_audit` y `routers.work_logs.record_impersonation_audit`.
+"""Tests del registro de auditoria: helper `audit.record_audit`.
 
 Los imports del helper se hacen dentro de cada test para que un fallo de importacion no oculte
 los fallos propios de los tests de endpoint y de impersonacion.
@@ -6,7 +6,6 @@ los fallos propios de los tests de endpoint y de impersonacion.
 
 import uuid
 from datetime import date
-from types import SimpleNamespace
 
 import auth as auth_module
 import main
@@ -14,7 +13,6 @@ import models
 import pytest
 import seed
 from auth import get_verified_user
-from routers.work_logs import record_impersonation_audit
 from scripts.grant_platform_admin import grant_platform_admin
 from scripts.grant_platform_admin import main as grant_pa_main
 
@@ -81,21 +79,6 @@ def test_existing_2fa_reset_sets_actor(db, client):
     row = db.query(models.AuditLog).filter(models.AuditLog.action == "2fa_reset").one()
     assert row.actor_user_id == admin.id
     assert row.target_user_id == target.id
-
-
-def test_impersonation_audit_no_longer_writes_work_log_events(db):
-    admin = make_user(db, role="admin")
-    impersonated = make_user(db)
-
-    current_user = SimpleNamespace(
-        id=impersonated.id,
-        token_scope="impersonated",
-        admin_user_id=str(admin.id),
-    )
-
-    record_impersonation_audit(db, current_user, "create_work_log", {"clave": "valor"})
-
-    assert db.query(models.AuditLog).all() == []
 
 
 def test_user_status_changed_emits_audit_in_same_transaction(db, client):
