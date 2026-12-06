@@ -46,6 +46,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- El indicador "Guardando cambios..." de la configuracion de empresa ya no se solapa con el boton de ayuda: se desplaza a la izquierda del boton y sube su z-index (#205).
 - Usuarios: `UpdateUserUseCase` y `SetUserStatusUseCase` releen al usuario objetivo con bloqueo `FOR UPDATE` dentro de las invariantes del administrador de plataforma para evitar lost updates y comprobaciones sobre snapshots previos (#215).
 - La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).
 - La lista de usuarios de administracion se ordena por fecha de creacion e identificador para paginar de forma determinista (#213).

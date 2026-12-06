@@ -396,7 +396,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
             )}
 
             {mutation.isPending && (
-                <div className="fixed bottom-8 right-8 bg-white p-4 rounded-xl shadow-2xl border border-indigo-100 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4">
+                <div className="fixed bottom-8 right-24 z-50 bg-white p-4 rounded-xl shadow-2xl border border-indigo-100 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4">
                     <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
                     <span className="font-medium">Guardando cambios...</span>
                 </div>
