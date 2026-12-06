@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Frontend de reportes de soporte: entrada "Soporte" en el menu de usuario con dialogo de reporte manual, boton "Enviar a soporte" en los avisos de error de servidor (5xx y fallo de red) desde el interceptor de `api.ts`, y en los error boundaries de React; el detalle tecnico solo lleva endpoint, metodo, estado, mensaje y `X-Request-ID` (#94).
 - Backend de reportes de soporte: `POST /api/v2/support/reports` (autenticado, empresa y usuario del token, limite de 5 reportes por usuario y hora), tabla `support_reports` (migracion `b7e1a0d10018`), aviso por correo a la nueva variable `SUPPORT_EMAIL` y middleware `X-Request-ID` (cabecera en toda respuesta, cuerpo de los errores 5xx y logs) (#59).
 - Anti-abuso del registro publico y del reenvio de verificacion: zona propia en el gateway por IP real (5 por minuto), limite de 3 por hora por correo normalizado con Redis (429 con `Retry-After`, igual exista o no el correo), cierre con 503 sin crear nada si Redis cae y rechazo generico de dominios de correo desechables con una lista versionada en el repo; el contador de Redis queda como puerto reutilizable para #93 (#201).
 - Base PWA con identidad propia: manifest "Clases Vesotel", iconos generados desde el triangulo de Vesotel (`scripts/generate_pwa_icons.sh`), `sw.js` minimo sin cache ni push, cabeceras de gateway para `/sw.js` y `/manifest.webmanifest`, y pantalla guiada de instalacion y permiso por plataforma (F0 de #60) (#95).
