@@ -32,6 +32,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Calendario: se sustituye el componente propio por FullCalendar con solo paquetes MIT (sin licencia Premium). `/manager/calendar` arranca en vista de dia como parte diario por monitor, nueva `/daily-report` de solo lectura y sin importes para el worker (modulo `worker_daily_report`), y se eliminan `event-calendar/`, `/manager/daily-reports` y las matrices duplicadas (#247).
 - Empresa: el dashboard del manager pasa a un caso de uso y a la API v2 (sin cambio de comportamiento) (#233).
 - Auditoria: la consulta y la purga de los registros pasan a casos de uso y a la API v2 de administracion (sin cambio de comportamiento). Los campos de `/v2/admin/audit-logs` pasan a `snake_case` y se retiran las rutas `/audit-logs` de v1 (#234).
 - Turnos: el calculo de importes y tarifas pasa a un servicio de dominio (sin cambio de comportamiento) (#230).

@@ -56,7 +56,7 @@ export default function ForceChangePasswordPage() {
       if (user?.role === 'admin') {
         router.push('/admin/companies')
       } else if (user?.isManager) {
-        router.push('/manager/daily-reports')
+        router.push('/manager/calendar')
       } else {
         router.push('/dashboard')
       }

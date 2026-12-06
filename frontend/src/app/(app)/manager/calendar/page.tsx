@@ -2,9 +2,15 @@
 export const dynamic = "force-dynamic";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
+import { addHours, format } from "date-fns";
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { type CalendarEvent, EventCalendar } from "@/components/event-calendar";
+import {
+    type CalendarLog,
+    WorkLogCalendar,
+    colorForMember,
+    workLogToEvent,
+} from "@/components/work-log-calendar";
+import { MemberLegend } from "./member-legend";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -28,6 +34,7 @@ export default function ManagerCalendarPage() {
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [logToEdit, setLogToEdit] = useState<any>(null);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+    const [selectedAllDay, setSelectedAllDay] = useState(true);
     const [selectedUserIdFilter, setSelectedUserIdFilter] = useState<string>("all");
 
     // 1. Fetch My Managed Companies
@@ -75,6 +82,12 @@ export default function ManagerCalendarPage() {
         }));
     }, [selectedCompany]);
 
+    // Orden estable por id para que cada monitor conserve su color
+    const orderedMemberIds = useMemo(
+        () => companyMembers.map((m: any) => m.id as string).sort(),
+        [companyMembers],
+    );
+
     // Format events for calendar
     const events = useMemo(() => {
         let list = [...workLogs];
@@ -87,68 +100,48 @@ export default function ManagerCalendarPage() {
         return list.map((log: any) => {
             const member = selectedCompany?.members.find((m: any) => m.userId === log.userId);
             const userName = member ? `${member.user?.firstName} ${member.user?.lastName}` : "Desconocido";
-
-            let allDay = true;
-            let startTime = new Date(log.date || log.startDate);
-            let endTime = new Date(log.date || log.endDate || log.startDate);
-
-            startTime.setHours(9, 0, 0, 0);
-            endTime.setHours(17, 0, 0, 0);
-
-            if (log.startTime && log.endTime) {
-                try {
-                    const [startH, startM] = log.startTime.split(':').map(Number);
-                    const [endH, endM] = log.endTime.split(':').map(Number);
-
-                    if (!isNaN(startH) && !isNaN(startM) && !isNaN(endH) && !isNaN(endM)) {
-                        const baseDate = new Date(log.date || log.startDate);
-                        startTime = new Date(baseDate);
-                        startTime.setHours(startH, startM, 0, 0);
-
-                        endTime = new Date(baseDate);
-                        endTime.setHours(endH, endM, 0, 0);
-
-                        allDay = false;
-                    }
-                } catch (e) {
-                    console.error("Error parsing times for log", log.id, e);
-                }
-            } else if (log.type === "tutorial" && log.startDate && log.endDate) {
-                startTime = new Date(log.startDate);
-                endTime = new Date(log.endDate);
-            }
-
-            let color = "sky";
-            if (log.type === "Vacaciones") color = "emerald";
-            else if (log.type === "Baja médica") color = "rose";
-            else if (log.type === "Asuntos propios") color = "amber";
-            else if (log.type === "tutorial") color = "purple";
-
-            return {
-                allDay,
-                color: color as any,
-                description: log.description || log.notes,
-                end: endTime,
-                id: log.id,
-                start: startTime,
+            return workLogToEvent(log as CalendarLog, {
                 title: `${userName}: ${log.description || log.type}`,
-                extendedProps: log,
-            };
+                color: colorForMember(log.userId, orderedMemberIds),
+            });
         });
-    }, [workLogs, selectedCompany, selectedUserIdFilter]);
+    }, [workLogs, selectedCompany, selectedUserIdFilter, orderedMemberIds]);
 
-    const handleEventClick = (event: CalendarEvent) => {
-        const extendedEvent = event as CalendarEvent & { extendedProps: any };
-        if (extendedEvent.extendedProps) {
-            setSelectedLogs([extendedEvent.extendedProps]);
+    const legendMembers = useMemo(
+        () =>
+            companyMembers.map((m: any) => ({
+                id: m.id as string,
+                name: `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim() || "Sin nombre",
+                color: colorForMember(m.id, orderedMemberIds),
+            })),
+        [companyMembers, orderedMemberIds],
+    );
+
+    const handleEventClick = (rawLog: unknown) => {
+        const received = rawLog as { id?: string } | null;
+        const found = workLogs.find((log: any) => log.id === received?.id) ?? received;
+        if (found) {
+            setSelectedLogs([found]);
             setIsDetailsOpen(true);
         }
     };
 
-    const handleDateClick = (date: Date) => {
+    const handleDateClick = ({ date, allDay }: { date: Date; allDay: boolean }) => {
         setSelectedDate(date);
+        setSelectedAllDay(allDay);
         setIsCreateOpen(true);
     };
+
+    const createInitialData = useMemo(() => {
+        if (!selectedDate) return undefined;
+        const day = format(selectedDate, "yyyy-MM-dd");
+        const data: Record<string, string> = { startDate: day, date: day };
+        if (!selectedAllDay) {
+            data.startTime = format(selectedDate, "HH:mm");
+            data.endTime = format(addHours(selectedDate, 1), "HH:mm");
+        }
+        return data;
+    }, [selectedDate, selectedAllDay]);
 
     // Reset user filter if company changes
     useEffect(() => {
@@ -183,7 +176,7 @@ export default function ManagerCalendarPage() {
                         <CalendarIcon className="h-7 w-7 text-indigo-600" />
                         Calendario de Equipo
                     </h1>
-                    <p className="text-muted-foreground text-sm">Visualización mensual de los partes y turnos de trabajo de tu equipo.</p>
+                    <p className="text-muted-foreground text-sm">Parte diario y calendario del equipo</p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
@@ -213,13 +206,16 @@ export default function ManagerCalendarPage() {
 
             {/* Calendar Grid */}
             <div className="flex-1 min-h-[500px] h-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-                <EventCalendar
+                <div className="mb-3">
+                    <MemberLegend members={legendMembers} />
+                </div>
+                <WorkLogCalendar
                     events={events}
-                    initialView="month"
+                    initialView="timeGridDay"
+                    views={["timeGridDay", "timeGridWeek", "dayGridMonth", "listWeek"]}
                     onEventClick={handleEventClick}
                     onDateClick={handleDateClick}
                     onRangeChange={handleRangeChange}
-                    showAddButton={false}
                 />
             </div>
 
@@ -250,7 +246,9 @@ export default function ManagerCalendarPage() {
                             refetchWorkLogs();
                             queryClient.invalidateQueries({ queryKey: ["work-logs-daily-manager"] });
                         } catch (error) {
-                            console.error("Error deleting work log:", error);                        }
+                            console.error("Error deleting work log:", error);
+                            toast({ variant: "destructive", title: "Error", description: "No se pudo eliminar el registro." });
+                        }
                     }
                 }}
             />
@@ -269,7 +267,7 @@ export default function ManagerCalendarPage() {
                 companyName={selectedCompany?.name || "Empresa"}
                 worklogDefinitions={selectedCompany?.worklogDefinitions}
                 users={companyMembers}
-                initialData={logToEdit || (selectedDate ? { startDate: format(selectedDate, 'yyyy-MM-dd'), date: format(selectedDate, 'yyyy-MM-dd') } : undefined)}
+                initialData={logToEdit || createInitialData}
                 onSuccess={() => {
                     refetchWorkLogs();
                     queryClient.invalidateQueries({ queryKey: ["work-logs-daily-manager"] });

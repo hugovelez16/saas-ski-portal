@@ -199,8 +199,8 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.getByText('Usuarios')).toBeInTheDocument();
         expect(screen.getByText('Turnos')).toBeInTheDocument();
 
-        // Active modules + Facturación basica in the sidebar
-        expect(screen.getByText('Parte Diario')).toBeInTheDocument();
+        // El parte diario del manager es la vista de día de su Calendario: no hay entrada propia
+        expect(screen.queryByText('Parte Diario')).not.toBeInTheDocument();
         expect(screen.getByText('Facturación')).toBeInTheDocument();
         expect(screen.getByText('Informes')).toBeInTheDocument();
     });

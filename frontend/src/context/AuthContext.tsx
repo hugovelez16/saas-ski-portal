@@ -59,7 +59,7 @@ function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
     if (isPlatformAdminUser(u)) return '/admin/companies';
-    if (u?.isManager) return '/manager/daily-reports';
+    if (u?.isManager) return '/manager/calendar';
     return '/dashboard';
 }
 
@@ -199,7 +199,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } else if (userData?.role === 'admin') {
             router.push('/admin/companies');
         } else if (userData?.isManager) {
-            router.push('/manager/daily-reports');
+            router.push('/manager/calendar');
         } else {
             router.push('/dashboard');
         }

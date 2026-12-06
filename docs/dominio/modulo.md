@@ -78,7 +78,7 @@ facturacion y costes) no es un modulo: sus reglas estan en `R-TAR`.
 |---|---|---|---|---|
 | R-MOD-17 | **Retirada.** Las suscripciones de usuario (`scope = user`, `user_id`) se eliminan definitivamente: tambien en el alta publica B2C los modulos se contratan como suscripcion de la empresa del usuario (R-ACC-06) | Retirada | P10, O16, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): `SubscriptionScope.user` y el alta de usuario siguen vivos |
 | R-MOD-18 | `AppModule.target_scope` y `AppModule.price_monthly` se eliminan | Retirada | P10, S9 | pendiente de implementar (issue de seguimiento): siguen en `backend/models.py` |
-| R-MOD-19 | `settings.modules` se elimina: la unica fuente de modulos contratados es `module_subscriptions` | Retirada | P9, S9 | pendiente de implementar (issue de seguimiento): `frontend/src/app/(app)/manager/daily-reports/page.tsx` aun lee `settings.modules` |
+| R-MOD-19 | `settings.modules` se elimina: la unica fuente de modulos contratados es `module_subscriptions` | Retirada | P9, S9 | pendiente: ninguna pagina de parte diario lee ya `settings.modules` |
 
 ### Planes, limites y cobro
 

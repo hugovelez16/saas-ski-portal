@@ -31,10 +31,10 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
     allowedRoles: ("manager" | "worker")[];
 }> = {
     "worker_daily_report": {
-        href: "/manager/daily-reports",
+        href: "/daily-report",
         label: "Parte Diario",
         icon: FileText,
-        allowedRoles: ["manager", "worker"],
+        allowedRoles: ["worker"],
     },
     "reports": {
         href: "/reports",
