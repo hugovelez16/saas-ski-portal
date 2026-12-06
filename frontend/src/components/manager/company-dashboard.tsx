@@ -21,7 +21,8 @@ import { es } from "date-fns/locale";
 import { DateRange } from "react-day-picker";
 import { mkConfig, generateCsv, download } from "export-to-csv";
 import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
-import { getCompany, getCompaniesDetailed, getCompanyDashboardSummary } from "@/lib/api/companies";
+import { getCompany, getCompaniesDetailed } from "@/lib/api/companies";
+import { getCompanyDashboardSummary } from "@/lib/api/v2/dashboard";
 import { getDashboardPeriod, setDashboardPeriod } from "@/lib/dashboard-period";
 
 // Modular Dashboard Components

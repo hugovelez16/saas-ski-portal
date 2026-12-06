@@ -1,5 +1,4 @@
-import api from "@/lib/api";
-import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, DashboardSummaryResponse, MyCompany } from "@/lib/types";
+import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, MyCompany } from "@/lib/types";
 import { fromV2Company, fromV2CompanyWithMembers, fromV2Member, toV2CompanyBody } from "@/lib/api/v2/adapters";
 import * as v2Companies from "@/lib/api/v2/companies";
 import * as v2Members from "@/lib/api/v2/members";
@@ -167,18 +166,4 @@ export const getCompanyMembers = async (companyId: string, status?: string): Pro
 
 export const updateCompanyMembersOrder = async (companyId: string, userIds: string[]): Promise<any> => {
     return v2Members.reorderMembers(companyId, userIds);
-};
-
-export const getCompanyDashboardSummary = async (
-    companyId: string,
-    params?: { startDate?: string; endDate?: string }
-): Promise<DashboardSummaryResponse> => {
-    const queryParams: Record<string, string> = {};
-    if (params?.startDate) queryParams.start_date = params.startDate;
-    if (params?.endDate) queryParams.end_date = params.endDate;
-
-    const response = await api.get<DashboardSummaryResponse>(`/companies/${companyId}/dashboard-summary`, {
-        params: queryParams
-    });
-    return response.data;
 };
