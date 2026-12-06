@@ -13,12 +13,12 @@ from contracts import (
     validate_allowed_email_domain,
 )
 from pydantic import ConfigDict, EmailStr, Field, field_validator
-from schemas import limit_company_json, normalize_company_name, read_company_platform_settings, read_company_settings
 from src.company.application.use_cases.common import CompanyView, CompanyWithMembers
 from src.membership.application.use_cases.accept_invitation import AcceptInvitationResult
 from src.membership.application.use_cases.invitation_common import InvitationView
 from src.membership.application.use_cases.preview_invitation import PreviewInvitationResult
 
+from routers.v2 import company_fields
 from routers.v2.base_schemas import V2Model
 from routers.v2.member_schemas import CompanyMemberV2, MemberOut, _member_v2, member_out
 
@@ -38,12 +38,12 @@ class CompanyCreateV2(V2Model):
     @field_validator("name")
     @classmethod
     def _validate_name(cls, v: str) -> str:
-        return normalize_company_name(v)
+        return company_fields.normalize_company_name(v)
 
     @field_validator("settings", "platform_settings", "worklog_definitions", mode="before")
     @classmethod
     def _limit_json(cls, v: Any) -> Any:
-        return limit_company_json(v)
+        return company_fields.limit_company_json(v)
 
 
 class CompanyUpdateV2(V2Model):
@@ -60,12 +60,12 @@ class CompanyUpdateV2(V2Model):
     @field_validator("name")
     @classmethod
     def _validate_name(cls, v: str | None) -> str:
-        return normalize_company_name(v)
+        return company_fields.normalize_company_name(v)
 
     @field_validator("settings", "platform_settings", "worklog_definitions", mode="before")
     @classmethod
     def _limit_json(cls, v: Any) -> Any:
-        return limit_company_json(v)
+        return company_fields.limit_company_json(v)
 
     @field_validator("is_active", "is_managed")
     @classmethod
@@ -96,7 +96,7 @@ class CompanyManagerUpdateV2(V2Model):
     @field_validator("settings", "worklog_definitions", mode="before")
     @classmethod
     def _limit_json(cls, v: Any) -> Any:
-        return limit_company_json(v)
+        return company_fields.limit_company_json(v)
 
     @field_validator("tax_config", "worklog_definitions", "settings", mode="before")
     @classmethod
@@ -227,8 +227,8 @@ def _full_fields(company) -> dict[str, Any]:
         "is_managed": company.is_managed,
         "tax_config": company.tax_config or {},
         "worklog_definitions": company.worklog_definitions or {},
-        "settings": read_company_settings(company.settings),
-        "platform_settings": read_company_platform_settings(getattr(company, "platform_settings", None)),
+        "settings": company_fields.read_company_settings(company.settings),
+        "platform_settings": company_fields.read_company_platform_settings(getattr(company, "platform_settings", None)),
         "created_at": company.created_at,
         "updated_at": company.updated_at,
     }
@@ -238,7 +238,7 @@ def company_manager_settings_out(company) -> CompanyManagerSettingsOut:
     return CompanyManagerSettingsOut(
         tax_config=company.tax_config or {},
         worklog_definitions=company.worklog_definitions or {},
-        settings=read_company_settings(company.settings),
+        settings=company_fields.read_company_settings(company.settings),
     )
 
 

@@ -10,11 +10,14 @@ class FakeRedisClient:
 
     Si `raise_errors` es True, todas las operaciones lanzan `redis.ConnectionError`
     para simular un Redis caido.
+
+    `ttls` guarda los TTL en segundos por clave; el metodo `ttl` sigue la semantica de
+    Redis (-2 si la clave no existe, -1 si existe sin TTL).
     """
 
     def __init__(self, raise_errors: bool = False):
         self.store: dict = {}
-        self.ttl: dict = {}
+        self.ttls: dict = {}
         self.raise_errors = raise_errors
 
     def _check(self) -> None:
@@ -31,9 +34,9 @@ class FakeRedisClient:
             return None
         self.store[key] = value
         if ex is not None:
-            self.ttl[key] = ex
+            self.ttls[key] = ex
         else:
-            self.ttl.pop(key, None)
+            self.ttls.pop(key, None)
         return True
 
     def delete(self, *keys) -> int:
@@ -42,7 +45,7 @@ class FakeRedisClient:
         for key in keys:
             if key in self.store:
                 del self.store[key]
-                self.ttl.pop(key, None)
+                self.ttls.pop(key, None)
                 deleted += 1
         return deleted
 
@@ -63,8 +66,14 @@ class FakeRedisClient:
         self._check()
         if key not in self.store:
             return False
-        self.ttl[key] = seconds
+        self.ttls[key] = seconds
         return True
+
+    def ttl(self, key) -> int:
+        self._check()
+        if key not in self.store:
+            return -2
+        return self.ttls.get(key, -1)
 
     def ping(self) -> bool:
         self._check()

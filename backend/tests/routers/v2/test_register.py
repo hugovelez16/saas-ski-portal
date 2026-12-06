@@ -398,15 +398,27 @@ def test_register_with_pending_invitation_still_creates_own_company_and_accepts_
 
 @pytest.mark.parametrize("conf_name", ["gateway/nginx.conf", "gateway/nginx.dev.conf"])
 def test_gateway_rate_limit_maps_cover_public_register_routes(conf_name):
-    """Comprueba que register, verify-email y resend-verification estan en auth_limit_key (auth_zone)."""
+    """R-ACC-93: verify-email sigue en auth_limit_key (auth_zone); register y resend-verification salen a register_limit_key."""
     text = (REPO_DIR / conf_name).read_text(encoding="utf-8")
     auth_block = re.search(r"map \$uri \$auth_limit_key \{(.*?)\}", text, re.DOTALL)
     assert auth_block
     auth_patterns = re.findall(r"~(\^[^\s]+)", auth_block.group(1))
+
+    verify_uri = "/api/v2/auth/verify-email"
+    assert any(re.search(pat, verify_uri) for pat in auth_patterns), f"{verify_uri} sin limite en {conf_name}"
+
+    register_block = re.search(r"map \$uri \$register_limit_key \{(.*?)\}", text, re.DOTALL)
+    assert register_block, f"falta map register_limit_key en {conf_name}"
+    register_patterns = re.findall(r"~(\^[^\s]+)", register_block.group(1))
     for uri in (
         "/api/v2/auth/register",
-        "/api/v2/auth/verify-email",
+        "/api/v2/auth/register/",
         "/api/v2/auth/resend-verification",
+        "/api/v2/auth/resend-verification/",
     ):
-        assert any(re.search(pat, uri) for pat in auth_patterns), f"{uri} sin limite en {conf_name}"
+        assert any(re.search(pat, uri) for pat in register_patterns), f"{uri} sin register_limit_key en {conf_name}"
+        assert not any(re.search(pat, uri) for pat in auth_patterns), f"{uri} sigue en auth_limit_key en {conf_name}"
+
+    assert "limit_req_zone $register_limit_key zone=register_zone:10m rate=5r/m;" in text
+    assert "limit_req zone=register_zone burst=4 nodelay;" in text
     assert "zone=auth_zone:10m rate=10r/m;" in text

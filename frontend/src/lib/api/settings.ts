@@ -8,18 +8,6 @@ export const getUserRates = async (companyId?: string): Promise<CompanyMember[]>
     try {
         const user = fromV2User((await api.get<UserV2>('/v2/me')).data);
 
-        // Si se especifica companyId, intentamos consultar directamente la membresia propia
-        if (companyId) {
-            try {
-                const { data: member } = await api.get(`/companies/${companyId}/members/me`);
-                if (member) {
-                    return [member];
-                }
-            } catch {
-                // Fallback a getMyCompanies si el endpoint /members/me no estuviera disponible
-            }
-        }
-
         // Obtener tarifas directamente desde getMyCompanies() sin llamar a /companies/detailed (que da 403 a trabajadores)
         const companies = await getMyCompanies();
         const membersList: CompanyMember[] = [];

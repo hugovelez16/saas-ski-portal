@@ -20,8 +20,6 @@ import {
     updateMe,
     changePassword,
     updateUserStatus,
-    getUserSessions,
-    revokeUserSession,
     impersonateUser,
     resetPasswordEmail,
     forgotPassword,
@@ -156,20 +154,6 @@ describe('Users API Client', () => {
             expect(mockedApi.put).toHaveBeenCalledWith('/v2/admin/users/u-1/status', null, {
                 params: { is_active: false },
             });
-        });
-    });
-
-    describe('Session Management', () => {
-        it('getUserSessions should GET /users/:id/sessions', async () => {
-            (mockedApi.get as any).mockResolvedValue({ data: [] });
-            await getUserSessions('u-1');
-            expect(mockedApi.get).toHaveBeenCalledWith('/users/u-1/sessions');
-        });
-
-        it('revokeUserSession should DELETE /users/:id/sessions/:sessionId', async () => {
-            (mockedApi.delete as any).mockResolvedValue({ data: {} });
-            await revokeUserSession('u-1', 's-1');
-            expect(mockedApi.delete).toHaveBeenCalledWith('/users/u-1/sessions/s-1');
         });
     });
 

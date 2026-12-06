@@ -1,0 +1,34 @@
+# Lista versionada de dominios de correo desechable (issue #201).
+# Un dominio por linea, en minusculas. Sin consultas externas: la lista se mantiene a mano.
+# Se coteja el dominio exacto y sus dominios padre (p. ej. sub.mailinator.com cuenta como mailinator.com).
+# Se ampliara con datos reales de intentos de abuso; no anadir dominios de proveedores legitimos.
+mailinator.com
+yopmail.com
+guerrillamail.com
+guerrillamail.net
+guerrillamail.org
+guerrillamailblock.com
+10minutemail.com
+10minutemail.net
+trashmail.com
+trashmail.net
+trashmail.de
+tempmail.com
+temp-mail.org
+temp-mail.io
+throwawaymail.com
+getnada.com
+maildrop.cc
+sharklasers.com
+fakeinbox.com
+mintemail.com
+dispostable.com
+mailnesia.com
+mohmal.com
+emailondeck.com
+tempinbox.com
+spamgourmet.com
+mailcatch.com
+mytemp.email
+discard.email
+mailpoof.com

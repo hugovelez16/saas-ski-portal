@@ -10,10 +10,10 @@ import argparse
 import sys
 
 import audit
-import crud
 import database
 import models
 from sqlalchemy.orm import Session
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 
 
 def grant_platform_admin(db: Session, *, email: str, reason: str | None = None) -> tuple[models.User, bool]:
@@ -26,7 +26,7 @@ def grant_platform_admin(db: Session, *, email: str, reason: str | None = None) 
     if not clean_email:
         raise ValueError("El email es obligatorio")
 
-    user = crud.get_user_by_email(db, clean_email)
+    user = SqlAlchemyUserRepository(db).get_orm_by_email(clean_email)
     if user is None:
         raise ValueError(f"No existe ningun usuario con el email '{clean_email}'")
 

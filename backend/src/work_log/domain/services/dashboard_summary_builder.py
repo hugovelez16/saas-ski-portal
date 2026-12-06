@@ -1,7 +1,7 @@
 """
 Compone el resumen del dashboard del manager (#233) a partir de los bloques de periodo, hoy y trabajadores.
 
-Devuelve un dict JSON-able en snake_case: mismas claves y valores que el legado crud.get_dashboard_summary.
+Devuelve un dict JSON-able en snake_case: mismas claves y valores que el antiguo get_dashboard_summary de v1, retirado.
 """
 
 from datetime import date

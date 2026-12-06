@@ -32,7 +32,7 @@ async def test_clave_y_ttl_de_la_ventana(fake_redis):
 
     key = f"support_report:rate:{user_id}"
     assert key in fake_redis.store
-    assert fake_redis.ttl.get(key) == 3600
+    assert fake_redis.ttls.get(key) == 3600
 
 
 @pytest.mark.asyncio

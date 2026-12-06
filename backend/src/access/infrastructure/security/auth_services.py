@@ -133,6 +133,10 @@ class AuthTokenService(TokenServicePort):
                 continue
             if payload.get("scope") != "impersonated":
                 continue
+            # Un token de suplantacion mas viejo que la vida del refresh no sirve para cerrar ni auditar (#242).
+            iat = payload.get("iat")
+            if not isinstance(iat, (int, float)) or iat < time.time() - self.refresh_token_max_age_seconds():
+                continue
             admin_raw = payload.get("admin_user_id")
             target_raw = payload.get("sub")
             if not admin_raw or not target_raw:

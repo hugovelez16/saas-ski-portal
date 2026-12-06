@@ -4,7 +4,6 @@ Pruebas HTTP de catalogo de modulos y suscripciones solo de empresa (R-MOD-05, R
 
 import uuid
 
-import crud
 import models
 
 from tests.factories import as_user, make_company, make_user
@@ -213,7 +212,6 @@ def test_reactivating_cancelled_duplicate_is_409(client, db):
     assert resp.status_code == 409
 
 
-def test_crud_removed_functions_and_enum():
-    assert not hasattr(crud, "get_subscriptions")
-    assert not hasattr(crud, "delete_subscription")
+def test_subscription_scope_enum_removed():
+    # Las funciones de crud ya no se comprueban aqui: lo cubre test_routes_only_v2.py (#235).
     assert not hasattr(models, "SubscriptionScope")

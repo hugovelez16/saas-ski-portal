@@ -140,7 +140,7 @@ Diferencias con el codigo actual, cada una con issue de seguimiento:
 | R-TUR-01 | `work_logs.company_id` es `nullable=True` en `backend/models.py`; el schema `WorkLogInput` ya exige empresa, pero `routers/v2/work_logs.py:_authorize_work_log_write` aun tiene la rama de turno sin empresa | pendiente de implementar (issue de seguimiento) |
 | R-TUR-03 | Escribir con membresia desactivada responde 400 en lugar de 403 | pendiente de implementar (issue de seguimiento) |
 | R-TUR-12 | No se exige la fecha en unidad `days`; el importe sale 0 | pendiente de implementar (issue de seguimiento) |
-| R-TUR-14, R-TUR-18 | `amount` y `net_amount` de `WorkLogInput`, `keep_manual_amount` y el 409 `manual_amount_choice` siguen en `crud.py` y `routers/work_logs.py` | pendiente de implementar (issue de seguimiento) |
+| R-TUR-14, R-TUR-18 | `amount` y `net_amount` de `WorkLogInput`, `keep_manual_amount` y el 409 `manual_amount_choice` ya no existen en el backend (`backend/src/work_log/` y `routers/v2/work_logs.py` calculan el importe siempre desde tarifa e impuestos) ni en `frontend/src/` (comprobado en #235) | implementado |
 | R-TUR-16 | `gross_amount` y `net_amount` existen en `WorkLog`; `settings.price_type` sigue en la vista del dashboard | pendiente de implementar (issue de seguimiento) |
 | R-TUR-20, R-TUR-21 | Recalcular con tarifa vigente existe solo dentro del dialogo de importe manual; no hay aviso con importe actual frente a nuevo | pendiente de implementar (issue de seguimiento) |
 | R-TUR-13 | Un tipo que no esta en `worklog_definitions` no se rechaza: `src/work_log/application/use_cases/create_work_log.py` usa la unidad `hours` por defecto | pendiente de implementar (issue de seguimiento) |

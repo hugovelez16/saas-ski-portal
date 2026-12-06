@@ -1667,7 +1667,7 @@ def test_2fa_pending_token_rejected_on_company_endpoints(client, db, method, pat
 
 def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(client, db):
     """R-MOD-22: superar max_monitors o max_managers bloquea alta, reactivacion, promocion y alta de usuario con empresa."""
-    import crud
+    from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 
     company = make_company(
         db,
@@ -1714,7 +1714,7 @@ def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(
         },
     )
     assert user_create_resp.status_code == 409, user_create_resp.text
-    assert crud.get_user_by_email(db, "nuevo.monitor@sierra.es") is None
+    assert SqlAlchemyUserRepository(db).get_orm_by_email("nuevo.monitor@sierra.es") is None
 
 
 def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):

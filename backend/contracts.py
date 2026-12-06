@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
+from disposable_domains import is_disposable_email
 from pydantic import BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
@@ -368,4 +369,11 @@ def validate_allowed_email_domain(email: str) -> str:
     tld = domain.rsplit(".", 1)[-1] if "." in domain else ""
     if tld in RESERVED_EMAIL_TLDS:
         raise ValueError("El dominio del correo no es valido (.invalid, .test y .local no estan permitidos)")
+    return email
+
+
+def validate_not_disposable_email(email: str) -> str:
+    """Rechaza correos de dominios desechables con un mensaje generico (issue #201, sin revelar la lista)."""
+    if is_disposable_email(email):
+        raise ValueError("No se admite este correo. Usa otra direccion de correo.")
     return email

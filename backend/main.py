@@ -172,13 +172,17 @@ DOMAIN_EXCEPTION_STATUS = (
 async def domain_exception_handler(request: Request, exc: DomainException):
     """Traduce las excepciones de dominio (v2) a HTTP; una DomainException sin mapear sale como 400."""
     status_code = next((code for cls, code in DOMAIN_EXCEPTION_STATUS if isinstance(exc, cls)), 400)
-    headers = {"WWW-Authenticate": exc.www_authenticate} if isinstance(exc, AuthenticationException) and exc.www_authenticate else None
+    headers: dict[str, str] = {}
+    if isinstance(exc, AuthenticationException) and exc.www_authenticate:
+        headers["WWW-Authenticate"] = exc.www_authenticate
+    if isinstance(exc, RateLimitExceededException) and exc.retry_after is not None:
+        headers["Retry-After"] = str(exc.retry_after)
     content = {"detail": exc.message}
     if status_code >= 500:
         request_id = getattr(request.state, "request_id", None)
         content["request_id"] = request_id
-        headers = {**(headers or {}), REQUEST_ID_HEADER: request_id}
-    return JSONResponse(status_code=status_code, content=content, headers=headers)
+        headers[REQUEST_ID_HEADER] = request_id
+    return JSONResponse(status_code=status_code, content=content, headers=headers or None)
 
 
 @app.exception_handler(MissingWorklogUnitError)

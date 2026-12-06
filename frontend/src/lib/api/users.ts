@@ -1,5 +1,5 @@
 import api from "@/lib/api";
-import { Company, User, Token, Session } from "@/lib/types";
+import { Company, User, Token } from "@/lib/types";
 import { fromV2Company, fromV2User, toV2UserBody } from "@/lib/api/v2/adapters";
 import * as v2 from "@/lib/api/v2/users";
 import * as authV2 from "@/lib/api/v2/auth";
@@ -19,17 +19,6 @@ const pick = (obj: Record<string, any>, keys: string[]): Record<string, any> =>
 export const getUsers = async (): Promise<User[]> => {
     const users = await v2.listUsers();
     return users.map(fromV2User);
-};
-
-// Sessions Management (sigue en v1: #198)
-export const getUserSessions = async (userId: string): Promise<Session[]> => {
-    const response = await api.get(`/users/${userId}/sessions`);
-    return response.data;
-};
-
-export const revokeUserSession = async (userId: string, sessionId: string) => {
-    const response = await api.delete(`/users/${userId}/sessions/${sessionId}`);
-    return response.data;
 };
 
 export const getUser = async (userId: string): Promise<User> => {
