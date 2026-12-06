@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from contracts import validate_allowed_email_domain
+from contracts import validate_allowed_email_domain, validate_not_disposable_email
 from pydantic import EmailStr, Field, field_validator
 
 from routers.v2.base_schemas import V2Model
@@ -27,7 +27,7 @@ class RegisterIn(V2Model):
     @field_validator("email")
     @classmethod
     def _validate_email_domain(cls, value: EmailStr) -> str:
-        return validate_allowed_email_domain(str(value))
+        return validate_not_disposable_email(validate_allowed_email_domain(str(value)))
 
     @field_validator("first_name", "last_name")
     @classmethod
@@ -48,7 +48,7 @@ class ResendVerificationIn(V2Model):
     @field_validator("email")
     @classmethod
     def _validate_email_domain(cls, value: EmailStr) -> str:
-        return validate_allowed_email_domain(str(value))
+        return validate_not_disposable_email(validate_allowed_email_domain(str(value)))
 
 
 class TokenOut(V2Model):

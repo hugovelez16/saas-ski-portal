@@ -16,6 +16,7 @@ from src.access.domain.entities.user import User, UserRole
 from src.access.domain.entities.user_session import UserSession
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort, TokenServicePort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
+from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.access.domain.ports.user_session_repository_port import UserSessionRepositoryPort
@@ -266,6 +267,14 @@ class _FakeMailer(EmailVerificationMailerPort):
         self.sent.append({"email": email, "first_name": first_name, "token": token})
 
 
+class _FakeRateLimiter(RateLimiterPort):
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def hit(self, key: str, *, limit: int, window_seconds: int) -> None:
+        self.calls.append({"key": key, "limit": limit, "window_seconds": window_seconds})
+
+
 class _InMemorySessionRepo(UserSessionRepositoryPort):
     def __init__(self):
         self.sessions: list[UserSession] = []
@@ -336,7 +345,7 @@ async def test_register_user_creates_unverified_user_autonomous_company_worker_a
     mailer = _FakeMailer()
     hasher = _FakeHasher()
 
-    uc = RegisterUserUseCase(users, companies, members, verifications, hasher, mailer, audit_log)
+    uc = RegisterUserUseCase(users, companies, members, verifications, hasher, mailer, audit_log, _FakeRateLimiter())
     raw_password = _pw()
 
     task = await uc.execute(
@@ -421,7 +430,7 @@ async def test_register_user_existing_email_hashes_password_and_does_not_overwri
     mailer = _FakeMailer()
     hasher = _FakeHasher()
 
-    uc = RegisterUserUseCase(users, companies, members, verifications, hasher, mailer, audit_log)
+    uc = RegisterUserUseCase(users, companies, members, verifications, hasher, mailer, audit_log, _FakeRateLimiter())
     task = await uc.execute(email="DUP@vesotel.com", password=_pw(), first_name="Intruso", last_name="Test")
 
     assert task is None
@@ -446,6 +455,7 @@ async def test_register_user_truncates_company_name_to_120_chars():
         _FakeHasher(),
         _FakeMailer(),
         _InMemoryAuditLog(),
+        _FakeRateLimiter(),
     )
 
     await uc.execute(
@@ -471,6 +481,7 @@ async def test_register_user_rolls_back_on_db_error_and_logs_only_user_id_on_mai
         _FakeHasher(),
         _FakeMailer(),
         _InMemoryAuditLog(),
+        _FakeRateLimiter(),
     )
     with pytest.raises(RuntimeError):
         await uc_db_fail.execute(email="fail2@vesotel.com", password=_pw(), first_name="Fail", last_name="Db")
@@ -486,6 +497,7 @@ async def test_register_user_rolls_back_on_db_error_and_logs_only_user_id_on_mai
         _FakeHasher(),
         _FakeMailer(fail=True),
         _InMemoryAuditLog(),
+        _FakeRateLimiter(),
     )
     task = await uc_mail_fail.execute(email="fail@vesotel.com", password=_pw(), first_name="Fail", last_name="Mail")
     assert task is not None
@@ -559,7 +571,7 @@ async def test_resend_verification_invalidates_previous_equalizes_work_and_logs_
         )
     )
     mailer = _FakeMailer()
-    uc = ResendVerificationUseCase(users, verifications, mailer)
+    uc = ResendVerificationUseCase(users, verifications, mailer, _FakeRateLimiter())
 
     assert await uc.execute(email="missing@vesotel.com") is None
     assert await uc.execute(email=verified.email) is None
@@ -583,7 +595,9 @@ async def test_resend_verification_invalidates_previous_equalizes_work_and_logs_
     assert new_hash != old_hash
     assert verifications.tokens[new_hash].used_at is None
 
-    uc_fail = ResendVerificationUseCase(users, _InMemoryVerificationRepo(), _FakeMailer(fail=True))
+    uc_fail = ResendVerificationUseCase(
+        users, _InMemoryVerificationRepo(), _FakeMailer(fail=True), _FakeRateLimiter()
+    )
     fail_task = await uc_fail.execute(email=pending.email)
     assert fail_task is not None
     with caplog.at_level(logging.ERROR):
