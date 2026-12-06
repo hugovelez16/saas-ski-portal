@@ -39,10 +39,20 @@ declare module 'axios' {
   }
 }
 
+/** Datos tecnicos minimos que viajan con un reporte de error a soporte. */
+export type SupportErrorDetail = {
+  endpoint?: string;
+  method?: string;
+  status?: number;
+  message?: string;
+  request_id?: string;
+};
+
 export interface ErrorNotification {
   variant: 'destructive';
   title: string;
   description: string;
+  supportDetail?: SupportErrorDetail;
 }
 
 type ErrorNotifier = (notification: ErrorNotification) => void;
@@ -115,22 +125,76 @@ function titleForStatus(status: number): string | null {
   }
 }
 
-// El 401 no notifica: AuthContext cierra la sesion. Los errores sin respuesta
-// (red) y los de otros estados los gestiona el llamador.
+const NETWORK_TITLE = 'Error de conexion';
+const NETWORK_DESCRIPTION = 'No se ha podido conectar con el servidor. Comprueba tu conexion.';
+const SUPPORT_REPORTS_PATH = '/v2/support/reports';
+const SUPPORT_MESSAGE_MAX = 1000;
+
+/** Ruta de la peticion sin query string ni hash. */
+function endpointOf(url: unknown): string | undefined {
+  if (typeof url !== 'string' || !url) return undefined;
+  return url.split(/[?#]/)[0];
+}
+
+function requestIdOf(headers: unknown): string | undefined {
+  const value = (headers as Record<string, unknown> | undefined)?.['x-request-id'];
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+/** Quita las claves undefined para no enviar campos vacios. */
+function withoutUndefined(detail: SupportErrorDetail): SupportErrorDetail {
+  return Object.fromEntries(
+    Object.entries(detail).filter(([, value]) => value !== undefined),
+  ) as SupportErrorDetail;
+}
+
+// El 401 no notifica: AuthContext cierra la sesion. Las peticiones canceladas no
+// notifican. Los errores de negocio (4xx) notifican sin datos de soporte; los 5xx
+// y los fallos de red ofrecen "Enviar a soporte" salvo en el propio endpoint de soporte.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status: number | undefined = error?.response?.status;
     const silent = Boolean(error?.config?.meta?.silent);
+    const isCancelled = axios.isCancel(error) || error?.code === 'ERR_CANCELED';
 
-    if (status && !silent && errorNotifier) {
-      const title = titleForStatus(status);
-      if (title) {
-        errorNotifier({
+    if (!silent && errorNotifier) {
+      const endpoint = endpointOf(error?.config?.url);
+      const method: string | undefined =
+        typeof error?.config?.method === 'string' ? error.config.method.toUpperCase() : undefined;
+      const supportAllowed = endpoint !== SUPPORT_REPORTS_PATH;
+
+      if (status) {
+        const title = titleForStatus(status);
+        if (title) {
+          const description = formatErrorDetail(error.response.data?.detail) || FALLBACK_DESCRIPTION;
+          const notification: ErrorNotification = { variant: 'destructive', title, description };
+          if (status >= 500 && supportAllowed) {
+            notification.supportDetail = withoutUndefined({
+              endpoint,
+              method,
+              status,
+              message: description.slice(0, SUPPORT_MESSAGE_MAX),
+              request_id: requestIdOf(error.response.headers),
+            });
+          }
+          errorNotifier(notification);
+        }
+      } else if (!error?.response && !isCancelled) {
+        const notification: ErrorNotification = {
           variant: 'destructive',
-          title,
-          description: formatErrorDetail(error.response.data?.detail) || FALLBACK_DESCRIPTION,
-        });
+          title: NETWORK_TITLE,
+          description: NETWORK_DESCRIPTION,
+        };
+        if (supportAllowed) {
+          const message = typeof error?.message === 'string' && error.message ? error.message : NETWORK_DESCRIPTION;
+          notification.supportDetail = withoutUndefined({
+            endpoint,
+            method,
+            message: message.slice(0, SUPPORT_MESSAGE_MAX),
+          });
+        }
+        errorNotifier(notification);
       }
     }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import {
   Providers,
   sanitizeEvent,
@@ -7,6 +7,30 @@ import {
   stripUrl,
 } from "@/components/providers";
 import posthog from "posthog-js";
+import type { ErrorNotification } from "@/lib/api";
+import { ToastAction, ToastProvider, ToastViewport } from "@/components/ui/toast";
+
+const { toastMock, setErrorNotifierMock } = vi.hoisted(() => ({
+  toastMock: vi.fn(),
+  setErrorNotifierMock: vi.fn(),
+}));
+
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: toastMock }),
+}));
+
+// Se captura la funcion que ApiErrorNotifier registra; no se ejecuta el interceptor real.
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, setErrorNotifier: setErrorNotifierMock };
+});
+
+// El dialogo real se sustituye por un stub que expone si esta abierto.
+vi.mock("@/components/support/support-report-dialog", () => ({
+  SupportReportDialog: ({ open, errorTitle }: { open: boolean; errorTitle?: string }) => (
+    <div data-testid="support-dialog" data-open={String(open)} data-title={errorTitle ?? ""} />
+  ),
+}));
 
 vi.mock("posthog-js", () => ({
   default: {
@@ -396,5 +420,107 @@ describe("PostHogInit component", () => {
     );
 
     expect(queryByTestId("posthog-provider")).toBeNull();
+  });
+});
+
+describe("ApiErrorNotifier con soporte", () => {
+  const registeredNotifier = (): ((n: ErrorNotification) => void) => {
+    const calls = setErrorNotifierMock.mock.calls.filter(
+      (call) => typeof call[0] === "function",
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    return calls[calls.length - 1][0];
+  };
+
+  const renderWithToastHost = (action: React.ReactElement) =>
+    render(
+      <ToastProvider>
+        {action}
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+  beforeEach(() => {
+    toastMock.mockClear();
+    setErrorNotifierMock.mockClear();
+  });
+
+  // #94:la notificacion con supportDetail ofrece la accion "Enviar a soporte".
+  it("muestra la accion 'Enviar a soporte' cuando la notificacion trae supportDetail", () => {
+    render(
+      <Providers>
+        <div>Contenido</div>
+      </Providers>,
+    );
+
+    act(() => {
+      registeredNotifier()({
+        variant: "destructive",
+        title: "Error del servidor",
+        description: "Mensaje del backend",
+        supportDetail: { endpoint: "/x", method: "GET", status: 500, message: "Mensaje del backend" },
+      });
+    });
+
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: "destructive",
+        title: "Error del servidor",
+        description: "Mensaje del backend",
+      }),
+    );
+    const arg = toastMock.mock.calls[0][0];
+    expect(arg.action).toBeDefined();
+    expect(arg.action.type).toBe(ToastAction);
+    expect(arg.action.props.altText).toBe("Enviar a soporte");
+  });
+
+  // #94: al pulsar la accion se abre el dialogo en modo error con el titulo de la notificacion.
+  it("la accion abre el dialogo de soporte en modo error", () => {
+    const { getByTestId } = render(
+      <Providers>
+        <div>Contenido</div>
+      </Providers>,
+    );
+
+    act(() => {
+      registeredNotifier()({
+        variant: "destructive",
+        title: "Error de conexion",
+        description: "No se ha podido conectar con el servidor. Comprueba tu conexion.",
+        supportDetail: { endpoint: "/x", method: "GET", message: "Network Error" },
+      });
+    });
+
+    expect(getByTestId("support-dialog").getAttribute("data-open")).toBe("false");
+
+    const arg = toastMock.mock.calls[0][0];
+    const { getByRole } = renderWithToastHost(arg.action);
+    fireEvent.click(getByRole("button", { name: "Enviar a soporte" }));
+
+    expect(getByTestId("support-dialog").getAttribute("data-open")).toBe("true");
+    expect(getByTestId("support-dialog").getAttribute("data-title")).toBe("Error de conexion");
+  });
+
+  // #94: sin supportDetail no hay accion de soporte.
+  it("no ofrece accion de soporte sin supportDetail", () => {
+    render(
+      <Providers>
+        <div>Contenido</div>
+      </Providers>,
+    );
+
+    act(() => {
+      registeredNotifier()({
+        variant: "destructive",
+        title: "Sin permiso",
+        description: "No tienes acceso a esta empresa",
+      });
+    });
+
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Sin permiso", description: "No tienes acceso a esta empresa" }),
+    );
+    expect(toastMock.mock.calls[0][0].action).toBeUndefined();
   });
 });
