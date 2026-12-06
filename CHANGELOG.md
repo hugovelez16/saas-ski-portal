@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Frontend del asistente de ayuda: entrada "Ayuda" en el menu de worker, manager y administrador de plataforma y pagina `/help` con el chat "Asistente de ayuda" (sin persistencia, `history` acotado a 10 turnos, respuesta como texto plano, avisos de error, 429 con tiempo de espera y 503) y cliente `askAssistant` en `lib/api/v2/assistant.ts` (#254).
 - Frontend de reportes de soporte: entrada "Soporte" en el menu de usuario con dialogo de reporte manual, boton "Enviar a soporte" en los avisos de error de servidor (5xx y fallo de red) desde el interceptor de `api.ts`, y en los error boundaries de React; el detalle tecnico solo lleva endpoint, metodo, estado, mensaje y `X-Request-ID` (#94).
 - Backend del asistente de ayuda: contexto `assistant` con puerto intercambiable, adaptador que invoca `claude -p` sin herramientas ni shell, rol resuelto desde BD y `POST /api/v2/assistant/ask` (sesion obligatoria; 503 si `ASSISTANT_PROVIDER` no esta configurado). Decision en ADR-0013 (#251).
 - Backend de reportes de soporte: `POST /api/v2/support/reports` (autenticado, empresa y usuario del token, limite de 5 reportes por usuario y hora), tabla `support_reports` (migracion `b7e1a0d10018`), aviso por correo a la nueva variable `SUPPORT_EMAIL` y middleware `X-Request-ID` (cabecera en toda respuesta, cuerpo de los errores 5xx y logs) (#59).
