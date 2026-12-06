@@ -9,6 +9,9 @@ export interface Page<T> {
     total: number;
 }
 
+/** Turno del chat de ayuda (`POST /v2/assistant/ask`). Solo cliente: no se persiste. */
+export type AssistantMessage = { role: "user" | "assistant"; content: string };
+
 export interface UserBrief {
     id: string;
     email: string;
