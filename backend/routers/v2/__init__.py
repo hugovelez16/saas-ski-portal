@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from routers.v2 import (
     admin,
+    assistant,
     auth,
     companies,
     daily_report,
@@ -21,6 +22,7 @@ from routers.v2 import (
 router = APIRouter(prefix="/v2")
 router.include_router(admin.router)
 router.include_router(auth.router)
+router.include_router(assistant.router)
 router.include_router(me.router)
 router.include_router(users.router)
 router.include_router(companies.router)

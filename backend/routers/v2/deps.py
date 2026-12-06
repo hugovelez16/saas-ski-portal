@@ -23,6 +23,10 @@ from src.access.infrastructure.security.auth_adapters import (
     RedisTwoFactorFailureStore,
 )
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.assistant.application.ask_assistant import AskAssistantUseCase
+from src.assistant.domain.assistant import AssistantPort, KnowledgeSourcePort
+from src.assistant.infrastructure.empty_knowledge_source import EmptyKnowledgeSource
+from src.assistant.infrastructure.provider import build_assistant
 from src.audit.application.use_cases.list_audit_actions import ListAuditActionsUseCase
 from src.audit.application.use_cases.list_audit_logs import ListAuditLogsUseCase
 from src.audit.application.use_cases.preview_audit_purge import PreviewAuditPurgeUseCase
@@ -220,6 +224,21 @@ def get_purge_audit_logs_use_case(
     query=Depends(get_audit_query), audit_log=Depends(get_audit_log)
 ) -> PurgeAuditLogsUseCase:
     return PurgeAuditLogsUseCase(query, audit_log)
+
+
+def get_assistant() -> AssistantPort:
+    return build_assistant()
+
+
+def get_knowledge_source() -> KnowledgeSourcePort:
+    return EmptyKnowledgeSource()
+
+
+def get_ask_assistant_use_case(
+    assistant: AssistantPort = Depends(get_assistant),
+    knowledge: KnowledgeSourcePort = Depends(get_knowledge_source),
+) -> AskAssistantUseCase:
+    return AskAssistantUseCase(assistant, knowledge)
 
 
 def get_support_notifier() -> EmailSupportNotifier:
