@@ -94,7 +94,7 @@ def test_view_as_manager_pa_can_read_dashboard_summary(client, db):
     company = make_company(db)
     as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
 
-    resp = client.get(f"/companies/{company.id}/dashboard-summary")
+    resp = client.get(f"/v2/companies/{company.id}/dashboard-summary")
 
     assert resp.status_code == 200, resp.text
 
@@ -191,7 +191,7 @@ def test_manager_of_a_cannot_read_dashboard_of_b(client, db):
     make_member(db, manager, company_a, role="manager")
     as_user(client, manager, company_a, claims=MANAGER_CLAIMS)
 
-    resp = client.get(f"/companies/{company_b.id}/dashboard-summary")
+    resp = client.get(f"/v2/companies/{company_b.id}/dashboard-summary")
 
     # PR-03: 403 con MSG_NO_ACCESS para empresa ajena (P-5); hoy el mensaje es otro.
     assert resp.status_code == 403, resp.text
@@ -278,7 +278,7 @@ def test_suspended_company_blocks_manager_dashboard_summary(client, db):
     make_member(db, manager, company, role="manager")
     as_user(client, manager, company, claims=MANAGER_CLAIMS)
 
-    resp = client.get(f"/companies/{company.id}/dashboard-summary")
+    resp = client.get(f"/v2/companies/{company.id}/dashboard-summary")
 
     # PR-03: empresa suspendida bloquea el dashboard para no-PA.
     assert resp.status_code == 403, resp.text
@@ -300,7 +300,7 @@ def test_suspended_company_still_readable_by_pa_dashboard_summary(client, db):
     pa = make_user(db, role="admin")
     as_user(client, pa, company, claims=PA_CLAIMS)
 
-    resp = client.get(f"/companies/{company.id}/dashboard-summary")
+    resp = client.get(f"/v2/companies/{company.id}/dashboard-summary")
 
     assert resp.status_code == 200, resp.text
 

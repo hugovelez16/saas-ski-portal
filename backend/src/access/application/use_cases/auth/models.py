@@ -50,3 +50,9 @@ class VerificationEmailTask:
     email: str
     first_name: str
     token: str
+
+
+@dataclass(frozen=True)
+class PasswordResetEmailTask:
+    user_id: str
+    email: str

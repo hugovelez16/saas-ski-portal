@@ -272,6 +272,53 @@ def test_forgot_password_mail_failure_keeps_uniform_response(client, db, monkeyp
     assert existing_resp.json() == missing_resp.json()
 
 
+def test_forgot_password_schedules_email_in_background(client, db, monkeypatch):
+    # Issue #240 (R-ACC-89): el envio se encola como background task; la peticion no envia en linea.
+    from fastapi import BackgroundTasks
+
+    user = make_user(db)
+
+    scheduled: list[tuple[str, tuple]] = []
+
+    def _spy_add_task(self, func, *args, **kwargs):
+        scheduled.append((func.__name__, args))
+
+    sent: list[str] = []
+
+    async def _fake_send(email: str, token: str):
+        sent.append(email)
+
+    monkeypatch.setattr(BackgroundTasks, "add_task", _spy_add_task)
+    monkeypatch.setattr(email_utils, "send_password_reset_email", _fake_send)
+
+    missing_resp = client.post("/v2/auth/forgot-password", json={"email": "nobody@vesotel.com"})
+    existing_resp = client.post("/v2/auth/forgot-password", json={"email": user.email})
+    assert missing_resp.status_code == 200
+    assert existing_resp.status_code == 200
+    assert existing_resp.json() == missing_resp.json()
+    assert sent == []
+
+    # Solo el correo existente encola tarea; el inexistente no encola nada.
+    assert [name for name, _ in scheduled] == ["send_password_reset_email"]
+    (pending,) = scheduled[0][1]
+    assert pending.email == user.email
+    assert pending.user_id == str(user.id)
+
+
+def test_reset_password_valid_token_for_deleted_user_returns_400(client, db):
+    # Issue #240 (R-ACC-88): token valido de un usuario borrado responde 400, igual que un token invalido (no 404).
+    user = make_user(db)
+    token = auth.create_reset_token(user.email)
+    db.delete(user)
+    db.commit()
+
+    invalid_resp = client.post("/v2/auth/reset-password", json={"token": "no-valido", "new_password": _pw()})
+    deleted_resp = client.post("/v2/auth/reset-password", json={"token": token, "new_password": _pw()})
+    assert invalid_resp.status_code == 400
+    assert deleted_resp.status_code == 400
+    assert deleted_resp.json() == invalid_resp.json()
+
+
 def test_logout_deletes_auth_cookies_with_secure_httponly_samesite(client, db):
     # Issue #224 punto 4: las cookies de borrado llevan los mismos flags que las de set_cookie.
     pw = _pw()

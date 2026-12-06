@@ -528,16 +528,16 @@ def test_existing_dashboard_summary_still_works(client, db, small):
     start, end = RANGE_START, RANGE_END
 
     resp = client.get(
-        f"/companies/{small.company.id}/dashboard-summary",
+        f"/v2/companies/{small.company.id}/dashboard-summary",
         params={"start_date": start, "end_date": end},
     )
 
     assert resp.status_code == 200, resp.text
     summary = resp.json()
-    assert "todayMetrics" in summary
-    assert "workersSummary" in summary
+    assert "today_metrics" in summary
+    assert "workers_summary" in summary
     # small: 2 + 2 + 3 + 1 horas en el rango
-    assert summary["periodMetrics"]["totalHours"] == pytest.approx(8.0)
+    assert summary["period_metrics"]["total_hours"] == pytest.approx(8.0)
 
 
 def test_work_log_summary_groups_net_by_worker_and_effective_tax_set(client, db):
