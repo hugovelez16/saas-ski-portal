@@ -3,7 +3,7 @@
 Fecha: 2026-11-27
 Issue: #144
 Reglas relacionadas: `R-ACC-62`, `R-ACC-78` ([../dominio/acceso.md](../dominio/acceso.md)), `R-TUR-19` a `R-TUR-23`, `R-TUR-31`, `R-TUR-32` ([../dominio/turno.md](../dominio/turno.md))
-Estado: Propuesta pendiente de decision del usuario (sin cambios en codigo de aplicacion)
+Estado: Decidido el 2026-12-06 en #247: FullCalendar con solo paquetes MIT (seccion 6). Las secciones 1 a 5 se conservan como historico de la evaluacion.
 
 ## 1. Objetivo y contexto de dominio
 
@@ -120,7 +120,7 @@ Limitaciones actuales de esas tres matrices:
 
 ---
 
-## 5. Recomendacion
+## 5. Recomendacion inicial (sustituida por la decision de la seccion 6)
 
 ### Decision recomendada: mantener y refactorizar el componente propio unificando el cuadrante diario
 
@@ -141,3 +141,25 @@ Se recomienda **no incorporar ninguna libreria externa ahora** y resolver `R-ACC
 - Si un cliente o una fase futura del producto convierte en requisito firme **mover turnos entre monitores y redimensionar su duracion arrastrando en el cuadrante** (con soporte tactil `long-press`), la primera candidata a evaluar mediante prototipo acotado es **`@event-calendar/core` (vkurko)** por su licencia MIT y bajo peso (~39 KB), asumiendo un wrapper React controlado con `domNodes`.
 - **FullCalendar Premium** solo tendria sentido si mas adelante se buscase soporte comercial externo con WAI-ARIA completo y vistas multi-recurso complejas en React nativo asumiendo el coste de licencia por desarrollador (480+ USD).
 - **Schedule-X** queda descartada mientras su vista de recursos exija licencia de pago distribuida por registro npm privado.
+
+---
+
+## 6. Decision vigente: FullCalendar con solo paquetes MIT (#247)
+
+Fecha: 2026-12-06. Sustituye a la recomendacion de la seccion 5.
+
+**Decision.** Se sustituye el calendario propio por FullCalendar usando unicamente los paquetes MIT `@fullcalendar/core`, `react`, `daygrid`, `timegrid`, `list` e `interaction` (este ultimo solo para el clic en fechas), todos en la serie 6.1.x. No se usa ninguna licencia Premium ni `schedulerLicenseKey`, y no se usan `resource-timeline` ni `resource-timegrid`.
+
+**Motivo.**
+- Elimina unas 3.500 lineas de calendario propio y las tres copias de la matriz de parte diario, con una sola pieza de mantenimiento (`frontend/src/components/work-log-calendar/`).
+- La licencia MIT cubre las vistas de dia, semana, mes y lista, el apilado automatico de turnos solapados (`R-TUR-23`) y la localizacion al espanol. Los dialogos de negocio siguen siendo propios (`shadcn/ui`).
+- Los paquetes son publicos en npm: no hay secretos nuevos en CI, Docker ni worktrees.
+- La adaptacion al tema se hace con variables `--fc-*` en una hoja propia (Tailwind v4, tokens de `shadcn/ui` y modo oscuro).
+
+**Cuadrante por monitor (`R-ACC-78`) sin Premium.** La vista por monitor no se resuelve con vistas de recursos (de pago), sino con `timeGridDay`: una columna de tiempo con los turnos solapados lado a lado, un color estable por monitor, el nombre del monitor en el titulo del evento y un filtro por monitor. Si en el futuro hiciera falta una matriz monitores por horas estricta, se reevaluara otra libreria; no se compra Premium.
+
+**Alcance de interaccion.** Las vistas son de solo lectura mas el clic para abrir el dialogo correspondiente. Arrastrar y soltar queda fuera (se retiro de la promesa comercial en #131); por eso no se carga `editable` ni logica de arrastre.
+
+**Visibilidad por rol (`R-ACC-62`, `R-TUR-32`).** `/daily-report` (modulo `worker_daily_report`) muestra al worker descripcion, horas y tipo de los turnos ajenos, sin importes y sin abrir el detalle. Manager y administrador de plataforma reciben importes. La regla vive en `work-log-visibility.ts` y se prueba con vitest; el backend ya omite las claves de importe para el worker.
+
+**Rutas.** `/manager/daily-reports` desaparece: el manager usa la vista de dia (por defecto) de `/manager/calendar`. El administrador de plataforma conserva `/admin/daily-reports` con el mismo componente.

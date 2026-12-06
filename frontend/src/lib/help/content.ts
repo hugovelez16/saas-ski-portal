@@ -210,27 +210,32 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
     },
     "/manager/calendar": {
         title: "Calendario del equipo",
+        summary:
+            "Calendario de la empresa con vistas de día, semana, mes y lista. La vista de día hace de parte diario: muestra quién trabaja y cuándo.",
         actions: [
+            "Cambiar entre las vistas Día, Semana, Mes y Lista, y moverte con las flechas o con \"Hoy\".",
             "Filtrar el calendario por miembro.",
-            "Añadir un registro desde el botón o desde un día.",
-            "Abrir el detalle de un turno.",
+            "Añadir un registro desde el botón o pulsando un día o una hora: se abre con esa fecha y hora.",
+            "Abrir el detalle de un turno pulsándolo.",
             "Editar o eliminar un registro del equipo.",
         ],
+        notes: [
+            "Cada miembro tiene su propio color para distinguir sus turnos.",
+            "Para consultar el parte de un día concreto usa la vista Día.",
+        ],
     },
-    "/manager/daily-reports": {
+    "/daily-report": {
         title: "Parte diario",
         summary:
-            "Cuadrícula de miembros por horas para un día, para ver quién trabaja cuándo y añadir o eliminar registros.",
+            "Vista de día con los turnos de la empresa, para ver quién trabaja y cuándo.",
         actions: [
-            "Cambiar de día con \"Today\", las flechas o el selector de fecha.",
-            "Ajustar las horas visibles con los selectores \"Desde\" y \"Hasta\".",
-            "Añadir un registro con \"Add Log\" o pulsando una celda vacía: se abre con ese miembro y esa hora.",
-            "Abrir el detalle de un turno pulsándolo; desde ahí puedes eliminarlo, con confirmación.",
-            "Abrir la ficha de un miembro pulsando su nombre.",
+            "Cambiar de día con las flechas o con \"Hoy\".",
+            "Ver los turnos del día de cada miembro, con un color propio por persona.",
+            "Abrir el detalle de un turno pulsándolo.",
         ],
         notes: [
             "Esta página solo aparece en el menú si la empresa tiene activo el módulo de parte diario.",
-            "Los puntos verde y rojo junto al nombre indican si el miembro está activo o inactivo en la empresa.",
+            "Es de consulta: los registros los gestiona el equipo gestor de la empresa.",
         ],
     },
     "/manager/users": {

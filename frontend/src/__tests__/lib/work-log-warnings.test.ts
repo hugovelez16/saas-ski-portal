@@ -81,6 +81,25 @@ describe('notifyWorkLogWarnings', () => {
         });
     });
 
+    it('R-TUR-23: muestra los avisos del backend al crear un turno solapado sin rechazarlo', () => {
+        const toast = vi.fn();
+        const turnoCreado = {
+            id: 'log-nuevo',
+            warnings: [
+                warning('Se solapa con otro turno del mismo monitor.', 'OVERLAP'),
+                warning('El monitor tiene otro turno ese dia.', 'OVERLAP_DAY'),
+            ],
+        };
+
+        notifyWorkLogWarnings(toast, turnoCreado);
+
+        expect(toast).toHaveBeenCalledTimes(1);
+        expect(toast).toHaveBeenCalledWith({
+            title: 'Aviso',
+            description: 'Se solapa con otro turno del mismo monitor. El monitor tiene otro turno ese dia.',
+        });
+    });
+
     it('does not throw when toast fails', () => {
         const toast = vi.fn(() => {
             throw new Error('toast error');

@@ -1,0 +1,110 @@
+/* Issue #247: estilos del calendario de jornadas.
+ * Las variables --fc-* de FullCalendar se mapean a los tokens shadcn de globals.css.
+ * En modo oscuro cambian solas porque los tokens se redefinen bajo .dark.
+ * Selectores con .work-log-calendar delante para ganar especificidad a los estilos base de FullCalendar.
+ */
+
+.work-log-calendar {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.work-log-calendar .fc {
+  min-width: 36rem;
+  color: var(--foreground);
+  font-family: inherit;
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--background);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-neutral-text-color: var(--muted-foreground);
+  --fc-today-bg-color: color-mix(in oklch, var(--accent) 60%, transparent);
+  --fc-now-indicator-color: var(--primary);
+  --fc-list-event-hover-bg-color: var(--accent);
+  --fc-highlight-color: color-mix(in oklch, var(--accent) 70%, transparent);
+  --fc-button-bg-color: var(--background);
+  --fc-button-border-color: var(--border);
+  --fc-button-text-color: var(--foreground);
+  --fc-button-hover-bg-color: var(--accent);
+  --fc-button-hover-border-color: var(--border);
+  --fc-button-active-bg-color: var(--primary);
+  --fc-button-active-border-color: var(--primary);
+}
+
+/* Cabecera: en movil los botones saltan de linea en vez de desbordar. */
+.work-log-calendar .fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.work-log-calendar .fc .fc-toolbar-chunk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.work-log-calendar .fc .fc-toolbar-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Botones con aspecto shadcn. */
+.work-log-calendar .fc .fc-button {
+  border-width: 1px;
+  border-radius: var(--radius);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: none;
+  box-shadow: none;
+}
+
+.work-log-calendar .fc .fc-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.work-log-calendar .fc .fc-button-active {
+  color: var(--primary-foreground);
+}
+
+.work-log-calendar .fc .fc-button-group > .fc-button {
+  margin-left: 0;
+}
+
+/* Eventos con colores de la paleta (suaves en claro y en oscuro). */
+.work-log-calendar .fc-event-sky { --wlc-h: 230; }
+.work-log-calendar .fc-event-emerald { --wlc-h: 160; }
+.work-log-calendar .fc-event-rose { --wlc-h: 17; }
+.work-log-calendar .fc-event-amber { --wlc-h: 80; }
+.work-log-calendar .fc-event-violet { --wlc-h: 293; }
+.work-log-calendar .fc-event-orange { --wlc-h: 55; }
+
+.work-log-calendar .fc .fc-event:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-bg-color: oklch(0.95 0.03 var(--wlc-h));
+  --fc-event-border-color: oklch(0.82 0.07 var(--wlc-h));
+  --fc-event-text-color: oklch(0.32 0.08 var(--wlc-h));
+}
+
+.dark .work-log-calendar .fc .fc-event:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-bg-color: oklch(0.32 0.05 var(--wlc-h));
+  --fc-event-border-color: oklch(0.5 0.09 var(--wlc-h));
+  --fc-event-text-color: oklch(0.94 0.03 var(--wlc-h));
+}
+
+.work-log-calendar .work-log-event {
+  display: flex;
+  gap: 0.25rem;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.work-log-calendar .work-log-event-time {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.work-log-calendar .work-log-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

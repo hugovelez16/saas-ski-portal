@@ -36,7 +36,7 @@ describe("homePathFor", () => {
     });
 
     it("lleva al responsable al parte diario", () => {
-        expect(homePathFor({ ...baseUser, isManager: true })).toBe("/manager/daily-reports");
+        expect(homePathFor({ ...baseUser, isManager: true })).toBe("/manager/calendar");
     });
 
     it("lleva al resto al dashboard", () => {
@@ -67,7 +67,7 @@ describe("SessionRedirect", () => {
     it("con sesion redirige al inicio del rol y tapa la landing", () => {
         withAuth({ ...baseUser, isManager: true });
         const { container } = render(<SessionRedirect />);
-        expect(replace).toHaveBeenCalledWith("/manager/daily-reports");
+        expect(replace).toHaveBeenCalledWith("/manager/calendar");
         expect(container.firstChild).not.toBeNull();
     });
 });
