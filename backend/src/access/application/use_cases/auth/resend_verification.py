@@ -5,10 +5,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Optional
 
+from src.access.application.use_cases.auth.abuse_limits import enforce_email_limit
 from src.access.application.use_cases.auth.models import VerificationEmailTask
 from src.access.domain.entities.email_verification import EmailVerificationToken, generate_verification_token
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
+from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 
 logger = logging.getLogger(__name__)
@@ -20,16 +22,20 @@ class ResendVerificationUseCase:
         user_repo: UserRepositoryPort,
         verification_repo: EmailVerificationRepositoryPort,
         mailer: EmailVerificationMailerPort,
+        rate_limiter: RateLimiterPort,
     ):
         self.user_repo = user_repo
         self.verification_repo = verification_repo
         self.mailer = mailer
+        self.rate_limiter = rate_limiter
 
     async def execute(self, *, email: str) -> Optional[VerificationEmailTask]:
         """Invalida tokens previos y crea uno nuevo en BD; iguala el trabajo si no procede enviar."""
+        normalized_email = email.strip().lower()
+        enforce_email_limit(self.rate_limiter, "resend", normalized_email)
         now = datetime.now(UTC)
         raw_token, token_hash = generate_verification_token()
-        user = await self.user_repo.get_by_email(email.strip().lower())
+        user = await self.user_repo.get_by_email(normalized_email)
 
         try:
             if user is None or user.is_active is False or user.email_verified_at is not None:

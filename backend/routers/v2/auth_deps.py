@@ -25,6 +25,7 @@ from src.access.application.use_cases.auth.switch_scope import SwitchScopeUseCas
 from src.access.application.use_cases.auth.verify_email import VerifyEmailUseCase
 from src.access.application.use_cases.auth.verify_two_factor import VerifyTwoFactorUseCase
 from src.access.infrastructure.email_verification_repository import SqlAlchemyEmailVerificationRepository
+from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
 from src.access.infrastructure.security.auth_adapters import (
     AuthPasswordHasher,
     EmailUserMailer,
@@ -173,6 +174,7 @@ def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUse
         AuthPasswordHasher(),
         EmailVerificationMailer(),
         SqlAlchemyAuditLog(db),
+        RedisRateLimiter(),
     )
 
 
@@ -189,4 +191,5 @@ def get_resend_verification_use_case(db: Session = Depends(get_db)) -> ResendVer
         SqlAlchemyUserRepository(db),
         SqlAlchemyEmailVerificationRepository(db),
         EmailVerificationMailer(),
+        RedisRateLimiter(),
     )

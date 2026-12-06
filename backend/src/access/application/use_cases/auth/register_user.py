@@ -7,10 +7,12 @@ from typing import Any, Optional
 
 from audit import AuditAction
 
+from src.access.application.use_cases.auth.abuse_limits import enforce_email_limit
 from src.access.application.use_cases.auth.models import VerificationEmailTask
 from src.access.domain.entities.email_verification import EmailVerificationToken, generate_verification_token
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
+from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.audit.domain.ports.audit_port import AuditLogPort
@@ -52,6 +54,7 @@ class RegisterUserUseCase:
         hasher: PasswordHasherPort,
         mailer: EmailVerificationMailerPort,
         audit_log: AuditLogPort,
+        rate_limiter: RateLimiterPort,
     ):
         self.user_repo = user_repo
         self.company_repo = company_repo
@@ -60,6 +63,7 @@ class RegisterUserUseCase:
         self.hasher = hasher
         self.mailer = mailer
         self.audit_log = audit_log
+        self.rate_limiter = rate_limiter
 
     async def execute(
         self, *, email: str, password: str, first_name: str, last_name: str
@@ -70,6 +74,7 @@ class RegisterUserUseCase:
         El correo se envia despues del commit en segundo plano; si el envio falla no revierte el alta (R-ACC-84).
         """
         normalized_email = email.strip().lower()
+        enforce_email_limit(self.rate_limiter, "register", normalized_email)
         clean_first = first_name.strip()
         clean_last = last_name.strip()
         hashed_password = self.hasher.hash(password)

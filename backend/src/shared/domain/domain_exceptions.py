@@ -74,9 +74,14 @@ class AuthenticationException(DomainException):
 
 
 class RateLimitExceededException(DomainException):
-    """Lanzada cuando se supera un limite de intentos o peticiones (HTTP 429)."""
+    """Lanzada cuando se supera un limite de intentos o peticiones (HTTP 429).
 
-    pass
+    `retry_after` son los segundos hasta que se puede reintentar (cabecera Retry-After), si se conocen.
+    """
+
+    def __init__(self, message: str, *, retry_after: int | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class ServiceUnavailableException(DomainException):
