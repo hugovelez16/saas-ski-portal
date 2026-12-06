@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, HelpCircle, LucideIcon } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -55,12 +55,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/admin/users", label: "Usuarios", icon: Users },
         { href: "/admin/modules", label: "Módulos", icon: Package },
         { href: "/admin/audit-logs", label: "Auditoría", icon: ScrollText },
+        { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 
     const workerNavItems = [
         { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
         { href: "/list", label: "Work Logs", icon: FileText },
         { href: "/calendar", label: "Calendar", icon: Calendar },
+        { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 
     // (commonNavItems removed as we move Informes to specific sections)
@@ -131,7 +133,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push(
                 { href: "/manager/users", label: "Usuarios", icon: Users },
                 { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
-                { href: "/manager/billing", label: "Facturación", icon: Banknote }
+                { href: "/manager/billing", label: "Facturación", icon: Banknote },
+                { href: "/help", label: "Ayuda", icon: HelpCircle }
             );
 
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
@@ -196,7 +199,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push(
                 { href: "/manager/users", label: "Usuarios", icon: Users },
                 { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
-                { href: "/manager/billing", label: "Facturación", icon: Banknote }
+                { href: "/manager/billing", label: "Facturación", icon: Banknote },
+                { href: "/help", label: "Ayuda", icon: HelpCircle }
             );
 
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");

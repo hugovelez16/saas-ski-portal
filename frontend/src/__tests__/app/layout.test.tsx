@@ -302,3 +302,94 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(legalLink).toHaveAttribute('href', '/aviso-legal');
     });
 });
+
+describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'querkus-id', name: 'Querkus' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    });
+
+    // #254: el worker ve el enlace Ayuda que apunta a /help
+    it('worker ve el enlace Ayuda con href /help', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@vesotel.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+    });
+
+    // #254: el manager ve el enlace Ayuda que apunta a /help
+    it('manager ve el enlace Ayuda con href /help', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'manager-id',
+                email: 'laura@vesotel.com',
+                firstName: 'Laura',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'manager',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido manager</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+    });
+
+    // #254: el administrador de plataforma sin rol activo tambien ve Ayuda
+    it('administrador de plataforma sin rol activo ve el enlace Ayuda con href /help', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'admin-id',
+                email: 'hugo@vesotel.com',
+                role: 'admin',
+                isPlatformAdmin: true,
+                activeRole: null,
+                activeCompanyId: null,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido admin</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+    });
+});
