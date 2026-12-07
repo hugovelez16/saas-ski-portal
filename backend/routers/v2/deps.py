@@ -25,8 +25,10 @@ from src.access.infrastructure.security.auth_adapters import (
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.assistant.application.ask_assistant import AskAssistantUseCase
 from src.assistant.domain.assistant import AssistantPort, KnowledgeSourcePort
+from src.assistant.domain.rate_limit import AssistantRateLimiterPort
 from src.assistant.infrastructure.empty_knowledge_source import EmptyKnowledgeSource
 from src.assistant.infrastructure.provider import build_assistant
+from src.assistant.infrastructure.rate_limiter import build_assistant_rate_limiter
 from src.audit.application.use_cases.list_audit_actions import ListAuditActionsUseCase
 from src.audit.application.use_cases.list_audit_logs import ListAuditLogsUseCase
 from src.audit.application.use_cases.preview_audit_purge import PreviewAuditPurgeUseCase
@@ -228,6 +230,10 @@ def get_purge_audit_logs_use_case(
 
 def get_assistant() -> AssistantPort:
     return build_assistant()
+
+
+def get_assistant_rate_limiter() -> AssistantRateLimiterPort:
+    return build_assistant_rate_limiter()
 
 
 def get_knowledge_source() -> KnowledgeSourcePort:
