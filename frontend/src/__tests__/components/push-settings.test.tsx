@@ -1,0 +1,213 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// Issue #96 (F1), criterio 6: PushSettings gestiona la suscripcion del dispositivo.
+// El modulo de API se mockea; los globales del navegador (Notification,
+// navigator.serviceWorker, PushManager) se simulan por test.
+
+const pushApi = vi.hoisted(() => ({
+  getVapidPublicKey: vi.fn(),
+  subscribePush: vi.fn(),
+  listPushSubscriptions: vi.fn(),
+  deletePushSubscription: vi.fn(),
+  sendTestPush: vi.fn(),
+}));
+
+vi.mock("@/lib/api/push", () => pushApi);
+
+import { PushSettings } from "@/components/push/push-settings";
+
+const STORAGE_KEY = "push_subscription_id";
+const VAPID_KEY = "dGVzdC12YXBpZC1rZXk";
+
+const restores: Array<() => void> = [];
+
+function defineGlobal(target: object, key: string, value: unknown) {
+  const original = Object.getOwnPropertyDescriptor(target, key);
+  Object.defineProperty(target, key, { configurable: true, writable: true, value });
+  restores.push(() => {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      delete (target as Record<string, unknown>)[key];
+    }
+  });
+}
+
+function makeSubscription(endpoint: string) {
+  const keys = { p256dh: btoa(crypto.randomUUID()), auth: btoa(crypto.randomUUID()) };
+  return {
+    endpoint,
+    toJSON: () => ({ endpoint, keys }),
+    getKey: (name: "p256dh" | "auth") => new TextEncoder().encode(keys[name]).buffer,
+    unsubscribe: vi.fn().mockResolvedValue(true),
+  };
+}
+
+interface BrowserOptions {
+  permission: "default" | "granted" | "denied";
+  activeSubscription?: ReturnType<typeof makeSubscription> | null;
+  requestResult?: "granted" | "denied" | "default";
+}
+
+// Simula el navegador: permiso de notificaciones, service worker y PushManager.
+function setBrowser({ permission, activeSubscription = null, requestResult = "granted" }: BrowserOptions) {
+  const newSubscription = makeSubscription(`https://push.example/${crypto.randomUUID()}`);
+  const pushManager = {
+    getSubscription: vi.fn().mockResolvedValue(activeSubscription),
+    subscribe: vi.fn().mockResolvedValue(newSubscription),
+  };
+  const registration = { pushManager, showNotification: vi.fn() };
+
+  const notification = {
+    permission,
+    requestPermission: vi.fn(async () => {
+      notification.permission = requestResult;
+      return requestResult;
+    }),
+  };
+
+  defineGlobal(window, "Notification", notification);
+  defineGlobal(window, "PushManager", function PushManager() {});
+  defineGlobal(navigator, "serviceWorker", {
+    ready: Promise.resolve(registration),
+    getRegistration: vi.fn().mockResolvedValue(registration),
+    register: vi.fn().mockResolvedValue(registration),
+  });
+
+  return { notification, pushManager, newSubscription };
+}
+
+function renderSettings() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PushSettings />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  pushApi.getVapidPublicKey.mockResolvedValue(VAPID_KEY);
+  pushApi.listPushSubscriptions.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+  while (restores.length) {
+    restores.pop()?.();
+  }
+});
+
+describe("PushSettings", () => {
+  it("sin permiso de notificaciones muestra Activar y no suscribe", async () => {
+    // Issue #96, criterio 6: sin permiso se ofrece el boton Activar
+    setBrowser({ permission: "default" });
+
+    renderSettings();
+
+    expect(await screen.findByRole("button", { name: /activar/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /enviar prueba/i })).not.toBeInTheDocument();
+    expect(pushApi.subscribePush).not.toHaveBeenCalled();
+  });
+
+  it("al activar pide permiso, suscribe con la clave VAPID y guarda el id devuelto", async () => {
+    // Issue #96, criterio 6: Activar pide permiso, suscribe y llama a subscribePush
+    const subscriptionId = crypto.randomUUID();
+    pushApi.subscribePush.mockResolvedValue({ id: subscriptionId });
+    const { notification, pushManager, newSubscription } = setBrowser({ permission: "default" });
+
+    renderSettings();
+    fireEvent.click(await screen.findByRole("button", { name: /activar/i }));
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(1);
+    });
+    expect(notification.requestPermission).toHaveBeenCalledTimes(1);
+    expect(pushApi.getVapidPublicKey).toHaveBeenCalled();
+    expect(pushManager.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ userVisibleOnly: true }),
+    );
+    expect(pushApi.subscribePush).toHaveBeenCalledWith({
+      endpoint: newSubscription.endpoint,
+      p256dh: expect.any(String),
+      auth: expect.any(String),
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(subscriptionId);
+  });
+
+  it("si el usuario deniega el permiso no suscribe ni guarda id", async () => {
+    // Issue #96, criterio 6: sin permiso concedido no hay suscripcion en el servidor
+    const { pushManager } = setBrowser({ permission: "default", requestResult: "denied" });
+
+    renderSettings();
+    fireEvent.click(await screen.findByRole("button", { name: /activar/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /activar/i })).toBeInTheDocument();
+    });
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(pushApi.subscribePush).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("si subscribePush falla no guarda el id de suscripcion", async () => {
+    // Issue #96, criterio 6: error del backend al suscribir no deja id local
+    pushApi.subscribePush.mockRejectedValue(new Error("Network Error"));
+    setBrowser({ permission: "default" });
+
+    renderSettings();
+    fireEvent.click(await screen.findByRole("button", { name: /activar/i }));
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(1);
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("con suscripcion activa muestra Enviar prueba y llama a sendTestPush", async () => {
+    // Issue #96, criterio 6: con suscripcion activa el boton Enviar prueba llama a sendTestPush
+    pushApi.sendTestPush.mockResolvedValue({ sent: 1, failed: 0 });
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+    fireEvent.click(await screen.findByRole("button", { name: /enviar prueba/i }));
+
+    await waitFor(() => {
+      expect(pushApi.sendTestPush).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByRole("button", { name: /activar/i })).not.toBeInTheDocument();
+  });
+
+  it("lista los dispositivos y borra uno con deletePushSubscription", async () => {
+    // Issue #96, criterio 6: la lista permite dar de baja un dispositivo
+    const firstId = crypto.randomUUID();
+    const secondId = crypto.randomUUID();
+    pushApi.listPushSubscriptions.mockResolvedValue([
+      { id: firstId, createdAt: "2026-12-01T10:00:00" },
+      { id: secondId, createdAt: "2026-12-02T10:00:00" },
+    ]);
+    pushApi.deletePushSubscription.mockResolvedValue(undefined);
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+    const deleteButtons = await screen.findAllByRole("button", { name: /eliminar|borrar/i });
+    expect(deleteButtons).toHaveLength(2);
+
+    fireEvent.click(deleteButtons[0]);
+
+    await waitFor(() => {
+      expect(pushApi.deletePushSubscription).toHaveBeenCalledWith(firstId);
+    });
+    expect(pushApi.deletePushSubscription).toHaveBeenCalledTimes(1);
+  });
+});
