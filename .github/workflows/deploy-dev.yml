@@ -75,6 +75,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Empaquetar documentos del asistente
+        run: ./scripts/empaquetar_conocimiento.sh
+
       - name: Compilar y Publicar Imagen Backend
         uses: docker/build-push-action@v5
         with:

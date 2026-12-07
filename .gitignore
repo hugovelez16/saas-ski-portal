@@ -68,6 +68,9 @@ scratch/
 # Llaves locales generadas dinámicamente
 backend/keys/
 
+# Documentos del asistente: copia generada por scripts/empaquetar_conocimiento.sh (y punto de montaje en dev)
+backend/knowledge/
+
 # Antigravity / IA
 .superpowers/
 *.tsbuildinfo

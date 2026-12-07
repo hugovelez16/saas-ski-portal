@@ -6,9 +6,9 @@ de BD (ADR-0013).
 
 Estructura: `domain/` (`AssistantRole`, `ConversationTurn`, puertos, `resolve_assistant_role`,
 excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `application/`
-(`AskAssistantUseCase`); `infrastructure/` (`ClaudeCliAssistant`, `EmptyKnowledgeSource`,
-`build_assistant` en `provider.py`, `AssistantRateLimiter` y `build_assistant_rate_limiter` en
-`rate_limiter.py`).
+(`AskAssistantUseCase`); `infrastructure/` (`ClaudeCliAssistant`, `build_assistant` en
+`provider.py`; `MarkdownKnowledgeSource` y `build_knowledge_source` en `markdown_knowledge.py`;
+`AssistantRateLimiter` y `build_assistant_rate_limiter` en `rate_limiter.py`).
 
 ## Reglas
 
@@ -23,7 +23,9 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 
 - Expone: `AssistantPort` (`ask(question, role, history, context_docs)`) y `KnowledgeSourcePort`
   (`find_relevant(question, role)`).
-- `KnowledgeSourcePort` lo implementa #252; aqui solo existe `EmptyKnowledgeSource`, que devuelve `[]`.
+- `KnowledgeSourcePort` lo implementa `MarkdownKnowledgeSource` (#252) sobre la lista cerrada de
+  `knowledge/` (`dominio/*.md` directos, `glosario.md`, `planes-y-precios.md`). Si el directorio no
+  existe devuelve `[]`. Parsea una vez por proceso; `get_knowledge_source` esta cacheado.
 - Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, ambas heredan de
   `ServiceUnavailableException` y responden 503.
 - `AssistantRateLimiterPort` (`check(user_id)`): puerto del limite por usuario (#253). Lanza
