@@ -14,6 +14,7 @@ from routers.v2 import (
     members,
     modules,
     oauth,
+    push,
     support,
     users,
     work_logs,
@@ -36,6 +37,7 @@ router.include_router(work_logs.router)
 router.include_router(daily_report.router)
 router.include_router(dashboard.router)
 router.include_router(support.router)
+router.include_router(push.router)
 
 
 @router.get("/ping", tags=["v2"])

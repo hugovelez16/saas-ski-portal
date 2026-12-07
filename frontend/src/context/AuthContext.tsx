@@ -6,6 +6,7 @@ import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
 import type { UserV2 } from "@/lib/api/v2/users";
 import { devLoginV2, loginWithPasswordV2, logoutV2, stopImpersonationV2, switchScopeV2, verify2faV2 } from "@/lib/api/v2/auth";
+import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
@@ -70,6 +71,28 @@ const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/register', '/verif
 
 function safeInternalPath(path?: string): string | null {
     return isSafeInternalPath(path) ? path : null;
+}
+
+// Da de baja la suscripcion push de este dispositivo (issue #96). Un fallo no impide cerrar sesion.
+async function darDeBajaSuscripcionPush() {
+  let suscripcionId: string | null = null;
+  try {
+    suscripcionId = localStorage.getItem('push_subscription_id');
+  } catch {
+    return;
+  }
+  if (!suscripcionId) return;
+  try {
+    await deletePushSubscription(suscripcionId);
+  } catch (error) {
+    console.error("No se pudo dar de baja la suscripcion push:", error);
+  } finally {
+    try {
+      localStorage.removeItem('push_subscription_id');
+    } catch {
+      // Sin acceso a localStorage no hay id que limpiar
+    }
+  }
 }
 
 // Un PA o una sesion suplantada no guardan empresa recordada.
@@ -206,6 +229,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const logout = async () => {
+        // La baja push necesita la sesion activa: va antes de cerrarla en el servidor.
+        await darDeBajaSuscripcionPush();
         try {
             await logoutV2();
         } catch (error) {

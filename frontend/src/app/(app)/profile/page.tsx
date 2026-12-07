@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { TwoFactorCard } from "@/components/auth/two-factor-card";
+import { PushSettings } from "@/components/push/push-settings";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -402,6 +403,19 @@ export default function ProfilePage() {
                 </div>
               </form>
             </Form>
+          </CardContent>
+        </Card>
+
+        {/* Notificaciones push (issue #96) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Notificaciones</CardTitle>
+            <CardDescription>
+              Recibe avisos de la plataforma en este dispositivo y gestiona los dispositivos suscritos.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PushSettings />
           </CardContent>
         </Card>
 
