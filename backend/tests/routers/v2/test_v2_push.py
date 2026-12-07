@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import models
 import pytest
-from routers.v2 import deps as v2_deps
+from routers.v2 import push_deps
 
 from tests.factories import as_user, make_company, make_user
 
@@ -71,9 +71,9 @@ class RecordingPushSender:
 def sender(client):
     """Sustituye el emisor de push por un doble durante el test (ningun envio real)."""
     double = RecordingPushSender()
-    client.app.dependency_overrides[v2_deps.get_push_sender] = lambda: double
+    client.app.dependency_overrides[push_deps.get_push_sender] = lambda: double
     yield double
-    client.app.dependency_overrides.pop(v2_deps.get_push_sender, None)
+    client.app.dependency_overrides.pop(push_deps.get_push_sender, None)
 
 
 @pytest.fixture

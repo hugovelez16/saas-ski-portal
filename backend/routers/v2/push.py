@@ -11,8 +11,7 @@ from typing import Any
 import auth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from routers.v2 import deps as v2_deps
-from routers.v2 import push_schemas
+from routers.v2 import push_deps, push_schemas
 
 router = APIRouter(prefix="/push", tags=["v2-push"])
 
@@ -33,7 +32,7 @@ async def create_push_subscription(
     body: push_schemas.PushSubscriptionIn,
     request: Request,
     current_user: Any = Depends(auth.get_verified_user),
-    use_case=Depends(v2_deps.get_subscribe_push_use_case),
+    use_case=Depends(push_deps.get_subscribe_push_use_case),
 ):
     user_agent = (request.headers.get("user-agent") or "")[:500] or None
     sub_id = await use_case.execute(
@@ -49,7 +48,7 @@ async def create_push_subscription(
 @router.get("/subscriptions", response_model=list[push_schemas.PushSubscriptionOut])
 async def list_push_subscriptions(
     current_user: Any = Depends(auth.get_verified_user),
-    use_case=Depends(v2_deps.get_list_push_subscriptions_use_case),
+    use_case=Depends(push_deps.get_list_push_subscriptions_use_case),
 ):
     items = await use_case.execute(user_id=str(current_user.id))
     return [
@@ -68,7 +67,7 @@ async def list_push_subscriptions(
 async def delete_push_subscription(
     subscription_id: uuid.UUID,
     current_user: Any = Depends(auth.get_verified_user),
-    use_case=Depends(v2_deps.get_unsubscribe_push_use_case),
+    use_case=Depends(push_deps.get_unsubscribe_push_use_case),
 ):
     await use_case.execute(user_id=str(current_user.id), subscription_id=str(subscription_id))
     return Response(status_code=204)
@@ -77,7 +76,7 @@ async def delete_push_subscription(
 @router.post("/test", response_model=push_schemas.PushTestResultOut)
 async def send_test_push(
     current_user: Any = Depends(auth.get_verified_user),
-    use_case=Depends(v2_deps.get_send_test_push_use_case),
+    use_case=Depends(push_deps.get_send_test_push_use_case),
 ):
     result = await use_case.execute(user_id=str(current_user.id))
     return push_schemas.PushTestResultOut(**result)

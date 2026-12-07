@@ -274,3 +274,69 @@ def test_sesion_suplantada_responde_403_y_no_llama_al_asistente(client, db, asis
 
     assert resp.status_code == 403, resp.text
     assert asistente_falso.llamadas == []
+
+
+# #253 (R-ACC-90): por debajo del limite por minuto el asistente responde 200
+def test_bajo_el_limite_responde_200(client, db, asistente_falso, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MINUTE", "2")
+    _trabajador(db, client)
+
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 200, resp.text
+
+
+# #253 (R-ACC-90): la peticion que supera el limite responde 429 con Retry-After y no llama al asistente
+def test_sobre_el_limite_responde_429_con_retry_after_y_no_llama_al_asistente(client, db, asistente_falso, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MINUTE", "2")
+    _trabajador(db, client)
+    assert client.post(URL, json=_pregunta()).status_code == 200
+    assert client.post(URL, json=_pregunta()).status_code == 200
+
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 429, resp.text
+    assert int(resp.headers["Retry-After"]) > 0
+    assert isinstance(resp.json()["detail"], str) and resp.json()["detail"]
+    assert len(asistente_falso.llamadas) == 2
+
+
+# #253 (R-ACC-90): dos usuarios distintos no comparten contador; el segundo sigue admitido
+def test_usuarios_distintos_no_comparten_contador(client, db, asistente_falso, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MINUTE", "1")
+    _trabajador(db, client)
+    assert client.post(URL, json=_pregunta()).status_code == 200
+    assert client.post(URL, json=_pregunta()).status_code == 429
+
+    _trabajador(db, client)
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 200, resp.text
+
+
+# #253 (R-ACC-91): Redis caido responde 503 y no llama al asistente
+def test_redis_caido_responde_503_y_no_llama_al_asistente(client, db, asistente_falso, fake_redis):
+    _trabajador(db, client)
+    fake_redis.raise_errors = True
+
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 503, resp.text
+    assert asistente_falso.llamadas == []
+
+
+# #253 (R-ACC-90): el contador es por usuario autenticado, no por IP ni por cuerpo de la peticion
+def test_contador_es_por_usuario_y_no_por_ip_ni_cuerpo(client, db, asistente_falso, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MINUTE", "2")
+    _trabajador(db, client)
+    assert client.post(URL, json=_pregunta("como registro un turno")).status_code == 200
+    assert client.post(URL, json=_pregunta("como registro un turno")).status_code == 200
+
+    resp = client.post(
+        URL,
+        json=_pregunta("otra pregunta distinta", history=[{"role": "user", "content": "hola"}]),
+        headers={"X-Forwarded-For": "203.0.113.77"},
+    )
+
+    assert resp.status_code == 429, resp.text
+    assert len(asistente_falso.llamadas) == 2

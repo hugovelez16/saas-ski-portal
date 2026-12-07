@@ -5,9 +5,10 @@ asistente no lee ni escribe datos de empresa ni de usuario, no ejecuta acciones 
 de BD (ADR-0013).
 
 Estructura: `domain/` (`AssistantRole`, `ConversationTurn`, puertos, `resolve_assistant_role`,
-excepciones y prompts en `prompt.py`); `application/` (`AskAssistantUseCase`); `infrastructure/`
-(`ClaudeCliAssistant`, `build_assistant` en `provider.py`; `MarkdownKnowledgeSource` y
-`build_knowledge_source` en `markdown_knowledge.py`).
+excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `application/`
+(`AskAssistantUseCase`); `infrastructure/` (`ClaudeCliAssistant`, `build_assistant` en
+`provider.py`; `MarkdownKnowledgeSource` y `build_knowledge_source` en `markdown_knowledge.py`;
+`AssistantRateLimiter` y `build_assistant_rate_limiter` en `rate_limiter.py`).
 
 ## Reglas
 
@@ -27,15 +28,23 @@ excepciones y prompts en `prompt.py`); `application/` (`AskAssistantUseCase`); `
   existe devuelve `[]`. Parsea una vez por proceso; `get_knowledge_source` esta cacheado.
 - Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, ambas heredan de
   `ServiceUnavailableException` y responden 503.
+- `AssistantRateLimiterPort` (`check(user_id)`): puerto del limite por usuario (#253). Lanza
+  `RateLimitExceededException` con `retry_after` o `ServiceUnavailableException`.
+- Adaptador `AssistantRateLimiter` (`infrastructure/rate_limiter.py`): usa el puerto generico
+  `RateLimiterPort` de `src.access` con `RedisRateLimiter` (ventana fija, R-ACC-90). Claves
+  `assistant:rate:minute:{user_id}` (ventana 60 s) y `assistant:rate:day:{user_id}` (ventana 86400 s).
+  Se comprueban ambas en cada peticion; la cuenta es por usuario autenticado, no por IP ni por cuerpo.
 
 ## Endpoint
 
 - `POST /api/v2/assistant/ask` (`backend/routers/v2/assistant.py`). Cuerpo: `question` (1 a 2000
   caracteres tras recortar) e `history` (maximo 10 turnos de `user` o `assistant`, de 1 a 4000
   caracteres). Respuesta: `{"answer": "..."}`.
-- Codigos: 200, 401 sin sesion, 422 por validacion, 503 si el proveedor no esta configurado o falla.
+- Codigos: 200, 401 sin sesion, 422 por validacion, 429 si el usuario supera el limite por minuto o por
+  dia (cabecera `Retry-After` con los segundos hasta reintentar; el asistente no se llama), 503 si el
+  proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91).
 - Esquemas en `backend/routers/v2/assistant_schemas.py`. Dependencias en `backend/routers/v2/deps.py`
-  (`get_assistant`, `get_knowledge_source`, `get_ask_assistant_use_case`).
+  (`get_assistant`, `get_knowledge_source`, `get_ask_assistant_use_case`, `get_assistant_rate_limiter`).
 
 ## Variables de entorno
 
@@ -44,6 +53,9 @@ excepciones y prompts en `prompt.py`); `application/` (`AskAssistantUseCase`); `
 - `CLAUDE_CLI_PATH`: ejecutable del CLI (defecto `claude`).
 - `ASSISTANT_TIMEOUT_SECONDS`: tiempo maximo de la llamada (defecto 60).
 - `ASSISTANT_MAX_OUTPUT_CHARS`: maximo de caracteres de la respuesta (defecto 8000).
+- `ASSISTANT_RATE_LIMIT_PER_MINUTE`: peticiones por usuario y minuto (defecto 10). Valores vacios, no
+  numericos o menores que 1 usan el defecto.
+- `ASSISTANT_RATE_LIMIT_PER_DAY`: peticiones por usuario y dia (defecto 100). Mismo tratamiento de valores.
 
 ## Tests
 
