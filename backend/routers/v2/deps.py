@@ -52,6 +52,12 @@ from src.module.application.use_cases.update_module import UpdateModuleUseCase
 from src.module.application.use_cases.update_subscription import UpdateSubscriptionUseCase
 from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
+from src.push.application.use_cases.list_push_subscriptions import ListPushSubscriptionsUseCase
+from src.push.application.use_cases.send_test_push import SendTestPushUseCase
+from src.push.application.use_cases.subscribe_push import SubscribePushUseCase
+from src.push.application.use_cases.unsubscribe_push import UnsubscribePushUseCase
+from src.push.infrastructure.push_subscription_repository import SqlAlchemyPushSubscriptionRepository
+from src.push.infrastructure.webpush_sender import WebPushSender
 from src.support.application.use_cases.create_support_report import CreateSupportReportUseCase
 from src.support.infrastructure.email_support_notifier import EmailSupportNotifier
 from src.support.infrastructure.support_rate_limiter import RedisSupportRateLimiter
@@ -259,3 +265,33 @@ def get_create_support_report_use_case(
     rate_limiter=Depends(get_support_rate_limiter),
 ) -> CreateSupportReportUseCase:
     return CreateSupportReportUseCase(SqlAlchemySupportReportRepository(db), notifier, rate_limiter)
+
+
+# Push (issue #96, Web Push F1)
+def get_push_subscription_repository(db: Session = Depends(get_db)) -> SqlAlchemyPushSubscriptionRepository:
+    return SqlAlchemyPushSubscriptionRepository(db)
+
+
+def get_push_sender() -> WebPushSender:
+    return WebPushSender()
+
+
+def get_subscribe_push_use_case(repo=Depends(get_push_subscription_repository)) -> SubscribePushUseCase:
+    return SubscribePushUseCase(repo)
+
+
+def get_unsubscribe_push_use_case(repo=Depends(get_push_subscription_repository)) -> UnsubscribePushUseCase:
+    return UnsubscribePushUseCase(repo)
+
+
+def get_list_push_subscriptions_use_case(
+    repo=Depends(get_push_subscription_repository),
+) -> ListPushSubscriptionsUseCase:
+    return ListPushSubscriptionsUseCase(repo)
+
+
+def get_send_test_push_use_case(
+    repo=Depends(get_push_subscription_repository),
+    sender=Depends(get_push_sender),
+) -> SendTestPushUseCase:
+    return SendTestPushUseCase(repo, sender)
