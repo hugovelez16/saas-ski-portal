@@ -9,6 +9,14 @@ Referencia para dejar operativo el asistente (`POST /api/v2/assistant/ask`, ADR-
 - Comprobacion: `docker compose -f docker-compose.dev.yml exec backend claude --version` debe devolver la version fijada.
 - Actualizar el CLI: cambia `CLAUDE_CODE_VERSION` en el Dockerfile, reconstruye (`docker compose -f docker-compose.dev.yml build backend`) y prueba el asistente en dev antes de publicar. No uses `latest`.
 
+### Documentos que lee el asistente (#252)
+
+- Produccion solo lee `.md` empaquetados: `docs/dominio/*.md`, `docs/glosario.md` y `docs/planes-y-precios.md`. Ni codigo fuente ni datos de empresa. La lista es cerrada en `backend/src/assistant/infrastructure/markdown_knowledge.py`.
+- Build: los workflows `deploy-dev.yml` y `deploy-prod.yml` ejecutan `scripts/empaquetar_conocimiento.sh`, que copia esos ficheros a `backend/knowledge/` (ignorado por git) antes de construir la imagen, porque el contexto de build es `backend/`.
+- Dev: `docker-compose.dev.yml` monta `./docs` como solo lectura en `/app/knowledge`.
+- Configuracion: `ASSISTANT_DOCS_DIR` cambia el directorio (defecto `/app/knowledge`). Si no existe, el asistente responde sin documentacion adicional.
+- Comprobacion: `docker compose -f docker-compose.dev.yml exec backend ls /app/knowledge/dominio`.
+
 ## 2. Generar el token de suscripcion
 
 1. En una maquina con el CLI `claude` instalado y la sesion iniciada con la cuenta de la suscripcion que pagara el consumo, ejecuta `claude setup-token`.
