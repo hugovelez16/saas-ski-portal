@@ -4,6 +4,8 @@ La autorizacion no vive aqui: los routers de v2 reutilizan `routers.deps.require
 `routers.deps.require_platform_admin` y `access_policy`.
 """
 
+from functools import lru_cache
+
 from database import get_db
 from fastapi import Depends
 from sqlalchemy.orm import Session
@@ -25,7 +27,7 @@ from src.access.infrastructure.security.auth_adapters import (
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.assistant.application.ask_assistant import AskAssistantUseCase
 from src.assistant.domain.assistant import AssistantPort, KnowledgeSourcePort
-from src.assistant.infrastructure.empty_knowledge_source import EmptyKnowledgeSource
+from src.assistant.infrastructure.markdown_knowledge import build_knowledge_source
 from src.assistant.infrastructure.provider import build_assistant
 from src.audit.application.use_cases.list_audit_actions import ListAuditActionsUseCase
 from src.audit.application.use_cases.list_audit_logs import ListAuditLogsUseCase
@@ -230,8 +232,10 @@ def get_assistant() -> AssistantPort:
     return build_assistant()
 
 
+@lru_cache(maxsize=1)
 def get_knowledge_source() -> KnowledgeSourcePort:
-    return EmptyKnowledgeSource()
+    """Fuente de documentacion del asistente. Se construye una vez por proceso (ya parsea sus ficheros)."""
+    return build_knowledge_source()
 
 
 def get_ask_assistant_use_case(
