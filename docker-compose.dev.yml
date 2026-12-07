@@ -58,6 +58,8 @@ services:
       - ALLOW_EPHEMERAL_JWT_KEYS=true
     volumes:
       - ./backend:/app:z
+      # Documentos del asistente (#252): en la imagen de produccion los copia scripts/empaquetar_conocimiento.sh.
+      - ./docs:/app/knowledge:ro,z
     networks:
       - internal_app
       - internal_db
