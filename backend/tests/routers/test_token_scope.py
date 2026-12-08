@@ -6,6 +6,7 @@ se consulta en BD; switch-scope, login, verify-2fa y refresh aplican las mismas 
 resolucion de empresa activa. Hasta implementar PR-04.1 estas pruebas deben fallar.
 """
 
+import secrets
 import uuid
 from datetime import datetime
 
@@ -13,13 +14,19 @@ import auth
 import pyotp
 import pytest
 
-from tests.factories import as_user, make_company, make_member, make_user
+from tests.factories import as_user, make_company, make_member
+from tests.factories import make_user as _make_user
 
-PASSWORD = "pw12345678"
+PASSWORD = secrets.token_urlsafe()
 BASE_CLAIMS = {"sub", "cid", "scope", "exp", "iat", "type", "jti"}
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_VIEW_AS = "Solo el administrador de la plataforma puede usar 'ver como'"
+
+
+def make_user(db, **kwargs):
+    kwargs.setdefault("password", PASSWORD)
+    return _make_user(db, **kwargs)
 
 
 # --- Helpers ---
