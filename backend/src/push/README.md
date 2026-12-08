@@ -61,6 +61,31 @@ Reglas de avisos de turno:
   `work_log_cancelled`, se envia email de respaldo; en otro caso el aviso queda `descartado`.
 - Retencion: cada despacho borra, como mucho `CLEANUP_BATCH_SIZE`, los avisos de mas de `RETENTION_DAYS` dias.
 
+Difusiones del manager (issue #98, F3):
+
+- `application/use_cases/broadcast_notification.py`: `BroadcastNotificationUseCase`. Crea un aviso `broadcast`
+  por destinatario (`all` = miembros activos, o una lista de `user_id`), audita `notification.broadcast` en la
+  misma transaccion (actor, empresa y numero de destinatarios, sin texto) y encola con `NotificationQueuePort`.
+- `domain/ports/broadcast_ports.py`: `BroadcastRecipientsPort`, `BroadcastRateLimiterPort` y `PushModuleGuardPort`.
+  Adaptadores en `infrastructure/broadcast_adapters.py`: `RedisBroadcastRateLimiter` (clave
+  `push_broadcast:rate:<empresa>`, ventana de 1 hora, fail-open si Redis no responde), `SqlAlchemyBroadcastRecipients`
+  y `SqlAlchemyPushModuleGuard`.
+- Endpoint: `backend/routers/v2/notifications.py`, `POST /v2/companies/{company_id}/notifications/broadcast`
+  (202 `{event_count}`). Esquemas en `routers/v2/notification_schemas.py`; fabricas en `routers/v2/push_deps.py`.
+
+Reglas de difusiones:
+
+- Solo manager de la empresa y PA actuando (`require_company(ROLE_MANAGER, module="push_notifications")`). Worker,
+  manager de otra empresa, empresa suspendida (no PA) y "ver como" (tambien PA) responden 403. Sin el modulo, 403.
+- Un destinatario que no es miembro activo de la empresa responde 422 y no se crea nada.
+- `title` (max. 80) y `body` (max. 240). `url` opcional: solo ruta relativa del propio sitio (empieza por "/", no
+  por "//", sin esquema ni host); por defecto `BROADCAST_URL`. Valores en `domain/notification_policy.py`.
+- Limite de 10 difusiones por empresa y hora (`BROADCAST_LIMIT_PER_HOUR`). El exceso responde 429
+  (`RateLimitExceededException`). Las difusiones rechazadas no consumen cuota.
+- La guardia de modulo de los avisos de turno (`EnqueueWorkLogNotificationsUseCase`) exige el modulo vigente de la
+  empresa, tambien para el PA. La activacion del modulo es de la migracion `5a8e2c1f9d07`, `CreateCompanyUseCase` y
+  `seed.py` (ver `docs/dominio/modulo.md`, R-MOD-17).
+
 ## Reglas (suscripciones)
 
 - Endpoint: `https`, host exacto en `fcm.googleapis.com`, `updates.push.services.mozilla.com`,

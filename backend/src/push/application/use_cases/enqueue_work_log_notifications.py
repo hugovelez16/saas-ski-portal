@@ -19,6 +19,7 @@ from src.push.domain.notification_policy import (
     render_template,
     templates_with_defaults,
 )
+from src.push.domain.ports.broadcast_ports import PushModuleGuardPort
 from src.push.domain.ports.notification_event_repository_port import NotificationEventRepositoryPort
 from src.push.domain.ports.notification_queue_port import NotificationQueuePort
 from src.push.domain.ports.notification_settings_repository_port import NotificationSettingsRepositoryPort
@@ -44,11 +45,13 @@ class EnqueueWorkLogNotificationsUseCase:
         settings: NotificationSettingsRepositoryPort,
         events: NotificationEventRepositoryPort,
         queue: NotificationQueuePort,
+        module_guard: PushModuleGuardPort,
     ):
         self._company_repo = company_repo
         self._settings = settings
         self._events = events
         self._queue = queue
+        self._module_guard = module_guard
 
     async def execute(
         self,
@@ -86,6 +89,9 @@ class EnqueueWorkLogNotificationsUseCase:
     ) -> list[str]:
         company = await self._company_repo.get_by_id(company_id)
         if company is None or (not company.is_active and not actor_is_platform_admin):
+            return []
+        # R-MOD-11: el modulo es de la empresa; el PA no queda exento aqui.
+        if not await self._module_guard.company_has_push_module(company_id):
             return []
         settings = await self._settings.get(company_id)
         if settings is None or settings.mode != MODE_AUTOMATICO:

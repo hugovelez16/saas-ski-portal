@@ -4,6 +4,7 @@ from database import get_db
 from fastapi import BackgroundTasks, Depends
 from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
+from src.push.application.use_cases.broadcast_notification import BroadcastNotificationUseCase
 from src.push.application.use_cases.enqueue_work_log_notifications import EnqueueWorkLogNotificationsUseCase
 from src.push.application.use_cases.get_notification_settings import GetNotificationSettingsUseCase
 from src.push.application.use_cases.list_push_subscriptions import ListPushSubscriptionsUseCase
@@ -12,6 +13,11 @@ from src.push.application.use_cases.send_test_push import SendTestPushUseCase
 from src.push.application.use_cases.subscribe_push import SubscribePushUseCase
 from src.push.application.use_cases.unsubscribe_push import UnsubscribePushUseCase
 from src.push.infrastructure.background_tasks_queue import BackgroundTasksQueue
+from src.push.infrastructure.broadcast_adapters import (
+    RedisBroadcastRateLimiter,
+    SqlAlchemyBroadcastRecipients,
+    SqlAlchemyPushModuleGuard,
+)
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
 from src.push.infrastructure.notification_settings_repository import SqlAlchemyNotificationSettingsRepository
 from src.push.infrastructure.push_subscription_repository import SqlAlchemyPushSubscriptionRepository
@@ -67,6 +73,23 @@ def get_enqueue_work_log_notifications_use_case(
         settings=SqlAlchemyNotificationSettingsRepository(db),
         events=SqlAlchemyNotificationEventRepository(db),
         queue=BackgroundTasksQueue(background_tasks),
+        module_guard=SqlAlchemyPushModuleGuard(db),
+    )
+
+
+# --- Difusiones del manager (issue #98) ---
+
+
+def get_broadcast_notification_use_case(
+    background_tasks: BackgroundTasks,
+    db=Depends(get_db),
+) -> BroadcastNotificationUseCase:
+    return BroadcastNotificationUseCase(
+        recipients=SqlAlchemyBroadcastRecipients(db),
+        rate_limiter=RedisBroadcastRateLimiter(),
+        events=SqlAlchemyNotificationEventRepository(db),
+        queue=BackgroundTasksQueue(background_tasks),
+        audit_log=SqlAlchemyAuditLog(db),
     )
 
 
