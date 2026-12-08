@@ -40,6 +40,7 @@ async def create_user_admin_route(
         last_name=body.last_name,
         company_id=str(body.company_id) if body.company_id else None,
         send_email=body.send_email,
+        confirm_over_limit=body.confirm_over_limit,
     )
     return user_schemas.user_out(user)
 
