@@ -3,6 +3,10 @@
 Reglas: ADR-0013. El CLI corre sin herramientas, sin MCP, sin sesion y sin slash commands, en un directorio
 vacio y con un entorno minimo. La pregunta viaja por stdin, nunca por argv. La salida se lee por bloques y
 se corta al superar el tope. Los logs no contienen token, stdin, stdout ni stderr.
+
+Tope global de procesos (#268): un semaforo en memoria, por proceso uvicorn, limita los `claude` en curso.
+Si se agota, la llamada falla de inmediato (503) sin cola ni espera. El hueco se libera siempre y el proceso
+se mata si la peticion se cancela.
 """
 
 import asyncio
@@ -37,11 +41,13 @@ class ClaudeCliAssistant(AssistantPort):
         oauth_token: str,
         timeout_seconds: float = 60.0,
         max_output_chars: int = 8000,
+        max_concurrency: int = 4,
     ):
         self._cli_path = cli_path
         self._oauth_token = oauth_token
         self._timeout_seconds = timeout_seconds
         self._max_output_chars = max_output_chars
+        self._cupo = asyncio.Semaphore(max_concurrency)
 
     async def ask(
         self,
@@ -50,57 +56,67 @@ class ClaudeCliAssistant(AssistantPort):
         history: list[ConversationTurn],
         context_docs: list[str],
     ) -> str:
-        entrada = build_user_prompt(question, history, context_docs).encode("utf-8")
-        with tempfile.TemporaryDirectory() as directorio:
-            env = {
-                "PATH": os.environ.get("PATH", _PATH_POR_DEFECTO),
-                "HOME": directorio,
-                "CLAUDE_CODE_OAUTH_TOKEN": self._oauth_token,
-            }
-            argumentos = [
-                "-p",
-                "--output-format",
-                "text",
-                "--tools",
-                "",
-                "--strict-mcp-config",
-                "--disable-slash-commands",
-                "--no-session-persistence",
-                "--setting-sources",
-                "",
-                "--system-prompt",
-                build_system_prompt(role),
-            ]
-            try:
-                proceso = await asyncio.create_subprocess_exec(
-                    self._cli_path,
-                    *argumentos,
-                    stdin=PIPE,
-                    stdout=PIPE,
-                    stderr=DEVNULL,
-                    cwd=directorio,
-                    env=env,
-                )
-            except OSError:
-                logger.warning("[ERROR] No se pudo lanzar el CLI del asistente")
-                raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
-
-            try:
-                salida = await asyncio.wait_for(self._intercambiar(proceso, entrada), self._timeout_seconds)
-            except TimeoutError:
-                await self._terminar(proceso)
-                logger.warning("[ERROR] Timeout del CLI del asistente")
-                raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
-
-        if proceso.returncode != 0:
-            logger.warning("[ERROR] El CLI del asistente termino con codigo %s", proceso.returncode)
+        if self._cupo.locked():
+            logger.warning("[WARNING] Tope de procesos del asistente alcanzado")
             raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE)
+        await self._cupo.acquire()
+        try:
+            entrada = build_user_prompt(question, history, context_docs).encode("utf-8")
+            with tempfile.TemporaryDirectory() as directorio:
+                env = {
+                    "PATH": os.environ.get("PATH", _PATH_POR_DEFECTO),
+                    "HOME": directorio,
+                    "CLAUDE_CODE_OAUTH_TOKEN": self._oauth_token,
+                }
+                argumentos = [
+                    "-p",
+                    "--output-format",
+                    "text",
+                    "--tools",
+                    "",
+                    "--strict-mcp-config",
+                    "--disable-slash-commands",
+                    "--no-session-persistence",
+                    "--setting-sources",
+                    "",
+                    "--system-prompt",
+                    build_system_prompt(role),
+                ]
+                try:
+                    proceso = await asyncio.create_subprocess_exec(
+                        self._cli_path,
+                        *argumentos,
+                        stdin=PIPE,
+                        stdout=PIPE,
+                        stderr=DEVNULL,
+                        cwd=directorio,
+                        env=env,
+                    )
+                except OSError:
+                    logger.warning("[ERROR] No se pudo lanzar el CLI del asistente")
+                    raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
 
-        texto = salida.decode("utf-8", errors="replace").strip()
-        if not texto:
-            logger.warning("[ERROR] El CLI del asistente devolvio salida vacia")
-            raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE)
-        return texto[: self._max_output_chars]
+                try:
+                    salida = await asyncio.wait_for(self._intercambiar(proceso, entrada), self._timeout_seconds)
+                except TimeoutError:
+                    await self._terminar(proceso)
+                    logger.warning("[ERROR] Timeout del CLI del asistente")
+                    raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
+                finally:
+                    # Si la peticion se cancela, el proceso no puede quedar vivo.
+                    await self._terminar(proceso)
+
+            if proceso.returncode != 0:
+                logger.warning("[ERROR] El CLI del asistente termino con codigo %s", proceso.returncode)
+                raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE)
+
+            texto = salida.decode("utf-8", errors="replace").strip()
+            if not texto:
+                logger.warning("[ERROR] El CLI del asistente devolvio salida vacia")
+                raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE)
+            return texto[: self._max_output_chars]
+        finally:
+            self._cupo.release()
 
     async def _intercambiar(self, proceso, entrada: bytes) -> bytes:
         """Escribe la pregunta en stdin y lee stdout por bloques hasta el tope. Va dentro del timeout."""

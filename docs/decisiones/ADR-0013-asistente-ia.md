@@ -32,7 +32,17 @@ Anthropic con API key. El backend no debe quedar acoplado a ninguno de los dos.
   responde 503. Un adaptador de API key se anade como otro valor de
   `ASSISTANT_PROVIDER` sin tocar dominio ni aplicacion. Variables:
   `ASSISTANT_PROVIDER`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CLI_PATH`,
-  `ASSISTANT_TIMEOUT_SECONDS`, `ASSISTANT_MAX_OUTPUT_CHARS`.
+  `ASSISTANT_TIMEOUT_SECONDS`, `ASSISTANT_MAX_OUTPUT_CHARS`,
+  `ASSISTANT_MAX_CONCURRENCY`.
+- **Tope global de procesos** (#268): un semaforo en memoria dentro de
+  `ClaudeCliAssistant` limita los `claude` en curso (defecto 4). No es
+  bloqueante: al agotarse, la peticion responde 503 sin cola ni espera y sin
+  lanzar proceso. El hueco se libera siempre (exito, timeout, error, salida
+  excesiva o cancelacion); si la peticion se cancela, el proceso se mata. El
+  tope es por proceso uvicorn: sin Redis, y con varios workers habria que
+  coordinarlo. El limite por usuario (#253) no cubre la concurrencia global:
+  un usuario dentro de su cupo puede agotar el tope si hay muchas peticiones
+  a la vez.
 - **Rol desde BD** (R-ACC-02, R-ACC-03): `AskAssistantUseCase` deriva el rol
   del usuario autenticado (`is_platform_admin` y `active_role` que fija
   `auth._attach_context`); el cuerpo de la peticion no puede forzarlo. Sin
