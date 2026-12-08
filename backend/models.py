@@ -465,3 +465,47 @@ class CompanyPlanMonth(Base):
         onupdate=_utcnow,
         server_default=text("CURRENT_TIMESTAMP"),
     )
+
+
+class NotificationEvent(Base):
+    """Aviso de turno (issue #97, F2 push) pendiente, enviado, fallido o descartado. Se borra a los 90 dias."""
+
+    __tablename__ = "notification_events"
+    __table_args__ = (
+        Index("ix_notification_events_status_created", "status", "created_at"),
+        Index("ix_notification_events_created", "created_at"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(40), nullable=False)
+    target_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(120), nullable=False)
+    body = Column(String(500), nullable=False)
+    url = Column(String(200), nullable=False)
+    created_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    status = Column(String(20), nullable=False, default="pendiente", server_default="pendiente")
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
+
+
+class CompanyNotificationSettings(Base):
+    """Ajustes de avisos de turno de una empresa (issue #97). Sin fila, la empresa usa modo manual."""
+
+    __tablename__ = "company_notification_settings"
+
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    mode = Column(String(20), nullable=False, default="manual", server_default="manual")
+    email_fallback = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    templates = Column(JSONB, nullable=False, default=dict)
+    updated_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
