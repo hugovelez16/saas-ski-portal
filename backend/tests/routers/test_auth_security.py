@@ -6,6 +6,7 @@ Cubren el comportamiento de PR-01.1 a PR-01.5.
 """
 
 import inspect
+import secrets
 
 import auth
 import dev_seed
@@ -17,8 +18,15 @@ import seed
 from tests.factories import as_user, make_company, make_member, make_user
 
 ADMIN_EMAIL = "nuevo-admin@test.com"
-ADMIN_PASSWORD = "pw12345678"
+ADMIN_PASSWORD = secrets.token_urlsafe()
 ADMIN_COMPANY = "Empresa Seed Test"
+
+_make_user = make_user
+
+
+def make_user(db, **kwargs):
+    kwargs.setdefault("password", ADMIN_PASSWORD)
+    return _make_user(db, **kwargs)
 
 
 def _seed_env(monkeypatch):

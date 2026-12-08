@@ -44,6 +44,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Tests: la contrasena por defecto de `make_user` y las contrasenas de los tests se generan al ejecutar en lugar de ser literales (#262).
 - Backend: se retira `crud.py` y los esquemas legacy; todo el backend de negocio vive en capas y en la API v2 (sin cambio de comportamiento) (#235).
 - Calendario: se sustituye el componente propio por FullCalendar con solo paquetes MIT (sin licencia Premium). `/manager/calendar` arranca en vista de dia como parte diario por monitor, nueva `/daily-report` de solo lectura y sin importes para el worker (modulo `worker_daily_report`), y se eliminan `event-calendar/`, `/manager/daily-reports` y las matrices duplicadas (#247).
 - Empresa: el dashboard del manager pasa a un caso de uso y a la API v2 (sin cambio de comportamiento) (#233).

@@ -1,5 +1,6 @@
 """Fabricas de datos para los tests. Cada funcion persiste el objeto y lo devuelve refrescado."""
 
+import secrets
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -13,7 +14,7 @@ def make_user(
     email: str | None = None,
     role: str = "user",
     is_active: bool = True,
-    password: str = "pw12345678",
+    password: str = secrets.token_urlsafe(),
     email_verified: bool = True,
     email_verified_at: datetime | None = None,
 ) -> models.User:
