@@ -187,6 +187,28 @@ def _esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+async def send_work_log_notification_email(recipient: str, title: str, body: str, url: str) -> None:
+    """Email de respaldo de un aviso de turno (issue #97): titulo, texto y enlace a la ruta relativa del aviso.
+
+    El texto es el de la plantilla de la empresa; se escapa en el HTML y no contiene importes ni datos del turno.
+    """
+    frontend_url = os.getenv("FRONTEND_URL", "https://clases.vesotel.com")
+    link = f"{frontend_url}{url}"
+    html_content = get_html_template(
+        _esc(title),
+        f"""
+        <p>{_esc(body)}</p>
+        <div style="text-align: center; margin-top: 25px; margin-bottom: 25px;">
+            <a href="{_esc(link)}" style="color: white; padding: 12px 24px; background-color: #D32F2F; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Ver turnos</a>
+        </div>
+        """,
+    )
+    # Sin saltos de linea: el titulo del aviso no puede inyectar cabeceras de correo.
+    subject = " ".join(title.split())[:120]
+    message = MessageSchema(subject=subject, recipients=[recipient], body=html_content, subtype=MessageType.html)
+    await FastMail(conf).send_message(message)
+
+
 async def send_support_report_email(report: SupportReport, reporter_email: str) -> None:
     """Envia a SUPPORT_EMAIL el reporte de soporte (issue #59). Sin SUPPORT_EMAIL solo registra y no falla.
 
