@@ -52,7 +52,10 @@ class User(Base):
     """
 
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_email_lower", text("lower(email)"), unique=True),)
+    __table_args__ = (
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        UniqueConstraint("google_sub", name="uq_users_google_sub"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email = Column(String, unique=True, nullable=False)
@@ -69,6 +72,7 @@ class User(Base):
     is_2fa_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     otp_secret = Column(String, nullable=True)  # Cifrado con Fernet (ENCRYPTION_KEY) via auth.encrypt_secret
     email_verified_at = Column(DateTime(timezone=True), nullable=True)
+    google_sub = Column(String, nullable=True)  # Identificador estable `sub` de Google (#272)
 
     created_at = Column(
         DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")

@@ -125,7 +125,7 @@ def test_unico_head_de_alembic_es_la_revision_de_company_plan_months():
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["b7e1a0d1001c"]  # #280: head actual tras company_monthly_usage
+    assert script.get_heads() == ["b7e1a0d1001d"]  # #272: head actual tras users_google_sub
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():
