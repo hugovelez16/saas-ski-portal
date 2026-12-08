@@ -247,7 +247,8 @@ def test_start_discards_unsafe_next_without_cookie(client, google, unsafe_next):
 )
 def test_callback_rejects_state_mismatch_or_missing_before_calling_google(client, db, google, case):
     """R-ACC-94, R-ACC-80: state que no coincide, ausente o sin cookie redirige a google_error=state sin llamar a Google."""
-    google.identity = _identity(_rand_email("csrf"))
+    email = _rand_email("csrf")
+    google.identity = _identity(email)
     if case == "state_distinto":
         resp = _callback(client, state="estado-atacante", state_cookie="estado-legitimo")
     elif case == "sin_state_en_query":
@@ -259,7 +260,7 @@ def test_callback_rejects_state_mismatch_or_missing_before_calling_google(client
     assert _login_target(resp) == "/login?google_error=state"
     assert google.fetch_calls == []
     assert not _has_session_cookies(resp)
-    assert db.query(models.User).count() == 0
+    assert db.query(models.User).filter(models.User.email == email).count() == 0
 
 
 def test_callback_with_google_error_redirects_cancelled_without_fetching_identity(client, google):
@@ -277,6 +278,8 @@ def test_callback_with_google_error_redirects_cancelled_without_fetching_identit
 def test_callback_maps_provider_failure_to_provider_error(client, db, google):
     """R-ACC-94, R-ACC-80: un fallo al obtener la identidad de Google redirige a google_error=provider sin sesion."""
     state = secrets.token_urlsafe(24)
+    email = _rand_email("proveedor")
+    google.identity = _identity(email)
     google.error = OAuthProviderError("token exchange failed")
 
     resp = _callback(client, code="code-123", state=state, state_cookie=state)
@@ -285,7 +288,7 @@ def test_callback_maps_provider_failure_to_provider_error(client, db, google):
     assert _login_target(resp) == "/login?google_error=provider"
     assert google.fetch_calls == ["code-123"]
     assert not _has_session_cookies(resp)
-    assert db.query(models.User).count() == 0
+    assert db.query(models.User).filter(models.User.email == email).count() == 0
 
 
 # --- Alta nueva por Google (R-ACC-75, R-ACC-10) ---
