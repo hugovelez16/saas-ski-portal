@@ -11,9 +11,11 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
+    PrimaryKeyConstraint,
     String,
     Text,
     Time,
@@ -452,6 +454,29 @@ class PushSubscription(Base):
     )
     last_success_at = Column(DateTime(timezone=True), nullable=True)
     disabled_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class CalendarFeedToken(Base):
+    """Token del feed iCal de una membresia (issue #128). Solo se guarda el hash sha256; el token va en claro una vez."""
+
+    __tablename__ = "calendar_feed_tokens"
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "company_id", name="pk_calendar_feed_tokens"),
+        UniqueConstraint("token_hash", name="uq_calendar_feed_tokens_token_hash"),
+        ForeignKeyConstraint(
+            ["user_id", "company_id"],
+            ["company_members.user_id", "company_members.company_id"],
+            name="fk_calendar_feed_tokens_member",
+            ondelete="CASCADE",
+        ),
+    )
+
+    user_id = Column(UUID(as_uuid=True), nullable=False)
+    company_id = Column(UUID(as_uuid=True), nullable=False)
+    token_hash = Column(String(64), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
 
 
 class CompanyPlanMonth(Base):

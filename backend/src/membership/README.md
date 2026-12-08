@@ -19,7 +19,11 @@ Estructura: `application/use_cases/` (plano), `domain/entities/`
 
 ## Puertos
 
-- Expone: `CompanyMemberRepositoryPort`, `CompanyInvitationRepositoryPort`.
+- Expone: `CompanyMemberRepositoryPort`, `CompanyInvitationRepositoryPort`,
+  `CalendarFeedTokenRepositoryPort` (tokens del feed iCal, issue #128).
+- Casos de uso del token del feed iCal: `create_calendar_feed_token.py`,
+  `revoke_calendar_feed_token.py`, `get_calendar_feed_token_status.py`.
+- Repositorio del token: `infrastructure/calendar_feed_token_repository.py`.
 - Consume de otros contextos: `CompanyRepositoryPort` y `Company` (company),
   `UserRepositoryPort` (access), `AuditLogPort` (audit), excepciones y
   `commit_or_rollback` (shared).
