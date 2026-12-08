@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getPlanLimitFromError } from '@/lib/api/v2/plan-limit';
 
 // Ensure this matches your backend URL.
 // In Docker, client-side requests go to localhost:8000 externally.
@@ -149,16 +150,20 @@ function withoutUndefined(detail: SupportErrorDetail): SupportErrorDetail {
 }
 
 // El 401 no notifica: AuthContext cierra la sesion. Las peticiones canceladas no
-// notifican. Los errores de negocio (4xx) notifican sin datos de soporte; los 5xx
-// y los fallos de red ofrecen "Enviar a soporte" salvo en el propio endpoint de soporte.
+// notifican. El 409 `plan_limit_confirmation_required` no notifica: lo muestra el
+// dialogo PlanLimitWarning de la pantalla, que permite confirmar el cargo extra.
+// El 409 `plan_hard_limit` y el resto de 409 notifican como conflicto. Los errores
+// de negocio (4xx) notifican sin datos de soporte; los 5xx y los fallos de red
+// ofrecen "Enviar a soporte" salvo en el propio endpoint de soporte.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status: number | undefined = error?.response?.status;
     const silent = Boolean(error?.config?.meta?.silent);
     const isCancelled = axios.isCancel(error) || error?.code === 'ERR_CANCELED';
+    const isConfirmableLimit = getPlanLimitFromError(error)?.code === 'plan_limit_confirmation_required';
 
-    if (!silent && errorNotifier) {
+    if (!silent && !isConfirmableLimit && errorNotifier) {
       const endpoint = endpointOf(error?.config?.url);
       const method: string | undefined =
         typeof error?.config?.method === 'string' ? error.config.method.toUpperCase() : undefined;

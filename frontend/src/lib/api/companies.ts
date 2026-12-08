@@ -136,8 +136,13 @@ export const addCompanyMember = async (
 
 export type MemberRole = 'worker' | 'manager';
 
-export const updateMemberRole = async (companyId: string, userId: string, role: MemberRole): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberRole(companyId, userId, role));
+export const updateMemberRole = async (
+    companyId: string,
+    userId: string,
+    role: MemberRole,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberRole(companyId, userId, role, options));
 };
 
 export const updateMemberRates = async (

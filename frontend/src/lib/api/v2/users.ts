@@ -28,6 +28,8 @@ export interface UserCreateV2 {
     last_name: string;
     company_id?: string | null;
     send_email?: boolean;
+    /** Solo se envia cuando es true (confirmacion del cargo extra por plan). */
+    confirm_over_limit?: boolean;
 }
 
 export interface UserUpdateV2 {

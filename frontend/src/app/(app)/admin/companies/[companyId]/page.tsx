@@ -68,10 +68,24 @@ export default function CompanyDetailsPage() {
         },    });
 
     const roleMutation = useMutation({
-        mutationFn: ({ userId, role }: { userId: string, role: MemberRole }) =>
-            updateMemberRole(companyId as string, userId, role),
+        mutationFn: ({ userId, role, confirmOverLimit }: { userId: string, role: MemberRole, confirmOverLimit?: boolean }) =>
+            confirmOverLimit
+                ? updateMemberRole(companyId as string, userId, role, { confirmOverLimit: true })
+                : updateMemberRole(companyId as string, userId, role),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    roleMutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
+            setPendingLimit(null);
             toast({ title: "Rol actualizado" });
         },    });
 
@@ -266,7 +280,7 @@ export default function CompanyDetailsPage() {
             <PlanLimitWarning
                 limit={pendingLimit?.limit ?? null}
                 message={pendingLimit?.message ?? ""}
-                isSubmitting={statusMutation.isPending}
+                isSubmitting={statusMutation.isPending || roleMutation.isPending}
                 onConfirm={() => pendingLimit?.retry()}
                 onClose={() => setPendingLimit(null)}
             />

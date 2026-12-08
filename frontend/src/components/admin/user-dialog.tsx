@@ -34,6 +34,10 @@ import { useState } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { createUser } from "@/lib/api/users";
 import { getCompanies } from "@/lib/api/companies";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Mail, User, UserPlus, CheckCircle2, Activity, Building } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -71,11 +75,32 @@ export function UserDialog() {
         enabled: open,
     });
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const mutation = useMutation({
-        mutationFn: (values: z.infer<typeof formSchema>) =>
-            createUser(values),
+        mutationFn: ({ values, confirmOverLimit }: { values: z.infer<typeof formSchema>; confirmOverLimit?: boolean }) => {
+            const payload = {
+                ...values,
+                companyId: values.company_id === "none" ? null : values.company_id,
+                sendEmail: values.send_email,
+            };
+            return createUser({ ...payload, ...(confirmOverLimit ? { confirmOverLimit: true } : {}) });
+        },
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            // Sin limite de plan el interceptor de lib/api.ts ya muestra el error.
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    mutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["users"] });
+            setPendingLimit(null);
             setOpen(false);
             form.reset();
             toast({
@@ -87,15 +112,11 @@ export function UserDialog() {
     });
 
     function onSubmit(values: z.infer<typeof formSchema>) {
-        const payload = {
-            ...values,
-            companyId: values.company_id === "none" ? null : values.company_id,
-            sendEmail: values.send_email,
-        };
-        mutation.mutate(payload);
+        mutation.mutate({ values });
     }
 
     return (
+        <>
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg transition-all duration-200 hover:scale-105 active:scale-95">
@@ -308,5 +329,13 @@ export function UserDialog() {
                 </div>
             </DialogContent>
         </Dialog>
+        <PlanLimitWarning
+            limit={pendingLimit?.limit ?? null}
+            message={pendingLimit?.message ?? ""}
+            isSubmitting={mutation.isPending}
+            onConfirm={() => pendingLimit?.retry()}
+            onClose={() => setPendingLimit(null)}
+        />
+        </>
     );
 }
