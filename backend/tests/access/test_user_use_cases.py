@@ -61,6 +61,19 @@ class _InMemoryUserRepo(UserRepositoryPort):
     async def get_by_email(self, email):
         return next((u for u in self.users.values() if u.email.lower() == email.strip().lower()), None)
 
+    async def get_by_google_sub(self, subject: str):
+        return next((u for u in self.users.values() if u.google_sub == subject), None)
+
+    async def link_google_sub(self, user_id: str, subject: str, *, commit: bool = True) -> bool:
+        user = self.users.get(user_id)
+        if user is None:
+            return False
+        if any(u.google_sub == subject for u in self.users.values() if u.id != user_id):
+            return False
+        if user.google_sub is None:
+            user.google_sub = subject
+        return user.google_sub == subject
+
     async def list_users(self, skip=0, limit=100):
         return list(self.users.values())[skip : skip + limit]
 
