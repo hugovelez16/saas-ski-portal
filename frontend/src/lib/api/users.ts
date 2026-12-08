@@ -11,6 +11,8 @@ export interface CreateUserRequest {
     lastName: string;
     companyId?: string | null;
     sendEmail?: boolean;
+    /** Confirmacion del cargo extra por superar el plan (409 `plan_limit_confirmation_required`). */
+    confirmOverLimit?: boolean;
 }
 
 const pick = (obj: Record<string, any>, keys: string[]): Record<string, any> =>
@@ -31,7 +33,11 @@ export const getUserCompanies = async (userId: string): Promise<Company[]> => {
 };
 
 export const createUser = async (data: CreateUserRequest): Promise<User> => {
-    const body = toV2UserBody<v2.UserCreateV2>(pick(data, ["email", "firstName", "lastName", "companyId", "sendEmail"]));
+    const body = toV2UserBody<v2.UserCreateV2>(
+        pick(data, ["email", "firstName", "lastName", "companyId", "sendEmail", "confirmOverLimit"])
+    );
+    // `confirm_over_limit` solo viaja cuando es true.
+    if (!data.confirmOverLimit) delete body.confirm_over_limit;
     return fromV2User(await v2.createUser(body));
 };
 
