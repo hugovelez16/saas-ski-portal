@@ -19,3 +19,11 @@ class CompanyPlanMonthRepositoryPort(ABC):
     @abstractmethod
     async def save(self, plan_month: CompanyPlanMonth) -> CompanyPlanMonth:
         """Inserta o actualiza el mes y confirma la transaccion."""
+
+    async def list_by_month(self, month: date) -> List[CompanyPlanMonth]:
+        """Meses activos o inactivos de todas las empresas en `month` (dia 1). Lo usa el informe de uso (#281).
+
+        No abstracto a proposito: una implementacion de prueba del puerto (`test_company_plan_months.py`) no lo
+        implementa. Las implementaciones reales lo sobrescriben.
+        """
+        raise NotImplementedError("list_by_month no implementado en este repositorio")
