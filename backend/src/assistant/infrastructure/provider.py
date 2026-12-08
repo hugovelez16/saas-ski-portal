@@ -1,7 +1,8 @@
 """Seleccion del proveedor del asistente por configuracion (#251).
 
 Variables: ASSISTANT_PROVIDER (vacio o ausente = no configurado), CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CLI_PATH,
-ASSISTANT_TIMEOUT_SECONDS y ASSISTANT_MAX_OUTPUT_CHARS. Sin configuracion valida el asistente no responde.
+ASSISTANT_TIMEOUT_SECONDS, ASSISTANT_MAX_OUTPUT_CHARS y ASSISTANT_MAX_CONCURRENCY (#268). Sin configuracion
+valida el asistente no responde.
 """
 
 import math
@@ -29,11 +30,13 @@ def _build_claude_cli(valores: Mapping[str, str]) -> AssistantPort:
         raise AssistantNotConfiguredException(MENSAJE_NO_CONFIGURADO)
     timeout_seconds = _leer_numero(valores, "ASSISTANT_TIMEOUT_SECONDS", "60", float)
     max_output_chars = _leer_numero(valores, "ASSISTANT_MAX_OUTPUT_CHARS", "8000", int)
+    max_concurrency = _leer_numero(valores, "ASSISTANT_MAX_CONCURRENCY", "4", int)
     return ClaudeCliAssistant(
         cli_path=valores.get("CLAUDE_CLI_PATH", "").strip() or "claude",
         oauth_token=token,
         timeout_seconds=timeout_seconds,
         max_output_chars=max_output_chars,
+        max_concurrency=max_concurrency,
     )
 
 

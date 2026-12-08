@@ -4,6 +4,7 @@ Reglas: ADR-0013 (proveedor configurable por entorno; sin configuracion el asist
 Las variables se pasan como mapping para no depender del entorno real del proceso.
 """
 
+import asyncio
 import os
 import secrets
 
@@ -17,7 +18,12 @@ from src.assistant.domain.assistant import (
 from src.assistant.infrastructure.claude_cli_assistant import ClaudeCliAssistant
 from src.assistant.infrastructure.provider import build_assistant
 
-from tests.assistant.test_claude_cli_assistant import crear_cli_falso
+from tests.assistant.test_claude_cli_assistant import (
+    contar_invocaciones,
+    crear_cli_contador,
+    crear_cli_falso,
+    esperar_hasta,
+)
 
 MENSAJE_NO_CONFIGURADO = "El asistente de ayuda no esta configurado"
 
@@ -150,3 +156,42 @@ async def test_max_output_chars_configurado_se_aplica(tmp_path, token):
     respuesta = await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
 
     assert respuesta == "abcde"
+
+
+# Spec #268 (provider): ASSISTANT_MAX_CONCURRENCY no numerico, cero o negativo invalida la configuracion
+@pytest.mark.parametrize("valor", ["abc", "0", "-1"])
+def test_max_concurrency_invalido_no_esta_configurado(token, valor):
+    with pytest.raises(AssistantNotConfiguredException) as excinfo:
+        build_assistant(_env_claude_cli(token, ASSISTANT_MAX_CONCURRENCY=valor))
+
+    assert str(excinfo.value) == MENSAJE_NO_CONFIGURADO
+
+
+# Spec #268 (provider): ASSISTANT_MAX_CONCURRENCY=1 se aplica: con una llamada en curso la segunda no esta disponible
+async def test_max_concurrency_configurado_se_aplica(tmp_path, token):
+    ejecutable = crear_cli_contador(tmp_path, duerme=1.0, salida="primera")
+    contador = tmp_path / "invocaciones.txt"
+    assistant = build_assistant(
+        _env_claude_cli(token, CLAUDE_CLI_PATH=str(ejecutable), ASSISTANT_MAX_CONCURRENCY="1")
+    )
+    primera = asyncio.create_task(assistant.ask("pregunta", AssistantRole.WORKER, [], []))
+    await esperar_hasta(lambda: contar_invocaciones(contador) == 1)
+
+    with pytest.raises(AssistantUnavailableException):
+        await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
+
+    assert await primera == "primera"
+
+
+# Spec #268 (provider): sin ASSISTANT_MAX_CONCURRENCY el tope por defecto es 4 llamadas en curso
+async def test_max_concurrency_por_defecto_es_cuatro(tmp_path, token):
+    ejecutable = crear_cli_contador(tmp_path, duerme=1.0, salida="ok")
+    contador = tmp_path / "invocaciones.txt"
+    assistant = build_assistant(_env_claude_cli(token, CLAUDE_CLI_PATH=str(ejecutable)))
+    tareas = [asyncio.create_task(assistant.ask("pregunta", AssistantRole.WORKER, [], [])) for _ in range(4)]
+    await esperar_hasta(lambda: contar_invocaciones(contador) == 4)
+
+    with pytest.raises(AssistantUnavailableException):
+        await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
+
+    assert await asyncio.gather(*tareas) == ["ok"] * 4
