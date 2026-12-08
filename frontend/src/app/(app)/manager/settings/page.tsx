@@ -7,6 +7,7 @@ import { CompanyConfigurationTab } from "@/components/admin/company-configuratio
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
+import { NotificationSettings } from "@/components/push/notification-settings";
 
 export default function ManagerSettingsPage() {
     const { user, loading: authLoading } = useAuth();
@@ -19,7 +20,9 @@ export default function ManagerSettingsPage() {
     });
 
     // Con null no se consulta la empresa activa; solo interesa el rol de plataforma.
-    const { isPlatformAdmin } = usePermissions(company ?? null);
+    const { isPlatformAdmin, role, isReadOnlyView } = usePermissions(company ?? null);
+    // Solo el manager de la empresa; en "ver como" el backend responde 403.
+    const puedeVerNotificaciones = role === "manager" && !isReadOnlyView;
 
     if (authLoading || (isLoadingCompany && selectedCompanyId)) {
         return (
@@ -65,6 +68,8 @@ export default function ManagerSettingsPage() {
             </div>
 
             <CompanyConfigurationTab company={company} />
+
+            {puedeVerNotificaciones && <NotificationSettings companyId={company.id} />}
         </div>
     );
 }

@@ -1,10 +1,12 @@
-# Contexto push (suscripciones Web Push)
+# Contexto push (suscripciones Web Push y avisos de turno)
 
 Responsabilidad: guardar las suscripciones Web Push de cada usuario (un endpoint por navegador o
 dispositivo), darlas de baja, y enviar notificaciones de prueba a las suscripciones activas
-(issue #96, Web Push F1).
+(issue #96, Web Push F1). Avisos de turno (issue #97, F2): al crear, editar o anular un turno se
+encolan avisos al trabajador afectado, se despachan fuera de la peticion y, sin suscripcion, pueden
+salir por email de respaldo.
 
-Estructura:
+Estructura (suscripciones, issue #96):
 
 - `domain/entities/push_subscription.py`: `PushSubscription` (dataclass, ids en texto) y
   `validate_push_endpoint` (https, host de servicio permitido, sin IP).
@@ -19,7 +21,47 @@ Estructura:
 - `infrastructure/push_subscription_repository.py`: `SqlAlchemyPushSubscriptionRepository`.
 - `infrastructure/webpush_sender.py`: `WebPushSender` (pywebpush en un hilo con `asyncio.to_thread`).
 
-## Reglas
+Estructura (avisos de turno, issue #97):
+
+- `domain/entities/notification_event.py`: `NotificationEvent` (dataclass) y constantes de `kind`
+  (`work_log_assigned`, `work_log_changed`, `work_log_cancelled`, `broadcast`) y de `status`
+  (`pendiente`, `enviado`, `fallido`, `descartado`).
+- `domain/entities/company_notification_settings.py`: `CompanyNotificationSettings` (dataclass).
+- `domain/notification_policy.py`: `MAX_ATTEMPTS`, `RETENTION_DAYS`, `CLEANUP_BATCH_SIZE`,
+  `ALLOWED_TEMPLATE_VARIABLES`, `DEFAULT_TEMPLATES`, `validate_templates` y `render_template`.
+- `domain/ports/`: `NotificationEventRepositoryPort`, `NotificationSettingsRepositoryPort`,
+  `NotificationQueuePort` (`enqueue`, sincrono) y `BackupEmailPort` (`send_notification`).
+- `application/use_cases/enqueue_work_log_notifications.py`: `EnqueueWorkLogNotificationsUseCase`
+  (crea los avisos, los confirma y los encola). Nunca propaga excepciones.
+- `application/use_cases/dispatch_notification.py`: `DispatchNotificationUseCase` (envio con
+  reintentos, 404/410, email de respaldo y retencion).
+- `application/use_cases/get_notification_settings.py` y `save_notification_settings.py`:
+  lectura y escritura de ajustes; la escritura audita `notification_settings.updated` en la misma
+  transaccion.
+- `infrastructure/background_tasks_queue.py`: `BackgroundTasksQueue` (encola en `BackgroundTasks`) y
+  `dispatch_notifications_job`, que abre su propia sesion de BD.
+- `infrastructure/notification_event_repository.py`, `notification_settings_repository.py`,
+  `backup_email_sender.py` (`EmailBackupSender`, usa `email_utils`).
+- Fabricas: `backend/routers/v2/push_deps.py`. Router de ajustes:
+  `backend/routers/v2/notification_settings.py` (`GET` y `PUT /v2/companies/{company_id}/notification-settings`).
+  El enganche a turnos esta en `backend/routers/v2/work_logs.py`.
+
+Reglas de avisos de turno:
+
+- Modo: `automatico` o `manual`. Sin fila de ajustes la empresa es manual y no se genera ningun aviso.
+- No se avisa si actua el propio destinatario, si la accion es en modo "ver como" (R-ACC-47), ni si la
+  empresa esta suspendida salvo que actue el PA (R-ACC-19). El `company_id` del aviso es el del turno.
+- El texto sale solo de la plantilla con `{empresa}`, `{tipo}`, `{fecha_inicio}` y `{fecha_fin}`. Las
+  plantillas con variables fuera de la lista, importes, tarifas o moneda responden 422. Nunca se incluyen
+  importes, tarifas, nombres de personas ni la descripcion del turno. La `url` es una ruta relativa fija.
+- El alta no espera al envio: el caso de uso confirma los avisos en `pendiente` y los pasa a la cola.
+- Un 404/410 deshabilita esa suscripcion sin reintento. Otro fallo reintenta hasta `MAX_ATTEMPTS` y el
+  aviso acaba `fallido`. Un envio correcto deja `enviado` con `sent_at`.
+- Sin suscripcion activa: si el ajuste `email_fallback` esta activo y el kind es `work_log_assigned` o
+  `work_log_cancelled`, se envia email de respaldo; en otro caso el aviso queda `descartado`.
+- Retencion: cada despacho borra, como mucho `CLEANUP_BATCH_SIZE`, los avisos de mas de `RETENTION_DAYS` dias.
+
+## Reglas (suscripciones)
 
 - Endpoint: `https`, host exacto en `fcm.googleapis.com`, `updates.push.services.mozilla.com`,
   `web.push.apple.com`, o subdominio de `push.apple.com` / `notify.windows.com`. Las IP no se
