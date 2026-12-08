@@ -73,6 +73,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Seguridad
 
+- Gateway: `GET /api/v2/auth/google/start` y `/callback` pasan a `auth_zone` (10 por minuto por IP, rafaga de 5, 429) en `nginx.conf` y `nginx.dev.conf`, para acotar las llamadas salientes a Google provocadas por `callback` con un `code` inventado (R-ACC-94) (#271).
 - Acceso: `POST /api/v2/auth/logout` invalida tambien la sesion de respaldo del PA guardada durante una suplantacion: el `admin_access_token` pasa a la lista negra y se revoca la sesion del `admin_refresh_token`, ademas de borrar sus cookies (`R-ACC-52`) (#264).
 - Acceso: `POST /api/v2/auth/logout` durante una suplantacion registra `impersonation.ended` una sola vez y pasa el access y el refresh de suplantacion a la lista negra durante la vida del refresh, de modo que un `stop-impersonation` posterior no vuelve a auditar; los tokens de suplantacion con `iat` anterior a la vida del refresh ya no sirven para `stop-impersonation` (401 sin otra sesion) ni se auditan (`R-ACC-67`) (#242).
 - Acceso: `POST /api/v2/auth/forgot-password` envia el correo en segundo plano tras responder, para no revelar por tiempo de respuesta que correos existen (`R-ACC-89`); `POST /api/v2/auth/reset-password` con un token valido de un usuario ya borrado responde 400 con el mismo mensaje que un token invalido, en lugar de 404 (`R-ACC-88`) (#240).
