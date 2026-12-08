@@ -5,10 +5,12 @@ El ejecutable falso es un script Python con shebang al interprete del test; regi
 y stdin en un JSON y luego escribe la respuesta indicada en stdout.
 """
 
+import asyncio
 import json
 import logging
 import os
 import secrets
+import signal
 import sys
 import time
 from pathlib import Path
@@ -82,6 +84,90 @@ def crear_cli_falso(
     ejecutable.write_text(contenido, encoding="utf-8")
     ejecutable.chmod(0o755)
     return ejecutable, registro
+
+
+SCRIPT_CONTADOR = """#!__PYTHON__
+import sys
+import time
+
+with open(__CONTADOR__, "a", encoding="utf-8") as f:
+    f.write("x")
+time.sleep(__DUERME__)
+sys.stdout.write(__SALIDA__)
+"""
+
+SCRIPT_PID = """#!__PYTHON__
+import os
+import time
+
+tmp = __PIDFILE__ + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(str(os.getpid()))
+os.replace(tmp, __PIDFILE__)
+time.sleep(__DUERME__)
+"""
+
+
+def crear_cli_contador(directorio: Path, *, duerme: float = 1.0, salida: str = "respuesta de prueba") -> Path:
+    """Ejecutable falso que anade una marca a `invocaciones.txt` al arrancar, duerme y responde."""
+    contador = directorio / "invocaciones.txt"
+    ejecutable = directorio / "fake_claude"
+    contenido = (
+        SCRIPT_CONTADOR.replace("__PYTHON__", sys.executable)
+        .replace("__CONTADOR__", repr(str(contador)))
+        .replace("__DUERME__", repr(duerme))
+        .replace("__SALIDA__", repr(salida))
+    )
+    ejecutable.write_text(contenido, encoding="utf-8")
+    ejecutable.chmod(0o755)
+    return ejecutable
+
+
+def crear_cli_pid(directorio: Path, pidfile: Path, *, duerme: float) -> Path:
+    """Ejecutable falso que escribe su PID en `pidfile` y duerme."""
+    ejecutable = directorio / "fake_claude"
+    contenido = (
+        SCRIPT_PID.replace("__PYTHON__", sys.executable)
+        .replace("__PIDFILE__", repr(str(pidfile)))
+        .replace("__DUERME__", repr(duerme))
+    )
+    ejecutable.write_text(contenido, encoding="utf-8")
+    ejecutable.chmod(0o755)
+    return ejecutable
+
+
+def contar_invocaciones(contador: Path) -> int:
+    return len(contador.read_text(encoding="utf-8")) if contador.exists() else 0
+
+
+async def esperar_hasta(condicion, limite: float = 5.0) -> None:
+    fin = time.monotonic() + limite
+    while not condicion():
+        if time.monotonic() > fin:
+            raise AssertionError("se agoto el tiempo esperando al proceso del CLI falso")
+        await asyncio.sleep(0.02)
+
+
+def proceso_vivo(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # Un zombi ya no ejecuta nada; /proc lo marca con el estado Z
+    try:
+        estado = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    return estado.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+async def proceso_terminado(pid: int, limite: float = 5.0) -> bool:
+    fin = time.monotonic() + limite
+    while proceso_vivo(pid):
+        if time.monotonic() > fin:
+            return False
+        await asyncio.sleep(0.05)
+    return True
 
 
 def _leer_registro(registro: Path) -> dict:
@@ -244,3 +330,69 @@ async def test_logs_no_contienen_token_ni_salida(tmp_path, token, caplog):
     assert token not in caplog.text
     assert marca_salida not in caplog.text
     assert marca_error not in caplog.text
+
+
+# Spec #268 (tope global): con max_concurrency=1 y una llamada en curso, la segunda se rechaza de inmediato sin lanzar proceso
+async def test_segunda_llamada_con_tope_alcanzado_no_lanza_proceso(tmp_path, token):
+    ejecutable = crear_cli_contador(tmp_path, duerme=1.0, salida="primera")
+    contador = tmp_path / "invocaciones.txt"
+    adaptador = _adaptador(ejecutable, token, max_concurrency=1)
+    primera = asyncio.create_task(adaptador.ask("pregunta", AssistantRole.WORKER, [], []))
+    await esperar_hasta(lambda: contar_invocaciones(contador) == 1)
+
+    inicio = time.monotonic()
+    with pytest.raises(AssistantUnavailableException) as excinfo:
+        await adaptador.ask("pregunta", AssistantRole.WORKER, [], [])
+
+    assert time.monotonic() - inicio < 0.5
+    assert str(excinfo.value) == MENSAJE_NO_DISPONIBLE
+    assert await primera == "primera"
+    assert contar_invocaciones(contador) == 1
+
+
+# Spec #268 (liberacion): tras cualquier fallo el hueco se libera y una llamada posterior con CLI valido funciona
+@pytest.mark.parametrize(
+    "fallo",
+    ["codigo_distinto_de_cero", "timeout", "salida_excesiva", "ejecutable_inexistente"],
+)
+async def test_hueco_se_libera_tras_un_fallo(tmp_path, token, fallo):
+    ejecutable = tmp_path / "fake_claude"
+    kwargs: dict = {}
+    if fallo == "codigo_distinto_de_cero":
+        crear_cli_falso(tmp_path, codigo=1, salida="fallo")
+    elif fallo == "timeout":
+        crear_cli_falso(tmp_path, duerme=5)
+        kwargs["timeout_seconds"] = 0.5
+    elif fallo == "salida_excesiva":
+        crear_cli_falso(tmp_path, salida="a" * 1000)
+        kwargs["max_output_chars"] = 10
+    # ejecutable_inexistente: el fichero todavia no existe
+
+    adaptador = _adaptador(ejecutable, token, max_concurrency=1, **kwargs)
+    with pytest.raises(AssistantUnavailableException):
+        await adaptador.ask("pregunta", AssistantRole.WORKER, [], [])
+
+    crear_cli_falso(tmp_path, salida="ok")
+    assert await adaptador.ask("pregunta", AssistantRole.WORKER, [], []) == "ok"
+
+
+# Spec #268 (cancelacion): cancelar la llamada mata el proceso hijo y libera el hueco
+async def test_cancelar_la_llamada_mata_el_proceso_y_libera_el_hueco(tmp_path, token):
+    pidfile = tmp_path / "pid.txt"
+    ejecutable = crear_cli_pid(tmp_path, pidfile, duerme=60)
+    adaptador = _adaptador(ejecutable, token, max_concurrency=1)
+    tarea = asyncio.create_task(adaptador.ask("pregunta", AssistantRole.WORKER, [], []))
+    await esperar_hasta(pidfile.exists)
+    pid = int(pidfile.read_text(encoding="utf-8"))
+
+    try:
+        tarea.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tarea
+        assert await proceso_terminado(pid), "el proceso hijo sigue vivo tras cancelar la llamada"
+    finally:
+        if proceso_vivo(pid):
+            os.kill(pid, signal.SIGKILL)
+
+    crear_cli_falso(tmp_path, salida="tras cancelar")
+    assert await adaptador.ask("pregunta", AssistantRole.WORKER, [], []) == "tras cancelar"
