@@ -11,6 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jose import jwt as jose_jwt
+from src.access.infrastructure.security.auth_services import RedisTokenBlacklist
 
 from tests.factories import as_user, make_token, make_user
 
@@ -213,3 +214,29 @@ def test_logout_clears_all_session_and_admin_backup_cookies_with_secure_httponly
         assert "secure" in attributes, name
         assert "httponly" in attributes, name
         assert "samesite=lax" in attributes, name
+
+
+def test_logout_during_impersonation_invalidates_admin_backup_token_and_session(client, db):
+    """R-ACC-52, R-ACC-67: el logout durante una suplantacion pone en lista negra el access de respaldo del PA y
+    revoca la sesion del PA en BD; el refresh de respaldo ya no sirve para refrescar."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    admin_access = make_token(pa)
+    admin_refresh = auth.create_refresh_token({"sub": str(pa.id), "scope": "full"})
+    session = auth.create_session(db, str(pa.id), admin_refresh)
+    client.cookies.clear()
+    client.cookies.set("access_token", _imp_access(pa, target))
+    client.cookies.set("admin_access_token", admin_access)
+    client.cookies.set("admin_refresh_token", admin_refresh)
+
+    resp = client.post("/v2/auth/logout")
+
+    assert resp.status_code == 200, resp.text
+    assert RedisTokenBlacklist().is_blacklisted(admin_access)
+    db.refresh(session)
+    assert session.is_active is False
+    assert session.revoked_at is not None
+    client.cookies.clear()
+    client.cookies.set("refresh_token", admin_refresh)
+    refresh_resp = client.post("/v2/auth/refresh-token")
+    assert refresh_resp.status_code == 401, refresh_resp.text

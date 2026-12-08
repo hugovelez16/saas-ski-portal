@@ -515,3 +515,33 @@ def test_gateway_rate_limit_maps_cover_v2_auth_routes(conf_name):
     assert any(re.search(pat, "/api/v2/auth/refresh-token") for pat in refresh_patterns)
     assert "zone=auth_zone:10m rate=10r/m;" in text
     assert "zone=refresh_zone:10m rate=60r/m;" in text
+
+
+@pytest.mark.parametrize("conf_name", ["gateway/nginx.conf", "gateway/nginx.dev.conf"])
+def test_gateway_rate_limit_maps_cover_google_routes(conf_name):
+    """R-ACC-94: google/start y google/callback entran en auth_limit_key (auth_zone, 10 r/m por IP)."""
+    text = (REPO_DIR / conf_name).read_text(encoding="utf-8")
+
+    auth_block = re.search(r"map \$uri \$auth_limit_key \{(.*?)\}", text, re.DOTALL)
+    assert auth_block, f"falta map $uri $auth_limit_key en {conf_name}"
+    auth_patterns = re.findall(r"~(\^[^\s]+)", auth_block.group(1))
+
+    other_patterns = []
+    for name in ("refresh_limit_key", "register_limit_key"):
+        block = re.search(rf"map \$uri \${name} \{{(.*?)\}}", text, re.DOTALL)
+        if block:
+            other_patterns += re.findall(r"~(\^[^\s]+)", block.group(1))
+
+    google_uris = (
+        "/api/v2/auth/google/start",
+        "/api/v2/auth/google/start/",
+        "/api/v2/auth/google/callback",
+        "/api/v2/auth/google/callback/",
+    )
+    for uri in google_uris:
+        assert any(re.search(pat, uri) for pat in auth_patterns), f"{uri} sin limite en {conf_name}"
+        assert not any(re.search(pat, uri) for pat in other_patterns), (
+            f"{uri} casa con refresh/register_limit_key en {conf_name}"
+        )
+
+    assert "limit_req zone=auth_zone burst=5 nodelay;" in text

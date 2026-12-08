@@ -1,7 +1,8 @@
 """Caso de uso: cierre de sesion (lista negra del access token y revocacion del refresh token).
 
 Si los tokens son de suplantacion, el cierre tambien termina la suplantacion: se audita su fin una sola vez
-y ambos tokens quedan en la lista negra (R-ACC-67, #242).
+y ambos tokens quedan en la lista negra (R-ACC-67, #242). La sesion de respaldo del PA guardada durante
+una suplantacion (R-ACC-52) tambien se invalida al cerrar sesion (#264).
 """
 
 from typing import Optional
@@ -28,7 +29,14 @@ class LogoutUseCase:
         self.user_repo = user_repo
         self.audit_log = audit_log
 
-    async def execute(self, *, access_token: Optional[str], refresh_token: Optional[str]) -> None:
+    async def execute(
+        self,
+        *,
+        access_token: Optional[str],
+        refresh_token: Optional[str],
+        admin_access_token: Optional[str] = None,
+        admin_refresh_token: Optional[str] = None,
+    ) -> None:
         _, impersonation_tokens = await end_impersonation(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -41,3 +49,8 @@ class LogoutUseCase:
             self.blacklist.blacklist_access_token(access_token)
         if refresh_token:
             await self.session_repo.revoke_by_refresh_token(refresh_token)
+        # Sesion de respaldo del PA guardada durante la suplantacion (R-ACC-52, #264).
+        if admin_access_token:
+            self.blacklist.blacklist_access_token(admin_access_token)
+        if admin_refresh_token:
+            await self.session_repo.revoke_by_refresh_token(admin_refresh_token)
