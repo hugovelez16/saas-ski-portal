@@ -165,14 +165,12 @@ async def logout(
     response: Response,
     use_case=Depends(auth_deps.get_logout_use_case),
 ):
-    await use_case.execute(
-        access_token=request.cookies.get("access_token"),
-        refresh_token=request.cookies.get("refresh_token"),
-    )
-    _delete_auth_cookie(response, "access_token")
-    _delete_auth_cookie(response, "refresh_token")
-    _delete_auth_cookie(response, "admin_access_token")
-    _delete_auth_cookie(response, "admin_refresh_token")
+    # Sesion actual y respaldo del PA durante una suplantacion (R-ACC-52, #264).
+    # Cada cookie es un kwarg del caso de uso.
+    cookies = ("access_token", "refresh_token", "admin_access_token", "admin_refresh_token")
+    await use_case.execute(**{name: request.cookies.get(name) for name in cookies})
+    for name in cookies:
+        _delete_auth_cookie(response, name)
     return {"message": "Logged out successfully"}
 
 
