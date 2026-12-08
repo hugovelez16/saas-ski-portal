@@ -571,6 +571,7 @@ async def test_logout_blacklists_access_and_revokes_session():
     # R-ACC-67: un token que no es de suplantacion no audita y entra en la lista negra con min_ttl 0.
     sessions = _InMemorySessionRepo()
     await sessions.create(user_id="u1", refresh_token="r1", device_name=None, ip_address=None)
+    await sessions.create(user_id="u2", refresh_token="r-ajena", device_name=None, ip_address=None)
     blacklist = _FakeBlacklist()
     audit = _FakeAuditLog()
 
@@ -580,6 +581,60 @@ async def test_logout_blacklists_access_and_revokes_session():
 
     assert blacklist.blacklisted == [("a1", 0)]
     assert await sessions.get_active_by_refresh_token("r1") is None
+    # La sesion de otro usuario no se toca al cerrar la del usuario actual.
+    assert await sessions.get_active_by_refresh_token("r-ajena") is not None
+    assert audit.records == []
+    assert audit.commits == 0
+
+
+async def test_logout_during_impersonation_also_invalidates_admin_backup_session():
+    # R-ACC-52, R-ACC-67: el logout durante una suplantacion tambien invalida la sesion de respaldo del PA
+    # (admin_access_token a lista negra con min_ttl 0 y admin_refresh_token revocado); la auditoria no cambia.
+    sessions = _InMemorySessionRepo()
+    users = _InMemoryUserRepo()
+    users.seed(User(id="pa1", email="pa@vesotel.com"))
+    tokens = _FakeTokenService()
+    access, refresh = _register_impersonation(tokens, admin_id="pa1", target_id="u-target")
+    await sessions.create(user_id="u-target", refresh_token=refresh, device_name=None, ip_address=None)
+    admin_access, admin_refresh = "adm-acc", "adm-ref"
+    await sessions.create(user_id="pa1", refresh_token=admin_refresh, device_name=None, ip_address=None)
+    blacklist = _FakeBlacklist()
+    audit = _FakeAuditLog()
+
+    await LogoutUseCase(sessions, blacklist, tokens, users, audit).execute(
+        access_token=access,
+        refresh_token=refresh,
+        admin_access_token=admin_access,
+        admin_refresh_token=admin_refresh,
+    )
+
+    assert ("adm-acc", 0) in blacklist.blacklisted
+    assert await sessions.get_active_by_refresh_token(admin_refresh) is None
+    assert await sessions.get_active_by_refresh_token(refresh) is None
+    assert len(audit.records) == 1
+    assert audit.records[0]["action"] == AuditAction.IMPERSONATION_ENDED
+    assert audit.commits == 1
+
+
+async def test_logout_without_impersonation_invalidates_admin_backup_tokens():
+    # R-ACC-52: las cookies de respaldo se invalidan aunque el logout no sea durante una suplantacion; sin
+    # suplantacion no hay auditoria de fin.
+    sessions = _InMemorySessionRepo()
+    await sessions.create(user_id="u1", refresh_token="r1", device_name=None, ip_address=None)
+    await sessions.create(user_id="pa1", refresh_token="adm-ref", device_name=None, ip_address=None)
+    blacklist = _FakeBlacklist()
+    audit = _FakeAuditLog()
+
+    await LogoutUseCase(sessions, blacklist, _FakeTokenService(), _InMemoryUserRepo(), audit).execute(
+        access_token="a1",
+        refresh_token="r1",
+        admin_access_token="adm-acc",
+        admin_refresh_token="adm-ref",
+    )
+
+    assert sorted(blacklist.blacklisted) == [("a1", 0), ("adm-acc", 0)]
+    assert await sessions.get_active_by_refresh_token("r1") is None
+    assert await sessions.get_active_by_refresh_token("adm-ref") is None
     assert audit.records == []
     assert audit.commits == 0
 
