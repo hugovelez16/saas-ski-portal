@@ -133,12 +133,12 @@ def test_downgrade_elimina_las_dos_tablas(db, _pre_migration_schema):
 
 
 def test_unico_head_de_alembic_es_la_revision_de_notification_events():
-    """#97: hay un unico head de Alembic y es b7e1a0d1001b (sin BD)."""
+    """#97: hay un unico head de Alembic (sin BD). Desde #280 el head es b7e1a0d1001c, que depende de esta."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [EXPECTED_REVISION]
+    assert script.get_heads() == ["b7e1a0d1001c"]
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():

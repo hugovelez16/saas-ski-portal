@@ -467,6 +467,24 @@ class CompanyPlanMonth(Base):
     )
 
 
+class CompanyMonthlyUsage(Base):
+    """Pico mensual de monitores y responsables activos de una empresa (issue #280). `month` es siempre el dia 1."""
+
+    __tablename__ = "company_monthly_usage"
+
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    month = Column(Date, primary_key=True)
+    peak_monitors = Column(Integer, nullable=False, default=0, server_default="0")
+    peak_managers = Column(Integer, nullable=False, default=0, server_default="0")
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+
+
 class NotificationEvent(Base):
     """Aviso de turno (issue #97, F2 push) pendiente, enviado, fallido o descartado. Se borra a los 90 dias."""
 
