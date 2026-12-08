@@ -36,6 +36,7 @@ class UserCreateIn(V2Model):
     last_name: str | None = None
     company_id: UUID | None = None
     send_email: bool = True
+    confirm_over_limit: bool = False
 
     @field_validator("email")
     @classmethod

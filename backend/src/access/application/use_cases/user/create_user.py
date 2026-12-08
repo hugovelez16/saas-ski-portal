@@ -34,13 +34,18 @@ class CreateUserUseCase:
         last_name: Optional[str],
         company_id: Optional[str],
         send_email: bool,
+        confirm_over_limit: bool = False,
     ) -> User:
-        """Orden de v1: duplicado, limite del plan, alta con clave aleatoria, correo de bienvenida y membresia."""
+        """Orden de v1: duplicado, limite del plan (con confirmacion si se supera), alta con clave aleatoria, correo de bienvenida y membresia."""
         if await self.user_repo.get_by_email(email) is not None:
             raise BadRequestException("Email already registered")
 
         if company_id:
-            await self.check_limit_use_case.execute(company_id=company_id, target_role=CompanyRole.WORKER)
+            await self.check_limit_use_case.execute(
+                company_id=company_id,
+                target_role=CompanyRole.WORKER,
+                confirm_over_limit=confirm_over_limit,
+            )
 
         unusable_password = secrets.token_urlsafe(32)
         created = await self.user_repo.add(
@@ -55,6 +60,11 @@ class CreateUserUseCase:
             await self.mailer.send_welcome(email)
 
         if company_id:
-            await self.add_member_use_case.execute(actor_id=actor_id, company_id=company_id, email=created.email)
+            await self.add_member_use_case.execute(
+                actor_id=actor_id,
+                company_id=company_id,
+                email=created.email,
+                confirm_over_limit=confirm_over_limit,
+            )
 
         return created

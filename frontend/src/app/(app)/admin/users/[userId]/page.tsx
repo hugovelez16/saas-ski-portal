@@ -120,7 +120,10 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     const mutation = useMutation({
         mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean }) => {
             if (data.role && data.role !== company.role) {
-                await updateMemberRole(company.id, user.id, data.role as MemberRole);
+                const role = data.role as MemberRole;
+                await (data.confirmOverLimit
+                    ? updateMemberRole(company.id, user.id, role, { confirmOverLimit: true })
+                    : updateMemberRole(company.id, user.id, role));
             }
             if (data.isActive !== undefined && data.isActive !== (company.isActiveMember ?? true)) {
                 await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive", data.confirmOverLimit ? { confirmOverLimit: true } : undefined);

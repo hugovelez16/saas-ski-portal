@@ -276,7 +276,10 @@ async def test_create_user_checks_limit_before_creating_and_adds_member_after():
 
     assert journal.events == ["check_limit", "add", "add_member"]
     assert limit.calls[0]["company_id"] == "c-1"
-    assert add_member.calls == [{"actor_id": "pa", "company_id": "c-1", "email": created.email}]
+    assert add_member.calls == [
+        {"actor_id": "pa", "company_id": "c-1", "email": created.email, "confirm_over_limit": False}
+    ]
+    assert limit.calls[0]["confirm_over_limit"] is False
     assert mailer.welcome == ["new@test.com"]
 
 

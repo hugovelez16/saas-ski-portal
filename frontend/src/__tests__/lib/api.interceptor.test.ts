@@ -274,6 +274,46 @@ describe("api response interceptor", () => {
     expect(notifier).toHaveBeenCalledTimes(1);
     expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
   });
+
+  // #288: el 409 de confirmacion de plan lo gestiona el dialogo (PlanLimitWarning), no el toast.
+  it("409 plan_limit_confirmation_required no notifica (lo gestiona PlanLimitWarning)", async () => {
+    failWith(409, {
+      detail: "Superas los 10 monitores de tu plan",
+      plan_limit: { code: "plan_limit_confirmation_required", plan: "pista_verde", role: "worker" },
+    });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).not.toHaveBeenCalled();
+  });
+
+  // #288: el limite duro sigue notificando por toast con titulo "Conflicto" y el detail del backend.
+  it("409 plan_hard_limit notifica con titulo Conflicto y el detail del backend", async () => {
+    failWith(409, {
+      detail: "Has alcanzado el maximo de monitores de este plan",
+      plan_limit: { code: "plan_hard_limit", plan: "pista_roja", limit: 50, contact_plan: "pista_negra" },
+    });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier).toHaveBeenCalledWith({
+      variant: "destructive",
+      title: "Conflicto",
+      description: "Has alcanzado el maximo de monitores de este plan",
+    });
+  });
+
+  // #288: un 409 sin plan_limit (p. ej. planes personalizados) sigue notificando como conflicto.
+  it("409 sin plan_limit notifica con titulo Conflicto", async () => {
+    failWith(409, { detail: "Ya existe un miembro con ese email" });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0][0].title).toBe("Conflicto");
+    expect(notifier.mock.calls[0][0].description).toBe("Ya existe un miembro con ese email");
+  });
 });
 
 describe("empresa suspendida", () => {

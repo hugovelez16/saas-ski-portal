@@ -115,6 +115,13 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Volver a la lista de módulos.",
         ],
     },
+    "/admin/usage-report": {
+        title: "Informe de uso",
+        actions: [
+            "Elegir el mes del informe con el selector \"Mes\".",
+            "Consultar por escuela el plan, si el mes está activo y el pico de monitores y responsables, para facturar en Odoo.",
+        ],
+    },
     "/admin/users": {
         title: "Usuarios",
         summary:

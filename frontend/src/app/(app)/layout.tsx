@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, HelpCircle, Bell, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, HelpCircle, Bell, LucideIcon } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -61,6 +61,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/admin/users", label: "Usuarios", icon: Users },
         { href: "/admin/modules", label: "Módulos", icon: Package },
         { href: "/admin/audit-logs", label: "Auditoría", icon: ScrollText },
+        { href: "/admin/usage-report", label: "Informe de uso", icon: BarChart3 },
         { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 

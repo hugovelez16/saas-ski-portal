@@ -41,9 +41,15 @@ export const setMemberStatus = async (
     return response.data;
 };
 
-/** PUT /v2/companies/{companyId}/members/{userId}/role. */
-export const setMemberRole = async (companyId: string, userId: string, role: MemberRoleV2): Promise<MemberOut> => {
-    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/role`, { role });
+/** PUT /v2/companies/{companyId}/members/{userId}/role. `confirm_over_limit` solo se envia cuando es true. */
+export const setMemberRole = async (
+    companyId: string,
+    userId: string,
+    role: MemberRoleV2,
+    options?: OverLimitOptions
+): Promise<MemberOut> => {
+    const body = { role, ...(options?.confirmOverLimit ? { confirm_over_limit: true } : {}) };
+    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/role`, body);
     return response.data;
 };
 

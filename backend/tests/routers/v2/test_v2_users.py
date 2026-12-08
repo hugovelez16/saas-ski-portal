@@ -481,6 +481,111 @@ def test_admin_create_user_reserved_domain_is_422(client, world):
     assert resp.status_code == 422, resp.text
 
 
+# --- Alta con empresa sobre el limite del plan (#288, R-MOD-22, R-MOD-26, R-AUD-01) ---
+
+OVER_LIMIT_CODE = "plan_limit_confirmation_required"
+HARD_LIMIT_CODE = "plan_hard_limit"
+OVER_LIMIT_ACTION = "member.over_limit_confirmed"
+
+
+def _company_at_plan_limit(db, plan: str, workers: int):
+    """Empresa con `settings._platform.plan` y `workers` monitores activos de partida (un responsable)."""
+    company = make_company(db, settings={"_platform": {"plan": plan}})
+    make_member(db, make_user(db), company, role="manager", is_active=True)
+    for _ in range(workers):
+        make_member(db, make_user(db), company, role="worker", is_active=True)
+    return company
+
+
+def _user_count_by_email(db, email: str) -> int:
+    db.expire_all()
+    return db.query(models.User).filter_by(email=email).count()
+
+
+def _over_limit_audit_rows(db, company):
+    db.expire_all()
+    return (
+        db.query(models.AuditLog)
+        .filter(models.AuditLog.action == OVER_LIMIT_ACTION, models.AuditLog.company_id == company.id)
+        .all()
+    )
+
+
+@pytest.mark.parametrize(("plan", "included"), [("pista_verde", 10), ("pista_azul", 25)])
+def test_admin_create_user_over_plan_limit_without_flag_is_409_and_creates_nothing(db, client, world, plan, included):
+    """#288 (R-MOD-22, R-ACC-11): el alta con empresa que supera los incluidos da 409 plan_limit sin confirm_over_limit."""
+    company = _company_at_plan_limit(db, plan, workers=included)
+    email = f"sobrecoste.{plan}@sierra.es"
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(company.id), "send_email": False},
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["plan_limit"]["code"] == OVER_LIMIT_CODE
+    assert _user_count_by_email(db, email) == 0
+    assert _over_limit_audit_rows(db, company) == []
+
+
+@pytest.mark.parametrize(("plan", "included"), [("pista_verde", 10), ("pista_azul", 25)])
+def test_admin_create_user_over_plan_limit_with_flag_creates_membership_and_audits(
+    db, client, world, plan, included
+):
+    """#288 (R-MOD-22, R-AUD-01): con confirm_over_limit=true el alta es 200, crea membresia y audita member.over_limit_confirmed."""
+    company = _company_at_plan_limit(db, plan, workers=included)
+    email = f"confirmado.{plan}@sierra.es"
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(company.id), "send_email": False, "confirm_over_limit": True},
+    )
+
+    assert resp.status_code == 200, resp.text
+    created_id = resp.json()["id"]
+    assert _user_count_by_email(db, email) == 1
+    member = db.query(models.CompanyMember).filter_by(user_id=created_id, company_id=company.id).one()
+    assert member.role == models.CompanyRole.worker
+    rows = _over_limit_audit_rows(db, company)
+    assert len(rows) == 1
+    assert rows[0].actor_user_id == world.pa.id
+    assert str(rows[0].target_user_id) == created_id
+
+
+def test_admin_create_user_roja_hard_limit_ignores_confirm_flag(db, client, world):
+    """#288 (R-MEM-24, R-MOD-26): Pista Roja en el tope de 50 monitores da 409 plan_hard_limit aunque se confirme."""
+    company = _company_at_plan_limit(db, "pista_roja", workers=50)
+    email = "tope.roja.admin@sierra.es"
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(company.id), "send_email": False, "confirm_over_limit": True},
+    )
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["plan_limit"]["code"] == HARD_LIMIT_CODE
+    assert _user_count_by_email(db, email) == 0
+    assert _over_limit_audit_rows(db, company) == []
+
+
+@pytest.mark.parametrize("actor", ["manager_a", "worker_a"])
+def test_admin_create_user_with_confirm_flag_rejects_non_platform_admin_with_403(client, db, world, actor):
+    """R-ACC-25 (#288): confirm_over_limit no abre el alta de usuarios a responsables ni monitores; no crea nada."""
+    email = f"no-pa.{actor.replace('_', '-')}@sierra.es"
+    as_user(client, getattr(world, actor), world.company_a)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(world.company_b.id), "send_email": False, "confirm_over_limit": True},
+    )
+
+    assert resp.status_code == 403, resp.text
+    assert _user_count_by_email(db, email) == 0
+
+
 def test_admin_update_user(client, db, world):
     as_user(client, world.pa)
 

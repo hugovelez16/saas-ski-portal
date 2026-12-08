@@ -46,6 +46,10 @@ class SqlAlchemyCompanyMonthlyUsageRepository(CompanyMonthlyUsageRepositoryPort)
         row = query.filter(models.CompanyMonthlyUsage.month == month).first()
         return _to_domain(row) if row else None
 
+    async def list_by_month(self, month: Any) -> list[CompanyMonthlyUsage]:
+        rows = self.db.query(models.CompanyMonthlyUsage).filter(models.CompanyMonthlyUsage.month == month).all()
+        return [_to_domain(row) for row in rows]
+
     async def raise_peak(self, company_id: Any, month: Any, *, monitors: int, managers: int) -> None:
         cid = parse_uuid(company_id)
         if cid is None:
