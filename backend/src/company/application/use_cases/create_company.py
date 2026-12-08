@@ -9,12 +9,19 @@ from src.audit.domain.ports.audit_port import AuditLogPort
 from src.company.application.use_cases.common import company_snapshot
 from src.company.domain.entities.company import Company
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
+from src.company.domain.ports.default_module_subscriber_port import DefaultModuleSubscriberPort
 
 
 class CreateCompanyUseCase:
-    def __init__(self, company_repo: CompanyRepositoryPort, audit_log: AuditLogPort):
+    def __init__(
+        self,
+        company_repo: CompanyRepositoryPort,
+        audit_log: AuditLogPort,
+        default_modules: DefaultModuleSubscriberPort,
+    ):
         self.company_repo = company_repo
         self.audit_log = audit_log
+        self.default_modules = default_modules
 
     async def execute(
         self,
@@ -45,4 +52,7 @@ class CreateCompanyUseCase:
             company_id=company.id,
             new_value=company_snapshot(company),
         )
-        return await self.company_repo.save(company)
+        saved = await self.company_repo.save(company)
+        # Suscripciones por defecto (R-MOD-11): transaccion propia tras guardar la empresa.
+        await self.default_modules.subscribe_company(str(saved.id))
+        return saved

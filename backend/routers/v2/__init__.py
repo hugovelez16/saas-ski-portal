@@ -15,6 +15,7 @@ from routers.v2 import (
     members,
     modules,
     notification_settings,
+    notifications,
     oauth,
     push,
     support,
@@ -44,6 +45,7 @@ router.include_router(dashboard.router)
 router.include_router(support.router)
 router.include_router(push.router)
 router.include_router(notification_settings.router)
+router.include_router(notifications.router)
 router.include_router(usage.router)
 
 

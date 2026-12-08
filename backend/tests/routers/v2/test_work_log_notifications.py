@@ -53,10 +53,42 @@ def _definitions():
     }
 
 
-def _company(db, *, is_managed: bool = True, is_active: bool = True):
-    return make_company(
+PUSH_CODE = "push_notifications"
+
+
+def _push_module(db) -> models.AppModule:
+    """Modulo push_notifications del catalogo (alta por migracion en PostgreSQL; aqui se crea si falta)."""
+    module = db.query(models.AppModule).filter_by(code_name=PUSH_CODE).first()
+    if module is None:
+        module = models.AppModule(code_name=PUSH_CODE, name="Notificaciones push", is_active=True)
+        db.add(module)
+        db.commit()
+        db.refresh(module)
+    return module
+
+
+def _subscribe_push(db, company) -> None:
+    """Suscripcion activa de la empresa al modulo push_notifications (#98, R-ACC-24)."""
+    module = _push_module(db)
+    exists = db.query(models.ModuleSubscription).filter_by(module_id=module.id, company_id=company.id).first()
+    if exists is None:
+        db.add(
+            models.ModuleSubscription(
+                module_id=module.id,
+                company_id=company.id,
+                status=models.SubscriptionStatus.active,
+            )
+        )
+        db.commit()
+
+
+def _company(db, *, is_managed: bool = True, is_active: bool = True, push: bool = True):
+    company = make_company(
         db, worklog_definitions=_definitions(), is_managed=is_managed, is_active=is_active
     )
+    if push:
+        _subscribe_push(db, company)
+    return company
 
 
 def _member(db, company, *, role="worker"):
@@ -329,6 +361,45 @@ def test_plantilla_personalizada_de_la_empresa_se_usa_en_el_aviso(client, db):
 
     assert resp.status_code == 201, resp.text
     assert _events(db)[0].title == f"Aviso {company.name}"
+
+
+def _act_create(client, db, company, manager, worker):
+    return client.post("/v2/work-logs", json=_body(worker, company))
+
+
+def _act_bulk(client, db, company, manager, worker):
+    return client.post("/v2/work-logs/bulk", json=_bulk_body(company, [worker]))
+
+
+def _act_update(client, db, company, manager, worker):
+    log = make_work_log(db, worker, company)
+    return client.put(f"/v2/work-logs/{log.id}", json={"start_time": "12:00:00", "end_time": "13:00:00"})
+
+
+def _act_delete(client, db, company, manager, worker):
+    log = make_work_log(db, worker, company)
+    return client.delete(f"/v2/work-logs/{log.id}")
+
+
+@pytest.mark.parametrize(
+    ("action", "expected_status"),
+    [(_act_create, 201), (_act_bulk, 201), (_act_update, 200), (_act_delete, 200)],
+    ids=["alta", "alta_masiva", "edicion", "borrado"],
+)
+def test_sin_modulo_push_no_se_genera_ningun_evento_de_turno(client, db, queue_calls, action, expected_status):
+    """#98 criterio 3 / R-ACC-24: sin el modulo push_notifications activo en la empresa, ninguna accion sobre turnos
+    (alta, alta masiva, edicion o borrado) genera evento ni encola aviso. El turno se guarda igual."""
+    company = _company(db, push=False)
+    _enable_automatic(db, company)
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = action(client, db, company, manager, worker)
+
+    assert resp.status_code == expected_status, resp.text
+    assert _events(db) == []
+    assert queue_calls == []
 
 
 # --- Edicion y borrado (#97 criterio 1) ---

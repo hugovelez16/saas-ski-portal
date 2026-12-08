@@ -298,6 +298,20 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Los tipos del filtro son los tipos de turno que definiste en los ajustes de la empresa.",
         ],
     },
+    "/manager/notifications": {
+        title: "Avisos al equipo",
+        summary:
+            "Envía un aviso de texto libre a todo el equipo o a una selección de miembros activos. Disponible con el módulo de notificaciones push activo.",
+        actions: [
+            "Escribir el título (máximo 80 caracteres) y el cuerpo del aviso (máximo 240).",
+            "Elegir \"Todo el equipo\" o \"Seleccionar miembros\" y marcar los destinatarios.",
+            "Revisar la vista previa y pulsar \"Enviar aviso\".",
+        ],
+        notes: [
+            "No se pueden enviar más de 10 avisos por hora desde la misma empresa.",
+            "No incluyas importes ni datos personales en el texto.",
+        ],
+    },
     "/manager/billing": {
         title: "Facturación",
         actions: [

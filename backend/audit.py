@@ -28,6 +28,7 @@ class AuditAction:
     COMPANY_DEFINITIONS_CHANGED = "company.worklog_definitions_changed"
     COMPANY_PLAN_MONTHS_CHANGED = "company.plan_months_changed"
     NOTIFICATION_SETTINGS_UPDATED = "notification_settings.updated"
+    NOTIFICATION_BROADCAST = "notification.broadcast"
     MEMBER_ADDED = "member.added"
     MEMBER_INVITED = "member.invited"
     MEMBER_INVITATION_CANCELLED = "member.invitation_cancelled"
