@@ -6,7 +6,7 @@ El orden de inclusion fija el orden de registro de las rutas.
 
 from fastapi import APIRouter
 
-from routers.v2.admin import audit_logs, companies, invitations, members, modules, plan_months, users
+from routers.v2.admin import audit_logs, companies, invitations, members, modules, plan_months, usage_report, users
 
 router = APIRouter()
 router.include_router(companies.router)
@@ -15,4 +15,5 @@ router.include_router(invitations.router)
 router.include_router(users.router)
 router.include_router(modules.router)
 router.include_router(plan_months.router)
+router.include_router(usage_report.router)
 router.include_router(audit_logs.router)

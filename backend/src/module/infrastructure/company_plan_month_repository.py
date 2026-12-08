@@ -43,6 +43,10 @@ class SqlAlchemyCompanyPlanMonthRepository(CompanyPlanMonthRepositoryPort):
         rows = query.order_by(models.CompanyPlanMonth.month.asc()).all()
         return [_to_domain(row) for row in rows]
 
+    async def list_by_month(self, month: date) -> List[CompanyPlanMonth]:
+        rows = self.db.query(models.CompanyPlanMonth).filter(models.CompanyPlanMonth.month == month).all()
+        return [_to_domain(row) for row in rows]
+
     async def get(self, company_id: Any, month: date) -> Optional[CompanyPlanMonth]:
         query = self._query_for(company_id)
         if query is None:

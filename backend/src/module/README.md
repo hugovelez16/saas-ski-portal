@@ -35,6 +35,21 @@ Estructura: `application/use_cases/` (plano), `domain/entities/`
 - `/api/v2/admin/companies/{company_id}/plan-months` (GET) y
   `/api/v2/admin/companies/{company_id}/plan-months/{month}` (PUT), solo PA
   (`backend/routers/v2/admin/plan_months.py`).
+- `/api/v2/companies/{company_id}/usage` (GET), panel de consumo del mes en curso
+  para el manager de la empresa o el PA (`backend/routers/v2/usage.py`).
+- `/api/v2/admin/usage-report?month=YYYY-MM` (GET), informe de uso de todas las
+  escuelas, solo PA (`backend/routers/v2/admin/usage_report.py`).
+
+## Casos de uso de consumo (#281)
+
+- `GetCompanyUsagePanelUseCase` (`application/use_cases/get_company_usage_panel.py`):
+  panel de una empresa en un mes (plan, picos, adicionales e importe previsto).
+- `GetUsageReportUseCase` (`application/use_cases/get_usage_report.py`): una fila
+  por empresa en un mes, ordenada por nombre.
+- `usage_common.py`: calculo compartido del pico mensual (max de fila y activos
+  en el mes en curso; null en meses pasados sin fila) y del panel por plan.
+- Puertos: `list_by_month` en `CompanyMonthlyUsageRepositoryPort` y
+  `CompanyPlanMonthRepositoryPort` (una consulta por mes; el conteo de activos del mes en curso es una consulta por empresa).
 - v1: `backend/routers/deps.py` usa el repositorio de modulos.
 
 ## Tests
