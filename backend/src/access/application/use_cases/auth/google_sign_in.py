@@ -1,4 +1,8 @@
-"""Caso de uso: acceso con Google (#202, R-ACC-75, R-ACC-10). Entra, crea cuenta verificada o rechaza."""
+"""Caso de uso: acceso con Google (#202, #272, R-ACC-75, R-ACC-10). Entra, crea cuenta verificada o rechaza.
+
+#272: la cuenta queda ligada al `sub` de Google en el primer acceso; un `sub` ligado a otra cuenta o una cuenta
+ligada a otro `sub` se rechazan con `REASON_ACCOUNT_MISMATCH`.
+"""
 
 import secrets
 from typing import Optional
@@ -19,6 +23,8 @@ from src.shared.domain.domain_exceptions import ConflictException, UnauthorizedD
 REASON_EMAIL_UNVERIFIED = "google_email_unverified"
 REASON_ACCOUNT_UNVERIFIED = "account_unverified"
 REASON_SUSPENDED = "suspended"
+REASON_ACCOUNT_MISMATCH = "google_account_mismatch"
+REASON_PROVIDER = "provider"
 
 
 class GoogleSignInRejected(UnauthorizedDomainActionException):
@@ -60,19 +66,32 @@ class GoogleSignInUseCase:
             raise GoogleSignInRejected(REASON_EMAIL_UNVERIFIED)
 
         email = identity.email.strip().lower()
+        subject = identity.subject.strip()
+        if not subject:
+            # Sin `sub` no se puede ligar la cuenta: se trata como respuesta invalida del proveedor.
+            raise GoogleSignInRejected(REASON_PROVIDER)
+        linked = await self.user_repo.get_by_google_sub(subject)
+        if linked is not None and linked.email.strip().lower() != email:
+            raise GoogleSignInRejected(REASON_ACCOUNT_MISMATCH)
+
         user = await self.user_repo.get_by_email(email)
         if user is None:
-            user = await self._create_verified_account(identity, email)
+            user = await self._create_verified_account(identity, email, subject)
         if user is None:
             # Carrera: otra peticion creo la cuenta entre la consulta y el alta; se sigue por la rama de existente.
             user = await self.user_repo.get_by_email(email)
         if user is None:
             raise ConflictException("No se pudo resolver la cuenta de Google")
+        if user.google_sub is not None and user.google_sub != subject:
+            raise GoogleSignInRejected(REASON_ACCOUNT_MISMATCH)
 
         if not user.is_active:
             raise GoogleSignInRejected(REASON_SUSPENDED)
         if user.email_verified_at is None:
             raise GoogleSignInRejected(REASON_ACCOUNT_UNVERIFIED)
+        if user.google_sub is None:
+            if not await self.user_repo.link_google_sub(user.id, subject):
+                raise GoogleSignInRejected(REASON_ACCOUNT_MISMATCH)
 
         return await self.issue_session.execute(
             user=user,
@@ -80,7 +99,7 @@ class GoogleSignInUseCase:
             ip_address=ip_address,
         )
 
-    async def _create_verified_account(self, identity: GoogleIdentity, email: str) -> Optional[User]:
+    async def _create_verified_account(self, identity: GoogleIdentity, email: str, subject: str) -> Optional[User]:
         """Alta con correo ya verificado por Google. La contrasena generada no es conocida: se fija con 'olvide mi contrasena'."""
         try:
             created = await create_autonomous_account(
@@ -98,8 +117,13 @@ class GoogleSignInUseCase:
             if created is None:
                 await self.verification_repo.rollback()
                 return None
+            # Liga el sub en la misma transaccion del alta; si el sub ya pertenece a otra cuenta, se revierte todo.
+            if not await self.user_repo.link_google_sub(created[0].id, subject, commit=False):
+                raise GoogleSignInRejected(REASON_ACCOUNT_MISMATCH)
             await self.verification_repo.commit()
         except Exception:
             await self.verification_repo.rollback()
             raise
-        return created[0]
+        user = created[0]
+        user.google_sub = subject
+        return user
