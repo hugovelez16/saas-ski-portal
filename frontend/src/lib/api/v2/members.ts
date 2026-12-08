@@ -11,9 +11,15 @@ export const listMembers = async (
     return response.data;
 };
 
-/** POST /v2/companies/{companyId}/members. */
-export const addMember = async (companyId: string, email: string): Promise<MemberOut> => {
-    const response = await api.post<MemberOut>(`/v2/companies/${companyId}/members`, { email });
+/** Confirmacion del cargo por superar el limite de monitores o responsables del plan (409 `plan_limit_confirmation_required`). */
+export interface OverLimitOptions {
+    confirmOverLimit?: boolean;
+}
+
+/** POST /v2/companies/{companyId}/members. `confirm_over_limit` solo se envia cuando es true. */
+export const addMember = async (companyId: string, email: string, options?: OverLimitOptions): Promise<MemberOut> => {
+    const body = { email, ...(options?.confirmOverLimit ? { confirm_over_limit: true } : {}) };
+    const response = await api.post<MemberOut>(`/v2/companies/${companyId}/members`, body);
     return response.data;
 };
 
@@ -24,8 +30,14 @@ export const removeMember = async (companyId: string, userId: string): Promise<M
 };
 
 /** PUT /v2/companies/{companyId}/members/{userId}/status. */
-export const setMemberStatus = async (companyId: string, userId: string, isActive: boolean): Promise<MemberOut> => {
-    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/status`, { is_active: isActive });
+export const setMemberStatus = async (
+    companyId: string,
+    userId: string,
+    isActive: boolean,
+    options?: OverLimitOptions
+): Promise<MemberOut> => {
+    const body = { is_active: isActive, ...(options?.confirmOverLimit ? { confirm_over_limit: true } : {}) };
+    const response = await api.put<MemberOut>(`/v2/companies/${companyId}/members/${userId}/status`, body);
     return response.data;
 };
 

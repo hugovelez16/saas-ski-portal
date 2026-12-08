@@ -49,9 +49,13 @@ async def add_member_admin(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
-    result = await AddMemberUseCase(company_repo, member_repo, user_repo, audit_log).execute(
-        actor_id=str(actor.id), company_id=str(company_id), email=body.email
+    result = await AddMemberUseCase(company_repo, member_repo, user_repo, audit_log, usage_repo=usage_repo).execute(
+        actor_id=str(actor.id),
+        company_id=str(company_id),
+        email=body.email,
+        confirm_over_limit=body.confirm_over_limit,
     )
     if not result.created:
         response.status_code = 200
@@ -82,9 +86,16 @@ async def set_member_status_admin(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
-    detail = await SetMemberStatusUseCase(member_repo, user_repo, audit_log, company_repo).execute(
-        actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id), is_active=body.is_active
+    detail = await SetMemberStatusUseCase(
+        member_repo, user_repo, audit_log, company_repo, usage_repo=usage_repo
+    ).execute(
+        actor_id=str(actor.id),
+        company_id=str(company_id),
+        user_id=str(user_id),
+        is_active=body.is_active,
+        confirm_over_limit=body.confirm_over_limit,
     )
     return member_schemas.member_out(detail)
 
@@ -99,8 +110,13 @@ async def set_member_role_admin(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
-    detail = await SetMemberRoleUseCase(member_repo, user_repo, audit_log, company_repo).execute(
-        actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id), role=body.role
+    detail = await SetMemberRoleUseCase(member_repo, user_repo, audit_log, company_repo, usage_repo=usage_repo).execute(
+        actor_id=str(actor.id),
+        company_id=str(company_id),
+        user_id=str(user_id),
+        role=body.role,
+        confirm_over_limit=body.confirm_over_limit,
     )
     return member_schemas.member_out(detail)

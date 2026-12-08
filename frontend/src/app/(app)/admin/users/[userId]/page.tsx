@@ -17,6 +17,10 @@ import { useState, useMemo, useEffect } from "react";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { useToast } from "@/hooks/use-toast";
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import {
     Dialog,
@@ -111,17 +115,31 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         });
     }, [company, worklogDefinitions, ratesConfig, form]);
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const mutation = useMutation({
-        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean }) => {
+        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean }) => {
             if (data.role && data.role !== company.role) {
                 await updateMemberRole(company.id, user.id, data.role as MemberRole);
             }
             if (data.isActive !== undefined && data.isActive !== (company.isActiveMember ?? true)) {
-                await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive");
+                await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive", data.confirmOverLimit ? { confirmOverLimit: true } : undefined);
             }
             return updateMemberRates(company.id, user.id, data.ratesConfig, data.isGross);
         },
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    mutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
+            setPendingLimit(null);
             toast({ title: "Configuración actualizada" });
             onUpdate();
         },    });
@@ -313,6 +331,13 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                     </form>
                 </Form>
             </CardContent>
+            <PlanLimitWarning
+                limit={pendingLimit?.limit ?? null}
+                message={pendingLimit?.message ?? ""}
+                isSubmitting={mutation.isPending}
+                onConfirm={() => pendingLimit?.retry()}
+                onClose={() => setPendingLimit(null)}
+            />
         </Card>
     );
 }

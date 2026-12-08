@@ -14,9 +14,14 @@ from src.company.application.use_cases.common import (
     member_snapshot,
 )
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
-from src.membership.application.use_cases.plan_limits import ensure_member_limit_allows_addition
+from src.membership.application.use_cases.plan_limits import (
+    evaluate_member_addition,
+    raise_monthly_peak,
+    record_over_limit,
+)
 from src.membership.domain.entities.company_member import CompanyMember, CompanyRole
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
+from src.module.domain.ports.company_monthly_usage_repository_port import CompanyMonthlyUsageRepositoryPort
 from src.shared.domain.domain_exceptions import EntityNotFoundException, ValidationDomainException
 
 
@@ -33,13 +38,17 @@ class AddMemberUseCase:
         member_repo: CompanyMemberRepositoryPort,
         user_repo: UserRepositoryPort,
         audit_log: AuditLogPort,
+        usage_repo: CompanyMonthlyUsageRepositoryPort | None = None,
     ):
         self.company_repo = company_repo
         self.member_repo = member_repo
         self.user_repo = user_repo
         self.audit_log = audit_log
+        self.usage_repo = usage_repo
 
-    async def execute(self, *, actor_id: str, company_id: str, email: str) -> AddMemberResult:
+    async def execute(
+        self, *, actor_id: str, company_id: str, email: str, confirm_over_limit: bool = False
+    ) -> AddMemberResult:
         """Miembro nuevo: `worker` activo. Inactivo: se reactiva conservando su rol previo (R-MEM-12). Activo: sin cambios."""
         company = await self.company_repo.get_by_id(company_id)
         if company is None:
@@ -55,7 +64,13 @@ class AddMemberUseCase:
             return AddMemberResult(MemberDetail(member=member, user=user), created=False)
 
         target_role = member.role if member is not None else CompanyRole.WORKER
-        await ensure_member_limit_allows_addition(company, self.member_repo, target_role=target_role)
+        check = await evaluate_member_addition(
+            company,
+            self.member_repo,
+            target_role=target_role,
+            confirm_over_limit=confirm_over_limit,
+            usage_repo=self.usage_repo,
+        )
 
         if member is None:
             member = CompanyMember(
@@ -82,5 +97,14 @@ class AddMemberUseCase:
             old_value=before,
             new_value=member_snapshot(member),
         )
+        await record_over_limit(
+            self.audit_log,
+            check,
+            actor_id=actor_id,
+            company_id=company_id,
+            target_user_id=user.id,
+            reason="add" if created else "reactivation",
+        )
+        await raise_monthly_peak(self.usage_repo, company_id, check)
         saved = await self.member_repo.save(member)
         return AddMemberResult(MemberDetail(member=saved, user=user), created=created)

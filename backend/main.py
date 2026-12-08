@@ -178,6 +178,9 @@ async def domain_exception_handler(request: Request, exc: DomainException):
     if isinstance(exc, RateLimitExceededException) and exc.retry_after is not None:
         headers["Retry-After"] = str(exc.retry_after)
     content = {"detail": exc.message}
+    payload = getattr(exc, "payload", None)
+    if isinstance(payload, dict) and payload:
+        content["plan_limit"] = payload
     if status_code >= 500:
         request_id = getattr(request.state, "request_id", None)
         content["request_id"] = request_id

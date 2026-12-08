@@ -84,6 +84,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 | R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
 | R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
 | R-AUD-31 | `company.plan_months_changed`: cambio de un mes del plan de una empresa (activo o inactivo), solo PA, con `old_value` y `new_value` `{month, is_active}` (R-MOD-22); repetir el valor que ya hay no audita | Cerrado | #279 | `backend/src/module/application/use_cases/set_company_plan_month.py:SetCompanyPlanMonthUseCase` |
+| R-AUD-32 | `member.over_limit_confirmed`: el manager o el PA confirman superar los monitores o responsables incluidos en Pista Verde o Pista Azul al invitar, anadir, reactivar o cambiar el rol; `new_value` guarda plan, rol, incluidos, recuento previsto, coste adicional del mes, pico previsto y la sugerencia de subida si la hubo (R-MOD-25, R-MOD-26). Va en la misma transaccion que el cambio (R-AUD-01) | Cerrado | #280 | `backend/src/membership/application/use_cases/plan_limits.py:evaluate_member_addition` y los casos de uso que la llaman |
 
 ### Acciones historicas de turnos
 

@@ -18,7 +18,7 @@ from src.membership.application.use_cases.invitation_common import (
     default_email_sender,
     resolve_inviter_name,
 )
-from src.membership.application.use_cases.plan_limits import ensure_member_limit_allows_addition
+from src.membership.application.use_cases.plan_limits import evaluate_member_addition, record_over_limit
 from src.membership.domain.entities.company_invitation import (
     CompanyInvitation,
     generate_invitation_token,
@@ -27,6 +27,7 @@ from src.membership.domain.entities.company_invitation import (
 from src.membership.domain.entities.company_member import CompanyRole
 from src.membership.domain.ports.company_invitation_repository_port import CompanyInvitationRepositoryPort
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
+from src.module.domain.ports.company_monthly_usage_repository_port import CompanyMonthlyUsageRepositoryPort
 from src.shared.domain.domain_exceptions import EntityNotFoundException
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ class CreateInvitationUseCase:
         invitation_repo: CompanyInvitationRepositoryPort,
         audit_log: AuditLogPort,
         email_sender: Optional[EmailSenderFn] = None,
+        usage_repo: Optional[CompanyMonthlyUsageRepositoryPort] = None,
     ):
         self.company_repo = company_repo
         self.member_repo = member_repo
@@ -54,20 +56,34 @@ class CreateInvitationUseCase:
         self.invitation_repo = invitation_repo
         self.audit_log = audit_log
         self.email_sender = email_sender or default_email_sender
+        self.usage_repo = usage_repo
 
-    async def execute(self, *, actor_id: str, company_id: str, email: str) -> CreateInvitationResult:
+    async def execute(
+        self, *, actor_id: str, company_id: str, email: str, confirm_over_limit: bool = False
+    ) -> CreateInvitationResult:
         """Crea o renueva una invitacion de 7 dias y envia correo; respuesta neutra exista o no la cuenta."""
         company = await self.company_repo.get_by_id(company_id)
         if company is None:
             raise EntityNotFoundException(MSG_COMPANY_NOT_FOUND)
 
-        await ensure_member_limit_allows_addition(company, self.member_repo, target_role=CompanyRole.WORKER)
-
         normalized_email = normalize_invitation_email(email)
+        now = datetime.now(UTC)
+        # Las pendientes entran en el coste de Verde/Azul, pero no ocupan plaza ni suben el pico (R-MOD-23)
+        pending = await self.invitation_repo.count_pending_by_company(
+            company_id, now=now, exclude_email=normalized_email
+        )
+        check = await evaluate_member_addition(
+            company,
+            self.member_repo,
+            target_role=CompanyRole.WORKER,
+            confirm_over_limit=confirm_over_limit,
+            pending_invitations=pending,
+            usage_repo=self.usage_repo,
+        )
+
         actor = await self.user_repo.get_by_id(actor_id)
         inviter_name = resolve_inviter_name(actor)
 
-        now = datetime.now(UTC)
         raw_token, token_hash = generate_invitation_token()
         expires_at = CompanyInvitation.default_expires_at(now)
 
@@ -99,6 +115,16 @@ class CreateInvitationUseCase:
                 "expires_at": expires_at.isoformat(),
             },
         )
+        if check.over_limit is not None:
+            invitee = await self.user_repo.get_by_email(normalized_email)
+            await record_over_limit(
+                self.audit_log,
+                check,
+                actor_id=actor_id,
+                company_id=company_id,
+                target_user_id=invitee.id if invitee is not None else None,
+                reason="invitation",
+            )
         try:
             await self.email_sender(
                 email=normalized_email,

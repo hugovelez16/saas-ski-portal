@@ -35,6 +35,7 @@ class AuditAction:
     MEMBER_REACTIVATED = "member.reactivated"
     MEMBER_REMOVED = "member.removed"
     MEMBER_ROLE_CHANGED = "member.role_changed"
+    MEMBER_OVER_LIMIT_CONFIRMED = "member.over_limit_confirmed"
     MEMBER_RATES_CHANGED = "member.rates_changed"
     USER_STATUS_CHANGED = "user.status_changed"
     USER_PLATFORM_ADMIN_GRANTED = "user.platform_admin_granted"
