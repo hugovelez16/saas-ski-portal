@@ -1,9 +1,53 @@
-import api from "@/lib/api";
+import api, { describeLoadError } from "@/lib/api";
 
-// Cliente de Web Push (issue #96, F1) contra `/api/v2/push/*`.
+// Cliente de Web Push (issue #96, F1) contra `/api/v2/push/*`, y difusiones del manager (issue #98, F3).
 // Las llamadas son silenciosas: el componente que las usa muestra su propio aviso.
 
 const SILENT = { meta: { silent: true } };
+
+/** Error de difusion por limite de envios por empresa y hora (HTTP 429). */
+export class BroadcastRateLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BroadcastRateLimitError";
+  }
+}
+
+/** Destinatarios de una difusion: todo el equipo o lista de `user_id` de miembros activos. */
+export type BroadcastRecipients = "all" | string[];
+
+/** Cuerpo de POST /v2/companies/{companyId}/notifications/broadcast. `url` es opcional (ruta relativa). */
+export interface BroadcastRequest {
+  recipients: BroadcastRecipients;
+  title: string;
+  body: string;
+  url?: string;
+}
+
+/** Respuesta 202 de la difusion: numero de avisos encolados (uno por destinatario). */
+export interface BroadcastResult {
+  eventCount: number;
+}
+
+/**
+ * POST /v2/companies/{companyId}/notifications/broadcast. Solo manager de la empresa y PA.
+ * Un 429 se lanza como `BroadcastRateLimitError`; el resto de errores pasan tal cual.
+ */
+export const sendBroadcast = async (companyId: string, data: BroadcastRequest): Promise<BroadcastResult> => {
+  try {
+    const response = await api.post<{ event_count: number }>(
+      `/v2/companies/${companyId}/notifications/broadcast`,
+      data,
+      SILENT,
+    );
+    return { eventCount: response.data.event_count };
+  } catch (error) {
+    if ((error as { response?: { status?: number } })?.response?.status === 429) {
+      throw new BroadcastRateLimitError(describeLoadError(error, "Limite de difusiones alcanzado."));
+    }
+    throw error;
+  }
+};
 
 /** Suscripcion de un dispositivo, en camelCase (el backend responde en snake_case). */
 export interface PushSubscriptionItem {

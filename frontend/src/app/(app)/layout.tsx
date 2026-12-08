@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, HelpCircle, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, HelpCircle, Bell, LucideIcon } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -41,6 +41,12 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
         label: "Informes",
         icon: FileText,
         allowedRoles: ["manager", "worker"],
+    },
+    "push_notifications": {
+        href: "/manager/notifications",
+        label: "Avisos al equipo",
+        icon: Bell,
+        allowedRoles: ["manager"],
     }
 };
 
@@ -137,6 +143,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 { href: "/help", label: "Ayuda", icon: HelpCircle }
             );
 
+            const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
+            if (pushItem) {
+                managerItems.push(pushItem);
+            }
+
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
             if (reportsItem) {
                 managerItems.push(reportsItem);
@@ -202,6 +213,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 { href: "/manager/billing", label: "Facturación", icon: Banknote },
                 { href: "/help", label: "Ayuda", icon: HelpCircle }
             );
+
+            const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
+            if (pushItem) {
+                managerItems.push(pushItem);
+            }
 
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
             if (reportsItem) {
