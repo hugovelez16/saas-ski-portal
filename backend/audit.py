@@ -26,6 +26,7 @@ class AuditAction:
     COMPANY_SETTINGS_CHANGED = "company.settings_changed"
     COMPANY_PLATFORM_SETTINGS_CHANGED = "company.platform_settings_changed"
     COMPANY_DEFINITIONS_CHANGED = "company.worklog_definitions_changed"
+    COMPANY_PLAN_MONTHS_CHANGED = "company.plan_months_changed"
     MEMBER_ADDED = "member.added"
     MEMBER_INVITED = "member.invited"
     MEMBER_INVITATION_CANCELLED = "member.invitation_cancelled"

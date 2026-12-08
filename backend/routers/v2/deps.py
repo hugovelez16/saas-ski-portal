@@ -48,10 +48,13 @@ from src.module.application.use_cases.create_module import CreateModuleUseCase
 from src.module.application.use_cases.create_subscription import CreateSubscriptionUseCase
 from src.module.application.use_cases.get_module import GetModuleUseCase
 from src.module.application.use_cases.list_company_modules import ListCompanyModulesUseCase
+from src.module.application.use_cases.list_company_plan_months import ListCompanyPlanMonthsUseCase
 from src.module.application.use_cases.list_modules import ListModulesUseCase
 from src.module.application.use_cases.list_subscriptions import ListSubscriptionsUseCase
+from src.module.application.use_cases.set_company_plan_month import SetCompanyPlanMonthUseCase
 from src.module.application.use_cases.update_module import UpdateModuleUseCase
 from src.module.application.use_cases.update_subscription import UpdateSubscriptionUseCase
+from src.module.infrastructure.company_plan_month_repository import SqlAlchemyCompanyPlanMonthRepository
 from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
 from src.support.application.use_cases.create_support_report import CreateSupportReportUseCase
@@ -203,6 +206,28 @@ def get_update_subscription_use_case(
     sub_repo=Depends(get_module_subscription_repository),
 ) -> UpdateSubscriptionUseCase:
     return UpdateSubscriptionUseCase(module_repo, sub_repo)
+
+
+# --- Meses del plan por empresa (#279) ---
+
+
+def get_company_plan_month_repository(db: Session = Depends(get_db)) -> SqlAlchemyCompanyPlanMonthRepository:
+    return SqlAlchemyCompanyPlanMonthRepository(db)
+
+
+def get_list_company_plan_months_use_case(
+    company_repo=Depends(get_company_repository),
+    plan_month_repo=Depends(get_company_plan_month_repository),
+) -> ListCompanyPlanMonthsUseCase:
+    return ListCompanyPlanMonthsUseCase(company_repo, plan_month_repo)
+
+
+def get_set_company_plan_month_use_case(
+    company_repo=Depends(get_company_repository),
+    plan_month_repo=Depends(get_company_plan_month_repository),
+    audit_log=Depends(get_audit_log),
+) -> SetCompanyPlanMonthUseCase:
+    return SetCompanyPlanMonthUseCase(company_repo, plan_month_repo, audit_log)
 
 
 # --- Auditoria (#234) ---

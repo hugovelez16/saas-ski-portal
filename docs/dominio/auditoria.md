@@ -49,7 +49,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 
 ### Acciones vigentes
 
-Contrastadas con `grep -n '= "' backend/audit.py` (16 acciones) y con
+Contrastadas con `grep -n '= "' backend/audit.py` (27 acciones) y con
 `LEGACY_ACTIONS` de `backend/src/audit/infrastructure/audit_query_repository.py`.
 
 | ID | Regla: accion y cuando se registra | Estado | Codigo |
@@ -83,6 +83,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 | R-AUD-25 | `user.platform_admin_granted`: la concesion del rol de PA, por seed o comando de servidor, se registra en `audit_logs` (R-ACC-65) | Cerrado | P5, O22, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): el seed no escribe en `audit_logs` |
 | R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
 | R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
+| R-AUD-31 | `company.plan_months_changed`: cambio de un mes del plan de una empresa (activo o inactivo), solo PA, con `old_value` y `new_value` `{month, is_active}` (R-MOD-22); repetir el valor que ya hay no audita | Cerrado | #279 | `backend/src/module/application/use_cases/set_company_plan_month.py:SetCompanyPlanMonthUseCase` |
 
 ### Acciones historicas de turnos
 
