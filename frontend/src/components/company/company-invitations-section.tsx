@@ -10,12 +10,15 @@ import {
     listInvitations,
     resendInvitation,
 } from "@/lib/api/v2/invitations";
-import { InvitationOut } from "@/lib/api/v2/types";
+import { InvitationOut, PlanLimitInfo } from "@/lib/api/v2/types";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { describeLoadError } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 
 interface CompanyInvitationsSectionProps {
     companyId: string;
@@ -62,12 +65,26 @@ export function CompanyInvitationsSection({
         enabled: Boolean(companyId),
     });
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string } | null>(null);
+    const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+
     const inviteMutation = useMutation({
-        mutationFn: (targetEmail: string) => createInvitation(companyId, targetEmail, { asAdmin }),
+        mutationFn: ({ targetEmail, confirmOverLimit }: { targetEmail: string; confirmOverLimit?: boolean }) =>
+            createInvitation(companyId, targetEmail, {
+                asAdmin,
+                ...(confirmOverLimit ? { confirmOverLimit: true } : {}),
+            }),
+        onError: (error) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({ limit, message: describeLoadError(error, "Se requiere confirmacion para continuar.") });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey });
             setEmail("");
             setValidationError(null);
+            setPendingLimit(null);
+            setPendingEmail(null);
             toast({
                 title: "Invitacion enviada",
                 description: "Se ha enviado un enlace de un solo uso valido durante 7 dias.",
@@ -102,7 +119,13 @@ export function CompanyInvitationsSection({
             return;
         }
         setValidationError(null);
-        inviteMutation.mutate(trimmed);
+        setPendingEmail(trimmed);
+        inviteMutation.mutate({ targetEmail: trimmed });
+    };
+
+    const handleConfirmOverLimit = () => {
+        if (!pendingEmail) return;
+        inviteMutation.mutate({ targetEmail: pendingEmail, confirmOverLimit: true });
     };
 
     return (
@@ -204,6 +227,16 @@ export function CompanyInvitationsSection({
                     )}
                 </div>
             </CardContent>
+            <PlanLimitWarning
+                limit={pendingLimit?.limit ?? null}
+                message={pendingLimit?.message ?? ""}
+                isSubmitting={inviteMutation.isPending}
+                onConfirm={handleConfirmOverLimit}
+                onClose={() => {
+                    setPendingLimit(null);
+                    setPendingEmail(null);
+                }}
+            />
         </Card>
     );
 }

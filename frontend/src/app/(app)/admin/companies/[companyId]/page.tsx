@@ -4,6 +4,10 @@ export const dynamic = "force-dynamic";
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getCompaniesDetailed, updateMemberStatus, updateMemberRole, MemberRole, getCompanyRates, updateCompany } from "@/lib/api/companies";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useParams, useRouter } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,11 +45,25 @@ export default function CompanyDetailsPage() {
     const company = companies.find(c => c.id === companyId);
     const { canManageMembers, canInviteMembers, canEditCompany, isReadOnlyView } = usePermissions();
 
+    const [pendingLimit, setPendingLimit] = React.useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const statusMutation = useMutation({
-        mutationFn: ({ userId, status }: { userId: string, status: string }) =>
-            updateMemberStatus(companyId as string, userId, status),
+        mutationFn: ({ userId, status, confirmOverLimit }: { userId: string, status: string, confirmOverLimit?: boolean }) =>
+            updateMemberStatus(companyId as string, userId, status, confirmOverLimit ? { confirmOverLimit: true } : undefined),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    statusMutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
+            setPendingLimit(null);
             toast({ title: "Estado membresía actualizado" });
         },    });
 
@@ -245,6 +263,13 @@ export default function CompanyDetailsPage() {
                     <CompanyConfigurationTab key={company.id} company={company} />
                 </TabsContent>
             </Tabs>
+            <PlanLimitWarning
+                limit={pendingLimit?.limit ?? null}
+                message={pendingLimit?.message ?? ""}
+                isSubmitting={statusMutation.isPending}
+                onConfirm={() => pendingLimit?.retry()}
+                onClose={() => setPendingLimit(null)}
+            />
         </div>
     );
 }
