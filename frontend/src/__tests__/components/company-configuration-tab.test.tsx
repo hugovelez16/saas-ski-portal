@@ -38,6 +38,9 @@ vi.mock("@/components/modules/CompanyModulesList", () => ({
 vi.mock("@/components/admin/worklog-definition-builder", () => ({
     WorklogDefinitionBuilder: () => <div data-testid="worklog-builder" />,
 }));
+vi.mock("@/components/admin/company-plan-months", () => ({
+    CompanyPlanMonths: () => <div data-testid="plan-months" />,
+}));
 vi.mock("@/components/admin/tax-config-builder", () => ({
     TaxConfigBuilder: () => <div data-testid="tax-builder" />,
 }));

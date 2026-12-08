@@ -448,3 +448,20 @@ class PushSubscription(Base):
     )
     last_success_at = Column(DateTime(timezone=True), nullable=True)
     disabled_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class CompanyPlanMonth(Base):
+    """Mes natural del plan de una empresa, activo o inactivo (issue #279). `month` se guarda siempre el dia 1."""
+
+    __tablename__ = "company_plan_months"
+
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    month = Column(Date, primary_key=True)
+    is_active = Column(Boolean, nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )

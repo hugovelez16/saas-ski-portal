@@ -6,6 +6,7 @@ import { Loader2, Save } from "lucide-react";
 
 import { CompanyModulesList } from "@/components/modules/CompanyModulesList";
 import { ReadOnlyJsonButton } from "@/components/admin/readonly-json-dialog";
+import { CompanyPlanMonths } from "@/components/admin/company-plan-months";
 import { TaxConfigBuilder } from "@/components/admin/tax-config-builder";
 import { WorklogDefinitionBuilder } from "@/components/admin/worklog-definition-builder";
 import { Button } from "@/components/ui/button";
@@ -391,6 +392,15 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                             initialValue={company.platformSettings}
                             onSave={(val) => mutation.mutate({ platformSettings: val })}
                         />
+                        <div className="mt-8 space-y-4">
+                            <div>
+                                <h3 className="text-lg font-bold">Meses activos del plan</h3>
+                                <p className="text-xs text-muted-foreground">
+                                    Meses naturales en los que la empresa tiene el plan activo. Un mes sin marcar cuenta como inactivo.
+                                </p>
+                            </div>
+                            <CompanyPlanMonths companyId={company.id} />
+                        </div>
                     </CardContent>
                 </Card>
             )}
