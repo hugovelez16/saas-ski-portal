@@ -51,11 +51,17 @@ async def create_invitation_admin(
     user_repo=Depends(v2_deps.get_user_repository),
     invitation_repo=Depends(v2_deps.get_invitation_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     try:
         result = await CreateInvitationUseCase(
-            company_repo, member_repo, user_repo, invitation_repo, audit_log
-        ).execute(actor_id=str(actor.id), company_id=str(company_id), email=body.email)
+            company_repo, member_repo, user_repo, invitation_repo, audit_log, usage_repo=usage_repo
+        ).execute(
+            actor_id=str(actor.id),
+            company_id=str(company_id),
+            email=body.email,
+            confirm_over_limit=body.confirm_over_limit,
+        )
     except InvitationEmailDeliveryError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     if not result.created:

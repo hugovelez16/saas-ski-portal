@@ -18,6 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from log_redaction import install_log_redaction, redact_calendar_feed_path
 from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_exception_handler
 
 # Import modular routers
@@ -145,6 +146,7 @@ app = FastAPI(
     root_path="/api",
     lifespan=lifespan,
 )
+install_log_redaction()
 
 
 @app.exception_handler(PolicyError)
@@ -178,6 +180,9 @@ async def domain_exception_handler(request: Request, exc: DomainException):
     if isinstance(exc, RateLimitExceededException) and exc.retry_after is not None:
         headers["Retry-After"] = str(exc.retry_after)
     content = {"detail": exc.message}
+    payload = getattr(exc, "payload", None)
+    if isinstance(payload, dict) and payload:
+        content["plan_limit"] = payload
     if status_code >= 500:
         request_id = getattr(request.state, "request_id", None)
         content["request_id"] = request_id
@@ -226,7 +231,8 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 async def log_requests(request: Request, call_next):
     origin = request.headers.get("origin")
     request_id = getattr(request.state, "request_id", None)
-    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin} | request_id={request_id}")
+    ruta = redact_calendar_feed_path(request.url.path)
+    print(f"Incoming Request: {request.method} {ruta} | Origin: {origin} | request_id={request_id}")
     try:
         return await call_next(request)
     except Exception as e:

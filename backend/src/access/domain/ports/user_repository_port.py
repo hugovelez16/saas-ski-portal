@@ -20,6 +20,14 @@ class UserRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    async def get_by_google_sub(self, subject: str) -> Optional[User]:
+        """Usuario ligado a ese `sub` de Google, o None."""
+
+    @abstractmethod
+    async def link_google_sub(self, user_id: str, subject: str, *, commit: bool = True) -> bool:
+        """Guarda el `sub` de Google si el usuario no tenia; True si tras la operacion el guardado es `subject`, False si ya tenia otro o si el `sub` esta ligado a otra cuenta (si el conflicto salta en la restriccion unica, revierte la transaccion, tambien con `commit=False`)."""
+
+    @abstractmethod
     async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
         pass
 

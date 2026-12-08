@@ -31,6 +31,7 @@ class SqlAlchemyUserMapper:
             is_2fa_enabled=bool(orm_user.is_2fa_enabled),
             has_otp_secret=bool(orm_user.otp_secret),
             email_verified_at=_ensure_utc(getattr(orm_user, "email_verified_at", None)),
+            google_sub=getattr(orm_user, "google_sub", None),
             created_at=orm_user.created_at,
         )
 
@@ -47,6 +48,7 @@ class SqlAlchemyUserMapper:
             "must_change_password": domain_user.must_change_password,
             "is_2fa_enabled": domain_user.is_2fa_enabled,
             "email_verified_at": _ensure_utc(domain_user.email_verified_at),
+            "google_sub": domain_user.google_sub,
         }
         if hashed_password:
             kwargs["hashed_password"] = hashed_password

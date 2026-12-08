@@ -90,4 +90,53 @@ describe("CompanyInvitationsSection", () => {
         expect(screen.queryByRole("button", { name: "Reenviar" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Cancelar" })).not.toBeInTheDocument();
     });
+
+    it("409 de confirmacion de plan abre el aviso y confirmar reenvia la invitacion con confirm_over_limit", async () => {
+        createInvitation.mockReset();
+        createInvitation.mockRejectedValueOnce({
+            response: {
+                status: 409,
+                data: {
+                    detail: "Superas los 10 monitores de tu plan. Este mes se cobrara 9 EUR por cada monitor adicional",
+                    plan_limit: {
+                        code: "plan_limit_confirmation_required",
+                        plan: "pista_verde",
+                        role: "worker",
+                        included: 10,
+                        projected_count: 11,
+                        extra_members: 1,
+                        unit_price: 9,
+                        extra_cost: 9,
+                        monthly_total: 138,
+                        projected_peak_monitors: 11,
+                        projected_peak_managers: 1,
+                        pending_invitations: 0,
+                        upgrade_suggestion: null,
+                    },
+                },
+            },
+        });
+        createInvitation.mockResolvedValueOnce({ id: "inv-3" });
+        renderSection();
+
+        expect(await screen.findByText("monitor@escuela.es")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Correo del trabajador a invitar"), {
+            target: { value: "nuevo@escuela.es" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Enviar invitacion" }));
+
+        expect(await screen.findByText("Superas el plan Pista Verde")).toBeInTheDocument();
+        expect(createInvitation).toHaveBeenCalledTimes(1);
+        expect(createInvitation).toHaveBeenNthCalledWith(1, "c-1", "nuevo@escuela.es", { asAdmin: false });
+
+        fireEvent.click(screen.getByRole("button", { name: "Confirmar y continuar" }));
+
+        await waitFor(() => {
+            expect(createInvitation).toHaveBeenCalledTimes(2);
+        });
+        expect(createInvitation).toHaveBeenNthCalledWith(2, "c-1", "nuevo@escuela.es", {
+            asAdmin: false,
+            confirmOverLimit: true,
+        });
+    });
 });

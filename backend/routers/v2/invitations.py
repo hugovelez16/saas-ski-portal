@@ -49,12 +49,18 @@ async def create_invitation(
     user_repo=Depends(v2_deps.get_user_repository),
     invitation_repo=Depends(v2_deps.get_invitation_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     """Manager de empresa activa o PA: crea o renueva invitacion de 7 dias con respuesta neutra."""
     try:
         result = await CreateInvitationUseCase(
-            company_repo, member_repo, user_repo, invitation_repo, audit_log
-        ).execute(actor_id=str(ctx.user.id), company_id=str(company_id), email=body.email)
+            company_repo, member_repo, user_repo, invitation_repo, audit_log, usage_repo=usage_repo
+        ).execute(
+            actor_id=str(ctx.user.id),
+            company_id=str(company_id),
+            email=body.email,
+            confirm_over_limit=body.confirm_over_limit,
+        )
     except InvitationEmailDeliveryError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     if not result.created:
@@ -123,9 +129,10 @@ async def accept_invitation(
     user_repo=Depends(v2_deps.get_user_repository),
     invitation_repo=Depends(v2_deps.get_invitation_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     """Acepta una invitacion de un solo uso comprobando el correo de la sesion y los limites del plan."""
     result = await AcceptInvitationUseCase(
-        company_repo, member_repo, user_repo, invitation_repo, audit_log
+        company_repo, member_repo, user_repo, invitation_repo, audit_log, usage_repo=usage_repo
     ).execute(user_id=str(current_user.id), token=body.token)
     return schemas.invitation_accept_out(result)

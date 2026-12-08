@@ -151,6 +151,40 @@ export interface CompanyUpdateV2 {
 
 export type MemberRoleV2 = 'worker' | 'manager';
 
+/** Payload `plan_limit` de los 409 por superar los monitores o responsables incluidos del plan. */
+export interface PlanLimitUpgradeSuggestion {
+    plan: string;
+    current_total: number;
+    upgrade_total: number;
+}
+
+/** 409 con `plan_limit.code = plan_limit_confirmation_required`: el usuario puede confirmar el cargo extra. */
+export interface PlanLimitConfirmationRequired {
+    code: 'plan_limit_confirmation_required';
+    plan: string;
+    role: MemberRoleV2;
+    included: number;
+    projected_count: number;
+    extra_members: number;
+    unit_price: number;
+    extra_cost: number;
+    monthly_total: number;
+    projected_peak_monitors: number;
+    projected_peak_managers: number;
+    pending_invitations: number;
+    upgrade_suggestion: PlanLimitUpgradeSuggestion | null;
+}
+
+/** 409 con `plan_limit.code = plan_hard_limit`: no hay confirmacion posible; se consulta el plan de contacto. */
+export interface PlanLimitHardLimit {
+    code: 'plan_hard_limit';
+    plan: string;
+    limit: number;
+    contact_plan: string;
+}
+
+export type PlanLimitInfo = PlanLimitConfirmationRequired | PlanLimitHardLimit;
+
 export interface ListCompaniesParams {
     include?: 'members';
     skip?: number;

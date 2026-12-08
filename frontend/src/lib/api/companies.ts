@@ -117,12 +117,21 @@ export const getMyCompanies = async (): Promise<MyCompany[]> => {
 // `status`: los valores que activaban la membresia en v1 ("active", "approved", "true", "1"); cualquier otro la desactiva.
 const ACTIVE_STATUS_VALUES = new Set(["active", "approved", "true", "1"]);
 
-export const updateMemberStatus = async (companyId: string, userId: string, status: string): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberStatus(companyId, userId, ACTIVE_STATUS_VALUES.has(status)));
+export const updateMemberStatus = async (
+    companyId: string,
+    userId: string,
+    status: string,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberStatus(companyId, userId, ACTIVE_STATUS_VALUES.has(status), options));
 };
 
-export const addCompanyMember = async (companyId: string, email: string): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.addMember(companyId, email));
+export const addCompanyMember = async (
+    companyId: string,
+    email: string,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.addMember(companyId, email, options));
 };
 
 export type MemberRole = 'worker' | 'manager';

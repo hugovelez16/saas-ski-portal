@@ -25,6 +25,7 @@ class User:
     is_2fa_enabled: bool = False
     has_otp_secret: bool = False
     email_verified_at: Optional[datetime] = None
+    google_sub: Optional[str] = None
     created_at: Optional[datetime] = None
 
     @property

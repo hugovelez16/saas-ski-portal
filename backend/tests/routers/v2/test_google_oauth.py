@@ -88,9 +88,16 @@ def _rand_email(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(4)}@vesotel.com"
 
 
-def _identity(email: str, *, verified: bool = True, first_name: str = "Ana", last_name: str = "Lopez") -> GoogleIdentity:
+def _identity(
+    email: str,
+    *,
+    verified: bool = True,
+    first_name: str = "Ana",
+    last_name: str = "Lopez",
+    subject: str | None = None,
+) -> GoogleIdentity:
     return GoogleIdentity(
-        subject=f"sub-{secrets.token_hex(8)}",
+        subject=subject if subject is not None else f"sub-{secrets.token_hex(8)}",
         email=email,
         email_verified=verified,
         first_name=first_name,
@@ -143,6 +150,12 @@ def _cookie_value(resp, name: str) -> str | None:
 
 def _has_session_cookies(resp) -> bool:
     return _cookie_value(resp, "access_token") is not None and _cookie_value(resp, "refresh_token") is not None
+
+
+def _link_sub(db, user, subject: str | None):
+    """Fija el sub de Google de un usuario existente (R-ACC-95: la columna users.google_sub)."""
+    user.google_sub = subject
+    db.commit()
 
 
 def _assert_state_cookies_cleared(resp):
@@ -234,7 +247,8 @@ def test_start_discards_unsafe_next_without_cookie(client, google, unsafe_next):
 )
 def test_callback_rejects_state_mismatch_or_missing_before_calling_google(client, db, google, case):
     """R-ACC-94, R-ACC-80: state que no coincide, ausente o sin cookie redirige a google_error=state sin llamar a Google."""
-    google.identity = _identity(_rand_email("csrf"))
+    email = _rand_email("csrf")
+    google.identity = _identity(email)
     if case == "state_distinto":
         resp = _callback(client, state="estado-atacante", state_cookie="estado-legitimo")
     elif case == "sin_state_en_query":
@@ -246,7 +260,7 @@ def test_callback_rejects_state_mismatch_or_missing_before_calling_google(client
     assert _login_target(resp) == "/login?google_error=state"
     assert google.fetch_calls == []
     assert not _has_session_cookies(resp)
-    assert db.query(models.User).count() == 0
+    assert db.query(models.User).filter(models.User.email == email).count() == 0
 
 
 def test_callback_with_google_error_redirects_cancelled_without_fetching_identity(client, google):
@@ -264,6 +278,8 @@ def test_callback_with_google_error_redirects_cancelled_without_fetching_identit
 def test_callback_maps_provider_failure_to_provider_error(client, db, google):
     """R-ACC-94, R-ACC-80: un fallo al obtener la identidad de Google redirige a google_error=provider sin sesion."""
     state = secrets.token_urlsafe(24)
+    email = _rand_email("proveedor")
+    google.identity = _identity(email)
     google.error = OAuthProviderError("token exchange failed")
 
     resp = _callback(client, code="code-123", state=state, state_cookie=state)
@@ -272,7 +288,7 @@ def test_callback_maps_provider_failure_to_provider_error(client, db, google):
     assert _login_target(resp) == "/login?google_error=provider"
     assert google.fetch_calls == ["code-123"]
     assert not _has_session_cookies(resp)
-    assert db.query(models.User).count() == 0
+    assert db.query(models.User).filter(models.User.email == email).count() == 0
 
 
 # --- Alta nueva por Google (R-ACC-75, R-ACC-10) ---
@@ -344,6 +360,21 @@ def test_repeated_google_callback_with_same_identity_does_not_duplicate_account(
     assert db.query(models.Company).count() == companies_before + 1
 
 
+def test_callback_new_account_stores_google_sub_of_identity(client, db, google, verification_mail):
+    """R-ACC-95, R-ACC-96 (#272): el alta nueva por Google guarda el sub de la identidad en users.google_sub."""
+    email = _rand_email("alta_sub")
+    google.identity = _identity(email)
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _has_session_cookies(resp)
+    db.expire_all()
+    user = db.query(models.User).filter(models.User.email == email).one()
+    assert user.google_sub == google.identity.subject
+
+
 # --- Usuario existente ---
 
 
@@ -392,6 +423,20 @@ def test_callback_rejects_unverified_google_email_without_creating_user(client, 
 
     assert resp.status_code == 302, resp.text
     assert _login_target(resp) == "/login?google_error=google_email_unverified"
+    assert not _has_session_cookies(resp)
+    assert db.query(models.User).filter(models.User.email == email).count() == 0
+
+
+def test_callback_rejects_identity_without_sub_without_creating_user(client, db, google):
+    """R-ACC-95 (#272): sin `sub` no se puede ligar la cuenta; se rechaza con google_error=provider y no se crea usuario."""
+    email = _rand_email("google_sin_sub")
+    google.identity = _identity(email, subject=" ")
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _login_target(resp) == "/login?google_error=provider"
     assert not _has_session_cookies(resp)
     assert db.query(models.User).filter(models.User.email == email).count() == 0
 
@@ -450,6 +495,99 @@ def test_callback_with_2fa_keeps_next_in_login_redirect(client, db, google):
     assert "next=" in target
     assert unquote(parse_qs(urlsplit(target).query)["next"][0]) == "/clases/12"
     assert _cookie_value(resp, "refresh_token") is None
+
+
+def test_callback_links_sub_to_verified_account_without_sub_and_accepts_it_again(client, db, google):
+    """R-ACC-96, R-ACC-95 (#272): cuenta verificada y activa sin sub guarda el sub en el primer acceso valido; el segundo acceso con ese sub tambien entra."""
+    email = _rand_email("liga_primera_vez")
+    user = make_user(db, email=email, email_verified=True)
+    assert user.google_sub is None
+    identity = _identity(email)
+    google.identity = identity
+
+    first_state = secrets.token_urlsafe(24)
+    first = _callback(client, state=first_state, state_cookie=first_state)
+
+    assert first.status_code == 302, first.text
+    assert _has_session_cookies(first)
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.id == user.id).one().google_sub == identity.subject
+
+    second_state = secrets.token_urlsafe(24)
+    second = _callback(client, state=second_state, state_cookie=second_state)
+
+    assert second.status_code == 302, second.text
+    assert _has_session_cookies(second)
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.email == email).count() == 1
+    assert db.query(models.User).filter(models.User.id == user.id).one().google_sub == identity.subject
+
+
+def test_callback_rejects_identity_with_other_sub_for_linked_account(client, db, google):
+    """R-ACC-95, R-ACC-96 (#272): cuenta ya ligada a un sub; otra identidad con el mismo correo y distinto sub responde google_account_mismatch sin sesion y sin cambiar el sub."""
+    email = _rand_email("sub_distinto")
+    linked_sub = f"sub-{secrets.token_hex(8)}"
+    user = make_user(db, email=email, email_verified=True)
+    _link_sub(db, user, linked_sub)
+    google.identity = _identity(email)  # sub aleatorio, distinto del ligado
+    assert google.identity.subject != linked_sub
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _login_target(resp) == "/login?google_error=google_account_mismatch"
+    assert not _has_session_cookies(resp)
+    assert _cookie_value(resp, "access_token") is None
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.email == email).count() == 1
+    assert db.query(models.User).filter(models.User.id == user.id).one().google_sub == linked_sub
+
+
+@pytest.mark.parametrize("otra_cuenta_existe", [False, True])
+def test_callback_rejects_sub_already_linked_to_other_email(client, db, google, otra_cuenta_existe):
+    """R-ACC-95, R-ACC-96 (#272): un sub ya ligado a otra cuenta, con otro correo, responde google_account_mismatch; no crea cuenta nueva ni liga la existente."""
+    subject = f"sub-{secrets.token_hex(8)}"
+    owner = make_user(db, email=_rand_email("dueno_sub"), email_verified=True)
+    _link_sub(db, owner, subject)
+    other_email = _rand_email("otro_correo")
+    if otra_cuenta_existe:
+        make_user(db, email=other_email, email_verified=True)
+    google.identity = _identity(other_email, subject=subject)
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _login_target(resp) == "/login?google_error=google_account_mismatch"
+    assert not _has_session_cookies(resp)
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.email == other_email).count() == (1 if otra_cuenta_existe else 0)
+    if otra_cuenta_existe:
+        assert db.query(models.User).filter(models.User.email == other_email).one().google_sub is None
+    assert db.query(models.User).filter(models.User.id == owner.id).one().google_sub == subject
+
+
+@pytest.mark.parametrize("caso", ["sin_verificar", "suspendida"])
+def test_callback_does_not_link_sub_to_unverified_or_suspended_account(client, db, google, caso):
+    """R-ACC-96, R-ACC-95 (#272): cuenta existente sin verificar o suspendida no entra y no guarda el sub de Google."""
+    email = _rand_email(f"no_liga_{caso}")
+    if caso == "sin_verificar":
+        user = make_user(db, email=email, email_verified=False)
+        expected_target = "/login?google_error=account_unverified"
+    else:
+        user = make_user(db, email=email, is_active=False, email_verified=True)
+        expected_target = "/login?google_error=suspended"
+    google.identity = _identity(email)
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _login_target(resp) == expected_target
+    assert not _has_session_cookies(resp)
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.id == user.id).one().google_sub is None
 
 
 # --- Regresion de integracion: invitacion de otra empresa tras alta publica ---

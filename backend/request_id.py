@@ -12,6 +12,7 @@ from contextvars import ContextVar
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from log_redaction import redact_calendar_feed_path
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -62,7 +63,8 @@ class RequestIdMiddleware:
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Respuesta 500 generica. Corre fuera del middleware, por eso añade la cabecera a mano."""
     request_id = getattr(request.state, "request_id", None) or str(uuid.uuid4())
-    logger.error("Error no controlado request_id=%s %s %s", request_id, request.method, request.url.path, exc_info=exc)
+    ruta = redact_calendar_feed_path(request.url.path)
+    logger.error("Error no controlado request_id=%s %s %s", request_id, request.method, ruta, exc_info=exc)
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error", "request_id": request_id},

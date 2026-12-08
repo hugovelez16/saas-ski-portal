@@ -11,9 +11,11 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
+    PrimaryKeyConstraint,
     String,
     Text,
     Time,
@@ -52,7 +54,10 @@ class User(Base):
     """
 
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_email_lower", text("lower(email)"), unique=True),)
+    __table_args__ = (
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        UniqueConstraint("google_sub", name="uq_users_google_sub"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email = Column(String, unique=True, nullable=False)
@@ -69,6 +74,7 @@ class User(Base):
     is_2fa_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     otp_secret = Column(String, nullable=True)  # Cifrado con Fernet (ENCRYPTION_KEY) via auth.encrypt_secret
     email_verified_at = Column(DateTime(timezone=True), nullable=True)
+    google_sub = Column(String, nullable=True)  # Identificador estable `sub` de Google (#272)
 
     created_at = Column(
         DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
@@ -450,6 +456,29 @@ class PushSubscription(Base):
     disabled_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class CalendarFeedToken(Base):
+    """Token del feed iCal de una membresia (issue #128). Solo se guarda el hash sha256; el token va en claro una vez."""
+
+    __tablename__ = "calendar_feed_tokens"
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "company_id", name="pk_calendar_feed_tokens"),
+        UniqueConstraint("token_hash", name="uq_calendar_feed_tokens_token_hash"),
+        ForeignKeyConstraint(
+            ["user_id", "company_id"],
+            ["company_members.user_id", "company_members.company_id"],
+            name="fk_calendar_feed_tokens_member",
+            ondelete="CASCADE",
+        ),
+    )
+
+    user_id = Column(UUID(as_uuid=True), nullable=False)
+    company_id = Column(UUID(as_uuid=True), nullable=False)
+    token_hash = Column(String(64), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
 class CompanyPlanMonth(Base):
     """Mes natural del plan de una empresa, activo o inactivo (issue #279). `month` se guarda siempre el dia 1."""
 
@@ -458,6 +487,24 @@ class CompanyPlanMonth(Base):
     company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
     month = Column(Date, primary_key=True)
     is_active = Column(Boolean, nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+
+
+class CompanyMonthlyUsage(Base):
+    """Pico mensual de monitores y responsables activos de una empresa (issue #280). `month` es siempre el dia 1."""
+
+    __tablename__ = "company_monthly_usage"
+
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    month = Column(Date, primary_key=True)
+    peak_monitors = Column(Integer, nullable=False, default=0, server_default="0")
+    peak_managers = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(
         DateTime(timezone=True),
         nullable=False,

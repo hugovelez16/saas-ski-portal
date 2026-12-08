@@ -18,7 +18,7 @@ from src.membership.application.use_cases.invitation_common import (
     default_email_sender,
     resolve_inviter_name,
 )
-from src.membership.application.use_cases.plan_limits import ensure_member_limit_allows_addition
+from src.membership.application.use_cases.plan_limits import evaluate_member_addition
 from src.membership.domain.entities.company_invitation import CompanyInvitation, generate_invitation_token
 from src.membership.domain.entities.company_member import CompanyRole
 from src.membership.domain.ports.company_invitation_repository_port import CompanyInvitationRepositoryPort
@@ -55,7 +55,8 @@ class ResendInvitationUseCase:
         if invitation.accepted_at is not None or invitation.cancelled_at is not None:
             raise ConflictException("Solo se pueden reenviar invitaciones pendientes")
 
-        await ensure_member_limit_allows_addition(company, self.member_repo, target_role=CompanyRole.WORKER)
+        # Solo topes duros: el sobrecoste ya se confirmo al invitar (issue #280)
+        await evaluate_member_addition(company, self.member_repo, target_role=CompanyRole.WORKER, soft_limits=False)
 
         actor = await self.user_repo.get_by_id(actor_id)
         inviter_name = resolve_inviter_name(actor)

@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { TwoFactorCard } from "@/components/auth/two-factor-card";
+import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-settings";
 import { PushSettings } from "@/components/push/push-settings";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
@@ -418,6 +419,8 @@ export default function ProfilePage() {
             <PushSettings />
           </CardContent>
         </Card>
+
+        <CalendarFeedSettings companyName={currentCompany?.name} />
 
         {/* Two-Factor Authentication Section */}
         <TwoFactorCard />

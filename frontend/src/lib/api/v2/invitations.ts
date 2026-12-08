@@ -23,9 +23,10 @@ export const listInvitations = async (
 export const createInvitation = async (
     companyId: string,
     email: string,
-    options?: { asAdmin?: boolean }
+    options?: { asAdmin?: boolean; confirmOverLimit?: boolean }
 ): Promise<InvitationOut> => {
-    const response = await api.post<InvitationOut>(invitationsBase(companyId, options?.asAdmin), { email });
+    const body = { email, ...(options?.confirmOverLimit ? { confirm_over_limit: true } : {}) };
+    const response = await api.post<InvitationOut>(invitationsBase(companyId, options?.asAdmin), body);
     return response.data;
 };
 

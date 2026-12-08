@@ -21,6 +21,12 @@ Estructura:
 - `infrastructure/`: repositorio y mapper SQLAlchemy, `dashboard_cache.py`
   (invalidacion de `dashboard_summary:{company_id}:*` en Redis; un fallo se
   registra y no rompe la escritura).
+- Feed iCal (#128): `domain/services/icalendar_serializer.py` (VCALENDAR puro:
+  `serialize_calendar`, `escape_text`, `fold_line`), `domain/ports/calendar_feed_access_port.py`
+  (`CalendarFeedAccessPort`, `CalendarFeedScope`), `application/use_cases/get_calendar_feed.py`
+  (`GetCalendarFeedUseCase`, `calendar_feed_range`, rango de 3 meses atras y 12 adelante),
+  `infrastructure/calendar_feed_access_repository.py` (resuelve el token por hash y exige usuario,
+  membresia y empresa activos).
 
 ## Reglas
 

@@ -31,6 +31,16 @@ class CompanyInvitationRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    async def count_pending_by_company(
+        self,
+        company_id: str,
+        *,
+        now: datetime,
+        exclude_email: Optional[str] = None,
+    ) -> int:
+        """Invitaciones vigentes (no aceptadas, no canceladas, no caducadas) de la empresa, sin `exclude_email`."""
+
+    @abstractmethod
     async def save(self, invitation: CompanyInvitation, *, commit: bool = True) -> CompanyInvitation:
         pass
 

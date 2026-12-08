@@ -32,6 +32,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addCompanyMember } from "@/lib/api/companies";
 import { getUsers } from "@/lib/api/users";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { useToast } from "@/hooks/use-toast";
 import { UserPlus, Loader2 } from "lucide-react";
 import { CompanyMemberResponse } from "@/lib/types";
@@ -72,11 +76,24 @@ export function AddMemberDialog({ companyId, companyName, existingMembers = [] }
         },
     });
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; email: string } | null>(null);
+
     const mutation = useMutation({
-        mutationFn: ({ email }: { email: string }) => addCompanyMember(companyId, email),
+        mutationFn: ({ email, confirmOverLimit }: { email: string; confirmOverLimit?: boolean }) =>
+            addCompanyMember(companyId, email, confirmOverLimit ? { confirmOverLimit: true } : undefined),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                email: variables.email,
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
             setOpen(false);
+            setPendingLimit(null);
             form.reset();
             toast({
                 title: "Member added",
@@ -91,6 +108,7 @@ export function AddMemberDialog({ companyId, companyName, existingMembers = [] }
     }
 
     return (
+        <>
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button size="sm" variant="outline" className="gap-2">
@@ -154,5 +172,15 @@ export function AddMemberDialog({ companyId, companyName, existingMembers = [] }
                 </Form>
             </DialogContent>
         </Dialog>
+        <PlanLimitWarning
+            limit={pendingLimit?.limit ?? null}
+            message={pendingLimit?.message ?? ""}
+            isSubmitting={mutation.isPending}
+            onConfirm={() => {
+                if (pendingLimit) mutation.mutate({ email: pendingLimit.email, confirmOverLimit: true });
+            }}
+            onClose={() => setPendingLimit(null)}
+        />
+        </>
     );
 }

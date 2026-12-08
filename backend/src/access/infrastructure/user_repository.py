@@ -66,6 +66,28 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         orm_user = self.get_orm_by_email(email)
         return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
 
+    async def get_by_google_sub(self, subject: str) -> Optional[User]:
+        orm_user = self.db.query(models.User).filter(models.User.google_sub == subject).first()
+        return SqlAlchemyUserMapper.to_domain(orm_user) if orm_user else None
+
+    async def link_google_sub(self, user_id: str, subject: str, *, commit: bool = True) -> bool:
+        # UPDATE condicionado a `google_sub` nulo: dos accesos simultaneos con sub distintos no pueden ligar ambos.
+        try:
+            updated = (
+                self.db.query(models.User)
+                .filter(models.User.id == user_id, models.User.google_sub.is_(None))
+                .update({models.User.google_sub: subject}, synchronize_session="fetch")
+            )
+            commit_or_rollback(self.db, commit=commit)
+        except IntegrityError:
+            # El sub ya esta ligado a otra cuenta (uq_users_google_sub): se revierte la transaccion entera.
+            self.db.rollback()
+            return False
+        if updated == 1:
+            return True
+        stored = self.db.query(models.User.google_sub).filter(models.User.id == user_id).scalar()
+        return stored == subject
+
     async def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
         orm_users = (
             self.db.query(models.User)

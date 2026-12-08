@@ -20,11 +20,12 @@ from src.membership.application.use_cases.invitation_common import (
     MSG_INVITATION_WRONG_EMAIL,
     validate_active_invitation,
 )
-from src.membership.application.use_cases.plan_limits import ensure_member_limit_allows_addition
+from src.membership.application.use_cases.plan_limits import evaluate_member_addition, raise_monthly_peak
 from src.membership.domain.entities.company_invitation import hash_invitation_token, normalize_invitation_email
 from src.membership.domain.entities.company_member import CompanyMember, CompanyRole
 from src.membership.domain.ports.company_invitation_repository_port import CompanyInvitationRepositoryPort
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
+from src.module.domain.ports.company_monthly_usage_repository_port import CompanyMonthlyUsageRepositoryPort
 from src.shared.domain.domain_exceptions import (
     EntityNotFoundException,
     UnauthorizedDomainActionException,
@@ -47,12 +48,14 @@ class AcceptInvitationUseCase:
         user_repo: UserRepositoryPort,
         invitation_repo: CompanyInvitationRepositoryPort,
         audit_log: AuditLogPort,
+        usage_repo: CompanyMonthlyUsageRepositoryPort | None = None,
     ):
         self.company_repo = company_repo
         self.member_repo = member_repo
         self.user_repo = user_repo
         self.invitation_repo = invitation_repo
         self.audit_log = audit_log
+        self.usage_repo = usage_repo
 
     async def execute(self, *, user_id: str, token: str) -> AcceptInvitationResult:
         """Valida el token y el correo de sesion, comprueba limites y crea/reactiva la membresia."""
@@ -90,7 +93,14 @@ class AcceptInvitationUseCase:
             )
 
         target_role = member.role if member is not None else CompanyRole.WORKER
-        await ensure_member_limit_allows_addition(company, self.member_repo, target_role=target_role)
+        # Al aceptar solo aplican los topes duros: el sobrecoste de Verde/Azul se confirmo al invitar.
+        check = await evaluate_member_addition(
+            company,
+            self.member_repo,
+            target_role=target_role,
+            soft_limits=False,
+            usage_repo=self.usage_repo,
+        )
 
         if member is None:
             member = CompanyMember(
@@ -119,6 +129,7 @@ class AcceptInvitationUseCase:
             extra={"invitation_id": invitation.id},
         )
         await self.invitation_repo.save(invitation, commit=False)
+        await raise_monthly_peak(self.usage_repo, company.id, check)
         saved_member = await self.member_repo.save(member)
         return AcceptInvitationResult(
             company=company,

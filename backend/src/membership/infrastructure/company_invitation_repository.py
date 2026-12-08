@@ -120,6 +120,26 @@ class SqlAlchemyCompanyInvitationRepository(CompanyInvitationRepositoryPort):
         rows = query.order_by(models.CompanyInvitation.created_at.desc(), models.CompanyInvitation.id.desc()).all()
         return [SqlAlchemyCompanyInvitationMapper.to_domain(row) for row in rows]
 
+    async def count_pending_by_company(
+        self,
+        company_id: str,
+        *,
+        now: datetime,
+        exclude_email: Optional[str] = None,
+    ) -> int:
+        ref = ensure_utc(now)
+        query = self.db.query(models.CompanyInvitation).filter(
+            models.CompanyInvitation.company_id == company_id,
+            models.CompanyInvitation.accepted_at.is_(None),
+            models.CompanyInvitation.cancelled_at.is_(None),
+            models.CompanyInvitation.expires_at > ref,
+        )
+        if exclude_email is not None:
+            query = query.filter(
+                func.lower(models.CompanyInvitation.email) != normalize_invitation_email(exclude_email)
+            )
+        return query.count()
+
     async def save(self, invitation: CompanyInvitation, *, commit: bool = True) -> CompanyInvitation:
         existing = (
             self.db.query(models.CompanyInvitation)
