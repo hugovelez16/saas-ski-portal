@@ -96,7 +96,7 @@ def test_unico_head_de_alembic_es_la_revision_de_google_sub():
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [EXPECTED_REVISION]
+    assert script.get_heads() == ["b7e1a0d1001e"]  # #128: head actual tras calendar_feed_tokens
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():

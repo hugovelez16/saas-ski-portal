@@ -143,12 +143,12 @@ def test_downgrade_elimina_company_monthly_usage(db, _pre_migration_schema):
 
 
 def test_unico_head_de_alembic_es_el_actual():
-    """#280, #272: hay un unico head de Alembic, b7e1a0d1001d tras users_google_sub (sin BD)."""
+    """#280, #128: hay un unico head de Alembic, b7e1a0d1001e tras calendar_feed_tokens (sin BD)."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["b7e1a0d1001d"]
+    assert script.get_heads() == ["b7e1a0d1001e"]
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():

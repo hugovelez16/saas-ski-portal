@@ -6,6 +6,7 @@ from routers.v2 import (
     admin,
     assistant,
     auth,
+    calendar_feed,
     companies,
     daily_report,
     dashboard,
@@ -28,6 +29,8 @@ router.include_router(auth.router)
 router.include_router(oauth.router)
 router.include_router(assistant.router)
 router.include_router(me.router)
+router.include_router(calendar_feed.me_router)
+router.include_router(calendar_feed.feed_router)
 router.include_router(users.router)
 router.include_router(companies.router)
 router.include_router(members.router)
