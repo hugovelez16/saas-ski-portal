@@ -47,6 +47,28 @@ class ConflictException(DomainException):
     pass
 
 
+class PlanLimitConfirmationRequired(ConflictException):
+    """Sobrecoste de Verde/Azul: hay que confirmar el coste de los adicionales (HTTP 409, issue #280).
+
+    `payload` se expone en la respuesta como `plan_limit`.
+    """
+
+    def __init__(self, message: str, *, payload: dict):
+        super().__init__(message)
+        self.payload = payload
+
+
+class PlanHardLimitExceeded(ConflictException):
+    """Tope duro de plan (p. ej. Pista Roja, 50 monitores) que no admite confirmacion (HTTP 409, issue #280).
+
+    `payload` se expone en la respuesta como `plan_limit`.
+    """
+
+    def __init__(self, message: str, *, payload: dict):
+        super().__init__(message)
+        self.payload = payload
+
+
 class ValidationDomainException(DomainException):
     """Lanzada cuando los datos de entrada no cumplen las reglas de dominio."""
 

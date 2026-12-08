@@ -46,10 +46,14 @@ async def add_member(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     """Solo PA. 201 si crea la membresia; 200 si ya existia (reactivada o ya activa)."""
-    result = await AddMemberUseCase(company_repo, member_repo, user_repo, audit_log).execute(
-        actor_id=str(actor.id), company_id=str(company_id), email=body.email
+    result = await AddMemberUseCase(company_repo, member_repo, user_repo, audit_log, usage_repo=usage_repo).execute(
+        actor_id=str(actor.id),
+        company_id=str(company_id),
+        email=body.email,
+        confirm_over_limit=body.confirm_over_limit,
     )
     if not result.created:
         response.status_code = 200
@@ -97,14 +101,18 @@ async def set_member_status(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     """PA: cualquier membresia. Manager: solo workers de su empresa activa. Conserva el rol previo (R-MEM-10 a R-MEM-12)."""
-    detail = await SetMemberStatusUseCase(member_repo, user_repo, audit_log, company_repo).execute(
+    detail = await SetMemberStatusUseCase(
+        member_repo, user_repo, audit_log, company_repo, usage_repo=usage_repo
+    ).execute(
         actor_id=str(ctx.user.id),
         company_id=str(company_id),
         user_id=str(user_id),
         is_active=body.is_active,
         actor_is_platform_admin=ctx.is_platform_admin,
+        confirm_over_limit=body.confirm_over_limit,
     )
     return member_schemas.member_out(detail)
 
@@ -119,10 +127,15 @@ async def set_member_role(
     member_repo=Depends(v2_deps.get_member_repository),
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    usage_repo=Depends(v2_deps.get_monthly_usage_repository),
 ):
     """Solo PA. Sin guardia de ultimo manager (E7)."""
-    detail = await SetMemberRoleUseCase(member_repo, user_repo, audit_log, company_repo).execute(
-        actor_id=str(actor.id), company_id=str(company_id), user_id=str(user_id), role=body.role
+    detail = await SetMemberRoleUseCase(member_repo, user_repo, audit_log, company_repo, usage_repo=usage_repo).execute(
+        actor_id=str(actor.id),
+        company_id=str(company_id),
+        user_id=str(user_id),
+        role=body.role,
+        confirm_over_limit=body.confirm_over_limit,
     )
     return member_schemas.member_out(detail)
 

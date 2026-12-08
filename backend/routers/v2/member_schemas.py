@@ -46,6 +46,8 @@ class MemberDeleteOut(V2Model):
 
 class MemberAddIn(V2Model):
     email: EmailStr
+    # Confirma el sobrecoste de Verde/Azul al superar los incluidos (issue #280)
+    confirm_over_limit: bool = False
 
     @field_validator("email")
     @classmethod
@@ -55,11 +57,13 @@ class MemberAddIn(V2Model):
 
 class MemberStatusIn(V2Model):
     is_active: bool
+    confirm_over_limit: bool = False
 
 
 class MemberRoleIn(V2Model):
     # El rol `admin` de membresia esta reservado.
     role: Literal["worker", "manager"]
+    confirm_over_limit: bool = False
 
 
 class MemberRatesIn(V2Model):

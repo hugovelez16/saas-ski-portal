@@ -1718,7 +1718,12 @@ def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(
 
 
 def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
-    """R-MOD-22: asignar plan pista_verde aplica sus topes (10 monitores, 1 responsable) en altas e invitaciones."""
+    """R-MOD-22: asignar plan pista_verde aplica sus topes (10 monitores, 1 responsable) en altas e invitaciones.
+
+    #280 (cambio de semantica): Verde ya no bloquea en duro al superar los incluidos; responde 409 con
+    `plan_limit` y solo da de alta con `confirm_over_limit=true` (el sobrecoste se audita). La promocion a
+    responsable sin confirmar tambien responde 409, pero de confirmacion (no es un bloqueo duro).
+    """
     company = make_company(db, settings={"_platform": {"plan": "pista_verde"}})
     pa = make_user(db, role="admin")
     manager = make_user(db)
@@ -1732,8 +1737,15 @@ def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
 
     add_worker_resp = client.post(f"/v2/admin/companies/{company.id}/members", json={"email": candidate.email})
     assert add_worker_resp.status_code == 409, add_worker_resp.text
+    assert add_worker_resp.json()["plan_limit"]["code"] == "plan_limit_confirmation_required"
 
-    # Promover un worker existente a manager falla porque pista_verde solo incluye 1 responsable
+    confirmed_resp = client.post(
+        f"/v2/admin/companies/{company.id}/members",
+        json={"email": candidate.email, "confirm_over_limit": True},
+    )
+    assert confirmed_resp.status_code == 201, confirmed_resp.text
+
+    # Promover un worker a manager pide confirmacion porque pista_verde solo incluye 1 responsable
     existing_worker = (
         db.query(models.CompanyMember)
         .filter_by(company_id=company.id, role=models.CompanyRole.worker, is_active=True)
@@ -1744,3 +1756,4 @@ def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
         json={"role": "manager"},
     )
     assert promo_resp.status_code == 409, promo_resp.text
+    assert promo_resp.json()["plan_limit"]["code"] == "plan_limit_confirmation_required"

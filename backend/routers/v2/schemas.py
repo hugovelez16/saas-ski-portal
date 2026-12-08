@@ -10,9 +10,8 @@ from contracts import (
     PlatformSettings,
     TaxConfig,
     WorklogDefinitions,
-    validate_allowed_email_domain,
 )
-from pydantic import ConfigDict, EmailStr, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 from src.company.application.use_cases.common import CompanyView, CompanyWithMembers
 from src.membership.application.use_cases.accept_invitation import AcceptInvitationResult
 from src.membership.application.use_cases.invitation_common import InvitationView
@@ -20,7 +19,7 @@ from src.membership.application.use_cases.preview_invitation import PreviewInvit
 
 from routers.v2 import company_fields
 from routers.v2.base_schemas import V2Model
-from routers.v2.member_schemas import CompanyMemberV2, MemberOut, _member_v2, member_out
+from routers.v2.member_schemas import CompanyMemberV2, MemberAddIn, MemberOut, _member_v2, member_out
 
 # --- Entrada ---
 
@@ -150,13 +149,8 @@ class CompanyFullWithMembers(CompanyFull):
     members: list[CompanyMemberV2] = []
 
 
-class InvitationCreateIn(V2Model):
-    email: EmailStr
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email_domain(cls, value: EmailStr) -> str:
-        return validate_allowed_email_domain(str(value))
+class InvitationCreateIn(MemberAddIn):
+    """Mismo cuerpo que el alta directa: correo con dominio permitido y `confirm_over_limit` (#280)."""
 
 
 class InvitationAcceptIn(V2Model):

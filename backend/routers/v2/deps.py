@@ -54,6 +54,7 @@ from src.module.application.use_cases.list_subscriptions import ListSubscription
 from src.module.application.use_cases.set_company_plan_month import SetCompanyPlanMonthUseCase
 from src.module.application.use_cases.update_module import UpdateModuleUseCase
 from src.module.application.use_cases.update_subscription import UpdateSubscriptionUseCase
+from src.module.infrastructure.company_monthly_usage_repository import SqlAlchemyCompanyMonthlyUsageRepository
 from src.module.infrastructure.company_plan_month_repository import SqlAlchemyCompanyPlanMonthRepository
 from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
@@ -83,12 +84,17 @@ def get_invitation_repository(db: Session = Depends(get_db)) -> SqlAlchemyCompan
     return SqlAlchemyCompanyInvitationRepository(db)
 
 
+def get_monthly_usage_repository(db: Session = Depends(get_db)) -> SqlAlchemyCompanyMonthlyUsageRepository:
+    return SqlAlchemyCompanyMonthlyUsageRepository(db)
+
+
 def get_add_member_use_case(db: Session = Depends(get_db)) -> AddMemberUseCase:
     return AddMemberUseCase(
         SqlAlchemyCompanyRepository(db),
         SqlAlchemyCompanyMemberRepository(db),
         SqlAlchemyUserRepository(db),
         SqlAlchemyAuditLog(db),
+        usage_repo=SqlAlchemyCompanyMonthlyUsageRepository(db),
     )
 
 
