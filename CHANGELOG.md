@@ -44,6 +44,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Tutorial guiado de bienvenida por rol (administrador de plataforma, manager y trabajador): se lanza la primera vez que el usuario entra en cada navegador, se puede saltar en cualquier paso y se relanza desde "Ver tutorial" en el panel de ayuda (#192).
 - Boton de ayuda siempre visible en el area autenticada: abre un panel con la lista "En esta pagina puedes:" segun la ruta y el rol activo (#181).
 - Backup automatico antes de migrar: el servicio `migrate` hace un `pg_dump -Fc` validado con `pg_restore --list` cuando hay migraciones pendientes y falla (sin arrancar `backend`) si el volcado falla. En prod va a `${BACKUP_DIR}/pre-migrate/`; en dev es temporal. Nueva variable obligatoria `DEPLOY_ENV` (`prod` o `dev`) en cada stack (#189).
+- Dialogo de aviso del plan al cambiar el rol de un miembro (pantallas de empresa y de usuario del administrador de plataforma) y al dar de alta un usuario con empresa: el 409 `plan_limit_confirmation_required` abre `PlanLimitWarning` y al confirmar se reenvia con `confirm_over_limit: true`. `POST /api/v2/admin/users` acepta `confirm_over_limit` y lo aplica a la comprobacion previa y al alta de la membresia. El interceptor deja de mostrar el toast "Conflicto" con ese codigo y lo mantiene en `plan_hard_limit` y en los 409 sin `plan_limit` (#288).
 
 ### Cambiado
 
