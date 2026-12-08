@@ -16,8 +16,8 @@ from src.company.application.use_cases.list_companies import ListCompaniesUseCas
 from src.company.application.use_cases.update_company import UpdateCompanyUseCase
 
 from routers import deps
+from routers.v2 import company_deps, schemas
 from routers.v2 import deps as v2_deps
-from routers.v2 import schemas
 
 router = APIRouter(
     prefix="/admin",
@@ -51,8 +51,9 @@ async def create_company_admin(
     actor: models.User = Depends(deps.require_platform_admin),
     company_repo=Depends(v2_deps.get_company_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    default_modules=Depends(company_deps.get_default_module_subscriber),
 ):
-    company = await CreateCompanyUseCase(company_repo, audit_log).execute(
+    company = await CreateCompanyUseCase(company_repo, audit_log, default_modules).execute(
         actor_id=str(actor.id),
         name=body.name,
         tax_config=body.tax_config.as_dict(),

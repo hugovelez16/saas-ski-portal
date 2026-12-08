@@ -164,12 +164,12 @@ def test_downgrade_elimina_calendar_feed_tokens(db, _pre_migration_schema):
 
 
 def test_unico_head_de_alembic_es_la_revision_de_calendar_feed_tokens():
-    """R-ACC-97, #128: hay un unico head de Alembic y es b7e1a0d1001e (sin BD)."""
+    """R-ACC-97, #128: hay un unico head de Alembic y es 5a8e2c1f9d07 (sin BD)."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["b7e1a0d1001e"]
+    assert script.get_heads() == ["5a8e2c1f9d07"]
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():

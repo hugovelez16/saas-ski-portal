@@ -5,6 +5,7 @@ personales: el texto del aviso sale solo de la plantilla y de esos valores.
 """
 
 import re
+from urllib.parse import urlsplit
 
 from src.push.domain.entities.notification_event import (
     KIND_WORK_LOG_ASSIGNED,
@@ -27,6 +28,27 @@ EMAIL_FALLBACK_KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CANCELLED)
 
 # Ruta relativa fija a la que apunta el aviso. Nunca lleva datos del turno ni URL absoluta.
 WORK_LOG_NOTIFICATION_URL = "/worker/work-logs"
+
+# Difusiones del manager (issue #98, F3 push). Valores iniciales; la columna title admite 120 y body 500.
+MODULE_CODE = "push_notifications"
+BROADCAST_TITLE_MAX = 80
+BROADCAST_BODY_MAX = 240
+BROADCAST_URL = WORK_LOG_NOTIFICATION_URL
+BROADCAST_LIMIT_PER_HOUR = 10
+BROADCAST_WINDOW_SECONDS = 3600
+MSG_BROADCAST_RECIPIENT_NOT_MEMBER = "Todos los destinatarios deben ser miembros activos de la empresa"
+MSG_URL_NOT_RELATIVE = "La url del aviso debe ser una ruta relativa del propio sitio, que empiece por '/'"
+MSG_BROADCAST_NO_RECIPIENTS = "La difusion no tiene destinatarios activos en la empresa"
+MSG_BROADCAST_LIMIT = "Se ha alcanzado el limite de difusiones por hora de esta empresa. Intentalo mas tarde."
+
+
+def validate_relative_url(url: str) -> None:
+    """Solo se admite una ruta relativa del propio origen: empieza por "/", no por "//", sin esquema ni host."""
+    if not url.startswith("/") or url.startswith("//") or "\\" in url or any(ord(c) < 32 for c in url):
+        raise ValidationDomainException(MSG_URL_NOT_RELATIVE)
+    parts = urlsplit(url)
+    if parts.scheme or parts.netloc:
+        raise ValidationDomainException(MSG_URL_NOT_RELATIVE)
 
 ALLOWED_TEMPLATE_VARIABLES = ("empresa", "tipo", "fecha_inicio", "fecha_fin")
 TEMPLATE_KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CHANGED, KIND_WORK_LOG_CANCELLED)
