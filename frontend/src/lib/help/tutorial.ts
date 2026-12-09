@@ -13,6 +13,14 @@ const CONTEXT = '[data-tutorial="context"]';
 const CONTENT = '[data-tutorial="content"]';
 const HELP_BUTTON = '[data-tutorial="help-button"]';
 
+const ASSISTANT_STEP: TutorialStep = {
+    id: "assistant",
+    title: "Pregunta al asistente",
+    description:
+        "Abre este botón y pulsa «Preguntar al asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
+    target: HELP_BUTTON,
+};
+
 const HELP_STEP: TutorialStep = {
     id: "help",
     title: "Ayuda en cualquier momento",
@@ -51,6 +59,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
                 "En la página de inicio administras las empresas de la plataforma: crearlas, editarlas y revisar su estado.",
             target: CONTENT,
         },
+        ASSISTANT_STEP,
         HELP_STEP,
     ],
     manager: [
@@ -82,6 +91,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
                 "En el dashboard consultas la actividad de tu equipo y accedes rápido a las tareas habituales.",
             target: CONTENT,
         },
+        ASSISTANT_STEP,
         HELP_STEP,
     ],
     worker: [
@@ -113,6 +123,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
                 "En tu dashboard ves un resumen de tu actividad y puedes añadir un nuevo registro de jornada.",
             target: CONTENT,
         },
+        ASSISTANT_STEP,
         HELP_STEP,
     ],
 };

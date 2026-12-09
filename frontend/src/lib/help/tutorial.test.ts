@@ -263,3 +263,28 @@ describe('getTutorialSteps', () => {
         expect(getTutorialSteps(null)).toEqual(getTutorialSteps('worker'));
     });
 });
+
+describe('paso del asistente en el tutorial (#310)', () => {
+    // Cada recorrido incluye un paso "assistant" que apunta al boton de ayuda y
+    // presenta el asistente de ayuda.
+    it.each(ALL_VARIANTS)('incluye el paso assistant apuntando al boton de ayuda para el rol %s', (role) => {
+        const step = getTutorialSteps(role).find((s) => s.id === 'assistant');
+        expect(step).toBeDefined();
+        expect(step!.target).toBe(HELP_BUTTON_TARGET);
+    });
+
+    // El paso del asistente tiene titulo no vacio y describe el asistente.
+    it.each(ALL_VARIANTS)('el paso assistant tiene titulo y descripcion que mencionan el asistente para el rol %s', (role) => {
+        const step = getTutorialSteps(role).find((s) => s.id === 'assistant');
+        expect(step).toBeDefined();
+        expect(step!.title.trim().length).toBeGreaterThan(0);
+        expect(step!.description).toMatch(/asistente/i);
+    });
+
+    // El ultimo paso de cada recorrido sigue apuntando al boton de ayuda.
+    it.each(ALL_VARIANTS)('el ultimo paso sigue apuntando al boton de ayuda con el paso assistant para el rol %s', (role) => {
+        const steps = getTutorialSteps(role);
+        expect(steps.some((s) => s.id === 'assistant')).toBe(true);
+        expect(steps[steps.length - 1].target).toBe(HELP_BUTTON_TARGET);
+    });
+});
