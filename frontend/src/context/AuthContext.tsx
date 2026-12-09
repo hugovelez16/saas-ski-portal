@@ -54,14 +54,15 @@ function resetAnalytics() {
   posthog.reset();
 }
 
-function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
+export function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
   return Boolean(u?.isPlatformAdmin || u?.role === 'admin');
 }
 
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
     if (isPlatformAdminUser(u)) return '/admin/companies';
-    if (u?.isManager) return '/manager/calendar';
+    // Issue #307: isManager vale para cualquier empresa; manda el rol activo de la empresa actual (R-ACC-04).
+    if (u?.activeRole === 'manager') return '/manager/calendar';
     return '/dashboard';
 }
 
@@ -221,7 +222,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             router.push(safeNext);
         } else if (userData?.role === 'admin') {
             router.push('/admin/companies');
-        } else if (userData?.isManager) {
+        } else if (userData?.activeRole === 'manager') {
             router.push('/manager/calendar');
         } else {
             router.push('/dashboard');

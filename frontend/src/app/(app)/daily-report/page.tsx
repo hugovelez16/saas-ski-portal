@@ -5,7 +5,9 @@ export const dynamic = "force-dynamic";
 // sin detalle ni alta de turnos y sin importes. El backend decide el acceso; aqui solo se oculta.
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Building2, CalendarDays, Loader2 } from "lucide-react";
 import {
   type CalendarLog,
@@ -14,18 +16,20 @@ import {
   stripAmounts,
   workLogToEvent,
 } from "@/components/work-log-calendar";
-import { useAuth } from "@/context/AuthContext";
+import { isPlatformAdminUser, useAuth } from "@/context/AuthContext";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
+import { NO_ACCESS_MESSAGE, isForbiddenError } from "@/lib/api";
 
 const MODULE_INACTIVE_MESSAGE = "El módulo Parte diario no está activo para tu empresa";
 
-function isForbidden(error: unknown): boolean {
-  return (error as { response?: { status?: number } } | null)?.response?.status === 403;
-}
-
 export default function DailyReportPage() {
   const { user } = useAuth();
+  const router = useRouter();
+  const redirected = useRef(false);
   const companyId = user?.activeCompanyId ?? null;
+  // Un 403 para un worker es falta de permiso (el guard lo redirige); para el admin de plataforma
+  // es el modulo apagado en la empresa, y se le muestra el aviso para que lo diagnostique.
+  const isPlatformAdmin = isPlatformAdminUser(user);
   const [dateKey, setDateKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
   const handleRangeChange = useCallback(({ start }: { start: Date; end: Date }) => {
@@ -65,6 +69,16 @@ export default function DailyReportPage() {
     });
   }, [dailyReport]);
 
+  // Issue #307: el 403 de un worker redirige con aviso; el PA no se redirige.
+  const redirectForbidden = isError && isForbiddenError(error) && !isPlatformAdmin;
+
+  useEffect(() => {
+    if (!redirectForbidden || redirected.current) return;
+    redirected.current = true;
+    toast(NO_ACCESS_MESSAGE);
+    router.replace("/dashboard");
+  }, [redirectForbidden, router]);
+
   if (!user) return null;
 
   const header = (
@@ -90,9 +104,9 @@ export default function DailyReportPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
       {header}
-      {isError ? (
+      {redirectForbidden ? null : isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {isForbidden(error)
+          {isForbiddenError(error)
             ? MODULE_INACTIVE_MESSAGE
             : "No se pudo cargar el parte diario. Inténtalo de nuevo más tarde."}
         </p>

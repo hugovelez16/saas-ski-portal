@@ -95,6 +95,14 @@ export function formatErrorDetail(detail: unknown): string {
 export const SUSPENDED_COMPANY_DETAIL = 'Empresa inactiva o suspendida';
 export const SUSPENDED_COMPANY_MESSAGE = 'Tu empresa esta suspendida. Contacta con el administrador';
 
+// Issue #307: aviso al redirigir por falta de permiso (guard de /manager y parte diario).
+export const NO_ACCESS_MESSAGE = 'No tienes acceso a esta página';
+
+/** Issue #307: true si el error es un 403 (falta de permiso para la operacion). */
+export function isForbiddenError(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 403;
+}
+
 /** True si el error es el 403 que el backend devuelve para una empresa suspendida. */
 export function isSuspendedCompanyError(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
