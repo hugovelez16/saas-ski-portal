@@ -4,9 +4,14 @@ import { TutorialProvider, useTutorial } from "@/components/help/tutorial";
 import { hasSeenTutorial, markTutorialSeen } from "@/lib/help";
 
 let mockUser: Record<string, unknown> | null = null;
+let mockMobile = false;
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: mockUser }),
+}));
+
+vi.mock("@/hooks/use-mobile-layout", () => ({
+  useMobileLayout: () => mockMobile,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -35,6 +40,7 @@ const DIALOG = { name: "Tutorial de bienvenida" };
 describe("TutorialProvider", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    mockMobile = false;
     mockUser = {
       id: crypto.randomUUID(),
       activeRole: "worker",
@@ -116,5 +122,18 @@ describe("TutorialProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Saltar tutorial" }));
 
     expect(trigger).toHaveFocus();
+  });
+
+  // Issue #327: con useMobileLayout=true, TutorialProvider muestra los pasos moviles.
+  it("con useMobileLayout=true muestra los pasos de barra inferior y menu Mas", () => {
+    mockMobile = true;
+    renderProvider();
+
+    expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("Barra inferior")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("Menú Más")).toBeInTheDocument();
   });
 });

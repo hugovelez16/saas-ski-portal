@@ -38,6 +38,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { getUserRates, updateUserRates } from "@/lib/api/settings";
 import { getCompany } from "@/lib/api/companies";
 import { updateMe, changePassword } from "@/lib/api/users";
@@ -74,6 +75,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
+  const isMobileLayout = useMobileLayout();
   // Queries
 
 
@@ -293,9 +296,11 @@ export default function ProfilePage() {
     <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Profile</h1>
-        <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
-          Logout
-        </Button>
+        {!isMobileLayout && (
+          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
+            Logout
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-6">
