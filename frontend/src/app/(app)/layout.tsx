@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
@@ -21,6 +21,8 @@ import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
 import { MobileHeader } from "@/components/mobile/mobile-header";
 import { MoreSheet } from "@/components/mobile/more-sheet";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport";
+import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 
@@ -62,6 +64,25 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const isMobileLayout = useMobileLayout();
     const [moreOpen, setMoreOpen] = useState(false);
+    const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
+    const mobileMainRef = useRef<HTMLElement | null>(null);
+    const isHelpPage = pathname === "/help" || pathname.startsWith("/help/");
+
+    useEffect(() => {
+        if (isMobileLayout && keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
+            window.scrollTo(0, 0);
+        }
+    }, [isMobileLayout, keyboardOpen, offsetTop]);
+
+    useEffect(() => {
+        if (isMobileLayout && keyboardOpen) {
+            scrollFocusedFieldIntoView(mobileMainRef.current);
+        }
+    }, [isMobileLayout, keyboardOpen, viewportHeight]);
+
+    const handleMobileFocusCapture = useCallback((event: React.FocusEvent<HTMLElement>) => {
+        scrollFocusedFieldIntoView(mobileMainRef.current, event.target);
+    }, []);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -353,19 +374,44 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         return (
             <TutorialProvider>
                 <SidebarProvider>
-                    <div className="flex min-h-screen flex-col bg-slate-50">
+                    <div
+                        data-mobile-shell="true"
+                        className="fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50"
+                        style={
+                            viewportHeight !== null
+                                ? { height: `${viewportHeight}px`, top: `${offsetTop}px` }
+                                : undefined
+                        }
+                    >
                         <MobileHeader title={mobileTitle} />
-                        <main className="flex flex-1 flex-col overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))]">
+                        <main
+                            ref={mobileMainRef}
+                            onFocusCapture={handleMobileFocusCapture}
+                            className={cn(
+                                "flex min-h-0 flex-1 flex-col overflow-x-hidden overscroll-contain",
+                                isHelpPage ? "overflow-hidden" : "overflow-y-auto",
+                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]",
+                            )}
+                        >
                             <ViewAsBanner />
-                            <div data-tutorial="content" className="flex-1 p-4">
+                            <div
+                                data-tutorial="content"
+                                className={cn(
+                                    "flex-1 p-4",
+                                    isHelpPage && "flex min-h-0 flex-col",
+                                    isHelpPage && keyboardOpen && "pb-2",
+                                )}
+                            >
                                 {user.activeCompanyId && (
                                     <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
                                 )}
                                 {children}
                             </div>
-                            <footer className="px-4 py-1.5 text-center">
-                                <AppVersion />
-                            </footer>
+                            {!keyboardOpen && (
+                                <footer className="shrink-0 px-4 py-1.5 text-center">
+                                    <AppVersion />
+                                </footer>
+                            )}
                         </main>
                         <BottomNav
                             items={mobileBarItems}
@@ -384,19 +430,35 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     return (
         <TutorialProvider>
             <SidebarProvider>
-                <div className="flex min-h-screen flex-col md:flex-row bg-slate-50">
+                <div
+                    className={cn(
+                        "flex flex-col md:flex-row bg-slate-50",
+                        isHelpPage ? "h-dvh overflow-hidden" : "min-h-screen",
+                    )}
+                >
                     <Sidebar
                         navGroups={navGroups}
                     />
-                    <main className="flex flex-1 flex-col overflow-x-hidden">
+                    <main
+                        className={cn(
+                            "flex flex-1 flex-col overflow-x-hidden",
+                            isHelpPage && "min-h-0 overflow-hidden",
+                        )}
+                    >
                         <ViewAsBanner />
-                        <div data-tutorial="content" className="flex-1 p-4 md:p-8">
+                        <div
+                            data-tutorial="content"
+                            className={cn(
+                                "flex-1 p-4 md:p-8",
+                                isHelpPage && "flex min-h-0 flex-col",
+                            )}
+                        >
                             {user.activeCompanyId && (
                                 <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
                             )}
                             {children}
                         </div>
-                        <footer className="px-4 py-1.5 text-center md:px-8">
+                        <footer className="shrink-0 px-4 py-1.5 text-center md:px-8">
                             <AppVersion />
                         </footer>
                     </main>

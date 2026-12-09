@@ -54,12 +54,12 @@ export function AssistantChat() {
 
     // Con el teclado abierto, la pagina no debe desplazarse: la cabecera y la barra se quedan fijas.
     useEffect(() => {
-        if (keyboardOpen && offsetTop > 0) {
+        if (keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
             window.scrollTo(0, 0);
         }
     }, [keyboardOpen, offsetTop]);
 
-    // Auto-scroll al final del historial al llegar mensajes.
+    // Auto-scroll al final del historial al llegar mensajes o al abrirse el teclado.
     useEffect(() => {
         const log = logRef.current;
         if (log && typeof log.scrollTo === "function") {
@@ -67,7 +67,7 @@ export function AssistantChat() {
         } else if (log) {
             log.scrollTop = log.scrollHeight;
         }
-    }, [history, pending, loading, error]);
+    }, [history, pending, loading, error, viewportHeight, keyboardOpen]);
 
     // Con texto explicito (ejemplos) se envia esa pregunta y el borrador no se toca.
     const send = async (text?: string) => {
@@ -105,17 +105,14 @@ export function AssistantChat() {
     return (
         <section
             data-tutorial="assistant-chat"
-            className="flex h-[calc(100dvh-12rem)] min-h-[360px] flex-col gap-3"
-            style={{
-                ...(viewportHeight !== null ? { height: `calc(${viewportHeight}px - 12rem)` } : {}),
-                ...(keyboardOpen ? { minHeight: 0 } : {}),
-            }}
+            data-keyboard-open={keyboardOpen ? "true" : undefined}
+            className="flex min-h-0 flex-1 flex-col gap-3"
         >
             <div
                 ref={logRef}
                 role="log"
                 aria-live="polite"
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4"
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-4"
             >
                 <div data-role="assistant" className="max-w-[85%] self-start rounded-lg bg-slate-100 px-3 py-2 text-slate-900">
                     <p className="whitespace-pre-wrap text-sm">{WELCOME}</p>
@@ -165,7 +162,7 @@ export function AssistantChat() {
             )}
 
             <form
-                className="flex items-end gap-2"
+                className="flex shrink-0 items-end gap-2"
                 onSubmit={(event) => {
                     event.preventDefault();
                     void send();
