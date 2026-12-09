@@ -106,6 +106,22 @@ Reglas de difusiones:
   registra. Se generan una vez con `scripts/generate_vapid_keys.py`; rotarlas invalida las
   suscripciones existentes.
 
+Contadores de entrega (issue #100):
+
+- `application/use_cases/get_notification_stats.py`: `GetNotificationStatsUseCase`. Puerto
+  `domain/ports/notification_stats_port.py` (`NotificationStatsPort`, solo agregados) y adaptador
+  `infrastructure/notification_stats_repository.py`.
+- Endpoint: `backend/routers/v2/admin/notification_stats.py`,
+  `GET /v2/admin/companies/{company_id}/notification-stats?from=YYYY-MM-DD&to=YYYY-MM-DD`. Solo PA fuera de
+  "ver como" (`require_platform_admin`); manager y worker reciben 403. Esquemas en
+  `routers/v2/notification_stats_schemas.py`; fabricas en `routers/v2/push_deps.py`.
+- Periodo: fechas UTC inclusivas; eventos con `created_at` en [from 00:00 UTC, to + 1 dia 00:00 UTC). Sin fechas,
+  los ultimos 30 dias. `from > to` o rango de mas de `RETENTION_DAYS` (90 dias, inclusivos) responden 422; empresa
+  inexistente, 404.
+- Respuesta: `sent`, `failed`, `discarded`, `pending` por estado; `by_kind` con `sent` y `failed` para cada kind de
+  `KINDS`; `subscriptions.active` (sin `disabled_at`) y `subscriptions.disabled` (`disabled_at` dentro del periodo),
+  solo de miembros activos de la empresa. Sin title, body, endpoint, p256dh ni auth.
+
 ## Puertos
 
 - Expone: `POST/GET /v2/push/subscriptions`, `DELETE /v2/push/subscriptions/{id}`,
