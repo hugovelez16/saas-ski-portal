@@ -64,7 +64,6 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { openSupportReport } = useSupportReport();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const [isMobile, setIsMobile] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
 
@@ -91,14 +90,6 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const toggleGroup = (index: number) => {
         setOpenGroups(prev => ({ ...prev, [index]: !prev[index] }));
     };
-
-    // Detect mobile screen
-    useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 768);
-        checkMobile();
-        window.addEventListener("resize", checkMobile);
-        return () => window.removeEventListener("resize", checkMobile);
-    }, []);
 
     // Helper to render items
     const renderItems = (items: NavItem[]) => (

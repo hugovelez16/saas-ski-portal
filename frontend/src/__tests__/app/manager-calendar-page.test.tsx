@@ -6,6 +6,12 @@ import ManagerCalendarPage from '@/app/(app)/manager/calendar/page';
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
 
+vi.mock('next/navigation', () => ({
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    usePathname: () => '/manager/calendar',
+    useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@/context/AuthContext', () => ({
     useAuth: () => ({
         user: { id: 'u-manager', activeCompanyId: 'c1', activeRole: 'manager' },

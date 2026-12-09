@@ -4,8 +4,8 @@ export const dynamic = "force-dynamic";
 
 
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   type CalendarLog,
@@ -29,6 +29,16 @@ export default function CalendarPage() {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const wantsNew = searchParams?.get("nuevo") === "1";
+
+  // Boton "+" de la barra movil: abre el dialogo de alta una sola vez y limpia el parametro.
+  useEffect(() => {
+    if (!wantsNew || !canCreateWorkLog) return;
+    setIsCreateOpen(true);
+    router.replace(pathname);
+  }, [wantsNew, canCreateWorkLog, router, pathname]);
 
   // Fetch work logs
   const { data: workLogs = [], refetch: refetchWorkLogs } = useQuery({
