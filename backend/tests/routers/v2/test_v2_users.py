@@ -571,6 +571,60 @@ def test_admin_create_user_roja_hard_limit_ignores_confirm_flag(db, client, worl
     assert _over_limit_audit_rows(db, company) == []
 
 
+# --- Alta con empresa: sin usuario huerfano si la membresia falla (#295, R-ACC-11, R-MOD-26) ---
+
+
+def test_admin_create_user_unknown_company_is_404_and_leaves_no_orphan(client, db, world, sent_emails):
+    """#295 (R-ACC-11): company_id inexistente -> 404; no queda usuario creado ni correo enviado."""
+    email = "huerfano.empresa@sierra.es"
+    as_user(client, world.pa)
+
+    resp = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(uuid.uuid4()), "send_email": True},
+    )
+
+    assert resp.status_code == 404, resp.text
+    assert _user_count_by_email(db, email) == 0
+    assert sent_emails == []
+
+
+def test_admin_create_user_retry_after_unknown_company_is_not_duplicate(client, db, world, sent_emails):
+    """#295 (R-ACC-11): tras el 404 el mismo correo se puede dar de alta sin 'Email already registered'."""
+    email = "reintento.empresa@sierra.es"
+    as_user(client, world.pa)
+    client.post("/v2/admin/users", json={"email": email, "company_id": str(uuid.uuid4()), "send_email": True})
+
+    resp = client.post("/v2/admin/users", json={"email": email, "send_email": True})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["email"] == email
+    assert _user_count_by_email(db, email) == 1
+    assert sent_emails == [("welcome", email)]
+
+
+def test_admin_create_user_roja_hard_limit_leaves_no_orphan_and_retry_succeeds(client, db, world, sent_emails):
+    """#295 (R-MEM-24, R-MOD-26): tope duro de Pista Roja -> 409 plan_hard_limit, sin usuario ni correo; reintento sin empresa 200."""
+    company = _company_at_plan_limit(db, "pista_roja", workers=50)
+    email = "huerfano.roja@sierra.es"
+    as_user(client, world.pa)
+
+    blocked = client.post(
+        "/v2/admin/users",
+        json={"email": email, "company_id": str(company.id), "send_email": True},
+    )
+
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["plan_limit"]["code"] == HARD_LIMIT_CODE
+    assert _user_count_by_email(db, email) == 0
+    assert sent_emails == []
+
+    retry = client.post("/v2/admin/users", json={"email": email, "send_email": True})
+
+    assert retry.status_code == 200, retry.text
+    assert _user_count_by_email(db, email) == 1
+
+
 @pytest.mark.parametrize("actor", ["manager_a", "worker_a"])
 def test_admin_create_user_with_confirm_flag_rejects_non_platform_admin_with_403(client, db, world, actor):
     """R-ACC-25 (#288): confirm_over_limit no abre el alta de usuarios a responsables ni monitores; no crea nada."""

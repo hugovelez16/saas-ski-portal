@@ -73,6 +73,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Alta de usuario por el PA (`POST /api/v2/admin/users`): si falla la membresia (empresa inexistente o limite duro del plan) ya no queda un usuario sin membresia; el alta se revierte, el correo de bienvenida se envia solo despues de confirmar la membresia y un nuevo intento con el mismo correo ya no responde "Email already registered" (#295).
 - El indicador "Guardando cambios..." de la configuracion de empresa ya no se solapa con el boton de ayuda: se desplaza a la izquierda del boton y sube su z-index (#205).
 - Usuarios: `UpdateUserUseCase` y `SetUserStatusUseCase` releen al usuario objetivo con bloqueo `FOR UPDATE` dentro de las invariantes del administrador de plataforma para evitar lost updates y comprobaciones sobre snapshots previos (#215).
 - La actualizacion de usuarios rechaza correos duplicados con 409 y guarda los emails normalizados en minusculas (#212).

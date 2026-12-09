@@ -57,6 +57,10 @@ class UserRepositoryPort(ABC):
     ) -> User:
         """Crea un usuario con rol user; con `commit=False` solo hace flush en la transaccion."""
 
+    async def rollback(self) -> None:
+        """Revierte la transaccion en curso; por defecto no hace nada."""
+        return None
+
     @abstractmethod
     async def mark_email_verified(self, user_id: str, verified_at: datetime, *, commit: bool = True) -> None:
         """Marca `email_verified_at` del usuario si aun no estaba verificado."""
