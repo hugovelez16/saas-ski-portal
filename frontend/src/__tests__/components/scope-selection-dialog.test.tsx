@@ -15,6 +15,7 @@ vi.mock("@/context/AuthContext", () => ({
 
 vi.mock("@/lib/api", () => ({
   default: { get: apiGet },
+  setSessionExpiredHandler: vi.fn(),
   SUSPENDED_COMPANY_MESSAGE: "Tu empresa esta suspendida. Contacta con el administrador",
 }));
 
