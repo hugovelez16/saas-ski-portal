@@ -104,7 +104,7 @@ export default function DailyReportPage() {
               Cargando parte diario...
             </div>
           )}
-          <div className="rounded-xl border bg-white p-4 shadow-sm dark:bg-slate-950">
+          <div className="min-w-0 overflow-x-auto rounded-xl border bg-white p-4 shadow-sm dark:bg-slate-950">
             <WorkLogCalendar
               events={events}
               initialView="timeGridDay"

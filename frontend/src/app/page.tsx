@@ -102,14 +102,14 @@ export default function LandingPage() {
             {/* Cabecera */}
             <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
                 <div className={`${container} flex items-center justify-between gap-3 py-3.5`}>
-                    <Link href="/" className="flex items-center gap-3">
-                        <Image src="/logo.webp" alt="Vesotel" width={44} height={40} className="h-auto w-11" />
-                        <span className="flex flex-col leading-tight">
-                            <span className="text-[19px] font-extrabold">Vesotel</span>
+                    <Link href="/" className="flex min-w-0 items-center gap-3">
+                        <Image src="/logo.webp" alt="Vesotel" width={44} height={40} className="h-auto w-11 shrink-0" />
+                        <span className="flex min-w-0 flex-col leading-tight">
+                            <span className="truncate text-[19px] font-extrabold">Vesotel</span>
                             <span className="hidden text-[13px] text-slate-500 sm:inline">Jornadas</span>
                         </span>
                     </Link>
-                    <nav aria-label="Principal" className="flex items-center gap-2 text-[15px] font-medium">
+                    <nav aria-label="Principal" className="flex shrink-0 items-center gap-2 text-[15px] font-medium">
                         <div className="hidden items-center gap-1 md:flex">
                             <a href="#funciones" className="p-3 text-slate-600 hover:text-slate-900">Funciones</a>
                             <a href="#precios" className="p-3 text-slate-600 hover:text-slate-900">Planes</a>
@@ -117,13 +117,13 @@ export default function LandingPage() {
                         </div>
                         <Link
                             href="/login"
-                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-4 font-semibold hover:bg-slate-50"
+                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 font-semibold hover:bg-slate-50 sm:px-4"
                         >
                             Acceder
                         </Link>
                         <a
                             href="#contacto"
-                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-slate-900 px-4 font-semibold text-white hover:bg-slate-800"
+                            className="hidden min-h-11 items-center whitespace-nowrap rounded-[10px] bg-slate-900 px-3 font-semibold text-white hover:bg-slate-800 sm:inline-flex sm:px-4"
                         >
                             Pide una demo
                         </a>
