@@ -9,13 +9,13 @@ export function MobileHeader({ title }: { title: string }) {
     const initial = user?.firstName?.[0]?.toUpperCase() ?? "";
 
     return (
-        <header className="sticky top-0 z-40 bg-indigo-700 pt-[env(safe-area-inset-top)] text-white shadow-md">
+        <header className="sticky top-0 z-40 bg-slate-900 pt-[env(safe-area-inset-top)] text-slate-50 shadow-md">
             <div className="flex h-14 items-center justify-between gap-3 px-4">
                 <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
                 <Link
                     href="/profile"
                     aria-label="Perfil"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-900 text-sm font-bold"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-slate-50"
                 >
                     {initial}
                 </Link>

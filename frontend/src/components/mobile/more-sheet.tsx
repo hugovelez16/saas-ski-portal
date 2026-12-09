@@ -97,7 +97,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 setIsScopeDialogOpen(true);
                             }}
                         >
-                            <Building2 className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
+                            <Building2 className="h-5 w-5 shrink-0 text-slate-700" aria-hidden="true" />
                             <div className="flex min-w-0 flex-1 flex-col items-start">
                                 <span>Cambiar contexto</span>
                                 <span className="w-full truncate text-[10px] uppercase tracking-tighter text-slate-500">

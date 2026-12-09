@@ -355,7 +355,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 <SidebarProvider>
                     <div className="flex min-h-screen flex-col bg-slate-50">
                         <MobileHeader title={mobileTitle} />
-                        <main className="flex flex-1 flex-col overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))]">
+                        <main className="flex flex-1 flex-col overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))]">
                             <ViewAsBanner />
                             <div data-tutorial="content" className="flex-1 p-4">
                                 {user.activeCompanyId && (

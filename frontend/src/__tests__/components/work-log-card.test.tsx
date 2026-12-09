@@ -105,22 +105,36 @@ describe('WorkLogCard', () => {
 
     describe('variante managed', () => {
         // Issue #302, contrato WorkLogCard: en gestionada solo hay chip de estado; nunca importes.
+        // Issue #317, identidad visual: chips En curso / Programado / Hecho, sin indigo
         it('en curso muestra chip En curso en verde', () => {
             renderCard({ variant: 'managed', now: NOW });
             expect(screen.getByText('En curso')).toBeInTheDocument();
             expectChipColor('En curso', 'bg-emerald-100');
         });
 
-        it('futuro muestra chip Programada en indigo', () => {
+        it('futuro muestra chip Programado en slate', () => {
             renderCard({ variant: 'managed', now: new Date(2026, 11, 9, 8, 0) });
-            expect(screen.getByText('Programada')).toBeInTheDocument();
-            expectChipColor('Programada', 'bg-indigo-100');
+            expect(screen.getByText('Programado')).toBeInTheDocument();
+            expectChipColor('Programado', 'bg-slate-100');
         });
 
-        it('pasado muestra chip Hecha en verde', () => {
+        it('pasado muestra chip Hecho en verde', () => {
             renderCard({ variant: 'managed', now: new Date(2026, 11, 9, 12, 0) });
-            expect(screen.getByText('Hecha')).toBeInTheDocument();
-            expectChipColor('Hecha', 'bg-emerald-100');
+            expect(screen.getByText('Hecho')).toBeInTheDocument();
+            expectChipColor('Hecho', 'bg-emerald-100');
+        });
+
+        it('no muestra los textos Cobrado, Pendiente, Programada ni Hecha', () => {
+            // Issue #317: los estados se nombran En curso / Programado / Hecho en ambas variantes
+            renderCard({ variant: 'managed', now: NOW });
+            ['Cobrado', 'Pendiente', 'Programada', 'Hecha'].forEach((t) => expect(screen.queryByText(t)).toBeNull());
+        });
+
+        it('ninguna clase de la tarjeta contiene indigo', () => {
+            // Issue #317, identidad visual: la tarjeta de turno no usa la paleta indigo
+            const { container } = renderCard({ variant: 'managed', now: new Date(2026, 11, 9, 8, 0) });
+            const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
+            classes.forEach((cls) => expect(cls).not.toContain('indigo'));
         });
 
         it('no muestra importes ni simbolo de euro', () => {
@@ -133,24 +147,43 @@ describe('WorkLogCard', () => {
 
     describe('variante autonomous', () => {
         // Issue #302, contrato WorkLogCard: en autonoma muestra el importe con formatCurrency y chip de cobro.
-        it('turno hecho muestra importe y chip Cobrado en verde', () => {
+        it('turno hecho muestra importe y chip Hecho en verde', () => {
             renderCard({ variant: 'autonomous', now: new Date(2026, 11, 9, 12, 0) });
             expect(screen.getByText(money(45.5))).toBeInTheDocument();
-            expect(screen.getByText('Cobrado')).toBeInTheDocument();
-            expectChipColor('Cobrado', 'bg-emerald-100');
+            expect(screen.getByText('Hecho')).toBeInTheDocument();
+            expectChipColor('Hecho', 'bg-emerald-100');
         });
 
-        it('turno en curso muestra importe y chip Pendiente en ambar', () => {
+        it('turno en curso muestra importe y chip En curso en verde', () => {
             renderCard({ variant: 'autonomous', now: NOW });
             expect(screen.getByText(money(45.5))).toBeInTheDocument();
-            expect(screen.getByText('Pendiente')).toBeInTheDocument();
-            expectChipColor('Pendiente', 'bg-amber-100');
+            expect(screen.getByText('En curso')).toBeInTheDocument();
+            expectChipColor('En curso', 'bg-emerald-100');
         });
 
-        it('turno futuro muestra chip Pendiente en ambar', () => {
+        it('turno futuro muestra chip Programado en slate', () => {
             renderCard({ variant: 'autonomous', now: new Date(2026, 11, 9, 8, 0) });
-            expect(screen.getByText('Pendiente')).toBeInTheDocument();
-            expectChipColor('Pendiente', 'bg-amber-100');
+            expect(screen.getByText('Programado')).toBeInTheDocument();
+            expectChipColor('Programado', 'bg-slate-100');
+        });
+
+        it('no muestra los textos Cobrado, Pendiente, Programada ni Hecha', () => {
+            // Issue #317: sin estados de cobro en la variante autonoma
+            renderCard({ variant: 'autonomous', now: NOW });
+            ['Cobrado', 'Pendiente', 'Programada', 'Hecha'].forEach((t) => expect(screen.queryByText(t)).toBeNull());
+        });
+
+        it('ninguna clase de la tarjeta autonoma contiene indigo', () => {
+            // Issue #317, identidad visual
+            const { container } = renderCard({ variant: 'autonomous', now: new Date(2026, 11, 9, 8, 0) });
+            const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
+            classes.forEach((cls) => expect(cls).not.toContain('indigo'));
+        });
+
+        it('la variante autonoma sigue mostrando el importe', () => {
+            // Issue #317: el importe se mantiene en autonoma aunque cambien los chips
+            renderCard({ variant: 'autonomous', now: NOW });
+            expect(screen.getByText(money(45.5))).toBeInTheDocument();
         });
     });
 });

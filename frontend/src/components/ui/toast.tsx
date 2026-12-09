@@ -21,7 +21,7 @@ const ToastViewport = React.forwardRef<
       className={cn(
         "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
         isMobileLayout &&
-          "inset-x-0 top-auto bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:right-auto sm:max-w-none md:max-w-none",
+          "inset-x-0 top-auto bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:right-auto sm:max-w-none md:max-w-none",
         className
       )}
       {...props}

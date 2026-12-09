@@ -60,7 +60,7 @@ export function HelpButton() {
                 className={cn(
                     "fixed right-4 z-40 rounded-full bg-background shadow-md sm:right-6",
                     isMobileLayout
-                        ? "bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]"
+                        ? "bottom-[calc(5rem+env(safe-area-inset-bottom)+0.5rem)]"
                         : "bottom-24 sm:bottom-6"
                 )}
             >

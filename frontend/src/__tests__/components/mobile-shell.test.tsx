@@ -111,6 +111,37 @@ describe('Shell movil', () => {
         expect(screen.getByText('Contenido')).toBeInTheDocument();
     });
 
+    it('la cabecera movil usa bg-slate-900 y texto slate-50, sin indigo', () => {
+        // Issue #317, identidad visual: cabecera en slate-900 con texto claro
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const header = document.querySelector('header');
+        expect(header).not.toBeNull();
+        expect(header).toHaveClass('bg-slate-900', 'text-slate-50');
+        expect(header!.className).not.toContain('indigo');
+    });
+
+    it('el avatar de la cabecera tiene fondo bg-slate-700 y texto text-slate-50', () => {
+        // Issue #317, identidad visual: avatar con contraste sobre la cabecera slate-900
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const avatar = screen.getByLabelText('Perfil');
+        expect(avatar).toHaveClass('bg-slate-700', 'text-slate-50');
+        expect(avatar.className).not.toContain('indigo');
+    });
+
     it('en modo no movil muestra el Sidebar y no la barra inferior', () => {
         vi.mocked(useMobileLayout).mockReturnValue(false);
 

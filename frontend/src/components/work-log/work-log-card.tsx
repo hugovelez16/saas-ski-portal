@@ -17,27 +17,17 @@ export interface WorkLogCardProps {
     onSelect: (log: WorkLog) => void;
 }
 
-const CHIP_CLASSES: Record<string, string> = {
-    emerald: "bg-emerald-100 text-emerald-800",
-    amber: "bg-amber-100 text-amber-800",
-    indigo: "bg-indigo-100 text-indigo-800",
-};
-
 const TILE_CLASSES: Record<WorkLogStatus, string> = {
     live: "bg-emerald-100 text-emerald-800",
-    next: "bg-indigo-100 text-indigo-800",
+    next: "bg-slate-200 text-slate-800",
     done: "bg-slate-100 text-slate-700",
 };
 
-const managedChip = (status: WorkLogStatus): { label: string; color: string } => {
-    if (status === "live") return { label: "En curso", color: CHIP_CLASSES.emerald };
-    if (status === "next") return { label: "Programada", color: CHIP_CLASSES.indigo };
-    return { label: "Hecha", color: CHIP_CLASSES.emerald };
-};
-
-const autonomousChip = (status: WorkLogStatus): { label: string; color: string } => {
-    if (status === "done") return { label: "Cobrado", color: CHIP_CLASSES.emerald };
-    return { label: "Pendiente", color: CHIP_CLASSES.amber };
+// Mismos chips para la variante gestionada y la autonoma.
+const CHIP: Record<WorkLogStatus, { label: string; color: string }> = {
+    live: { label: "En curso", color: "bg-emerald-100 text-emerald-800" },
+    next: { label: "Programado", color: "bg-slate-100 text-slate-700" },
+    done: { label: "Hecho", color: "bg-emerald-100 text-emerald-800" },
 };
 
 const parseStartDate = (log: WorkLog): Date => parse(log.startDate.slice(0, 10), "yyyy-MM-dd", new Date());
@@ -48,7 +38,7 @@ const formatHour = (value: string | null | undefined): string => (value ? value.
 export function WorkLogCard({ log, variant, leading, typeLabel, now, onSelect }: WorkLogCardProps) {
     const status = getWorkLogStatus(log, now ?? new Date());
     const hours = Number(log.durationHours || log.duration || 0) || 0;
-    const chip = variant === "managed" ? managedChip(status) : autonomousChip(status);
+    const chip = CHIP[status];
 
     const subtitle =
         leading === "date"
