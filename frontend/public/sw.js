@@ -1,5 +1,5 @@
-// Service worker minimo de la PWA (F0). Sin cache ni interceptacion de red.
-// La logica de notificaciones push (listeners push y notificationclick) llega en F1.
+// Service worker de la PWA. Sin cache ni interceptacion de red; gestiona los avisos push
+// (push y notificationclick). Lo registra components/push/sw-register.tsx.
 
 self.addEventListener("install", () => {
   self.skipWaiting();
