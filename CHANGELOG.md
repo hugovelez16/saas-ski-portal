@@ -74,6 +74,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Iconos de la PWA: `icon-192.png` e `icon-512.png` pasan a fondo transparente, y `icon-512-maskable.png` y `apple-icon.png` llevan fondo solido de marca `#002845` con la marca en blanco (Android maskable e iOS no admiten transparencia); regenerados con `scripts/generate_pwa_icons.sh` (#306).
 - Calendario (`/calendar`, `/manager/calendar`): el boton de vista activo vuelve a leerse (texto con `--primary-foreground`, el selector anterior perdia frente a FullCalendar) y el calendario ocupa el alto disponible de la pagina, sin hueco blanco debajo y con scroll interno en las vistas dia y semana (#309).
 - Landing: la marca de la cabecera ya no se solapa con los botones a 320, 360 y 390 px (`min-w-0` y `truncate`; en pantallas estrechas solo queda visible "Acceder"), y las pantallas de perfil, parte diario e informes del worker apilan sus cabeceras y botones sin solapes en movil, con objetivos tactiles de 44 px (#304).
 - Alta de usuario por el PA (`POST /api/v2/admin/users`): si falla la membresia (empresa inexistente o limite duro del plan) ya no queda un usuario sin membresia; el alta se revierte, el correo de bienvenida se envia solo despues de confirmar la membresia y un nuevo intento con el mismo correo ya no responde "Email already registered" (#295).
