@@ -143,7 +143,9 @@ async def lifespan(app: FastAPI):
     # Iniciar la tarea periódica de limpieza de sesiones en segundo plano
     cleanup_task = asyncio.create_task(cleanup_expired_sessions_loop())
     # Iniciar el bucle de avisos push (recordatorios y aplazados, issue #99)
-    push_task = asyncio.create_task(push_notifications_loop())
+    # En ENVIRONMENT=test no se arranca: sus consultas concurrentes con el DDL de los tests de migracion
+    # sobre PostgreSQL provocan deadlocks. El caso de uso y el job se prueban directamente.
+    push_task = None if os.getenv("ENVIRONMENT") == "test" else asyncio.create_task(push_notifications_loop())
 
     yield
 
@@ -154,11 +156,12 @@ async def lifespan(app: FastAPI):
     except asyncio.CancelledError:
         print("Tarea periódica de limpieza de sesiones cancelada.")
     # Cancelar el bucle de avisos push al apagar la aplicación
-    push_task.cancel()
-    try:
-        await push_task
-    except asyncio.CancelledError:
-        print("Bucle de avisos push cancelado.")
+    if push_task is not None:
+        push_task.cancel()
+        try:
+            await push_task
+        except asyncio.CancelledError:
+            print("Bucle de avisos push cancelado.")
     # Shutdown logic can be added here if needed (e.g. closing Redis connections)
 
 
