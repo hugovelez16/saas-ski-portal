@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useAuth } from "@/context/AuthContext"
 import { getLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company"
 import { Button } from "@/components/ui/button"
+import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import {
@@ -344,6 +345,7 @@ export default function LoginPage() {
                   <span className="h-px flex-1 bg-slate-200" />
                 </div>
                 <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                  <GoogleIcon />
                   Continuar con Google
                 </Button>
                 <p className="text-center text-sm text-muted-foreground">

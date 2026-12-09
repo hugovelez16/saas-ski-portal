@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const { registerMock, googleSignInUrlMock, pushMock, searchState } = vi.hoisted(() => ({
   registerMock: vi.fn(),
@@ -191,6 +191,14 @@ describe("RegisterPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
 
     expect(googleSignInUrlMock).toHaveBeenCalledWith(next);
+  });
+
+  // Issue #320: el boton de Google muestra la G a la izquierda del texto (icono decorativo)
+  it("el boton Continuar con Google contiene el icono de Google", () => {
+    render(<RegisterPage />);
+
+    const boton = screen.getByRole("button", { name: "Continuar con Google" });
+    expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
   });
 
   // R-AUTH-REG-07: el enlace a login conserva el destino de retorno (next)

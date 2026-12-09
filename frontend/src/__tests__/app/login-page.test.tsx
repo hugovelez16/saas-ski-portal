@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const { loginMock, devLoginMock, verify2FAMock, pushMock, resendVerificationMock, googleSignInUrlMock } = vi.hoisted(() => ({
   loginMock: vi.fn(),
@@ -134,6 +134,14 @@ describe("LoginPage", () => {
     render(<LoginPage />);
 
     expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
+  });
+
+  // Issue #320: el boton de Google muestra la G a la izquierda del texto (icono decorativo)
+  it("el boton Continuar con Google contiene el icono de Google", () => {
+    render(<LoginPage />);
+
+    const boton = screen.getByRole("button", { name: "Continuar con Google" });
+    expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
   });
 
   describe("parametros de retorno de Google", () => {

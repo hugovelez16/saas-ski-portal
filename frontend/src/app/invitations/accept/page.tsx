@@ -11,6 +11,7 @@ import { googleSignInUrl } from "@/lib/api/v2/auth";
 import { formatErrorDetail } from "@/lib/api";
 import { InvitationPreviewOut } from "@/lib/api/v2/types";
 import { Button } from "@/components/ui/button";
+import { GoogleIcon } from "@/components/auth/google-icon";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { LegalFooter } from "@/components/legal-footer";
 
@@ -153,6 +154,7 @@ function AcceptInvitationContent() {
                             window.location.href = googleSignInUrl(invitationReturnPath);
                         }}
                     >
+                        <GoogleIcon />
                         Continuar con Google
                     </Button>
                     <div className="space-y-2 text-center">
