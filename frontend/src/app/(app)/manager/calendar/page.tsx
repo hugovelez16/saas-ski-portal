@@ -2,16 +2,18 @@
 export const dynamic = "force-dynamic";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { addHours, format } from "date-fns";
+import { addHours, format, startOfDay } from "date-fns";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import {
     type CalendarLog,
     WorkLogCalendar,
     colorForMember,
     workLogToEvent,
 } from "@/components/work-log-calendar";
+import { DayTimeline, type DayTimelineSlotClick } from "@/components/work-log-calendar/day-timeline";
 import { MemberLegend } from "./member-legend";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,15 +35,18 @@ export default function ManagerCalendarPage() {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const { canCreateWorkLog } = usePermissions();
+    const { canCreateWorkLog, role } = usePermissions();
     const wantsNew = searchParams?.get("nuevo") === "1";
 
+    const [activeView, setActiveView] = useState<"day" | "timeGridWeek" | "dayGridMonth" | "listWeek">("day");
+    const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
     const [selectedLogs, setSelectedLogs] = useState<any[]>([]);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [logToEdit, setLogToEdit] = useState<any>(null);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
     const [selectedAllDay, setSelectedAllDay] = useState(true);
+    const [selectedUserIdForCreate, setSelectedUserIdForCreate] = useState<string | null>(null);
     const [selectedUserIdFilter, setSelectedUserIdFilter] = useState<string>("all");
 
     // 1. Fetch My Managed Companies
@@ -62,11 +67,19 @@ export default function ManagerCalendarPage() {
         return companiesDetailed.find((c: any) => c.id === selectedCompanyId);
     }, [companiesDetailed, selectedCompanyId]);
 
-    // Rango visible del calendario (lo notifica EventCalendar); null hasta el primer render
-    const [visibleRange, setVisibleRange] = useState<{ startDate: string; endDate: string } | null>(null);
+    // Rango visible del calendario (lo notifica FullCalendar); null hasta el primer render de vistas FullCalendar
+    const [fcVisibleRange, setFcVisibleRange] = useState<{ startDate: string; endDate: string } | null>(null);
     const handleRangeChange = useCallback(({ start, end }: { start: Date; end: Date }) => {
-        setVisibleRange({ startDate: format(start, "yyyy-MM-dd"), endDate: format(end, "yyyy-MM-dd") });
+        setFcVisibleRange({ startDate: format(start, "yyyy-MM-dd"), endDate: format(end, "yyyy-MM-dd") });
     }, []);
+
+    const visibleRange = useMemo(() => {
+        if (activeView === "day") {
+            const dayKey = format(selectedDay, "yyyy-MM-dd");
+            return { startDate: dayKey, endDate: dayKey };
+        }
+        return fcVisibleRange;
+    }, [activeView, selectedDay, fcVisibleRange]);
 
     // Filas del rango visible de la empresa seleccionada
     const { data: workLogs = [], isLoading: loadingLogs, refetch: refetchWorkLogs } = useQuery({
@@ -134,6 +147,14 @@ export default function ManagerCalendarPage() {
     };
 
     const handleDateClick = ({ date, allDay }: { date: Date; allDay: boolean }) => {
+        setSelectedUserIdForCreate(null);
+        setSelectedDate(date);
+        setSelectedAllDay(allDay);
+        setIsCreateOpen(true);
+    };
+
+    const handleSlotClick = ({ userId, date, allDay }: DayTimelineSlotClick) => {
+        setSelectedUserIdForCreate(userId);
         setSelectedDate(date);
         setSelectedAllDay(allDay);
         setIsCreateOpen(true);
@@ -143,16 +164,20 @@ export default function ManagerCalendarPage() {
         if (!selectedDate) return undefined;
         const day = format(selectedDate, "yyyy-MM-dd");
         const data: Record<string, string> = { startDate: day, date: day };
+        if (selectedUserIdForCreate) {
+            data.userId = selectedUserIdForCreate;
+        }
         if (!selectedAllDay) {
             data.startTime = format(selectedDate, "HH:mm");
             data.endTime = format(addHours(selectedDate, 1), "HH:mm");
         }
         return data;
-    }, [selectedDate, selectedAllDay]);
+    }, [selectedDate, selectedAllDay, selectedUserIdForCreate]);
 
     // Boton "+" de la barra movil: abre el dialogo de alta una sola vez y limpia el parametro.
     useEffect(() => {
         if (!wantsNew || !canCreateWorkLog) return;
+        setSelectedUserIdForCreate(null);
         setSelectedDate(null);
         setIsCreateOpen(true);
         router.replace(pathname);
@@ -183,7 +208,7 @@ export default function ManagerCalendarPage() {
     }
 
     return (
-        <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8 h-full bg-slate-50/30 dark:bg-slate-950/20">
+        <div className="flex flex-1 min-w-0 flex-col gap-4 p-4 md:gap-8 md:p-8 h-full bg-slate-50/30 dark:bg-slate-950/20">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
@@ -213,26 +238,69 @@ export default function ManagerCalendarPage() {
                         </Select>
                     </div>
 
-                    <Button onClick={() => { setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
+                    <Button onClick={() => { setSelectedUserIdForCreate(null); setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
                         Añadir Registro
                     </Button>
                 </div>
             </div>
 
             {/* Calendar Grid */}
-            <div className="flex flex-col h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-                <div className="mb-3">
+            <div className="flex flex-col min-w-0 overflow-hidden h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <MemberLegend members={legendMembers} />
+                    <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Vistas del calendario">
+                        {(
+                            [
+                                { id: "day", label: "Día" },
+                                { id: "timeGridWeek", label: "Semana" },
+                                { id: "dayGridMonth", label: "Mes" },
+                                { id: "listWeek", label: "Lista" },
+                            ] as const
+                        ).map((view) => (
+                            <Button
+                                key={view.id}
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setActiveView(view.id)}
+                                aria-pressed={activeView === view.id}
+                                className={cn(
+                                    "h-8 px-3 text-xs font-medium",
+                                    activeView === view.id
+                                        ? "bg-slate-900 text-slate-50 hover:bg-slate-800 hover:text-slate-50"
+                                        : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900",
+                                )}
+                            >
+                                {view.label}
+                            </Button>
+                        ))}
+                    </div>
                 </div>
-                <div className="flex-1 min-h-0">
-                    <WorkLogCalendar
-                        events={events}
-                        initialView="timeGridDay"
-                        views={["timeGridDay", "timeGridWeek", "dayGridMonth", "listWeek"]}
-                        onEventClick={handleEventClick}
-                        onDateClick={handleDateClick}
-                        onRangeChange={handleRangeChange}
-                    />
+                <div className="flex-1 min-h-0 min-w-0">
+                    {activeView === "day" ? (
+                        <DayTimeline
+                            date={selectedDay}
+                            members={companyMembers}
+                            logs={workLogs}
+                            viewer={{ userId: currentUser?.id ?? "", role }}
+                            selectedMemberId={selectedUserIdFilter}
+                            orderedMemberIds={orderedMemberIds}
+                            onDateChange={setSelectedDay}
+                            onEventClick={handleEventClick}
+                            onSlotClick={handleSlotClick}
+                        />
+                    ) : (
+                        <WorkLogCalendar
+                            key={activeView}
+                            events={events}
+                            initialView={activeView}
+                            views={["timeGridWeek", "dayGridMonth", "listWeek"]}
+                            onEventClick={handleEventClick}
+                            onDateClick={handleDateClick}
+                            onRangeChange={handleRangeChange}
+                            className="[&_.fc-toolbar-chunk:last-child]:hidden"
+                        />
+                    )}
                 </div>
             </div>
 
@@ -278,6 +346,7 @@ export default function ManagerCalendarPage() {
                     if (!open) {
                         setLogToEdit(null);
                         setSelectedDate(null);
+                        setSelectedUserIdForCreate(null);
                     }
                 }}
                 companyId={selectedCompanyId}
@@ -290,6 +359,7 @@ export default function ManagerCalendarPage() {
                     queryClient.invalidateQueries({ queryKey: ["work-logs-daily-manager"] });
                     setLogToEdit(null);
                     setSelectedDate(null);
+                    setSelectedUserIdForCreate(null);
                 }}
             >
                 <span className="hidden" />

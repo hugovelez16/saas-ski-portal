@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ManagerCalendarPage from '@/app/(app)/manager/calendar/page';
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
+const detailsDialogProps = vi.hoisted(() => ({ current: null as any }));
+const addDialogProps = vi.hoisted(() => ({ current: null as any }));
+const todayStr = vi.hoisted(() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+});
 
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -24,6 +31,7 @@ vi.mock('@/hooks/use-toast', () => ({
 }));
 
 vi.mock('@/lib/api/companies', () => ({
+    getCompany: vi.fn().mockResolvedValue({ id: 'c1', name: 'Escuela', isManaged: true, role: 'manager' }),
     getMyCompanies: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Escuela' }]),
     getCompaniesDetailed: vi.fn().mockResolvedValue([
         {
@@ -45,8 +53,8 @@ vi.mock('@/lib/api/v2/work-log-queries', () => ({
             userId: 'u-ana',
             companyId: 'c1',
             type: 'particular',
-            startDate: '2026-01-10',
-            endDate: '2026-01-10',
+            startDate: todayStr,
+            endDate: todayStr,
             startTime: '09:00',
             endTime: '11:00',
             description: 'Clase de esqui',
@@ -57,8 +65,8 @@ vi.mock('@/lib/api/v2/work-log-queries', () => ({
             userId: 'u-luis',
             companyId: 'c1',
             type: 'particular',
-            startDate: '2026-01-10',
-            endDate: '2026-01-10',
+            startDate: todayStr,
+            endDate: todayStr,
             startTime: '12:00',
             endTime: '14:00',
             description: 'Clase de snowboard',
@@ -79,11 +87,17 @@ vi.mock('@/components/work-log-calendar', async (importOriginal) => ({
 }));
 
 vi.mock('@/components/work-log/details-dialog', () => ({
-    WorkLogDetailsDialog: () => null,
+    WorkLogDetailsDialog: (props: unknown) => {
+        detailsDialogProps.current = props;
+        return null;
+    },
 }));
 
 vi.mock('@/components/work-log/manager-add-log-dialog', () => ({
-    ManagerAddWorkLogDialog: () => null,
+    ManagerAddWorkLogDialog: (props: unknown) => {
+        addDialogProps.current = props;
+        return null;
+    },
 }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => {
@@ -91,44 +105,80 @@ const wrapper = ({ children }: { children: React.ReactNode }) => {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 };
 
-async function renderWithEvents() {
-    render(<ManagerCalendarPage />, { wrapper });
-    await waitFor(() => expect(calendarProps.current?.onRangeChange).toBeDefined());
-    calendarProps.current.onRangeChange({
-        start: new Date(2026, 0, 10),
-        end: new Date(2026, 0, 11),
-    });
-    await waitFor(() => expect(calendarProps.current?.events).toHaveLength(2));
-    return calendarProps.current.events as any[];
-}
-
 describe('Calendario del manager', () => {
     beforeEach(() => {
         calendarProps.current = null;
+        detailsDialogProps.current = null;
+        addDialogProps.current = null;
     });
 
-    it('R-ACC-78: abre en la vista de dia', async () => {
-        await renderWithEvents();
+    it('R-ACC-78: abre por defecto en el parte diario por monitor con colores distintos e importes visibles', async () => {
+        const { container } = render(<ManagerCalendarPage />, { wrapper });
 
-        expect(calendarProps.current.initialView).toBe('timeGridDay');
+        await waitFor(() => expect(container.querySelector('[data-log-id="log-ana"]')).not.toBeNull());
+        expect(calendarProps.current).toBeNull();
+
+        const barAna = container.querySelector('[data-log-id="log-ana"]') as HTMLElement;
+        const barLuis = container.querySelector('[data-log-id="log-luis"]') as HTMLElement;
+        expect(barAna.textContent).toContain('Clase de esqui');
+        expect(barAna.textContent).toContain('123,45');
+        expect(barLuis.textContent).toContain('Clase de snowboard');
+        expect(barAna.dataset.color).not.toBe(barLuis.dataset.color);
     });
 
-    it('R-ACC-78: asigna un color distinto a cada monitor y pone su nombre en el titulo', async () => {
-        const events = await renderWithEvents();
+    it('cambia a FullCalendar en Semana sin timeGridDay y mantiene eventos con colores e importes', async () => {
+        render(<ManagerCalendarPage />, { wrapper });
 
+        const weekBtn = await screen.findByRole('button', { name: 'Semana' });
+        fireEvent.click(weekBtn);
+
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('timeGridWeek'));
+        expect(calendarProps.current.views).toEqual(['timeGridWeek', 'dayGridMonth', 'listWeek']);
+        expect(calendarProps.current.views).not.toContain('timeGridDay');
+
+        calendarProps.current.onRangeChange({
+            start: new Date(2026, 0, 10),
+            end: new Date(2026, 0, 17),
+        });
+
+        await waitFor(() => expect(calendarProps.current?.events).toHaveLength(2));
+        const events = calendarProps.current.events as any[];
         const ana = events.find((e) => e.id === 'log-ana');
         const luis = events.find((e) => e.id === 'log-luis');
         expect(ana.title).toContain('Ana');
         expect(luis.title).toContain('Luis');
-        expect(ana.classNames).toHaveLength(1);
-        expect(luis.classNames).toHaveLength(1);
         expect(ana.classNames[0]).not.toBe(luis.classNames[0]);
+        expect(ana.extendedProps.log.netAmount).toBe(123.45);
     });
 
-    it('R-ACC-62 y R-TUR-32: el manager conserva los importes en extendedProps.log', async () => {
-        const events = await renderWithEvents();
+    it('abre WorkLogDetailsDialog al pulsar una barra en el parte diario', async () => {
+        const { container } = render(<ManagerCalendarPage />, { wrapper });
 
-        const ana = events.find((e) => e.id === 'log-ana');
-        expect(ana.extendedProps.log.netAmount).toBe(123.45);
+        const barAna = await waitFor(() => {
+            const el = container.querySelector('[data-log-id="log-ana"]');
+            expect(el).not.toBeNull();
+            return el as HTMLElement;
+        });
+
+        fireEvent.click(barAna);
+
+        await waitFor(() => expect(detailsDialogProps.current?.open).toBe(true));
+        expect(detailsDialogProps.current.log.id).toBe('log-ana');
+    });
+
+    it('abre ManagerAddWorkLogDialog con monitor y hora preseleccionados al pulsar un hueco vacio', async () => {
+        render(<ManagerCalendarPage />, { wrapper });
+
+        const slot = await screen.findByTestId('day-timeline-slot-u-ana-10');
+        fireEvent.click(slot);
+
+        await waitFor(() => expect(addDialogProps.current?.open).toBe(true));
+        expect(addDialogProps.current.initialData).toMatchObject({
+            userId: 'u-ana',
+            date: todayStr,
+            startDate: todayStr,
+            startTime: '10:00',
+            endTime: '11:00',
+        });
     });
 });
