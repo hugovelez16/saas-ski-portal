@@ -177,6 +177,7 @@ class WorkLog(Base):
     __table_args__ = (
         Index("ix_work_logs_company_start_date", "company_id", "start_date"),
         Index("ix_work_logs_user_start_date", "user_id", "start_date"),
+        Index("ix_work_logs_start_date", "start_date"),
         CheckConstraint("end_date >= start_date", name="ck_work_logs_end_date_gte_start_date"),
     )
 
@@ -521,6 +522,7 @@ class NotificationEvent(Base):
     __table_args__ = (
         Index("ix_notification_events_status_created", "status", "created_at"),
         Index("ix_notification_events_created", "created_at"),
+        Index("ix_notification_events_reminder_lookup", "company_id", "target_user_id", "expires_at"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -537,6 +539,33 @@ class NotificationEvent(Base):
     sent_at = Column(DateTime(timezone=True), nullable=True)
     status = Column(String(20), nullable=False, default="pendiente", server_default="pendiente")
     attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    # Issue #99: aviso aplazado por horas de silencio, y fin del aviso (inicio del turno en recordatorios).
+    deliver_after = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class PushPreferences(Base):
+    """Preferencias push de un usuario en una empresa (issue #99). Una fila por membresia; sin fila, push apagado."""
+
+    __tablename__ = "push_preferences"
+    __table_args__ = (UniqueConstraint("company_id", "user_id", name="uq_push_preferences_company_user"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    push_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    push_work_logs = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    push_broadcasts = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    quiet_hours = Column(JSONB, nullable=True)
+    consent_at = Column(DateTime(timezone=True), nullable=True)
+    consent_revoked_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
 
 
 class CompanyNotificationSettings(Base):

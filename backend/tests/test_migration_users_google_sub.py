@@ -96,7 +96,7 @@ def test_unico_head_de_alembic_es_la_revision_de_google_sub():
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["5a8e2c1f9d07"]  # #98: head actual tras push_notifications_module
+    assert script.get_heads() == ["6a1d0c9e3b52"]  # #99: head actual tras push_preferences
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():
