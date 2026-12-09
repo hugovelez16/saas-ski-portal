@@ -291,9 +291,9 @@ export default function ProfilePage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-semibold text-lg md:text-2xl">Profile</h1>
-        <Button variant="outline" onClick={() => router.push("/login")}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Profile</h1>
+        <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
           Logout
         </Button>
       </div>
@@ -336,7 +336,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" disabled={userMutation.isPending}>
+                  <Button type="submit" className="min-h-11" disabled={userMutation.isPending}>
                     {userMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Details
                   </Button>
@@ -398,7 +398,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" disabled={passwordMutation.isPending} variant="outline">
+                  <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
                     {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Update Password
                   </Button>
@@ -446,8 +446,8 @@ export default function ProfilePage() {
             {/* Rates Section */}
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
                     <CardTitle>Tarifas de la Empresa</CardTitle>
                     <CardDescription>
                       {canEditRates 
@@ -470,12 +470,12 @@ export default function ProfilePage() {
                 ) : (
                   <>
                     {currentCompany && (
-                      <div className="mb-6 flex items-center justify-between px-4 py-3 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 rounded-lg">
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-5 w-5 text-indigo-600" />
-                          <div>
+                      <div className="mb-6 flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 rounded-lg">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Building2 className="h-5 w-5 shrink-0 text-indigo-600" />
+                          <div className="min-w-0">
                             <p className="text-sm font-medium text-indigo-900 dark:text-indigo-100">Empresa activa:</p>
-                            <p className="text-lg font-bold text-indigo-700 dark:text-indigo-400">{currentCompany.name}</p>
+                            <p className="break-words text-lg font-bold text-indigo-700 dark:text-indigo-400">{currentCompany.name}</p>
                           </div>
                         </div>
                         {isCompanyManaged && (
@@ -534,8 +534,8 @@ export default function ProfilePage() {
                           </div>
 
                           <div className="space-y-4 border-t pt-4">
-                            <div className="flex items-center justify-between">
-                              <div className="space-y-0.5">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="min-w-0 space-y-0.5">
                                 <h3 className="text-base font-semibold">Configuración de Impuestos</h3>
                                 <p className="text-sm text-muted-foreground">Configura las retenciones para tus tarifas.</p>
                               </div>
@@ -580,7 +580,7 @@ export default function ProfilePage() {
                         </fieldset>
 
                         {canEditRates && (
-                          <Button disabled={rateMutation.isPending} type="submit">
+                          <Button className="min-h-11" disabled={rateMutation.isPending} type="submit">
                             {rateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Guardar Tarifas
                           </Button>
