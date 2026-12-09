@@ -3,9 +3,10 @@ export const dynamic = "force-dynamic";
 
 
 import { useAuth } from "@/context/AuthContext";
-import api, { describeLoadError } from "@/lib/api";
+import { describeLoadError } from "@/lib/api";
 import { getUserRates } from "@/lib/api/settings";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
+import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { getCompany } from "@/lib/api/companies";
 import type { WorkLog, UserCompanyRate, Company, CompanyMember } from "@/lib/types";
 import { mapMemberToLegacyRate } from "@/lib/utils/rates";
@@ -52,22 +53,11 @@ export default function ListPage() {
   const fetchLogs = async () => {
     try {
       setLoadError(null);
-      let url = "/work-logs";
-      let queryParams = new URLSearchParams();
-
-      if (targetUserId && user?.role === 'admin') {
-        queryParams.append('user_id', targetUserId);
-      }
-      if (currentCompanyId) {
-        queryParams.append('company_id', currentCompanyId);
-      }
-
-      if (queryParams.toString().length > 0) {
-        url += `?${queryParams.toString()}`;
-      }
-
-      const res = await api.get(url);
-      setWorkLogs(res.data);
+      const logs = await getAllWorkLogs({
+        companyId: currentCompanyId ?? undefined,
+        userId: targetUserId && user?.role === 'admin' ? targetUserId : undefined,
+      });
+      setWorkLogs(logs);
     } catch (error) {
       console.error("Error fetching logs", error);
       setWorkLogs([]);
