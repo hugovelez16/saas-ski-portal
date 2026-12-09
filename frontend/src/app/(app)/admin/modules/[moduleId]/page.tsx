@@ -200,7 +200,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                     <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
+                    <div className="rounded-lg bg-slate-100 p-2 text-slate-900">
                         <Package className="h-5 w-5" />
                     </div>
                     <div>
@@ -216,10 +216,10 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                 {/* Columna Izquierda: Formulario del Módulo */}
                 <div className="lg:col-span-5 space-y-6">
                     <Card className="relative overflow-hidden border-slate-200/80 bg-white">
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-indigo-500 to-sky-400" />
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-slate-900 to-slate-600" />
                         <CardHeader className="pb-4">
                             <CardTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
-                                <Sparkles className="h-4 w-4 text-indigo-500" /> Datos del Módulo
+                                <Sparkles className="h-4 w-4 text-slate-700" /> Datos del Módulo
                             </CardTitle>
                             <CardDescription className="text-xs">Actualiza los datos del catálogo de módulos</CardDescription>
                         </CardHeader>
@@ -238,7 +238,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                 <Input
                                     value={moduleForm.name}
                                     onChange={e => setModuleForm(p => ({ ...p, name: e.target.value }))}
-                                    className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                    className="bg-slate-50/50 focus-visible:ring-slate-500"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -246,7 +246,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                 <Textarea
                                     value={moduleForm.description}
                                     onChange={e => setModuleForm(p => ({ ...p, description: e.target.value }))}
-                                    className="min-h-[100px] bg-slate-50/50 focus-visible:ring-indigo-500 text-sm leading-relaxed"
+                                    className="min-h-[100px] bg-slate-50/50 focus-visible:ring-slate-500 text-sm leading-relaxed"
                                 />
                             </div>
                             <div className="flex items-center justify-between border-t border-slate-100 pt-4 mt-2">
@@ -264,7 +264,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                             <Button
                                 onClick={handleSaveModule}
                                 disabled={!moduleForm.name || updateModuleMutation.isPending}
-                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs py-1.5 px-4"
+                                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-1.5 px-4"
                             >
                                 {updateModuleMutation.isPending ? "Guardando..." : "Guardar Cambios"}
                             </Button>
@@ -288,7 +288,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                     setSubForm({ companyId: "", status: "active", expiresAt: "", notes: "" });
                                     setShowSubForm(true);
                                 }}
-                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs"
+                                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs"
                             >
                                 <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
                                 Añadir Suscripción
@@ -320,7 +320,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                                     value={subForm.companyId}
                                                     onValueChange={v => setSubForm(p => ({ ...p, companyId: v }))}
                                                 >
-                                                    <SelectTrigger className="bg-white focus:ring-indigo-500">
+                                                    <SelectTrigger className="bg-white focus:ring-slate-500">
                                                         <SelectValue placeholder="Selecciona una empresa..." />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -363,7 +363,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                                     type="date"
                                                     value={subForm.expiresAt}
                                                     onChange={e => setSubForm(p => ({ ...p, expiresAt: e.target.value }))}
-                                                    className="bg-white focus-visible:ring-indigo-500"
+                                                    className="bg-white focus-visible:ring-slate-500"
                                                 />
                                             </div>
                                         </div>
@@ -374,7 +374,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                                 placeholder="Notas de soporte, Stripe ID, etc..."
                                                 value={subForm.notes}
                                                 onChange={e => setSubForm(p => ({ ...p, notes: e.target.value }))}
-                                                className="bg-white focus-visible:ring-indigo-500"
+                                                className="bg-white focus-visible:ring-slate-500"
                                             />
                                         </div>
                                     </div>
@@ -391,7 +391,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                             size="sm"
                                             onClick={handleSaveSubscription}
                                             disabled={addSubMutation.isPending || editSubMutation.isPending}
-                                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs"
+                                            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs"
                                         >
                                             {addSubMutation.isPending || editSubMutation.isPending ? "Guardando..." : "Guardar Suscripción"}
                                         </Button>
@@ -424,7 +424,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                                                     size="icon"
                                                     disabled={showSubForm}
                                                     onClick={() => handleOpenEditSub(sub)}
-                                                    className="h-7 w-7 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50/60 rounded-md"
+                                                    className="h-7 w-7 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-md"
                                                     title="Editar suscripción"
                                                 >
                                                     <Edit2 className="h-3.5 w-3.5" />
