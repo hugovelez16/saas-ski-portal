@@ -1,7 +1,7 @@
 """Fuente de conocimiento del asistente a partir de los markdown de `knowledge/` (#252).
 
-Lista cerrada: `dominio/*.md` (solo hijos directos), `glosario.md` y `planes-y-precios.md`, relativos a
-`docs_dir`. Nada mas se lee. Las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` se devuelven como
+Lista cerrada: `dominio/*.md` (solo hijos directos), `glosario.md`, `planes-y-precios.md` y
+`producto/mapa-de-pantallas.md` (#328), relativos a `docs_dir`. Nada mas se lee. Las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` se devuelven como
 `[ID] texto`, con sufijos que marcan la regla como objetivo o como accion de gestor/PA para el rol del
 asistente. El resto del contenido se devuelve por seccion de encabezado (## o ###).
 """
@@ -18,7 +18,7 @@ from src.assistant.domain.assistant import AssistantRole, KnowledgeSourcePort
 SUFIJO_OBJETIVO = " (regla objetivo, aun no implementada)"
 SUFIJO_ROL = " (accion exclusiva de gestor o administrador; no disponible para tu rol)"
 
-ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md")
+ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
 ESTADO_RETIRADA = "retirada"
 ESTADO_ABIERTO = "abierto"
 MIN_LETRAS_PALABRA = 4
