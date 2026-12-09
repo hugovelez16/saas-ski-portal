@@ -24,7 +24,9 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 - Expone: `AssistantPort` (`ask(question, role, history, context_docs)`) y `KnowledgeSourcePort`
   (`find_relevant(question, role)`).
 - `KnowledgeSourcePort` lo implementa `MarkdownKnowledgeSource` (#252) sobre la lista cerrada de
-  `knowledge/` (`dominio/*.md` directos, `glosario.md`, `planes-y-precios.md`). Si el directorio no
+  `knowledge/` (`dominio/*.md` directos, `glosario.md`, `planes-y-precios.md` y
+  `producto/mapa-de-pantallas.md`, #328: rutas y menus reales por rol; el prompt base obliga a citar solo
+  lo que la documentacion incluya). Cada seccion del mapa debe caber en 800 caracteres. Si el directorio no
   existe devuelve `[]`. Parsea una vez por proceso; `get_knowledge_source` esta cacheado.
 - Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, ambas heredan de
   `ServiceUnavailableException` y responden 503.
