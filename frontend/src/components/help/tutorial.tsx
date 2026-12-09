@@ -19,6 +19,7 @@ import {
     shouldAutoStartTutorial,
 } from "@/lib/help"
 import { Button } from "@/components/ui/button"
+import { useMobileLayout } from "@/hooks/use-mobile-layout"
 
 interface TutorialContextValue {
     start: () => void
@@ -61,6 +62,9 @@ function computeCardStyle(rect: TargetRect): CSSProperties {
     const vh = window.innerHeight
 
     if (vw < NARROW_VIEWPORT) {
+        if (rect.top > vh / 2) {
+            return { left: MARGIN, right: MARGIN, top: MARGIN }
+        }
         return { left: MARGIN, right: MARGIN, bottom: MARGIN }
     }
 
@@ -99,6 +103,7 @@ function computeCardStyle(rect: TargetRect): CSSProperties {
 
 export function TutorialProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth()
+    const isMobile = useMobileLayout()
     const [open, setOpen] = useState(false)
     const [index, setIndex] = useState(0)
     // El rect se guarda junto a su selector: al cambiar de paso no se muestra el del anterior.
@@ -113,7 +118,10 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
 
     const userId = user?.id ?? null
     const blocked = !!user?.mustChangePassword
-    const steps = useMemo(() => getTutorialSteps(resolveHelpRole(user)), [user])
+    const steps = useMemo(
+        () => getTutorialSteps(resolveHelpRole(user), isMobile),
+        [user, isMobile],
+    )
     const step = steps[Math.min(index, steps.length - 1)]
     const isFirst = index === 0
     const isLast = index >= steps.length - 1
