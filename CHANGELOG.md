@@ -73,6 +73,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Landing: la marca de la cabecera ya no se solapa con los botones a 320, 360 y 390 px (`min-w-0` y `truncate`; en pantallas estrechas solo queda visible "Acceder"), y las pantallas de perfil, parte diario e informes del worker apilan sus cabeceras y botones sin solapes en movil, con objetivos tactiles de 44 px (#304).
 - Alta de usuario por el PA (`POST /api/v2/admin/users`): si falla la membresia (empresa inexistente o limite duro del plan) ya no queda un usuario sin membresia; el alta se revierte, el correo de bienvenida se envia solo despues de confirmar la membresia y un nuevo intento con el mismo correo ya no responde "Email already registered" (#295).
 - El indicador "Guardando cambios..." de la configuracion de empresa ya no se solapa con el boton de ayuda: se desplaza a la izquierda del boton y sube su z-index (#205).
 - Usuarios: `UpdateUserUseCase` y `SetUserStatusUseCase` releen al usuario objetivo con bloqueo `FOR UPDATE` dentro de las invariantes del administrador de plataforma para evitar lost updates y comprobaciones sobre snapshots previos (#215).
