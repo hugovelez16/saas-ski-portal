@@ -206,3 +206,59 @@ describe('workLogToEvent: importes fuera del evento', () => {
         expect(event.extendedProps?.log).toHaveProperty('netAmount', 100.5);
     });
 });
+
+describe('workLogToEvent: nombre del monitor (#336)', () => {
+    // #336: la leyenda y la lista de la vista usan extendedProps.monitorName; el log original no cambia
+    it('guarda opts.monitorName en extendedProps.monitorName y conserva extendedProps.log', () => {
+        const log = baseLog();
+        const event = workLogToEvent(log, { monitorName: 'Ana G.' });
+        expect(event.extendedProps?.monitorName).toBe('Ana G.');
+        expect(event.extendedProps?.log).toBe(log);
+    });
+
+    it('no fija monitorName cuando no se pasa opts.monitorName', () => {
+        const event = workLogToEvent(baseLog());
+        expect(event.extendedProps?.monitorName).toBeUndefined();
+    });
+
+    it('monitorName no altera el titulo ni la clase de color', () => {
+        const event = workLogToEvent(baseLog({ type: 'Vacaciones', description: 'Semana libre' }), {
+            monitorName: 'Luis P.',
+        });
+        expect(event.title).toBe('Semana libre');
+        expect(event.classNames).toContain('fc-event-emerald');
+    });
+});
+
+describe('workLogToEvent: eventos solapados el mismo dia (#336)', () => {
+    // #336: dos registros con el mismo horario son eventos distintos (ids distintos), no se fusionan
+    it('dos logs con el mismo start y end conservan ids distintos y su log original', () => {
+        const logA = baseLog({ id: 'log-a', date: '2026-03-10', startTime: '09:00', endTime: '14:00' });
+        const logB = baseLog({ id: 'log-b', date: '2026-03-10', startTime: '09:00', endTime: '14:00' });
+
+        const eventA = workLogToEvent(logA, { monitorName: 'Ana G.' });
+        const eventB = workLogToEvent(logB, { monitorName: 'Luis P.' });
+
+        expect(eventA.id).toBe('log-a');
+        expect(eventB.id).toBe('log-b');
+        expect(eventA.id).not.toBe(eventB.id);
+        expect(eventA.start).toBe(eventB.start);
+        expect(eventA.end).toBe(eventB.end);
+        expect(eventA.extendedProps?.log).toBe(logA);
+        expect(eventB.extendedProps?.log).toBe(logB);
+    });
+
+    it('dos logs de dia completo el mismo dia producen dos eventos allDay distintos', () => {
+        const logA = baseLog({ id: 'log-a', date: '2026-03-10' });
+        const logB = baseLog({ id: 'log-b', date: '2026-03-10' });
+
+        const eventA = workLogToEvent(logA);
+        const eventB = workLogToEvent(logB);
+
+        expect(eventA.id).not.toBe(eventB.id);
+        expect(eventA.start).toBe('2026-03-10');
+        expect(eventB.start).toBe('2026-03-10');
+        expect(eventA.allDay).toBe(true);
+        expect(eventB.allDay).toBe(true);
+    });
+});
