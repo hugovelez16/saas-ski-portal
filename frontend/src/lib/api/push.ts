@@ -110,3 +110,72 @@ export const sendTestPush = async (): Promise<PushTestResult> => {
     const response = await api.post<PushTestResult>("/v2/push/test", undefined, SILENT);
     return response.data;
 };
+
+/** Horas de silencio: inicio y fin en `HH:MM` dentro de la zona horaria indicada (IANA). */
+export interface QuietHours {
+    start: string;
+    end: string;
+    timezone: string;
+}
+
+/** Preferencias de push del usuario en una empresa (issue #99), en camelCase. */
+export interface PushPreferences {
+    pushEnabled: boolean;
+    pushWorkLogs: boolean;
+    pushBroadcasts: boolean;
+    quietHours: QuietHours | null;
+    consentAt: string | null;
+    consentRevokedAt: string | null;
+}
+
+/** Campos que se envian al guardar. El backend fija `consent_at` y `consent_revoked_at`. */
+export type PushPreferencesInput = Pick<
+    PushPreferences,
+    "pushEnabled" | "pushWorkLogs" | "pushBroadcasts" | "quietHours"
+>;
+
+interface PushPreferencesWire {
+    push_enabled: boolean;
+    push_work_logs: boolean;
+    push_broadcasts: boolean;
+    quiet_hours: QuietHours | null;
+    consent_at: string | null;
+    consent_revoked_at: string | null;
+}
+
+const pushPreferencesUrl = (companyId: string) => `/v2/companies/${companyId}/push-preferences/me`;
+
+function preferenciasDesdeWire(item: PushPreferencesWire): PushPreferences {
+    return {
+        pushEnabled: item.push_enabled,
+        pushWorkLogs: item.push_work_logs,
+        pushBroadcasts: item.push_broadcasts,
+        quietHours: item.quiet_hours ?? null,
+        consentAt: item.consent_at ?? null,
+        consentRevokedAt: item.consent_revoked_at ?? null,
+    };
+}
+
+/** GET /v2/companies/{companyId}/push-preferences/me. Sin fila en el backend devuelve los valores por defecto. */
+export const getPushPreferences = async (companyId: string): Promise<PushPreferences> => {
+    const response = await api.get<PushPreferencesWire>(pushPreferencesUrl(companyId), SILENT);
+    return preferenciasDesdeWire(response.data);
+};
+
+/** PUT /v2/companies/{companyId}/push-preferences/me. Devuelve las preferencias guardadas. */
+export const savePushPreferences = async (
+    companyId: string,
+    prefs: PushPreferencesInput,
+): Promise<PushPreferences> => {
+    const response = await api.put<PushPreferencesWire>(
+        pushPreferencesUrl(companyId),
+        {
+            push_enabled: prefs.pushEnabled,
+            push_work_logs: prefs.pushWorkLogs,
+            push_broadcasts: prefs.pushBroadcasts,
+            quiet_hours: prefs.quietHours,
+        },
+        SILENT,
+    );
+    return preferenciasDesdeWire(response.data);
+};
