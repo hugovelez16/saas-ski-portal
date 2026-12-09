@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
@@ -7,6 +7,7 @@ export default defineConfig({
         environment: 'jsdom',
         setupFiles: ['./src/__tests__/setup.ts'],
         include: ['src/**/*.{test,spec}.{ts,tsx}'],
+        exclude: [...configDefaults.exclude, 'e2e/**'],
         passWithNoTests: true,
         coverage: {
             reporter: ['text', 'html'],

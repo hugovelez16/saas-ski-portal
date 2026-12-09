@@ -22,6 +22,9 @@ build/
 dist/
 .npm
 patch-commit
+frontend/e2e/screenshots/
+frontend/e2e/.results/
+frontend/playwright-report/
 
 # Environment / Secrets
 .env
