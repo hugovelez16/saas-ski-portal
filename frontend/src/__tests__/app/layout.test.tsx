@@ -303,7 +303,7 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
     });
 });
 
-describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
+describe('AppLayout: sin entrada Ayuda en el sidebar (#310, retira la entrada de #254)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
 
@@ -319,8 +319,8 @@ describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
         } as unknown as ReturnType<typeof useModules>);
     });
 
-    // #254: el worker ve el enlace Ayuda que apunta a /help
-    it('worker ve el enlace Ayuda con href /help', () => {
+    // #310: el worker no ve enlace Ayuda en el sidebar (la ayuda se abre desde el boton flotante)
+    it('worker no ve el enlace Ayuda en el sidebar', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {
                 id: 'worker-id',
@@ -341,11 +341,11 @@ describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
             </AppLayout>
         );
 
-        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
     });
 
-    // #254: el manager ve el enlace Ayuda que apunta a /help
-    it('manager ve el enlace Ayuda con href /help', () => {
+    // #310: el manager no ve enlace Ayuda en el sidebar
+    it('manager no ve el enlace Ayuda en el sidebar', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {
                 id: 'manager-id',
@@ -366,11 +366,11 @@ describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
             </AppLayout>
         );
 
-        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
     });
 
-    // #254: el administrador de plataforma sin rol activo tambien ve Ayuda
-    it('administrador de plataforma sin rol activo ve el enlace Ayuda con href /help', () => {
+    // #310: el administrador de plataforma sin rol activo no ve enlace Ayuda en el sidebar
+    it('administrador de plataforma sin rol activo no ve el enlace Ayuda en el sidebar', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {
                 id: 'admin-id',
@@ -390,6 +390,6 @@ describe('AppLayout: entrada Ayuda (asistente de ayuda, #254)', () => {
             </AppLayout>
         );
 
-        expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help');
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
     });
 });
