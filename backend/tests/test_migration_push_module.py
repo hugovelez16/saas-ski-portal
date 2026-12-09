@@ -97,13 +97,12 @@ def test_la_migracion_cuelga_de_la_revision_anterior():
 
 
 def test_la_migracion_es_el_unico_head_de_alembic():
-    """#98 criterio 4: tras la migracion hay un unico head de Alembic y es esta revision (sin BD)."""
-    module = _load_migration()
+    """#98 criterio 4: hay un unico head de Alembic, el vigente (#99 push_preferences) (sin BD)."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [module.revision]
+    assert script.get_heads() == ["6a1d0c9e3b52"]  # #99: head actual tras push_preferences
 
 
 # --- Upgrade y downgrade (PostgreSQL) ---

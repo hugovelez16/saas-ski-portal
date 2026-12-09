@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { TwoFactorCard } from "@/components/auth/two-factor-card";
 import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-settings";
+import { PushPreferences } from "@/components/push/push-preferences";
 import { PushSettings } from "@/components/push/push-settings";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
@@ -419,6 +420,21 @@ export default function ProfilePage() {
             <PushSettings />
           </CardContent>
         </Card>
+
+        {/* Preferencias de avisos push (issue #99) */}
+        {activeCompanyId && user && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Preferencias de avisos</CardTitle>
+              <CardDescription>
+                Elige qué avisos recibes, cuándo quieres silencio y cómo darte de baja.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PushPreferences companyId={activeCompanyId} userId={user.id} />
+            </CardContent>
+          </Card>
+        )}
 
         <CalendarFeedSettings companyName={currentCompany?.name} />
 

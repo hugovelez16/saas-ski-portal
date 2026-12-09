@@ -1,4 +1,7 @@
-"""Fabricas del repositorio, el emisor y los casos de uso de Web Push (issue #96) y de avisos de turno (issue #97)."""
+"""Fabricas del repositorio, el emisor y los casos de uso de Web Push (issue #96), de avisos de turno (issue #97),
+de difusiones (issue #98) y de preferencias push (issue #99)."""
+
+from datetime import UTC, datetime
 
 from database import get_db
 from fastapi import BackgroundTasks, Depends
@@ -8,8 +11,10 @@ from src.push.application.use_cases.broadcast_notification import BroadcastNotif
 from src.push.application.use_cases.enqueue_work_log_notifications import EnqueueWorkLogNotificationsUseCase
 from src.push.application.use_cases.get_notification_settings import GetNotificationSettingsUseCase
 from src.push.application.use_cases.get_notification_stats import GetNotificationStatsUseCase
+from src.push.application.use_cases.get_push_preferences import GetPushPreferencesUseCase
 from src.push.application.use_cases.list_push_subscriptions import ListPushSubscriptionsUseCase
 from src.push.application.use_cases.save_notification_settings import SaveNotificationSettingsUseCase
+from src.push.application.use_cases.save_push_preferences import SavePushPreferencesUseCase
 from src.push.application.use_cases.send_test_push import SendTestPushUseCase
 from src.push.application.use_cases.subscribe_push import SubscribePushUseCase
 from src.push.application.use_cases.unsubscribe_push import UnsubscribePushUseCase
@@ -22,6 +27,7 @@ from src.push.infrastructure.broadcast_adapters import (
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
 from src.push.infrastructure.notification_settings_repository import SqlAlchemyNotificationSettingsRepository
 from src.push.infrastructure.notification_stats_repository import SqlAlchemyNotificationStatsRepository
+from src.push.infrastructure.push_preferences_repository import SqlAlchemyPushPreferencesRepository
 from src.push.infrastructure.push_subscription_repository import SqlAlchemyPushSubscriptionRepository
 from src.push.infrastructure.webpush_sender import WebPushSender
 
@@ -117,3 +123,22 @@ def get_save_notification_settings_use_case(
     repo=Depends(get_notification_settings_repository),
 ) -> SaveNotificationSettingsUseCase:
     return SaveNotificationSettingsUseCase(settings=repo, audit_log=SqlAlchemyAuditLog(db))
+
+
+# --- Preferencias push por usuario (issue #99) ---
+
+
+def get_push_preferences_repository(db=Depends(get_db)) -> SqlAlchemyPushPreferencesRepository:
+    return SqlAlchemyPushPreferencesRepository(db)
+
+
+def get_get_push_preferences_use_case(
+    repo=Depends(get_push_preferences_repository),
+) -> GetPushPreferencesUseCase:
+    return GetPushPreferencesUseCase(repo)
+
+
+def get_save_push_preferences_use_case(
+    repo=Depends(get_push_preferences_repository),
+) -> SavePushPreferencesUseCase:
+    return SavePushPreferencesUseCase(preferences=repo, now=lambda: datetime.now(UTC))

@@ -163,6 +163,18 @@ def _sub(user_id: str, endpoint: str | None = None, active: bool = True) -> dict
     }
 
 
+class FakePreferencesAllOn:
+    """Preferencias push activas para cualquier usuario (#99): el despachador de #97 envia como antes."""
+
+    async def get(self, company_id: str, user_id: str):
+        from src.push.domain.entities.push_preferences import PushPreferences
+
+        return PushPreferences(company_id=str(company_id), user_id=str(user_id), push_enabled=True)
+
+    async def save(self, preferences):
+        return preferences
+
+
 class Harness:
     """Agrupa dobles y construye el caso de uso con reloj fijo y espera nula (sin dormir en los reintentos)."""
 
@@ -184,6 +196,7 @@ class Harness:
             subscriptions=self.subscriptions,
             sender=self.sender,
             backup_email=self.backup,
+            preferences=FakePreferencesAllOn(),
             now=lambda: NOW,
             sleep=self._sleep,
         )

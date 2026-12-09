@@ -6,7 +6,7 @@ from datetime import datetime
 import models
 from sqlalchemy.orm import Session
 
-from src.push.domain.entities.notification_event import NotificationEvent
+from src.push.domain.entities.notification_event import KIND_WORK_LOG_REMINDER, STATUS_PENDING, NotificationEvent
 from src.push.domain.ports.notification_event_repository_port import NotificationEventRepositoryPort
 from src.shared.infrastructure.persistence.transaction import commit_or_rollback
 
@@ -25,6 +25,8 @@ def _to_domain(orm: models.NotificationEvent) -> NotificationEvent:
         sent_at=orm.sent_at,
         status=orm.status,
         attempts=orm.attempts,
+        deliver_after=orm.deliver_after,
+        expires_at=orm.expires_at,
     )
 
 
@@ -48,6 +50,8 @@ class SqlAlchemyNotificationEventRepository(NotificationEventRepositoryPort):
                     sent_at=event.sent_at,
                     status=event.status,
                     attempts=event.attempts,
+                    deliver_after=event.deliver_after,
+                    expires_at=event.expires_at,
                 )
             )
         commit_or_rollback(self.db)
@@ -89,3 +93,36 @@ class SqlAlchemyNotificationEventRepository(NotificationEventRepositoryPort):
         )
         commit_or_rollback(self.db)
         return deleted
+
+    async def defer(self, event_id: str, deliver_after: datetime) -> None:
+        self.db.query(models.NotificationEvent).filter(
+            models.NotificationEvent.id == uuid.UUID(str(event_id))
+        ).update({models.NotificationEvent.deliver_after: deliver_after}, synchronize_session=False)
+        commit_or_rollback(self.db)
+
+    async def list_due_pending_ids(self, now: datetime, limit: int) -> list[str]:
+        rows = (
+            self.db.query(models.NotificationEvent.id)
+            .filter(
+                models.NotificationEvent.status == STATUS_PENDING,
+                models.NotificationEvent.deliver_after.isnot(None),
+                models.NotificationEvent.deliver_after <= now,
+            )
+            .order_by(models.NotificationEvent.deliver_after.asc())
+            .limit(limit)
+            .all()
+        )
+        return [str(row_id) for (row_id,) in rows]
+
+    async def reminder_exists(self, company_id: str, user_id: str, expires_at: datetime) -> bool:
+        found = (
+            self.db.query(models.NotificationEvent.id)
+            .filter(
+                models.NotificationEvent.kind == KIND_WORK_LOG_REMINDER,
+                models.NotificationEvent.company_id == uuid.UUID(str(company_id)),
+                models.NotificationEvent.target_user_id == uuid.UUID(str(user_id)),
+                models.NotificationEvent.expires_at == expires_at,
+            )
+            .first()
+        )
+        return found is not None

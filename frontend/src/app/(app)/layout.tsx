@@ -11,6 +11,7 @@ import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
+import { PushInvitation } from "@/components/push/push-preferences";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
@@ -316,6 +317,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <main className="flex flex-1 flex-col overflow-x-hidden">
                         <ViewAsBanner />
                         <div data-tutorial="content" className="flex-1 p-4 md:p-8">
+                            {user.activeCompanyId && (
+                                <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
+                            )}
                             {children}
                         </div>
                         <footer className="px-4 py-1.5 text-center md:px-8">
