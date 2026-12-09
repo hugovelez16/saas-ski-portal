@@ -128,9 +128,62 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
     ],
 };
 
+const MOBILE_NAV_STEPS: Record<HelpRole, TutorialStep> = {
+    admin: {
+        id: "nav",
+        title: "Barra inferior",
+        description:
+            "Desde la barra inferior accedes a empresas, usuarios, módulos y auditoría. Lo que no cabe en la barra está en Más.",
+        target: '[data-tutorial="bottom-nav"]',
+    },
+    manager: {
+        id: "nav",
+        title: "Barra inferior",
+        description:
+            "Desde la barra inferior accedes a las secciones principales de tu empresa: dashboard, calendario, turnos, usuarios y facturación. Lo que no cabe en la barra está en Más.",
+        target: '[data-tutorial="bottom-nav"]',
+    },
+    worker: {
+        id: "nav",
+        title: "Barra inferior",
+        description:
+            "Desde la barra inferior accedes a tu dashboard, a tus registros de jornada (Work Logs) y al calendario. Lo que no cabe en la barra está en Más.",
+        target: '[data-tutorial="bottom-nav"]',
+    },
+};
+
+const MOBILE_MORE_STEP: TutorialStep = {
+    id: "more",
+    title: "Menú Más",
+    description:
+        "Pulsa Más para abrir tu perfil, cambiar de contexto o de empresa, la ayuda, el asistente, el soporte y cerrar sesión.",
+    target: '[data-tutorial="more"]',
+};
+
+const MOBILE_ASSISTANT_STEP: TutorialStep = {
+    id: "assistant",
+    title: "Pregunta al asistente",
+    description:
+        "Abre Más y pulsa «Asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
+    target: '[data-tutorial="more"]',
+};
+
 /** Pasos del tutorial para un rol; sin rol reconocible se usa la variante worker. */
-export function getTutorialSteps(role: HelpRole | null): TutorialStep[] {
-    return STEPS[role ?? "worker"].map((step) => ({ ...step }));
+export function getTutorialSteps(role: HelpRole | null, mobile = false): TutorialStep[] {
+    const key = role ?? "worker";
+    if (!mobile) {
+        return STEPS[key].map((step) => ({ ...step }));
+    }
+    const desktop = STEPS[key];
+    const byId = (id: string) => desktop.find((step) => step.id === id)!;
+    return [
+        byId("welcome"),
+        MOBILE_NAV_STEPS[key],
+        MOBILE_MORE_STEP,
+        byId("content"),
+        MOBILE_ASSISTANT_STEP,
+        HELP_STEP,
+    ].map((step) => ({ ...step }));
 }
 
 export function tutorialStorageKey(userId: string): string {
