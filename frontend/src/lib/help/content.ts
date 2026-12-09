@@ -42,6 +42,16 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Purgar los registros anteriores a una fecha, con motivo opcional.",
         ],
     },
+    "/admin/notifications": {
+        title: "Notificaciones",
+        actions: [
+            "Elegir la empresa cuyos contadores quieres consultar.",
+            "Filtrar los contadores por rango de fechas con Desde y Hasta.",
+            "Revisar enviadas, fallidas, descartadas y pendientes, y la tasa de entrega.",
+            "Revisar las suscripciones activas y deshabilitadas.",
+            "Ver el desglose por tipo de notificación.",
+        ],
+    },
     "/admin/companies": {
         title: "Gestión de empresas",
         summary:
