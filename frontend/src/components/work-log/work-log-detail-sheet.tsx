@@ -48,7 +48,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto rounded-t-[14px] [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+            <SheetContent side="bottom" className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-t-[14px] [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
                 <SheetHeader className="text-left">
                     <SheetTitle>{typeLabel}</SheetTitle>
                     <SheetDescription>Detalle del turno</SheetDescription>

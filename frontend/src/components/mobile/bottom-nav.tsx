@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useVisualViewport } from '@/hooks/use-visual-viewport';
+import { cn } from '@/lib/utils';
 
 // Issue #301: barra de navegacion inferior del shell movil.
 export interface BottomNavItem {
@@ -31,6 +33,7 @@ const tabClass = (active: boolean) =>
 export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
     const pathname = usePathname();
     const { canCreateWorkLog } = usePermissions();
+    const { keyboardOpen } = useVisualViewport();
     const showCreate = Boolean(createHref) && canCreateWorkLog;
 
     const renderItem = (item: BottomNavItem) => {
@@ -52,8 +55,13 @@ export function BottomNav({ items, createHref, onOpenMore, moreActive = false }:
     return (
         <nav
             aria-label="Navegación principal"
+            aria-hidden={keyboardOpen || undefined}
+            data-keyboard-open={keyboardOpen ? 'true' : undefined}
             data-tutorial="bottom-nav"
-            className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]"
+            className={cn(
+                'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]',
+                keyboardOpen && 'pointer-events-none hidden',
+            )}
         >
             <div className="flex items-end justify-around px-1">
                 {items.slice(0, 2).map(renderItem)}
