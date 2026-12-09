@@ -333,7 +333,7 @@ const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualView
   };
 };
 
-describe("AssistantChat con teclado virtual (#326)", () => {
+describe("AssistantChat con teclado virtual (#337)", () => {
   const originalVisualViewport = window.visualViewport;
   const originalInnerHeight = window.innerHeight;
   let vv: FakeVisualViewport;

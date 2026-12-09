@@ -200,7 +200,7 @@ const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualView
     };
 };
 
-describe('Shell movil con teclado virtual (#326)', () => {
+describe('Shell movil con teclado virtual (#337)', () => {
     const originalVisualViewport = window.visualViewport;
     const originalInnerHeight = window.innerHeight;
     let vv: FakeVisualViewport;
@@ -333,5 +333,39 @@ describe('Shell movil con teclado virtual (#326)', () => {
 
         expect(scrollIntoViewMock).toHaveBeenCalledWith({ block: 'nearest' });
         expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('en escritorio (/dashboard y /help) mantiene el comportamiento esperado sin regresiones', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+
+        const { unmount } = render(
+            <AppLayout>
+                <div>Escritorio</div>
+            </AppLayout>
+        );
+
+        expect(document.querySelector('[data-mobile-shell="true"]')).toBeNull();
+        const dashboardMain = document.querySelector('main');
+        expect(dashboardMain).not.toHaveClass('overflow-hidden');
+        const dashboardRoot = dashboardMain?.parentElement;
+        expect(dashboardRoot).toHaveClass('min-h-screen');
+        expect(dashboardRoot).not.toHaveClass('h-dvh', 'overflow-hidden');
+        expect(document.querySelector('footer')).toHaveClass('shrink-0');
+
+        unmount();
+
+        vi.mocked(usePathname).mockReturnValue('/help');
+        render(
+            <AppLayout>
+                <div>Chat escritorio</div>
+            </AppLayout>
+        );
+
+        const helpMain = document.querySelector('main');
+        expect(helpMain).toHaveClass('min-h-0', 'overflow-hidden');
+        const helpRoot = helpMain?.parentElement;
+        expect(helpRoot).toHaveClass('h-dvh', 'overflow-hidden');
+        expect(document.querySelector('[data-tutorial="content"]')).toHaveClass('flex', 'min-h-0', 'flex-col');
     });
 });
