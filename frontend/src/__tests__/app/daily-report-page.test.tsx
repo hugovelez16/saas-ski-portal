@@ -4,15 +4,35 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DailyReportPage from '@/app/(app)/daily-report/page';
 import { getDailyReport } from '@/lib/api/v2/daily-report';
+import { NO_ACCESS_MESSAGE } from '@/lib/api';
+import { toast } from 'sonner';
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
-
-vi.mock('@/context/AuthContext', () => ({
-    useAuth: () => ({
-        user: { id: 'u-self', activeCompanyId: 'c1', activeRole: 'worker' },
+const authState = vi.hoisted(() => ({
+    current: {
+        user: { id: 'u-self', activeCompanyId: 'c1', activeRole: 'worker', isPlatformAdmin: false, role: 'user' } as any,
         loading: false,
-    }),
+    },
 }));
+const replace = vi.hoisted(() => vi.fn());
+
+vi.mock('next/navigation', () => ({
+    useRouter: () => ({ replace, push: vi.fn() }),
+    usePathname: () => '/daily-report',
+    useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('sonner', () => ({
+    toast: vi.fn(),
+}));
+
+vi.mock('@/context/AuthContext', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/context/AuthContext')>()),
+    useAuth: () => authState.current,
+}));
+
+const MODULE_OFF_TEXT = 'El módulo Parte diario no está activo para tu empresa';
+const LOAD_ERROR_TEXT = 'No se pudo cargar el parte diario. Inténtalo de nuevo más tarde.';
 
 vi.mock('@/lib/api/v2/daily-report', () => ({
     getDailyReport: vi.fn(),
@@ -62,6 +82,12 @@ const report = {
 describe('Parte diario del worker', () => {
     beforeEach(() => {
         calendarProps.current = null;
+        replace.mockClear();
+        vi.mocked(toast).mockClear();
+        authState.current = {
+            user: { id: 'u-self', activeCompanyId: 'c1', activeRole: 'worker', isPlatformAdmin: false, role: 'user' },
+            loading: false,
+        };
         mockedGetDailyReport.mockReset();
         mockedGetDailyReport.mockResolvedValue(report as any);
     });
@@ -101,12 +127,41 @@ describe('Parte diario del worker', () => {
         expect(event.title).toContain('Luis');
     });
 
-    it('avisa si el modulo no esta activo (403)', async () => {
+    it('worker con 403: redirige a /dashboard con aviso de acceso y no muestra el texto del modulo', async () => {
+        // Issue #307: el 403 de un worker es falta de permiso, no modulo apagado. R-ACC-24: el
+        // backend responde 403 cuando el modulo no esta suscrito; aqui solo se decide el aviso.
         mockedGetDailyReport.mockRejectedValue({ response: { status: 403 } });
         render(<DailyReportPage />, { wrapper });
 
-        expect(
-            await screen.findByText('El módulo Parte diario no está activo para tu empresa'),
-        ).toBeInTheDocument();
+        await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+        expect(toast).toHaveBeenCalledWith(NO_ACCESS_MESSAGE);
+        expect(screen.queryByText(MODULE_OFF_TEXT)).not.toBeInTheDocument();
+        expect(screen.queryByText(LOAD_ERROR_TEXT)).not.toBeInTheDocument();
+    });
+
+    it('administrador de plataforma con 403: ve el aviso de modulo inactivo y no redirige', async () => {
+        // Issue #307: el PA puede diagnosticar el modulo apagado en la empresa. R-ACC-24: 403 sin
+        // modulo suscrito; el PA no se redirige y ve el aviso de modulo inactivo.
+        authState.current = {
+            user: { id: 'u-pa', activeCompanyId: 'c1', activeRole: null, isPlatformAdmin: true, role: 'user' },
+            loading: false,
+        };
+        mockedGetDailyReport.mockRejectedValue({ response: { status: 403 } });
+        render(<DailyReportPage />, { wrapper });
+
+        expect(await screen.findByText(MODULE_OFF_TEXT)).toBeInTheDocument();
+        expect(replace).not.toHaveBeenCalled();
+        expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('error distinto de 403 (500): mantiene el mensaje de carga fallida y no redirige', async () => {
+        // Issue #307: solo el 403 cambia de comportamiento
+        mockedGetDailyReport.mockRejectedValue({ response: { status: 500 } });
+        render(<DailyReportPage />, { wrapper });
+
+        expect(await screen.findByText(LOAD_ERROR_TEXT)).toBeInTheDocument();
+        expect(screen.queryByText(MODULE_OFF_TEXT)).not.toBeInTheDocument();
+        expect(replace).not.toHaveBeenCalled();
+        expect(toast).not.toHaveBeenCalled();
     });
 });
