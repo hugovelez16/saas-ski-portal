@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { askAssistant, ASSISTANT_MAX_QUESTION } from "@/lib/api/v2/assistant";
 import type { AssistantMessage } from "@/lib/api/v2/types";
 
@@ -49,6 +50,14 @@ export function AssistantChat() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const logRef = useRef<HTMLDivElement>(null);
+    const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
+
+    // Con el teclado abierto, la pagina no debe desplazarse: la cabecera y la barra se quedan fijas.
+    useEffect(() => {
+        if (keyboardOpen && offsetTop > 0) {
+            window.scrollTo(0, 0);
+        }
+    }, [keyboardOpen, offsetTop]);
 
     // Auto-scroll al final del historial al llegar mensajes.
     useEffect(() => {
@@ -94,7 +103,14 @@ export function AssistantChat() {
     };
 
     return (
-        <section data-tutorial="assistant-chat" className="flex h-[calc(100dvh-12rem)] min-h-[360px] flex-col gap-3">
+        <section
+            data-tutorial="assistant-chat"
+            className="flex h-[calc(100dvh-12rem)] min-h-[360px] flex-col gap-3"
+            style={{
+                ...(viewportHeight !== null ? { height: `calc(${viewportHeight}px - 12rem)` } : {}),
+                ...(keyboardOpen ? { minHeight: 0 } : {}),
+            }}
+        >
             <div
                 ref={logRef}
                 role="log"
