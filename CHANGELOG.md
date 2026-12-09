@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Script idempotente de datos de prueba para la empresa Demo (`backend/scripts/seed_demo_data.py`): crea 12 monitores `worker` con tarifas y tipos en las tres unidades (`hours`, `days`, `fixed`) y turnos en dos meses (con solapes y cruce de medianoche) calculados mediante `CreateWorkLogUseCase`, con contrasenas aleatorias en ejecucion, modo `--dry-run`, bloqueo si `ENVIRONMENT` es `production` o `prod` y guia en `docs/operaciones/datos-de-prueba.md` (#334)
 - Mapa de pantallas del asistente de ayuda: nuevo `docs/producto/mapa-de-pantallas.md` (ruta, nombre en el menu de escritorio y movil, rol y datos de cada pantalla, y diferencias entre empresa gestionada y autonoma), anadido a la lista cerrada de `markdown_knowledge.py`, y regla en `SYSTEM_PROMPT_BASE` para citar solo pantallas y rutas de la documentacion (#328)
 - Logo de Google (la G multicolor, SVG inline en `frontend/src/components/auth/google-icon.tsx`, oculto a lectores de pantalla) a la izquierda del texto en el boton "Continuar con Google" de las pantallas de inicio de sesion, registro y aceptacion de invitacion; texto y comportamiento del boton sin cambios (#320)
 - Guia de identidad visual `docs/frontend/design.md`, extraida del escritorio: colores con clase Tailwind y hex, tipografia, radios, sombras, botones, tarjeta de metrica, reglas del movil, prohibiciones y decisiones abiertas; indexada en `docs/README.md` (#316)
