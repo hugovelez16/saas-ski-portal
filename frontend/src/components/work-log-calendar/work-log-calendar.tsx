@@ -96,7 +96,7 @@ export function WorkLogCalendarInner({
         headerToolbar={{ left: "prev,next today", center: "title", right: views.join(",") }}
         buttonText={BUTTON_TEXT}
         events={events}
-        height="auto"
+        height="100%"
         allDaySlot
         nowIndicator
         eventDisplay="block"

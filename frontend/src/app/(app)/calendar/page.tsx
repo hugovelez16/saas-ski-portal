@@ -86,7 +86,7 @@ export default function CalendarPage() {
           </p>
         )}
       </div>
-      <div className="flex-1 min-h-0 h-full">
+      <div className="h-[calc(100dvh-15rem)] min-h-[28rem] md:h-[calc(100dvh-14rem)]">
         <WorkLogCalendar
           events={events}
           initialView="dayGridMonth"
