@@ -7,7 +7,14 @@ KIND_WORK_LOG_ASSIGNED = "work_log_assigned"
 KIND_WORK_LOG_CHANGED = "work_log_changed"
 KIND_WORK_LOG_CANCELLED = "work_log_cancelled"
 KIND_BROADCAST = "broadcast"
-KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CHANGED, KIND_WORK_LOG_CANCELLED, KIND_BROADCAST)
+KIND_WORK_LOG_REMINDER = "work_log_reminder"
+KINDS = (
+    KIND_WORK_LOG_ASSIGNED,
+    KIND_WORK_LOG_CHANGED,
+    KIND_WORK_LOG_CANCELLED,
+    KIND_BROADCAST,
+    KIND_WORK_LOG_REMINDER,
+)
 
 STATUS_PENDING = "pendiente"
 STATUS_SENT = "enviado"
@@ -30,3 +37,5 @@ class NotificationEvent:
     sent_at: datetime | None
     status: str
     attempts: int
+    deliver_after: datetime | None = None
+    expires_at: datetime | None = None

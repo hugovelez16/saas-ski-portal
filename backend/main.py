@@ -25,6 +25,8 @@ from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_excepti
 from routers import v2
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from src.push.domain.notification_policy import PENDING_LOOP_INTERVAL_SECONDS
+from src.push.infrastructure.background_tasks_queue import process_pending_notifications_job
 from src.shared.domain.domain_exceptions import (
     AuthenticationException,
     BadRequestException,
@@ -81,6 +83,18 @@ async def cleanup_expired_sessions_loop():
         await asyncio.sleep(86400)
 
 
+async def push_notifications_loop():
+    """
+    Bucle en segundo plano (issue #99): genera recordatorios de turno y despacha avisos aplazados cada minuto.
+    """
+    while True:
+        try:
+            await process_pending_notifications_job()
+        except Exception as e:
+            print(f"Error en bucle de avisos push: {e}")
+        await asyncio.sleep(PENDING_LOOP_INTERVAL_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -128,6 +142,8 @@ async def lifespan(app: FastAPI):
 
     # Iniciar la tarea periódica de limpieza de sesiones en segundo plano
     cleanup_task = asyncio.create_task(cleanup_expired_sessions_loop())
+    # Iniciar el bucle de avisos push (recordatorios y aplazados, issue #99)
+    push_task = asyncio.create_task(push_notifications_loop())
 
     yield
 
@@ -137,6 +153,12 @@ async def lifespan(app: FastAPI):
         await cleanup_task
     except asyncio.CancelledError:
         print("Tarea periódica de limpieza de sesiones cancelada.")
+    # Cancelar el bucle de avisos push al apagar la aplicación
+    push_task.cancel()
+    try:
+        await push_task
+    except asyncio.CancelledError:
+        print("Bucle de avisos push cancelado.")
     # Shutdown logic can be added here if needed (e.g. closing Redis connections)
 
 

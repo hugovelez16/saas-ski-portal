@@ -90,6 +90,7 @@ def _notice_item(target_user_id, log: WorkLog) -> WorkLogNoticeItem:
         work_type=_type_value(log.type),
         start_date=log.start_date,
         end_date=log.end_date,
+        start_time=log.start_time,
     )
 
 

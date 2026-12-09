@@ -9,9 +9,10 @@ Cualquier fallo se registra y no se propaga: la respuesta del turno no cambia.
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
+from src.module.domain.plan_pricing import MADRID_TZ
 from src.push.domain.entities.notification_event import STATUS_PENDING, NotificationEvent
 from src.push.domain.notification_policy import (
     MODE_AUTOMATICO,
@@ -35,6 +36,7 @@ class WorkLogNoticeItem:
     work_type: str
     start_date: date
     end_date: date
+    start_time: time | None = None
 
 
 class EnqueueWorkLogNotificationsUseCase:
@@ -123,6 +125,7 @@ class EnqueueWorkLogNotificationsUseCase:
                     sent_at=None,
                     status=STATUS_PENDING,
                     attempts=0,
+                    expires_at=_shift_start_utc(item),
                 )
             )
         if not events:
@@ -132,6 +135,12 @@ class EnqueueWorkLogNotificationsUseCase:
         event_ids = [event.id for event in events]
         self._queue.enqueue(event_ids)
         return event_ids
+
+
+def _shift_start_utc(item: WorkLogNoticeItem) -> datetime:
+    """Inicio del turno en UTC (fecha + hora en Europe/Madrid; sin hora, 00:00). Pasado ese instante el aviso caduca."""
+    start_time = item.start_time or time(0, 0)
+    return datetime.combine(item.start_date, start_time, tzinfo=MADRID_TZ).astimezone(UTC)
 
 
 def _type_label(definitions: dict | None, work_type: str) -> str:

@@ -5,9 +5,12 @@ personales: el texto del aviso sale solo de la plantilla y de esos valores.
 """
 
 import re
+from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from src.push.domain.entities.notification_event import (
+    KIND_BROADCAST,
     KIND_WORK_LOG_ASSIGNED,
     KIND_WORK_LOG_CANCELLED,
     KIND_WORK_LOG_CHANGED,
@@ -95,3 +98,73 @@ def templates_with_defaults(stored: dict | None) -> dict:
     """Plantillas efectivas: las guardadas por la empresa y, para cada kind sin plantilla, la de por defecto."""
     stored = stored or {}
     return {kind: dict(stored.get(kind) or DEFAULT_TEMPLATES[kind]) for kind in TEMPLATE_KINDS}
+
+
+# --- Preferencias push, horas de silencio y recordatorio de turno (issue #99) ---
+
+# Recordatorio: un turno que empieza dentro de estos minutos genera un aviso.
+REMINDER_MINUTES_BEFORE = 60
+# Frecuencia del bucle que genera recordatorios y despacha avisos aplazados.
+PENDING_LOOP_INTERVAL_SECONDS = 60
+REMINDER_TITLE = "Recordatorio de turno"
+REMINDER_BODY = "Tu turno empieza en {minutos} minutos."
+
+_QUIET_HOURS_KEYS = frozenset({"start", "end", "timezone"})
+_HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+_MSG_QUIET_HOURS = (
+    "Las horas de silencio deben tener exactamente start, end y timezone, con horas HH:MM validas "
+    "(00:00-23:59), inicio distinto del fin y una zona horaria conocida."
+)
+
+
+def _parse_hhmm(value: object) -> time:
+    if not isinstance(value, str) or not _HHMM.match(value):
+        raise ValidationDomainException(_MSG_QUIET_HOURS)
+    hours, minutes = value.split(":")
+    return time(int(hours), int(minutes))
+
+
+def validate_quiet_hours(quiet_hours: dict | None) -> None:
+    """Valida las horas de silencio `{start, end, timezone}`. Lanza `ValidationDomainException` (422)."""
+    if quiet_hours is None:
+        return
+    if not isinstance(quiet_hours, dict) or set(quiet_hours) != _QUIET_HOURS_KEYS:
+        raise ValidationDomainException(_MSG_QUIET_HOURS)
+    start = _parse_hhmm(quiet_hours["start"])
+    end = _parse_hhmm(quiet_hours["end"])
+    if start == end:
+        raise ValidationDomainException(_MSG_QUIET_HOURS)
+    try:
+        ZoneInfo(quiet_hours["timezone"])
+    except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
+        raise ValidationDomainException(_MSG_QUIET_HOURS) from exc
+
+
+def quiet_window_end(now_utc: datetime, quiet_hours: dict | None) -> datetime | None:
+    """Instante UTC en que termina la ventana de silencio que contiene `now_utc`, o None si no hay silencio.
+
+    La ventana se interpreta en la zona de `quiet_hours`, puede cruzar medianoche, incluye el inicio y excluye el
+    fin.
+    """
+    if not quiet_hours:
+        return None
+    zone = ZoneInfo(quiet_hours["timezone"])
+    start = _parse_hhmm(quiet_hours["start"])
+    end = _parse_hhmm(quiet_hours["end"])
+    local = now_utc.astimezone(zone)
+    current = local.time()
+    if start < end:
+        in_window = start <= current < end
+    else:
+        in_window = current >= start or current < end
+    if not in_window:
+        return None
+    candidate = datetime.combine(local.date(), end, tzinfo=zone)
+    if candidate <= local:
+        candidate = datetime.combine(local.date() + timedelta(days=1), end, tzinfo=zone)
+    return candidate.astimezone(UTC)
+
+
+def kind_preference_field(kind: str) -> str:
+    """Interruptor de preferencias que decide si un aviso de ese tipo se envia por push."""
+    return "push_broadcasts" if kind == KIND_BROADCAST else "push_work_logs"
