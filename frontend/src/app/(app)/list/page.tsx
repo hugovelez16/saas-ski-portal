@@ -24,16 +24,20 @@ import { format, parseISO } from 'date-fns';
 import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
+import { WorkLogCard } from "@/components/work-log/work-log-card";
+import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet";
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { ExportLogsDialog } from "@/components/work-log/export-dialog";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 
 
 import { useSearchParams } from "next/navigation";
 
 export default function ListPage() {
   const { user, loading } = useAuth();
+  const isMobile = useMobileLayout();
   const searchParams = useSearchParams();
   const targetUserId = searchParams.get('userId');
 
@@ -94,6 +98,46 @@ export default function ListPage() {
 
   const [filters, setFilters] = useState<Record<string, any>>({});
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
+  const [mobileType, setMobileType] = useState<string | null>(null);
+  const [mobileDateFrom, setMobileDateFrom] = useState("");
+  const [mobileDateTo, setMobileDateTo] = useState("");
+
+  const handleMobileTypeSelect = (typeValue: string | null) => {
+    setMobileType(typeValue);
+    setFilters((prev) => {
+      const next = { ...prev };
+      if (typeValue) {
+        next.type = [typeValue];
+      } else {
+        delete next.type;
+      }
+      return next;
+    });
+  };
+
+  const updateMobileDate = (fromStr: string, toStr: string) => {
+    setMobileDateFrom(fromStr);
+    setMobileDateTo(toStr);
+    setFilters((prev) => {
+      const next = { ...prev };
+      if (fromStr || toStr) {
+        next.date = {
+          from: fromStr ? parseISO(fromStr) : undefined,
+          to: toStr ? parseISO(toStr) : undefined,
+        };
+      } else {
+        delete next.date;
+      }
+      return next;
+    });
+  };
+
+  const resetMobileFilters = () => {
+    setMobileType(null);
+    setMobileDateFrom("");
+    setMobileDateTo("");
+    setFilters({});
+  };
 
   const sortedWorkLogs = useMemo(() => {
     if (!workLogs) return [];
@@ -114,7 +158,7 @@ export default function ListPage() {
       const { from, to } = filters.date || {};
       if (from || to) {
         result = result.filter(log => {
-          const dateStr = log.startDate;
+          const dateStr = log.startDate || log.date;
           if (!dateStr) return false;
           const logDate = parseISO(dateStr);
           if (from && logDate < from) return false;
@@ -131,10 +175,12 @@ export default function ListPage() {
     // Default Sort (Date Desc) if no config
     if (!sortConfig) {
       result.sort((a, b) => {
-        const dateA = a.startDate;
-        const dateB = b.startDate;
+        const dateA = a.startDate || a.date;
+        const dateB = b.startDate || b.date;
         if (!dateA || !dateB) return 0;
-        return parseISO(dateB).getTime() - parseISO(dateA).getTime();
+        const diff = parseISO(dateB).getTime() - parseISO(dateA).getTime();
+        if (diff !== 0) return diff;
+        return (b.startTime ?? "00:00").localeCompare(a.startTime ?? "00:00");
       });
     } else {
       result.sort((a, b) => {
@@ -194,6 +240,20 @@ export default function ListPage() {
     return companies.find(c => c.id === activeCompanyId);
   }, [companies, activeCompanyId]);
   const perms = usePermissions(activeCompany ?? null);
+
+  const mobileTypeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    const defs = activeCompany?.worklogDefinitions ?? {};
+    Object.entries(defs).forEach(([key, def]: [string, any]) => {
+      map.set(key, def?.label || key);
+    });
+    workLogs.forEach((log) => {
+      if (log.type && !map.has(log.type)) {
+        map.set(log.type, defs[log.type]?.label || log.type);
+      }
+    });
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [activeCompany, workLogs]);
 
   const dynamicFields = useMemo(() => {
     const keys = new Set<string>();
@@ -275,6 +335,157 @@ export default function ListPage() {
   };
 
   const totalCols = 7 + dynamicFields.length;
+
+  if (isMobile) {
+    const hasMobileFilters = Boolean(mobileType || mobileDateFrom || mobileDateTo);
+    const typeLabelOf = (log: WorkLog) => {
+      const logCompany = companies.find(c => c.id === log.companyId) ?? activeCompany;
+      return logCompany?.worklogDefinitions?.[log.type]?.label || log.type;
+    };
+
+    return (
+      <div className="space-y-4">
+        {user && editingLog && (
+          <UserCreateWorkLogDialog
+            user={{ id: user.id }}
+            open={!!editingLog}
+            onOpenChange={(open) => {
+              if (!open) {
+                setEditingLog(null);
+                setApplyToGroup(false);
+              }
+            }}
+            logToEdit={editingLog}
+            applyToGroup={applyToGroup}
+            onLogUpdate={() => { handleLogUpdate(); setEditingLog(null); setApplyToGroup(false); }}
+          />
+        )}
+
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Turnos</h1>
+          {perms.role === 'worker' && perms.isManaged && (
+            <p className="text-xs text-muted-foreground">
+              En esta empresa los turnos los registra el equipo gestor
+            </p>
+          )}
+        </div>
+
+        <section aria-label="Filtros de turnos" className="space-y-3">
+          {mobileTypeOptions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={mobileType === null}
+                onClick={() => handleMobileTypeSelect(null)}
+                className={
+                  mobileType === null
+                    ? "min-h-11 rounded-full bg-slate-900 px-3.5 text-xs font-medium text-slate-50"
+                    : "min-h-11 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700"
+                }
+              >
+                Todos
+              </button>
+              {mobileTypeOptions.map((opt) => {
+                const active = mobileType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleMobileTypeSelect(opt.value)}
+                    className={
+                      active
+                        ? "min-h-11 rounded-full bg-slate-900 px-3.5 text-xs font-medium text-slate-50"
+                        : "min-h-11 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700"
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
+              <span>Desde</span>
+              <input
+                type="date"
+                aria-label="Desde"
+                value={mobileDateFrom}
+                onChange={(e) => updateMobileDate(e.target.value, mobileDateTo)}
+                className="min-h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+              />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
+              <span>Hasta</span>
+              <input
+                type="date"
+                aria-label="Hasta"
+                value={mobileDateTo}
+                onChange={(e) => updateMobileDate(mobileDateFrom, e.target.value)}
+                className="min-h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+              />
+            </label>
+          </div>
+
+          {hasMobileFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resetMobileFilters}
+              className="min-h-11 w-full text-xs"
+            >
+              Limpiar filtros
+            </Button>
+          )}
+        </section>
+
+        {isLoadingLogs ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-slate-900" />
+          </div>
+        ) : loadError ? (
+          <p role="alert" className="rounded-[14px] border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
+            {loadError}
+          </p>
+        ) : sortedWorkLogs.length === 0 ? (
+          <p className="rounded-[14px] bg-white p-6 text-center text-sm text-muted-foreground shadow-sm">
+            No hay turnos para mostrar.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {sortedWorkLogs.map((log) => (
+              <WorkLogCard
+                key={log.id}
+                log={log}
+                variant={perms.isManaged ? "managed" : "autonomous"}
+                leading="date"
+                typeLabel={typeLabelOf(log)}
+                onSelect={(selected) => setSelectedLog(selected)}
+              />
+            ))}
+          </div>
+        )}
+
+        <WorkLogDetailSheet
+          log={selectedLog}
+          open={Boolean(selectedLog)}
+          onOpenChange={(open) => !open && setSelectedLog(null)}
+          company={activeCompany ?? null}
+          onEdit={(log) => {
+            setApplyToGroup(false);
+            setSelectedLog(null);
+            setEditingLog(log);
+          }}
+          onDelete={(log) => {
+            handleDeleteLog(log.id);
+            setSelectedLog(null);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
