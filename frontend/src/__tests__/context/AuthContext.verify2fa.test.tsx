@@ -13,6 +13,7 @@ vi.mock("posthog-js/react", () => ({
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(), post: vi.fn() },
   setAuthToken: vi.fn(),
+  setSessionExpiredHandler: vi.fn(),
 }));
 
 const push = vi.fn();
