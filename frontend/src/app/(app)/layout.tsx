@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, HelpCircle, Bell, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LucideIcon } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -70,14 +70,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/admin/audit-logs", label: "Auditoría", icon: ScrollText },
         { href: "/admin/notifications", label: "Notificaciones", icon: Bell },
         { href: "/admin/usage-report", label: "Informe de uso", icon: BarChart3 },
-        { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 
     const workerNavItems = [
         { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
         { href: "/list", label: "Turnos", icon: FileText },
         { href: "/calendar", label: "Calendario", icon: Calendar },
-        { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 
     // (commonNavItems removed as we move Informes to specific sections)
@@ -148,8 +146,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push(
                 { href: "/manager/users", label: "Usuarios", icon: Users },
                 { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
-                { href: "/manager/billing", label: "Facturación", icon: Banknote },
-                { href: "/help", label: "Ayuda", icon: HelpCircle }
+                { href: "/manager/billing", label: "Facturación", icon: Banknote }
             );
 
             const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
@@ -219,8 +216,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push(
                 { href: "/manager/users", label: "Usuarios", icon: Users },
                 { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
-                { href: "/manager/billing", label: "Facturación", icon: Banknote },
-                { href: "/help", label: "Ayuda", icon: HelpCircle }
+                { href: "/manager/billing", label: "Facturación", icon: Banknote }
             );
 
             const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
@@ -269,7 +265,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const barHrefs = new Set(mobileBarItems.map((item) => item.href));
     const moreItems = navGroups
         .flatMap((group) => group.items)
-        .filter((item) => !barHrefs.has(item.href) && item.href !== "/help");
+        .filter((item) => !barHrefs.has(item.href));
 
     const allNavItems = navGroups.flatMap((group) => group.items);
     const matchedItem = allNavItems.find(
