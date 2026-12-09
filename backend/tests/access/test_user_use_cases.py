@@ -48,6 +48,8 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.count_calls: list[bool] = []
         self.password_flags: dict[str, bool] = {}
         self.set_password_calls: list[dict] = []
+        self.add_calls: list[dict] = []
+        self.pending: set[str] = set()
         self._seq = 0
 
     def seed(self, user: User, password_hash: str = "hash") -> User:
@@ -105,6 +107,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
     ):
         self._seq += 1
         self.journal.events.append("add")
+        self.add_calls.append({"email": email, "commit": commit})
         user = User(
             id=f"new-{self._seq}",
             email=email,
@@ -115,7 +118,17 @@ class _InMemoryUserRepo(UserRepositoryPort):
         )
         self.users[user.id] = user
         self.hashes[user.id] = hashed_password
+        if not commit:
+            # Sin commit el alta queda pendiente en la transaccion hasta commit o rollback.
+            self.pending.add(user.id)
         return user
+
+    async def rollback(self) -> None:
+        self.journal.events.append("rollback")
+        for user_id in self.pending:
+            self.users.pop(user_id, None)
+            self.hashes.pop(user_id, None)
+        self.pending.clear()
 
     async def mark_email_verified(self, user_id, verified_at, *, commit: bool = True) -> None:
         if user_id in self.users:
@@ -202,14 +215,16 @@ class _FakeHasher(PasswordHasherPort):
 
 
 class _FakeMailer(UserMailerPort):
-    def __init__(self, fail: bool = False):
+    def __init__(self, fail: bool = False, journal: _Journal | None = None):
         self.welcome: list[str] = []
         self.resets: list[str] = []
         self.fail = fail
+        self.journal = journal or _Journal()
 
     async def send_welcome(self, email: str) -> None:
         if self.fail:
             raise RuntimeError("smtp down")
+        self.journal.events.append("welcome")
         self.welcome.append(email)
 
     async def send_password_reset(self, email: str) -> None:
@@ -247,7 +262,7 @@ def _create_uc(journal=None, *, repo=None, mailer=None):
     journal = journal or _Journal()
     repo = repo or _InMemoryUserRepo(journal)
     hasher = _FakeHasher()
-    mailer = mailer or _FakeMailer()
+    mailer = mailer or _FakeMailer(journal=journal)
     limit = _RecordingUseCase("check_limit", journal)
     add_member = _RecordingUseCase("add_member", journal)
     uc = CreateUserUseCase(repo, hasher, mailer, limit, add_member)
@@ -274,7 +289,9 @@ async def test_create_user_checks_limit_before_creating_and_adds_member_after():
         actor_id="pa", email="new@test.com", first_name="A", last_name="B", company_id="c-1", send_email=True
     )
 
-    assert journal.events == ["check_limit", "add", "add_member"]
+    # #295: el correo de bienvenida sale tras la membresia, nunca antes (R-ACC-11).
+    assert journal.events == ["check_limit", "add", "add_member", "welcome"]
+    assert repo.add_calls == [{"email": "new@test.com", "commit": False}]
     assert limit.calls[0]["company_id"] == "c-1"
     assert add_member.calls == [
         {"actor_id": "pa", "company_id": "c-1", "email": created.email, "confirm_over_limit": False}
@@ -332,6 +349,70 @@ async def test_create_user_welcome_failure_propagates():
         await uc.execute(
             actor_id="pa", email="a@test.com", first_name="A", last_name="B", company_id=None, send_email=True
         )
+
+
+async def test_create_user_membership_entity_not_found_rolls_back_and_skips_welcome():
+    """#295 (R-ACC-11): empresa inexistente -> la excepcion se propaga, no queda usuario huerfano ni correo."""
+    uc, repo, _hasher, mailer, _limit, add_member, journal = _create_uc()
+
+    async def _company_missing(**kwargs):
+        raise EntityNotFoundException("Company not found")
+
+    add_member.execute = _company_missing
+
+    with pytest.raises(EntityNotFoundException):
+        await uc.execute(
+            actor_id="pa", email="new@test.com", first_name="A", last_name="B", company_id="c-x", send_email=True
+        )
+
+    assert repo.users == {}
+    assert mailer.welcome == []
+    assert "welcome" not in journal.events
+    assert journal.events == ["check_limit", "add", "rollback"]
+
+
+async def test_create_user_hard_limit_on_membership_rolls_back_and_skips_welcome():
+    """#295 (R-MOD-26): tope duro detectado al añadir la membresia -> ConflictException, sin usuario ni correo."""
+    uc, repo, _hasher, mailer, _limit, add_member, journal = _create_uc()
+
+    async def _hard_limit(**kwargs):
+        raise ConflictException("limite duro")
+
+    add_member.execute = _hard_limit
+
+    with pytest.raises(ConflictException):
+        await uc.execute(
+            actor_id="pa", email="new@test.com", first_name="A", last_name="B", company_id="c-1", send_email=True
+        )
+
+    assert repo.users == {}
+    assert mailer.welcome == []
+    assert "rollback" in journal.events
+
+
+async def test_create_user_with_company_adds_user_without_commit_and_sends_welcome_after_membership():
+    """#295 (R-ACC-11): el commit lo hace el guardado de la membresia; el correo sale despues de add_member."""
+    uc, repo, _hasher, mailer, _limit, _add_member, journal = _create_uc()
+
+    await uc.execute(
+        actor_id="pa", email="new@test.com", first_name="A", last_name="B", company_id="c-1", send_email=True
+    )
+
+    assert repo.add_calls == [{"email": "new@test.com", "commit": False}]
+    assert journal.events == ["check_limit", "add", "add_member", "welcome"]
+    assert mailer.welcome == ["new@test.com"]
+
+
+async def test_create_user_without_company_commits_user_itself():
+    """#295 (R-ACC-11): sin company_id no hay membresia que confirme la transaccion; el alta hace commit."""
+    uc, repo, _hasher, _mailer, limit, add_member, _journal = _create_uc()
+
+    await uc.execute(
+        actor_id="pa", email="a@test.com", first_name="A", last_name="B", company_id=None, send_email=False
+    )
+
+    assert repo.add_calls == [{"email": "a@test.com", "commit": True}]
+    assert limit.calls == [] and add_member.calls == []
 
 
 # --- GetUser ---

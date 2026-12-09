@@ -36,7 +36,7 @@ class CreateUserUseCase:
         send_email: bool,
         confirm_over_limit: bool = False,
     ) -> User:
-        """Orden de v1: duplicado, limite del plan (con confirmacion si se supera), alta con clave aleatoria, correo de bienvenida y membresia."""
+        """Orden: duplicado, limite del plan (con confirmacion si se supera), alta sin commit si hay empresa, membresia (confirma usuario, auditoria y membresia), correo de bienvenida. Si la membresia falla se revierte el alta."""
         if await self.user_repo.get_by_email(email) is not None:
             raise BadRequestException("Email already registered")
 
@@ -54,17 +54,22 @@ class CreateUserUseCase:
             last_name=last_name,
             hashed_password=self.hasher.hash(unusable_password),
             must_change_password=True,
+            commit=not company_id,
         )
+
+        if company_id:
+            try:
+                await self.add_member_use_case.execute(
+                    actor_id=actor_id,
+                    company_id=company_id,
+                    email=created.email,
+                    confirm_over_limit=confirm_over_limit,
+                )
+            except Exception:
+                await self.user_repo.rollback()
+                raise
 
         if send_email:
             await self.mailer.send_welcome(email)
-
-        if company_id:
-            await self.add_member_use_case.execute(
-                actor_id=actor_id,
-                company_id=company_id,
-                email=created.email,
-                confirm_over_limit=confirm_over_limit,
-            )
 
         return created
