@@ -1,0 +1,178 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { Home, Calendar, Clock, Users } from 'lucide-react';
+import { BottomNav } from '@/components/mobile/bottom-nav';
+import { usePermissions } from '@/hooks/use-permissions';
+import { usePathname } from 'next/navigation';
+
+// Issue #301: barra de navegacion inferior del shell movil.
+
+vi.mock('next/navigation', () => ({
+    usePathname: vi.fn(() => '/'),
+}));
+
+vi.mock('@/hooks/use-permissions', () => ({
+    usePermissions: vi.fn(),
+}));
+
+const setPermissions = (canCreateWorkLog: boolean) => {
+    vi.mocked(usePermissions).mockReturnValue({ canCreateWorkLog } as unknown as ReturnType<typeof usePermissions>);
+};
+
+const items = [
+    { href: '/dashboard', label: 'Inicio', icon: Home },
+    { href: '/calendar', label: 'Calendario', icon: Calendar },
+    { href: '/work-logs', label: 'Partes', icon: Clock },
+    { href: '/users', label: 'Usuarios', icon: Users },
+];
+
+const renderNav = (overrides: Partial<React.ComponentProps<typeof BottomNav>> = {}) => {
+    const onOpenMore = vi.fn();
+    const utils = render(
+        <BottomNav items={items} createHref="/work-logs/new" onOpenMore={onOpenMore} {...overrides} />,
+    );
+    return { ...utils, onOpenMore };
+};
+
+// Etiqueta accesible de cada elemento interactivo, en orden de aparicion en el DOM.
+const interactiveLabels = (nav: HTMLElement) =>
+    Array.from(nav.querySelectorAll('a, button')).map(
+        (el) => el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '',
+    );
+
+describe('BottomNav (#301)', () => {
+    beforeEach(() => {
+        vi.mocked(usePathname).mockReturnValue('/');
+        setPermissions(true);
+    });
+
+    it('muestra el boton "+" cuando hay createHref y permiso de crear parte', () => {
+        // #301: el alta de registro es accion primaria del shell movil
+        setPermissions(true);
+        renderNav();
+
+        const addLink = screen.getByRole('link', { name: 'Añadir registro' });
+        expect(addLink).toBeInTheDocument();
+        expect(addLink).toHaveAttribute('href', '/work-logs/new');
+    });
+
+    it('oculta el boton "+" si el usuario no tiene permiso canCreateWorkLog', () => {
+        // #301: sin permiso de alta no se ofrece la accion, aunque haya createHref
+        setPermissions(false);
+        renderNav();
+
+        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+    });
+
+    it('oculta el boton "+" si no se pasa createHref, aunque haya permiso', () => {
+        // #301: sin destino de alta no hay accion que mostrar
+        setPermissions(true);
+        renderNav({ createHref: undefined });
+
+        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+    });
+
+    it('marca como activa la pestana cuyo href coincide exactamente con la ruta', () => {
+        // #301: pestana activa por ruta exacta
+        vi.mocked(usePathname).mockReturnValue('/calendar');
+        renderNav();
+
+        const active = screen.getByRole('link', { name: 'Calendario' });
+        expect(active).toHaveAttribute('aria-current', 'page');
+        expect(active).toHaveClass('bg-indigo-100', 'text-indigo-700');
+    });
+
+    it('marca como activa la pestana cuando la ruta es una subruta de su href', () => {
+        // #301: pestana activa por subruta (href + "/")
+        vi.mocked(usePathname).mockReturnValue('/work-logs/42/edit');
+        renderNav();
+
+        const active = screen.getByRole('link', { name: 'Partes' });
+        expect(active).toHaveAttribute('aria-current', 'page');
+        expect(active).toHaveClass('bg-indigo-100', 'text-indigo-700');
+    });
+
+    it('no marca aria-current en las pestanas no activas', () => {
+        // #301: solo una pestana puede estar activa a la vez
+        vi.mocked(usePathname).mockReturnValue('/calendar');
+        renderNav();
+
+        expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('link', { name: 'Partes' })).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('link', { name: 'Usuarios' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('no activa una pestana por prefijo de texto sin separador de ruta', () => {
+        // #301: "/users" no debe activarse con "/usersx"
+        vi.mocked(usePathname).mockReturnValue('/usersx');
+        renderNav();
+
+        expect(screen.getByRole('link', { name: 'Usuarios' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('el boton "+" lleva la clase bg-indigo-700', () => {
+        // #301: accion primaria destacada con el color de marca
+        setPermissions(true);
+        renderNav();
+
+        expect(screen.getByRole('link', { name: 'Añadir registro' })).toHaveClass('bg-indigo-700');
+    });
+
+    it('ordena los elementos: dos primeros items, "+", resto de items y "Mas" al final', () => {
+        // #301: el "+" va en el centro de la barra, entre el segundo y el tercer item
+        setPermissions(true);
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+
+        expect(interactiveLabels(nav)).toEqual([
+            'Inicio',
+            'Calendario',
+            'Añadir registro',
+            'Partes',
+            'Usuarios',
+            'Más',
+        ]);
+    });
+
+    it('no incluye el "+" en el orden cuando no hay permiso', () => {
+        // #301: sin permiso la barra solo muestra items y "Mas"
+        setPermissions(false);
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        expect(interactiveLabels(nav)).toEqual(['Inicio', 'Calendario', 'Partes', 'Usuarios', 'Más']);
+    });
+
+    it('cada enlace y boton tiene objetivo tactil min-h-11 (44 px)', () => {
+        // #301: objetivos tactiles de al menos 44 px
+        setPermissions(true);
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        const targets = within(nav).getAllByRole('link').concat(within(nav).getAllByRole('button'));
+
+        expect(targets.length).toBeGreaterThan(0);
+        targets.forEach((el) => expect(el).toHaveClass('min-h-11'));
+    });
+
+    it('el nav va fijo en la parte inferior y respeta el safe-area', () => {
+        // #301: barra fija abajo con margen para la muesca de iPhone
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        expect(nav.classList.contains('fixed')).toBe(true);
+        expect(nav.classList.contains('bottom-0')).toBe(true);
+        expect(nav.className).toContain('safe-area-inset-bottom');
+    });
+
+    it('el boton "Más" llama a onOpenMore al hacer clic', () => {
+        // #301: "Mas" abre el menu secundario del shell
+        const { onOpenMore } = renderNav();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Más' }));
+
+        expect(onOpenMore).toHaveBeenCalledTimes(1);
+    });
+});

@@ -1,0 +1,86 @@
+"use client";
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
+import { usePermissions } from '@/hooks/use-permissions';
+
+// Issue #301: barra de navegacion inferior del shell movil.
+export interface BottomNavItem {
+    href: string;
+    label: string;
+    icon: LucideIcon;
+}
+
+interface BottomNavProps {
+    items: BottomNavItem[];
+    createHref?: string;
+    onOpenMore: () => void;
+    moreActive?: boolean;
+}
+
+const isActivePath = (pathname: string, href: string) =>
+    pathname === href || pathname.startsWith(href + '/');
+
+const tabClass = (active: boolean) =>
+    [
+        'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs',
+        active ? 'bg-indigo-100 text-indigo-700' : 'text-slate-500',
+    ].join(' ');
+
+export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
+    const pathname = usePathname();
+    const { canCreateWorkLog } = usePermissions();
+    const showCreate = Boolean(createHref) && canCreateWorkLog;
+
+    const renderItem = (item: BottomNavItem) => {
+        const active = isActivePath(pathname, item.href);
+        const Icon = item.icon;
+        return (
+            <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={tabClass(active)}
+            >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span>{item.label}</span>
+            </Link>
+        );
+    };
+
+    return (
+        <nav
+            aria-label="Navegación principal"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]"
+        >
+            <div className="flex items-end justify-around px-1">
+                {items.slice(0, 2).map(renderItem)}
+
+                {showCreate && (
+                    <div className="flex flex-1 justify-center">
+                        <Link
+                            href={createHref as string}
+                            aria-label="Añadir registro"
+                            className="-mt-4 flex h-14 w-14 min-h-11 items-center justify-center rounded-full bg-indigo-700 text-white shadow-md"
+                        >
+                            <Plus className="h-6 w-6" aria-hidden="true" />
+                        </Link>
+                    </div>
+                )}
+
+                {items.slice(2).map(renderItem)}
+
+                <button
+                    type="button"
+                    aria-label="Más"
+                    onClick={onOpenMore}
+                    className={tabClass(moreActive)}
+                >
+                    <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+                    <span>Más</span>
+                </button>
+            </div>
+        </nav>
+    );
+}
