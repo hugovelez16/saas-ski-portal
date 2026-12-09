@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   icons: {
-    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    icon: "/logo.webp",
     apple: "/apple-icon.png",
   },
 };

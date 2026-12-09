@@ -288,3 +288,71 @@ describe('paso del asistente en el tutorial (#310)', () => {
         expect(steps[steps.length - 1].target).toBe(HELP_BUTTON_TARGET);
     });
 });
+
+// Issue #327: en el shell movil el tutorial describe la barra inferior y la hoja "Más"
+// en lugar del menu lateral y del contexto de cabecera.
+const BOTTOM_NAV_TARGET = '[data-tutorial="bottom-nav"]';
+const MORE_TARGET = '[data-tutorial="more"]';
+const MENU_TARGET = '[data-tutorial="menu"]';
+const CONTEXT_TARGET = '[data-tutorial="context"]';
+const SIDE_PANEL_WORDS = /lateral|sidebar|panel/i;
+
+describe('tutorial en modo movil (#327)', () => {
+    // Issue #327: el texto del tutorial movil no menciona el menu lateral ni paneles laterales.
+    it.each(ALL_VARIANTS)('ningun titulo ni descripcion menciona menu lateral, sidebar o panel para el rol %s', (role) => {
+        for (const step of getTutorialSteps(role, true)) {
+            expect(step.title).not.toMatch(SIDE_PANEL_WORDS);
+            expect(step.description).not.toMatch(SIDE_PANEL_WORDS);
+        }
+    });
+
+    // Issue #327: la barra inferior y la hoja "Más" tienen su propio paso con target exacto.
+    it.each(ALL_VARIANTS)('incluye pasos con target bottom-nav y more para el rol %s', (role) => {
+        const targets = getTutorialSteps(role, true).map((step) => step.target);
+        expect(targets).toContain(BOTTOM_NAV_TARGET);
+        expect(targets).toContain(MORE_TARGET);
+    });
+
+    // Issue #327: el shell movil no tiene menu lateral ni bloque de contexto en cabecera.
+    it.each(ALL_VARIANTS)('no incluye targets menu ni context para el rol %s', (role) => {
+        const targets = getTutorialSteps(role, true).map((step) => step.target);
+        expect(targets).not.toContain(MENU_TARGET);
+        expect(targets).not.toContain(CONTEXT_TARGET);
+    });
+
+    // Issue #327: los ids de los pasos siguen siendo unicos en modo movil.
+    it.each(ALL_VARIANTS)('los ids de los pasos son unicos en modo movil para el rol %s', (role) => {
+        const ids = getTutorialSteps(role, true).map((step) => step.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    // Issue #327: el ultimo paso apunta al boton de ayuda; el primero es centrado.
+    it.each(ALL_VARIANTS)('el ultimo paso apunta al boton de ayuda y el primero no tiene target para el rol %s', (role) => {
+        const steps = getTutorialSteps(role, true);
+        expect(steps[steps.length - 1].target).toBe(HELP_BUTTON_TARGET);
+        expect(steps[0].target).toBeNull();
+    });
+
+    // Issue #327: sin emojis en modo movil.
+    it.each(ALL_VARIANTS)('no contiene emojis en modo movil para el rol %s', (role) => {
+        for (const step of getTutorialSteps(role, true)) {
+            expect(EMOJI_REGEX.test(step.title)).toBe(false);
+            expect(EMOJI_REGEX.test(step.description)).toBe(false);
+        }
+    });
+
+    // Issue #327: alguna descripcion menciona la hoja "Más" por su nombre.
+    it.each(ALL_VARIANTS)('alguna descripcion menciona la hoja Más para el rol %s', (role) => {
+        const descriptions = getTutorialSteps(role, true).map((step) => step.description);
+        expect(descriptions.some((description) => /Más/.test(description))).toBe(true);
+    });
+});
+
+describe('tutorial en modo escritorio sin cambios (#327)', () => {
+    // Issue #327: con mobile=false el recorrido conserva el menu lateral y el contexto.
+    it.each(ALL_VARIANTS)('con mobile=false incluye targets menu y context para el rol %s', (role) => {
+        const targets = getTutorialSteps(role, false).map((step) => step.target);
+        expect(targets).toContain(MENU_TARGET);
+        expect(targets).toContain(CONTEXT_TARGET);
+    });
+});

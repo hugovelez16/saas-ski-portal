@@ -23,4 +23,5 @@ Las reglas generales estan en [../CLAUDE.md](../CLAUDE.md).
 | [operaciones/asistente.md](operaciones/asistente.md) | CLI `claude` en la imagen, token de suscripcion, variables en Komodo, limites y paso a API key | Tareas del asistente de ayuda o su despliegue |
 | [operaciones/gateway-ip-real.md](operaciones/gateway-ip-real.md) | IP real tras los proxies (`TRUSTED_PROXIES`) y rate limit del gateway | Tareas del gateway, auth o despliegue |
 | [operaciones/tareas-manuales-release.md](operaciones/tareas-manuales-release.md) | Variables, secretos y pasos manuales por entorno | Antes de una release |
+| [operaciones/datos-de-prueba.md](operaciones/datos-de-prueba.md) | Script idempotente para poblar la empresa Demo en local y preproduccion | Al cargar o comprobar datos de prueba en Demo |
 | [legal/](legal/) | Textos legales y contrato de encargado del tratamiento | Tareas de paginas legales, RGPD o datos personales |

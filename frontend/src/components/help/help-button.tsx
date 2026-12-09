@@ -30,6 +30,23 @@ export function HelpButton() {
     const [isDesktop, setIsDesktop] = useState(false)
     const { start } = useTutorial()
     const isMobileLayout = useMobileLayout()
+    // Issue #327: con otro dialogo abierto (p. ej. la hoja "Más") el boton flotante se oculta.
+    const [overlayOpen, setOverlayOpen] = useState(false)
+
+    useEffect(() => {
+        const selector =
+            '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
+        const sync = () => setOverlayOpen(!!document.querySelector(selector))
+        sync()
+        const observer = new MutationObserver(sync)
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-state", "role"],
+        })
+        return () => observer.disconnect()
+    }, [])
 
     useEffect(() => {
         // Entornos sin matchMedia (jsdom): se queda la hoja inferior.
@@ -43,6 +60,7 @@ export function HelpButton() {
 
     if (!user) return null
 
+    const hideButton = overlayOpen && !open
     const role = resolveHelpRole(user)
     const content = getHelpContent(pathname, role)
     // En /help ya estamos en el asistente: no se ofrece el enlace.
@@ -56,12 +74,15 @@ export function HelpButton() {
                 size="icon"
                 aria-label="Ayuda de esta página"
                 data-tutorial="help-button"
+                aria-hidden={hideButton ? "true" : undefined}
+                tabIndex={hideButton ? -1 : undefined}
                 onClick={() => setOpenedPath(pathname)}
                 className={cn(
                     "fixed right-4 z-40 rounded-full bg-background shadow-md sm:right-6",
                     isMobileLayout
-                        ? "bottom-[calc(5rem+env(safe-area-inset-bottom)+0.5rem)]"
-                        : "bottom-24 sm:bottom-6"
+                        ? "min-h-11 min-w-11 bottom-[calc(5rem+env(safe-area-inset-bottom)+0.5rem)]"
+                        : "bottom-24 sm:bottom-6",
+                    hideButton && "invisible pointer-events-none"
                 )}
             >
                 <HelpCircle className="h-5 w-5" />
