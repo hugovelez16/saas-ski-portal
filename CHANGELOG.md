@@ -58,6 +58,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Menu movil "Mas", perfil, tutorial y boton de ayuda: la hoja "Mas" agrupa las entradas con encabezados y separadores en Secciones, Cuenta (Perfil, Cambiar contexto), Ayuda (Ayuda que abre el tutorial, Asistente hacia `/help`, Soporte, Informacion legal) y Sesion (Cerrar sesion con estilo propio), todas con icono y altura tactil minima de 44 px; la pantalla de perfil deja de mostrar "Logout" en modo movil (se mantiene en escritorio); el tutorial con `useMobileLayout` sustituye las referencias al menu lateral por pasos anclados a la barra inferior y al menu "Mas"; y el boton flotante de ayuda se oculta mientras haya un dialogo u hoja Radix abierta (#327).
 - Tests: la contrasena por defecto de `make_user` y las contrasenas de los tests se generan al ejecutar en lugar de ser literales (#262).
 - Backend: se retira `crud.py` y los esquemas legacy; todo el backend de negocio vive en capas y en la API v2 (sin cambio de comportamiento) (#235).
 - Calendario: se sustituye el componente propio por FullCalendar con solo paquetes MIT (sin licencia Premium). `/manager/calendar` arranca en vista de dia como parte diario por monitor, nueva `/daily-report` de solo lectura y sin importes para el worker (modulo `worker_daily_report`), y se eliminan `event-calendar/`, `/manager/daily-reports` y las matrices duplicadas (#247).
