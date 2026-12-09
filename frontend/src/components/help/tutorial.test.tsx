@@ -45,7 +45,8 @@ describe("TutorialProvider", () => {
   it("se autoarranca para un usuario que no lo ha visto", () => {
     renderProvider();
     expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
-    expect(screen.getByText("Paso 1 de 5")).toBeInTheDocument();
+    // #310: el recorrido del worker tiene 6 pasos (se anade el paso del asistente)
+    expect(screen.getByText("Paso 1 de 6")).toBeInTheDocument();
   });
 
   it("no se autoarranca si ya esta visto", () => {

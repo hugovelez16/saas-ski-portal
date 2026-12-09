@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { askAssistant } from "@/lib/api/v2/assistant";
 import { AssistantChat, ASSISTANT_NAME } from "@/components/help/assistant-chat";
 
@@ -179,5 +179,128 @@ describe("AssistantChat", () => {
     expect(await screen.findByText("Respuesta tras reintento")).toBeInTheDocument();
     // El turno fallido no es un intercambio completo: no entra en el historial
     expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta que falla", []);
+  });
+
+  // Seccion #310: textos de bienvenida y ejemplos de preguntas del asistente
+  const WELCOME = "¿En qué puedo ayudarte?";
+  const EXAMPLES = [
+    "¿Cómo registro una jornada?",
+    "¿Cómo cambio de empresa?",
+    "¿Dónde veo mis turnos?",
+  ] as const;
+
+  function welcomeBubble(): HTMLElement {
+    const bubble = screen.getByText(WELCOME).closest<HTMLElement>('[data-role="assistant"]');
+    if (bubble === null) throw new Error("La bienvenida no esta en una burbuja del asistente");
+    return bubble;
+  }
+
+  // Seccion #310: el mensaje de bienvenida del asistente es visible al abrir el chat
+  it("muestra el mensaje de bienvenida del asistente al abrir", () => {
+    render(<AssistantChat />);
+
+    expect(screen.getByText(WELCOME)).toBeInTheDocument();
+  });
+
+  // Seccion #310: el texto de bienvenida anterior ya no se muestra
+  it("no muestra el texto antiguo de bienvenida", () => {
+    render(<AssistantChat />);
+
+    expect(
+      screen.queryByText("Escribe una pregunta sobre cómo usar la aplicación."),
+    ).not.toBeInTheDocument();
+  });
+
+  // Seccion #310: los ejemplos son botones dentro de la bienvenida
+  it.each(EXAMPLES)("muestra el ejemplo '%s' como boton dentro de la bienvenida", (example) => {
+    render(<AssistantChat />);
+
+    expect(within(welcomeBubble()).getByRole("button", { name: example })).toBeInTheDocument();
+  });
+
+  // Seccion #310: pulsar un ejemplo envia esa pregunta con historial vacio
+  it.each(EXAMPLES)("al pulsar el ejemplo '%s' se envia esa pregunta", async (example) => {
+    mockedAsk.mockResolvedValue("Respuesta de ejemplo");
+    render(<AssistantChat />);
+
+    fireEvent.click(within(welcomeBubble()).getByRole("button", { name: example }));
+
+    expect(mockedAsk).toHaveBeenCalledWith(example, []);
+    expect(await screen.findByText("Respuesta de ejemplo")).toBeInTheDocument();
+  });
+
+  // Seccion #310: la bienvenida sigue como primer mensaje tras varios turnos
+  it("conserva la bienvenida como primer mensaje tras varios turnos", async () => {
+    mockedAsk.mockResolvedValueOnce("Respuesta 1").mockResolvedValueOnce("Respuesta 2");
+    render(<AssistantChat />);
+
+    ask("Pregunta 1");
+    await screen.findByText("Respuesta 1");
+    ask("Pregunta 2");
+    await screen.findByText("Respuesta 2");
+
+    const log = screen.getByRole("log");
+    expect(log.firstElementChild).toHaveTextContent(WELCOME);
+  });
+
+  // Seccion #310: un unico campo de entrada en pantalla
+  it("muestra exactamente un campo de texto", () => {
+    render(<AssistantChat />);
+
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
+  // Seccion #310: placeholder del campo de entrada
+  it("usa el placeholder 'Escribe tu pregunta...' en el campo", () => {
+    render(<AssistantChat />);
+
+    expect(screen.getByPlaceholderText("Escribe tu pregunta...")).toBe(getInput());
+  });
+
+  // Seccion #310: Enter sin Shift envia la pregunta
+  it("envia la pregunta al pulsar Enter sin Shift", async () => {
+    mockedAsk.mockResolvedValue("Respuesta por teclado");
+    render(<AssistantChat />);
+
+    fireEvent.change(getInput(), { target: { value: "Pregunta por teclado" } });
+    fireEvent.keyDown(getInput(), { key: "Enter", code: "Enter" });
+
+    expect(mockedAsk).toHaveBeenCalledWith("Pregunta por teclado", []);
+    expect(await screen.findByText("Respuesta por teclado")).toBeInTheDocument();
+  });
+
+  // Seccion #310: Shift+Enter no envia la pregunta
+  it("no envia la pregunta al pulsar Shift+Enter", () => {
+    render(<AssistantChat />);
+
+    fireEvent.change(getInput(), { target: { value: "Pregunta con salto" } });
+    fireEvent.keyDown(getInput(), { key: "Enter", code: "Enter", shiftKey: true });
+
+    expect(mockedAsk).not.toHaveBeenCalled();
+  });
+
+  // Seccion #310: historial como log accesible con burbujas diferenciadas por rol
+  it("muestra el historial en un log con burbujas marcadas por rol", async () => {
+    mockedAsk.mockResolvedValue("Respuesta del asistente");
+    render(<AssistantChat />);
+
+    ask("Pregunta del usuario");
+    await screen.findByText("Respuesta del asistente");
+
+    const log = screen.getByRole("log");
+    expect(within(log).getByText("Pregunta del usuario").closest("[data-role]")).toHaveAttribute(
+      "data-role",
+      "user",
+    );
+    expect(
+      within(log).getByText("Respuesta del asistente").closest("[data-role]"),
+    ).toHaveAttribute("data-role", "assistant");
+  });
+
+  // Seccion #310: el contenedor raiz se marca para el tutorial
+  it("el contenedor raiz lleva data-tutorial='assistant-chat'", () => {
+    const { container } = render(<AssistantChat />);
+
+    expect(container.firstElementChild).toHaveAttribute("data-tutorial", "assistant-chat");
   });
 });

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { HelpCircle } from "lucide-react"
 
@@ -44,6 +45,8 @@ export function HelpButton() {
 
     const role = resolveHelpRole(user)
     const content = getHelpContent(pathname, role)
+    // En /help ya estamos en el asistente: no se ofrece el enlace.
+    const isHelpPath = pathname === "/help" || pathname.startsWith("/help/")
 
     return (
         <>
@@ -95,6 +98,13 @@ export function HelpButton() {
                                 ))}
                             </ul>
                         </>
+                    )}
+                    {!isHelpPath && (
+                        <Button asChild variant="default">
+                            <Link href="/help" onClick={() => setOpenedPath(null)}>
+                                Preguntar al asistente
+                            </Link>
+                        </Button>
                     )}
                     <Button
                         type="button"

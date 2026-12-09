@@ -12,10 +12,14 @@ import { getCompany } from "@/lib/api/companies"
 import { getUserRates } from "@/lib/api/settings"
 import { WorkLog } from "@/lib/types"
 import { getWorkLogs } from "@/lib/api/v2/work-log-queries"
+import { deleteWorkLog } from "@/lib/api/v2/work-logs"
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog"
+import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet"
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useState } from "react"
+import { useMobileLayout } from "@/hooks/use-mobile-layout"
+import { cn } from "@/lib/utils"
 
 // V3 Components
 import { OverviewV3 } from "@/components/dashboard/overview-v2"
@@ -37,7 +41,9 @@ export default function DashboardPage() {
   const [selectedLog, setSelectedLog] = useState<WorkLog | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [applyToGroup, setApplyToGroup] = useState(false)
+  const isMobile = useMobileLayout()
 
   // Queries
   const { data: workLogs = [], isLoading: loadingLogs } = useQuery({
@@ -67,10 +73,30 @@ export default function DashboardPage() {
     )
   }
 
+  const handleViewLog = (log: WorkLog) => {
+    setSelectedLog(log)
+    if (isMobile) {
+      setIsSheetOpen(true)
+    } else {
+      setIsDetailsOpen(true)
+    }
+  }
+
+  const handleDeleteLog = async (log: WorkLog) => {
+    if (!window.confirm("¿Seguro que quieres eliminar este turno?")) return
+    try {
+      await deleteWorkLog(log.id)
+      queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      setIsSheetOpen(false)
+    } catch (error) {
+      console.error("Error deleting log", error)
+    }
+  }
+
   return (
-    <div className="flex-1 space-y-4 p-8 pt-6">
+    <div className={cn("flex-1 space-y-4 pt-6", isMobile ? "p-4" : "p-8")}>
       <div className="flex items-center justify-between space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
+        <h2 className={cn("font-bold tracking-tight", isMobile ? "text-xl" : "text-3xl")}>Dashboard</h2>
         <div className="flex items-center space-x-2">
           <UserCreateWorkLogDialog
             user={user}
@@ -89,14 +115,20 @@ export default function DashboardPage() {
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
             <button
               onClick={handlePrevMonth}
-              className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
+              className={cn(
+                "hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm",
+                isMobile ? "flex h-11 w-11 items-center justify-center" : "p-1"
+              )}
               title="Mes anterior"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               onClick={handleNextMonth}
-              className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
+              className={cn(
+                "hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm",
+                isMobile ? "flex h-11 w-11 items-center justify-center" : "p-1"
+              )}
               title="Mes siguiente"
             >
               <ChevronRight className="h-4 w-4" />
@@ -105,6 +137,17 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {isMobile ? (
+        <OverviewV3
+          workLogs={workLogs}
+          companies={activeCompanies}
+          activeCompanyId={user?.activeCompanyId}
+          onAddRecord={() => { }}
+          onNavigate={setActiveTab}
+          selectedDate={selectedDate}
+          onViewLog={handleViewLog}
+        />
+      ) : (
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-slate-100 p-1 rounded-lg">
           <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Vista General</TabsTrigger>
@@ -119,10 +162,7 @@ export default function DashboardPage() {
             onAddRecord={() => { }}
             onNavigate={setActiveTab}
             selectedDate={selectedDate}
-            onViewLog={(log) => {
-              setSelectedLog(log)
-              setIsDetailsOpen(true)
-            }}
+            onViewLog={handleViewLog}
           />
         </TabsContent>
 
@@ -136,6 +176,7 @@ export default function DashboardPage() {
         </TabsContent>
 
       </Tabs>
+      )}
 
       {/* Edit Log Dialog */}
       <UserCreateWorkLogDialog
@@ -168,6 +209,20 @@ export default function DashboardPage() {
           setIsDetailsOpen(false)
           setIsEditOpen(true)
         }}
+      />
+
+      {/* Mobile Detail Sheet */}
+      <WorkLogDetailSheet
+        log={selectedLog}
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        company={activeCompany ?? null}
+        onEdit={() => {
+          setApplyToGroup(false)
+          setIsSheetOpen(false)
+          setIsEditOpen(true)
+        }}
+        onDelete={handleDeleteLog}
       />
     </div>
   )

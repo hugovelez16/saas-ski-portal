@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { askAssistant, ASSISTANT_MAX_QUESTION } from "@/lib/api/v2/assistant";
@@ -11,6 +13,12 @@ export { ASSISTANT_NAME } from "@/lib/assistant-name";
 const GENERIC_ERROR = "No se ha podido obtener respuesta. Intentalo de nuevo.";
 const RATE_LIMIT_LATER = "Has alcanzado el limite de preguntas. Vuelve a intentarlo mas tarde.";
 const UNAVAILABLE = "El asistente no esta disponible en este momento. Intentalo mas tarde.";
+const WELCOME = "¿En qué puedo ayudarte?";
+const EXAMPLE_QUESTIONS = [
+    "¿Cómo registro una jornada?",
+    "¿Cómo cambio de empresa?",
+    "¿Dónde veo mis turnos?",
+] as const;
 
 type HttpErrorLike = {
     response?: { status?: number; headers?: Record<string, string> };
@@ -40,12 +48,25 @@ export function AssistantChat() {
     const [draft, setDraft] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const logRef = useRef<HTMLDivElement>(null);
 
-    const send = async () => {
-        const question = draft.trim();
-        if (!question || loading) return;
+    // Auto-scroll al final del historial al llegar mensajes.
+    useEffect(() => {
+        const log = logRef.current;
+        if (log && typeof log.scrollTo === "function") {
+            log.scrollTo({ top: log.scrollHeight });
+        } else if (log) {
+            log.scrollTop = log.scrollHeight;
+        }
+    }, [history, pending, loading, error]);
 
-        setDraft("");
+    // Con texto explicito (ejemplos) se envia esa pregunta y el borrador no se toca.
+    const send = async (text?: string) => {
+        if (loading) return;
+        const question = (text ?? draft).trim();
+        if (!question) return;
+
+        if (text === undefined) setDraft("");
         setPending(question);
         setError(null);
         setLoading(true);
@@ -64,17 +85,43 @@ export function AssistantChat() {
         }
     };
 
+    const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        // Enter envia; Shift+Enter inserta salto de linea. Ignora la confirmacion de IME.
+        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            void send();
+        }
+    };
+
     return (
-        <section className="flex flex-col gap-4">
-            <div className="flex min-h-[240px] flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
-                {history.length === 0 && pending === null && (
-                    <p className="text-sm text-slate-500">
-                        Escribe una pregunta sobre cómo usar la aplicación.
-                    </p>
-                )}
+        <section data-tutorial="assistant-chat" className="flex h-[calc(100dvh-12rem)] min-h-[360px] flex-col gap-3">
+            <div
+                ref={logRef}
+                role="log"
+                aria-live="polite"
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4"
+            >
+                <div data-role="assistant" className="max-w-[85%] self-start rounded-lg bg-slate-100 px-3 py-2 text-slate-900">
+                    <p className="whitespace-pre-wrap text-sm">{WELCOME}</p>
+                    <div className="mt-2 flex flex-col items-start gap-2">
+                        {EXAMPLE_QUESTIONS.map((example) => (
+                            <Button
+                                key={example}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={loading}
+                                onClick={() => void send(example)}
+                            >
+                                {example}
+                            </Button>
+                        ))}
+                    </div>
+                </div>
                 {history.map((turn, index) => (
                     <div
                         key={index}
+                        data-role={turn.role}
                         className={
                             turn.role === "user"
                                 ? "max-w-[85%] self-end rounded-lg bg-slate-900 px-3 py-2 text-slate-50"
@@ -85,20 +132,24 @@ export function AssistantChat() {
                     </div>
                 ))}
                 {pending !== null && (
-                    <div className="max-w-[85%] self-end rounded-lg bg-slate-900 px-3 py-2 text-slate-50">
+                    <div data-role="user" className="max-w-[85%] self-end rounded-lg bg-slate-900 px-3 py-2 text-slate-50">
                         <p className="whitespace-pre-wrap text-sm">{pending}</p>
                     </div>
                 )}
-                {loading && <p className="text-sm text-slate-500">Pensando...</p>}
-                {error !== null && (
-                    <div role="alert" className="text-sm text-red-700">
-                        {error}
+                {loading && (
+                    <div data-role="assistant" className="max-w-[85%] self-start rounded-lg bg-slate-100 px-3 py-2 text-slate-900">
+                        <p role="status" className="text-sm text-slate-500">Pensando...</p>
                     </div>
                 )}
             </div>
+            {error !== null && (
+                <div role="alert" className="text-sm text-red-700">
+                    {error}
+                </div>
+            )}
 
             <form
-                className="flex flex-col gap-2"
+                className="flex items-end gap-2"
                 onSubmit={(event) => {
                     event.preventDefault();
                     void send();
@@ -107,16 +158,21 @@ export function AssistantChat() {
                 <Textarea
                     aria-label="Pregunta"
                     maxLength={ASSISTANT_MAX_QUESTION}
-                    rows={3}
-                    placeholder="Escribe tu pregunta"
+                    rows={1}
+                    placeholder="Escribe tu pregunta..."
+                    className="min-h-10 resize-none"
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={handleKeyDown}
                 />
-                <div className="flex justify-end">
-                    <Button type="submit" disabled={loading || draft.trim() === ""}>
-                        Enviar
-                    </Button>
-                </div>
+                <Button
+                    type="submit"
+                    size="icon"
+                    aria-label="Enviar"
+                    disabled={loading || draft.trim() === ""}
+                >
+                    <Send className="h-4 w-4" />
+                </Button>
             </form>
         </section>
     );

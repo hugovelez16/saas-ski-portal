@@ -10,6 +10,10 @@ import { es } from "date-fns/locale";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/data-table";
 import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Badge } from "@/components/ui/badge";
+import { WorkLogCard } from "@/components/work-log/work-log-card";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { usePermissions } from "@/hooks/use-permissions";
+import { getAutonomousStats, getManagedStats, getRecentLogs, getTodayLogs } from "@/lib/work-log-status";
 
 const COLOR_PALETTE = [
     "#3b82f6", // Blue
@@ -36,6 +40,9 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
     const activeCompany = useMemo(() => {
         return companies.find(c => c.id === activeCompanyId) || companies[0] || null;
     }, [companies, activeCompanyId]);
+
+    const isMobile = useMobileLayout();
+    const { isManaged } = usePermissions(activeCompany);
 
     const getDefinition = (type: string, companyId?: string) => {
         const comp = companies.find(c => c.id === companyId) || activeCompany;
@@ -231,6 +238,112 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
         });
         return Array.from(keys);
     }, [recentLogs]);
+
+    // Vista movil: tarjetas de turno, sin tabla ni graficas. Todos los hooks van antes de este bloque.
+    if (isMobile) {
+        const now = new Date();
+        const fmtHours = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} h`;
+        const hoursOf = (log: WorkLog) => Number(log.durationHours || log.duration || 0) || 0;
+        const typeLabelOf = (log: WorkLog) => getDefinition(log.type, log.companyId).label;
+
+        if (isManaged) {
+            const todayLogs = getTodayLogs(workLogs, now);
+            const todayHours = todayLogs.reduce((acc, log) => acc + hoursOf(log), 0);
+            const managedStats = getManagedStats(workLogs, now, selectedDate);
+
+            return (
+                <div className="space-y-5">
+                    <section className="space-y-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <h2 className="text-base font-semibold text-slate-900">Clases de hoy</h2>
+                            <span className="text-xs text-muted-foreground">
+                                {todayLogs.length === 1 ? "1 clase" : `${todayLogs.length} clases`} · {fmtHours(todayHours)}
+                            </span>
+                        </div>
+                        {todayLogs.length === 0 ? (
+                            <p className="rounded-[14px] bg-white p-4 text-sm text-muted-foreground shadow-sm">
+                                Hoy no tienes clases.
+                            </p>
+                        ) : (
+                            <div className="space-y-2">
+                                {todayLogs.map(log => (
+                                    <WorkLogCard
+                                        key={log.id}
+                                        log={log}
+                                        variant="managed"
+                                        leading="time"
+                                        typeLabel={typeLabelOf(log)}
+                                        now={now}
+                                        onSelect={(selected) => onViewLog?.(selected)}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </section>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="min-w-0 rounded-[14px] bg-indigo-100 p-3">
+                            <p className="text-xs text-indigo-800">Horas esta semana</p>
+                            <p className="text-xl font-bold text-indigo-950">{fmtHours(managedStats.weekHours)}</p>
+                        </div>
+                        <div className="min-w-0 rounded-[14px] bg-sky-100 p-3">
+                            <p className="text-xs text-sky-800">Clases este mes</p>
+                            <p className="text-xl font-bold text-sky-950">{managedStats.monthCount}</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const autonomousStats = getAutonomousStats(workLogs, now, selectedDate);
+        const recentShifts = getRecentLogs(workLogs, 5);
+
+        return (
+            <div className="space-y-5">
+                <div className="grid grid-cols-4 gap-2">
+                    <div className="min-w-0 rounded-[14px] bg-indigo-100 p-2">
+                        <p className="text-[10px] leading-tight text-indigo-800">Horas del mes</p>
+                        <p className="text-sm font-bold text-indigo-950">{fmtHours(autonomousStats.monthHours)}</p>
+                    </div>
+                    <div className="min-w-0 rounded-[14px] bg-sky-100 p-2">
+                        <p className="text-[10px] leading-tight text-sky-800">Turnos</p>
+                        <p className="text-sm font-bold text-sky-950">{autonomousStats.shiftCount}</p>
+                    </div>
+                    <div className="min-w-0 rounded-[14px] bg-emerald-100 p-2">
+                        <p className="text-[10px] leading-tight text-emerald-800">Cobrado</p>
+                        <p className="whitespace-nowrap text-xs font-bold text-emerald-950">{formatCurrency(autonomousStats.collected)}</p>
+                    </div>
+                    <div className="min-w-0 rounded-[14px] bg-amber-100 p-2">
+                        <p className="text-[10px] leading-tight text-amber-800">Pendiente</p>
+                        <p className="whitespace-nowrap text-xs font-bold text-amber-950">{formatCurrency(autonomousStats.pending)}</p>
+                    </div>
+                </div>
+
+                <section className="space-y-3">
+                    <h2 className="text-base font-semibold text-slate-900">Últimos turnos</h2>
+                    {recentShifts.length === 0 ? (
+                        <p className="rounded-[14px] bg-white p-4 text-sm text-muted-foreground shadow-sm">
+                            Sin turnos registrados.
+                        </p>
+                    ) : (
+                        <div className="space-y-2">
+                            {recentShifts.map(log => (
+                                <WorkLogCard
+                                    key={log.id}
+                                    log={log}
+                                    variant="autonomous"
+                                    leading="date"
+                                    typeLabel={typeLabelOf(log)}
+                                    now={now}
+                                    onSelect={(selected) => onViewLog?.(selected)}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </section>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
