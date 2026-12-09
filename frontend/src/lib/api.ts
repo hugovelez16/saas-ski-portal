@@ -36,7 +36,13 @@ export const setAuthToken = (token: string | null) => {
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** `silent: true` evita el toast automatico del interceptor de errores. */
-    meta?: { silent?: boolean };
+    meta?: {
+      silent?: boolean;
+      /** La peticion gestiona su propio 401 y no dispara el manejador de sesion caducada. */
+      skipSessionExpired?: boolean;
+    };
+    /** Flag interno: la peticion ya se repitio tras renovar la sesion. */
+    _retriedAfterRefresh?: boolean;
   }
 }
 
@@ -67,6 +73,45 @@ let errorNotifier: ErrorNotifier | null = null;
 export const setErrorNotifier = (fn: ErrorNotifier | null) => {
   errorNotifier = fn;
 };
+
+type SessionExpiredHandler = () => void;
+
+let sessionExpiredHandler: SessionExpiredHandler | null = null;
+
+/**
+ * Registra la funcion que se llama cuando la sesion no se puede renovar
+ * (AuthContext cierra la sesion). `null` la desregistra.
+ */
+export const setSessionExpiredHandler = (fn: SessionExpiredHandler | null) => {
+  sessionExpiredHandler = fn;
+};
+
+const REFRESH_PATH = '/v2/auth/refresh-token';
+// Rutas de autenticacion que nunca intentan renovar la sesion ante un 401.
+const NO_REFRESH_PATHS = [REFRESH_PATH, '/v2/auth/token', '/v2/auth/logout', '/v2/auth/verify-2fa', '/v2/auth/dev-login'];
+
+let refreshPromise: Promise<void> | null = null;
+
+/**
+ * Renueva el access token con el refresh token (cookie). Las peticiones que fallan
+ * a la vez comparten un unico refresh en curso.
+ */
+function refreshSession(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = api
+      .post(REFRESH_PATH, undefined, { meta: { silent: true } })
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function notifySessionExpired(config: { meta?: { skipSessionExpired?: boolean } }) {
+  if (config.meta?.skipSessionExpired) return;
+  sessionExpiredHandler?.();
+}
 
 const FALLBACK_DESCRIPTION = 'Ha ocurrido un error inesperado. Intentalo de nuevo.';
 
@@ -157,7 +202,10 @@ function withoutUndefined(detail: SupportErrorDetail): SupportErrorDetail {
   ) as SupportErrorDetail;
 }
 
-// El 401 no notifica: AuthContext cierra la sesion. Las peticiones canceladas no
+// El 401 intenta una vez renovar la sesion con el refresh token y repite la peticion
+// una sola vez. Si la renovacion falla con 401 o 403, avisa al manejador de sesion
+// caducada (AuthContext cierra la sesion) y no muestra toast. Un fallo de red o del
+// servidor (5xx, 429, otros) solo rechaza la peticion. Las peticiones canceladas no
 // notifican. El 409 `plan_limit_confirmation_required` no notifica: lo muestra el
 // dialogo PlanLimitWarning de la pantalla, que permite confirmar el cargo extra.
 // El 409 `plan_hard_limit` y el resto de 409 notifican como conflicto. Los errores
@@ -169,6 +217,24 @@ api.interceptors.response.use(
     const status: number | undefined = error?.response?.status;
     const silent = Boolean(error?.config?.meta?.silent);
     const isCancelled = axios.isCancel(error) || error?.code === 'ERR_CANCELED';
+    const config = error?.config;
+
+    if (status === 401 && config && !isCancelled) {
+      const endpoint = endpointOf(config.url);
+      if (!config._retriedAfterRefresh && !(endpoint && NO_REFRESH_PATHS.includes(endpoint))) {
+        config._retriedAfterRefresh = true;
+        return refreshSession().then(
+          () => api.request(config),
+          (refreshError) => {
+            const refreshStatus: number | undefined = refreshError?.response?.status;
+            if (refreshStatus === 401 || refreshStatus === 403) notifySessionExpired(config);
+            return Promise.reject(error);
+          },
+        );
+      }
+      if (config._retriedAfterRefresh) notifySessionExpired(config);
+    }
+
     const isConfirmableLimit = getPlanLimitFromError(error)?.code === 'plan_limit_confirmation_required';
 
     if (!silent && !isConfirmableLimit && errorNotifier) {

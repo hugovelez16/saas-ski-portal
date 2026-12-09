@@ -26,6 +26,7 @@ vi.mock("@/lib/api", () => {
       post: vi.fn(),
     },
     setAuthToken: vi.fn(),
+    setSessionExpiredHandler: vi.fn(),
   };
 });
 
@@ -39,7 +40,7 @@ vi.mock("next/navigation", () => ({
 
 // Import after mocks are set up
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import api from "@/lib/api";
+import api, { setSessionExpiredHandler } from "@/lib/api";
 
 // Test component that uses useAuth
 const TestComponent = ({ onAuthReady }: { onAuthReady?: (auth: any) => void }) => {
@@ -533,6 +534,103 @@ describe("AuthContext", () => {
     );
   });
 
+  // Issue #349: AuthProvider registra el manejador de sesion expirada del interceptor de api.ts.
+  describe("manejador de sesion expirada (issue #349)", () => {
+    const registeredHandler = (): (() => void) => {
+      const calls = vi.mocked(setSessionExpiredHandler).mock.calls;
+      const handler = calls.at(-1)?.[0];
+      expect(handler).toBeTypeOf("function");
+      return handler as () => void;
+    };
+
+    const sessionUser: UserProfile = {
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      role: "worker",
+      activeCompanyId: "c1",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00",
+    };
+
+    const renderReady = async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ data: sessionUser });
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+      });
+    };
+
+    const withLocation = async (pathname: string, run: () => Promise<void>) => {
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, pathname };
+      try {
+        await run();
+      } finally {
+        (window as any).location = originalLocation;
+      }
+    };
+
+    it("registra un manejador con setSessionExpiredHandler al montar", async () => {
+      await renderReady();
+
+      expect(setSessionExpiredHandler).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    it("el manejador en una ruta no publica cierra sesion y redirige a /login", async () => {
+      await withLocation("/dashboard", async () => {
+        await renderReady();
+        const handler = registeredHandler();
+        vi.mocked(api.post).mockClear();
+        vi.mocked(api.post).mockResolvedValue({});
+        routerPushMock.mockClear();
+
+        await act(async () => {
+          handler();
+        });
+
+        await waitFor(() => {
+          expect(routerPushMock).toHaveBeenCalledWith("/login");
+        });
+        expect(api.post).toHaveBeenCalledWith("/v2/auth/logout");
+      });
+    });
+
+    it("el manejador en una ruta publica (/login) no redirige ni llama a logout", async () => {
+      await withLocation("/login", async () => {
+        await renderReady();
+        const handler = registeredHandler();
+        vi.mocked(api.post).mockClear();
+        routerPushMock.mockClear();
+
+        await act(async () => {
+          handler();
+          await Promise.resolve();
+        });
+
+        expect(routerPushMock).not.toHaveBeenCalled();
+        expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
+      });
+    });
+
+    it("la comprobacion de sesion pide /v2/me con meta.skipSessionExpired", async () => {
+      await renderReady();
+
+      expect(api.get).toHaveBeenCalledWith(
+        "/v2/me",
+        expect.objectContaining({
+          meta: expect.objectContaining({ skipSessionExpired: true }),
+        })
+      );
+    });
+  });
+
   describe("comprobacion de sesion silenciosa en la landing", () => {
     const renderOn = async (pathname: string) => {
       const originalLocation = window.location;
@@ -555,17 +653,17 @@ describe("AuthContext", () => {
 
     it("en / pide /v2/me sin notificar errores", async () => {
       await renderOn("/");
-      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: true }) }));
     });
 
     it("en una pagina legal pide /v2/me sin notificar errores", async () => {
       await renderOn("/privacidad");
-      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: true }) }));
     });
 
     it("fuera de la landing mantiene las notificaciones de error", async () => {
       await renderOn("/dashboard");
-      expect(api.get).toHaveBeenCalledWith("/v2/me", { meta: { silent: false } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: false }) }));
     });
   });
 

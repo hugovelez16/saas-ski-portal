@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import api, { setAuthToken } from "@/lib/api";
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import api, { setAuthToken, setSessionExpiredHandler } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
 import type { UserV2 } from "@/lib/api/v2/users";
@@ -106,12 +106,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
+    const loggingOutRef = useRef(false);
 
     const fetchUser = async (retryDev: boolean = true): Promise<UserProfile | null> => {
         try {
             // En la landing y en las paginas legales la comprobacion de sesion es silenciosa: un visitante no debe ver errores del backend.
             const onVisitorPage = typeof window !== 'undefined' && VISITOR_PATHS.includes(window.location.pathname);
-            const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage } });
+            const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage, skipSessionExpired: true } });
             const profile = fromV2User(response.data);
             setUser(profile);
             identifyUser(profile);
@@ -230,6 +231,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const logout = async () => {
+        // Idempotente: las peticiones que fallan durante el cierre no relanzan otro logout.
+        if (loggingOutRef.current) return;
+        loggingOutRef.current = true;
         // La baja push necesita la sesion activa: va antes de cerrarla en el servidor.
         await darDeBajaSuscripcionPush();
         try {
@@ -243,8 +247,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             localStorage.removeItem('token');
             sessionStorage.removeItem('token');
             router.push('/login');
+            loggingOutRef.current = false;
         }
     };
+
+    // Ultima version de logout para el manejador de sesion caducada (evita closures viejas).
+    const logoutRef = useRef(logout);
+    logoutRef.current = logout;
+
+    // Issue #349: si el interceptor no puede renovar la sesion, cierra sesion (o limpia el estado en paginas publicas).
+    useEffect(() => {
+        setSessionExpiredHandler(() => {
+            const path = window.location.pathname;
+            if (!PUBLIC_PATHS.includes(path)) {
+                logoutRef.current();
+            } else {
+                setAuthToken(null);
+                setUser(null);
+            }
+        });
+        return () => setSessionExpiredHandler(null);
+    }, []);
 
     const stopImpersonation = async () => {
         try {
