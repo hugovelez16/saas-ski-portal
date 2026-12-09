@@ -24,8 +24,8 @@ const isActivePath = (pathname: string, href: string) =>
 
 const tabClass = (active: boolean) =>
     [
-        'flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs',
-        active ? 'bg-indigo-100 text-indigo-700' : 'text-slate-500',
+        'flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs',
+        active ? 'bg-slate-100 text-slate-900' : 'text-slate-500',
     ].join(' ');
 
 export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
@@ -43,8 +43,8 @@ export function BottomNav({ items, createHref, onOpenMore, moreActive = false }:
                 aria-current={active ? 'page' : undefined}
                 className={tabClass(active)}
             >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon className="h-6 w-6" aria-hidden="true" />
+                <span className="text-xs">{item.label}</span>
             </Link>
         );
     };
@@ -62,7 +62,7 @@ export function BottomNav({ items, createHref, onOpenMore, moreActive = false }:
                         <Link
                             href={createHref as string}
                             aria-label="Añadir registro"
-                            className="-mt-4 flex h-14 w-14 min-h-11 items-center justify-center rounded-full bg-indigo-700 text-white shadow-md"
+                            className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md"
                         >
                             <Plus className="h-6 w-6" aria-hidden="true" />
                         </Link>
@@ -77,8 +77,8 @@ export function BottomNav({ items, createHref, onOpenMore, moreActive = false }:
                     onClick={onOpenMore}
                     className={tabClass(moreActive)}
                 >
-                    <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
-                    <span>Más</span>
+                    <MoreHorizontal className="h-6 w-6" aria-hidden="true" />
+                    <span className="text-xs">Más</span>
                 </button>
             </div>
         </nav>

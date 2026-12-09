@@ -5,6 +5,10 @@ import { OverviewV3 } from '@/components/dashboard/overview-v2';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { Company, WorkLog } from '@/lib/types';
+import { formatCurrency } from '@/lib/utils';
+
+// formatCurrency usa U+00A0 antes del euro; la comparacion normaliza los espacios.
+const money = (n: number) => formatCurrency(n);
 
 // Issue #302: dashboard del worker en movil (tarjetas de turno, metricas sin importes en gestionada)
 // frente al dashboard de escritorio (tabla y actividad reciente).
@@ -132,6 +136,14 @@ describe('OverviewV3 en movil', () => {
 
             expect(screen.queryAllByText(/€/)).toHaveLength(0);
             expect(container.textContent).not.toContain('€');
+            // Issue #317: gestionada no muestra estados de cobro ni tarjetas tintadas
+            expect(screen.queryByText('Cobrado')).toBeNull();
+            expect(screen.queryByText('Pendiente')).toBeNull();
+            ['Horas esta semana', 'Clases este mes'].forEach((label) => {
+                const card = screen.getByText(label).parentElement;
+                expect(card).toHaveClass('bg-white');
+                expect(card!.className).not.toMatch(/indigo|sky|amber|emerald/);
+            });
             expect(screen.queryByRole('table')).toBeNull();
             expect(container.querySelector('table')).toBeNull();
         });
@@ -186,17 +198,60 @@ describe('OverviewV3 en movil', () => {
                 />,
             );
 
-            // Las etiquetas "Cobrado" y "Pendiente" tambien aparecen como chips de las tarjetas.
-            expect(screen.getAllByText('Horas del mes').length).toBeGreaterThan(0);
-            expect(screen.getAllByText('Turnos').length).toBeGreaterThan(0);
-            expect(screen.getAllByText('Cobrado').length).toBeGreaterThan(0);
-            expect(screen.getAllByText('Pendiente').length).toBeGreaterThan(0);
+            // Issue #317: metricas del mes con etiquetas nuevas; sin "Cobrado" ni "Pendiente"
+            expect(screen.getByText('Horas del mes')).toBeInTheDocument();
+            expect(screen.getByText('Turnos del mes')).toBeInTheDocument();
+            expect(screen.getByText('Ingresos del mes')).toBeInTheDocument();
+            expect(screen.getByText('Días de actividad')).toBeInTheDocument();
+            expect(screen.queryByText('Cobrado')).toBeNull();
+            expect(screen.queryByText('Pendiente')).toBeNull();
 
             const cards = screen.getAllByRole('button', { name: /Clase particular/ });
             expect(cards).toHaveLength(5);
 
             expect(screen.queryByRole('table')).toBeNull();
             expect(container.querySelector('table')).toBeNull();
+        });
+
+        // Issue #317: "Ingresos del mes" muestra la suma neta de todos los turnos del mes (7 x 10 = 70).
+        it('Ingresos del mes muestra formatCurrency de la suma neta del mes', () => {
+            mockedUseMobileLayout.mockReturnValue(true);
+            setPermissions(false);
+            const logs = Array.from({ length: 7 }, (_, i) =>
+                makeLog({ startDate: `2026-12-0${i + 1}`, netAmount: 10, grossAmount: 10 }),
+            );
+            renderOverview(logs);
+
+            const value = screen.getByText('Ingresos del mes').nextElementSibling;
+            expect(value).not.toBeNull();
+            expect((value?.textContent ?? '').replace(/\s/g, ' ')).toBe(money(70).replace(/\s/g, ' '));
+        });
+
+        // Issue #317: "Días de actividad" cuenta dias distintos con turnos (dos turnos el mismo dia cuentan 1).
+        it('Días de actividad cuenta dias distintos con turnos del mes', () => {
+            mockedUseMobileLayout.mockReturnValue(true);
+            setPermissions(false);
+            renderOverview([
+                makeLog({ startDate: '2026-12-02', startTime: '09:00', endTime: '10:00', description: 'A' }),
+                makeLog({ startDate: '2026-12-02', startTime: '11:00', endTime: '12:00', description: 'B' }),
+                makeLog({ startDate: '2026-12-05', description: 'C' }),
+            ]);
+
+            expect(screen.getByText('Días de actividad').nextElementSibling?.textContent).toBe('2');
+        });
+
+        // Issue #317, identidad visual: las tarjetas de metricas usan bg-white, sin tintes indigo/sky/amber/emerald.
+        it('las tarjetas de metricas autonomas son bg-white sin tintes de color', () => {
+            mockedUseMobileLayout.mockReturnValue(true);
+            setPermissions(false);
+            renderOverview([makeLog({ startDate: '2026-12-02' })]);
+
+            ['Horas del mes', 'Turnos del mes', 'Ingresos del mes', 'Días de actividad'].forEach((label) => {
+                const card = screen.getByText(label).parentElement;
+                expect(card).not.toBeNull();
+                expect(card).toHaveClass('bg-white');
+                expect(card!.className).not.toMatch(/indigo|sky|amber|emerald/);
+            });
         });
 
         // Issue #302, contrato OverviewV3 movil autonoma: la tarjeta pulsada devuelve un turno de la lista.

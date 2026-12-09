@@ -80,7 +80,18 @@ describe('BottomNav (#301)', () => {
 
         const active = screen.getByRole('link', { name: 'Calendario' });
         expect(active).toHaveAttribute('aria-current', 'page');
-        expect(active).toHaveClass('bg-indigo-100', 'text-indigo-700');
+        // Issue #317, identidad visual: pestana activa en slate, sin indigo
+        expect(active).toHaveClass('bg-slate-100', 'text-slate-900');
+        expect(active.className).not.toContain('indigo');
+    });
+
+    it('la pestana inactiva usa text-slate-500', () => {
+        // Issue #317, identidad visual: pestana inactiva en slate-500
+        vi.mocked(usePathname).mockReturnValue('/calendar');
+        renderNav();
+
+        expect(screen.getByRole('link', { name: 'Inicio' })).toHaveClass('text-slate-500');
+        expect(screen.getByRole('link', { name: 'Partes' })).toHaveClass('text-slate-500');
     });
 
     it('marca como activa la pestana cuando la ruta es una subruta de su href', () => {
@@ -90,7 +101,9 @@ describe('BottomNav (#301)', () => {
 
         const active = screen.getByRole('link', { name: 'Partes' });
         expect(active).toHaveAttribute('aria-current', 'page');
-        expect(active).toHaveClass('bg-indigo-100', 'text-indigo-700');
+        // Issue #317, identidad visual: pestana activa en slate, sin indigo
+        expect(active).toHaveClass('bg-slate-100', 'text-slate-900');
+        expect(active.className).not.toContain('indigo');
     });
 
     it('no marca aria-current en las pestanas no activas', () => {
@@ -109,14 +122,6 @@ describe('BottomNav (#301)', () => {
         renderNav();
 
         expect(screen.getByRole('link', { name: 'Usuarios' })).not.toHaveAttribute('aria-current');
-    });
-
-    it('el boton "+" lleva la clase bg-indigo-700', () => {
-        // #301: accion primaria destacada con el color de marca
-        setPermissions(true);
-        renderNav();
-
-        expect(screen.getByRole('link', { name: 'Añadir registro' })).toHaveClass('bg-indigo-700');
     });
 
     it('ordena los elementos: dos primeros items, "+", resto de items y "Mas" al final', () => {
@@ -145,26 +150,63 @@ describe('BottomNav (#301)', () => {
         expect(interactiveLabels(nav)).toEqual(['Inicio', 'Calendario', 'Partes', 'Usuarios', 'Más']);
     });
 
-    it('cada enlace y boton tiene objetivo tactil min-h-11 (44 px)', () => {
-        // #301: objetivos tactiles de al menos 44 px
+    it('cada pestana tiene objetivo tactil min-h-16 (64 px)', () => {
+        // Issue #317, identidad visual: pestanas de 64 px de alto; el "+" conserva su tamano propio
         setPermissions(true);
         renderNav();
 
         const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
-        const targets = within(nav).getAllByRole('link').concat(within(nav).getAllByRole('button'));
+        const tabs = within(nav)
+            .getAllByRole('link')
+            .filter((el) => el.getAttribute('aria-label') !== 'Añadir registro')
+            .concat(within(nav).getAllByRole('button'));
 
-        expect(targets.length).toBeGreaterThan(0);
-        targets.forEach((el) => expect(el).toHaveClass('min-h-11'));
+        expect(tabs.length).toBeGreaterThan(0);
+        tabs.forEach((el) => expect(el).toHaveClass('min-h-16'));
     });
 
-    it('el nav va fijo en la parte inferior y respeta el safe-area', () => {
+    it('los iconos de las pestanas son h-6 w-6 y las etiquetas text-xs', () => {
+        // Issue #317, identidad visual: iconos 24 px y etiquetas en text-xs
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        const inicio = within(nav).getByRole('link', { name: 'Inicio' });
+        expect(inicio.querySelector('svg')).toHaveClass('h-6', 'w-6');
+        expect(inicio.querySelector('span')).toHaveClass('text-xs');
+        expect(within(nav).getByRole('button', { name: 'Más' }).querySelector('svg')).toHaveClass('h-6', 'w-6');
+    });
+
+    it('el boton "+" es un circulo slate de h-14 w-14 con texto claro', () => {
+        // Issue #317, identidad visual: accion primaria en slate-900, sin el color indigo
+        setPermissions(true);
+        renderNav();
+
+        const addLink = screen.getByRole('link', { name: 'Añadir registro' });
+        expect(addLink).toHaveClass('bg-slate-900', 'text-slate-50', 'h-14', 'w-14');
+        expect(addLink).not.toHaveClass('bg-indigo-700');
+    });
+
+    it('ninguna clase del nav contiene indigo', () => {
+        // Issue #317, identidad visual: la barra inferior no usa la paleta indigo
+        setPermissions(true);
+        vi.mocked(usePathname).mockReturnValue('/calendar');
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        const classNames = [nav, ...Array.from(nav.querySelectorAll('*'))].map((el) => el.getAttribute('class') ?? '');
+        classNames.forEach((cls) => expect(cls).not.toContain('indigo'));
+    });
+
+    it('el nav va fijo en la parte inferior, con fondo blanco y respeta el safe-area', () => {
         // #301: barra fija abajo con margen para la muesca de iPhone
+        // Issue #317, identidad visual: fondo blanco y padding inferior env(safe-area-inset-bottom)
         renderNav();
 
         const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
         expect(nav.classList.contains('fixed')).toBe(true);
         expect(nav.classList.contains('bottom-0')).toBe(true);
-        expect(nav.className).toContain('safe-area-inset-bottom');
+        expect(nav.classList.contains('bg-white')).toBe(true);
+        expect(nav.classList.contains('pb-[env(safe-area-inset-bottom)]')).toBe(true);
     });
 
     it('el boton "Más" llama a onOpenMore al hacer clic', () => {

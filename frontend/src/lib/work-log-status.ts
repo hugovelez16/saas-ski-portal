@@ -77,24 +77,22 @@ export function getManagedStats(logs: WorkLog[], now: Date, selectedDate: Date) 
     return { weekHours, monthCount };
 }
 
-/** Metricas de empresa autonoma sobre los turnos del mes de `selectedDate`. */
-export function getAutonomousStats(logs: WorkLog[], now: Date, selectedDate: Date) {
+/**
+ * Metricas de empresa autonoma sobre los turnos del mes de `selectedDate`.
+ * `_now` se conserva en la firma por compatibilidad; los agregados no dependen de la hora.
+ */
+export function getAutonomousStats(logs: WorkLog[], _now: Date, selectedDate: Date) {
     let monthHours = 0;
     let shiftCount = 0;
-    let collected = 0;
-    let pending = 0;
+    let monthAmount = 0;
+    const activeDayKeys = new Set<string>();
 
     for (const log of logs) {
         if (!isSameMonth(dateOnly(log.startDate), selectedDate)) continue;
         monthHours += hoursOf(log);
         shiftCount += 1;
-
-        const status = getWorkLogStatus(log, now);
-        if (status === "done") {
-            collected += amountOf(log);
-        } else {
-            pending += amountOf(log);
-        }
+        monthAmount += amountOf(log);
+        activeDayKeys.add(log.startDate.slice(0, 10));
     }
-    return { monthHours, shiftCount, collected, pending };
+    return { monthHours, shiftCount, monthAmount, activeDays: activeDayKeys.size };
 }

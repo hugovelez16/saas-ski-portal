@@ -156,9 +156,10 @@ describe('getManagedStats', () => {
 });
 
 describe('getAutonomousStats', () => {
-    // Regla: agregados sobre los turnos del mes de selectedDate.
+    // Issue #317, identidad visual: agregados del mes de selectedDate, sin estados de cobro.
     // Importe de un turno = Number(netAmount ?? grossAmount ?? amount) || 0.
-    // collected = importes de turnos 'done'; pending = importes de turnos 'live' o 'next'.
+    // monthAmount = suma de importes de TODOS los turnos del mes (sin distinguir estado).
+    // activeDays = dias distintos (startDate.slice(0,10)) con al menos un turno en el mes.
     const logs = [
         // done (fin 2026-12-07 11:00), netAmount 40
         makeLog({ startDate: '2026-12-07', startTime: '09:00', endTime: '11:00', durationHours: 2, netAmount: 40 }),
@@ -186,14 +187,27 @@ describe('getAutonomousStats', () => {
         expect(stats.shiftCount).toBe(4);
     });
 
-    it('collected suma solo los turnos done del mes', () => {
-        // 40 (netAmount) + 30 (grossAmount); el de noviembre queda fuera
-        expect(getAutonomousStats(logs, NOW, SELECTED).collected).toBe(70);
+    it('monthAmount suma el importe neto de todos los turnos del mes sin distinguir estado', () => {
+        // Issue #317: 40 (done, netAmount) + 30 (done, grossAmount) + 25 (live) + 15 (next, amount); noviembre queda fuera
+        expect(getAutonomousStats(logs, NOW, SELECTED).monthAmount).toBe(110);
     });
 
-    it('pending suma los turnos live y next del mes', () => {
-        // 25 (live) + 15 (amount; next)
-        expect(getAutonomousStats(logs, NOW, SELECTED).pending).toBe(40);
+    it('activeDays cuenta los dias distintos con turnos del mes', () => {
+        // Issue #317: 7, 8 y 9 de diciembre (el 9 tiene dos turnos); noviembre queda fuera
+        expect(getAutonomousStats(logs, NOW, SELECTED).activeDays).toBe(3);
+    });
+
+    it('activeDays cuenta un dia una sola vez aunque tenga dos turnos, y excluye los de otro mes', () => {
+        // Issue #317: dos turnos el 7 dic cuentan 1 dia; el turno de noviembre no cuenta
+        const sameDay = [
+            makeLog({ startDate: '2026-12-07', startTime: '09:00', endTime: '10:00', netAmount: 20 }),
+            makeLog({ startDate: '2026-12-07', startTime: '11:00', endTime: '12:00', netAmount: 15 }),
+            makeLog({ startDate: '2026-11-30', startTime: '09:00', endTime: '10:00', netAmount: 99 }),
+        ];
+        const stats = getAutonomousStats(sameDay, NOW, SELECTED);
+        expect(stats.activeDays).toBe(1);
+        expect(stats.shiftCount).toBe(2);
+        expect(stats.monthAmount).toBe(35);
     });
 
     it('usa netAmount aunque sea 0 (?? no ||) y convierte importes no numericos a 0', () => {
@@ -202,15 +216,15 @@ describe('getAutonomousStats', () => {
             makeLog({ startDate: '2026-12-07', startTime: '11:00', endTime: '12:00', netAmount: NaN, grossAmount: 20 }),
         ];
         // netAmount 0 es un valor definido: el importe es 0, no 50. NaN -> 0 (|| 0).
-        expect(getAutonomousStats(edge, NOW, SELECTED).collected).toBe(0);
+        expect(getAutonomousStats(edge, NOW, SELECTED).monthAmount).toBe(0);
     });
 
     it('devuelve ceros si no hay turnos en el mes', () => {
         expect(getAutonomousStats([], NOW, SELECTED)).toEqual({
             monthHours: 0,
             shiftCount: 0,
-            collected: 0,
-            pending: 0,
+            monthAmount: 0,
+            activeDays: 0,
         });
     });
 });

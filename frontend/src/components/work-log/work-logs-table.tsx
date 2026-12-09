@@ -237,7 +237,7 @@ export function WorkLogsTable({
                     if (val === null || val === undefined || val === false || val === "") return <span />;
 
                     if (typeof val === 'boolean') {
-                        return Icon ? <Icon className="h-4 w-4 text-indigo-500" /> : <Badge variant="secondary" className="text-[10px]">Sí</Badge>;
+                        return Icon ? <Icon className="h-4 w-4 text-slate-500" /> : <Badge variant="secondary" className="text-[10px]">Sí</Badge>;
                     }
                     
                     if (typeof val === 'object') {

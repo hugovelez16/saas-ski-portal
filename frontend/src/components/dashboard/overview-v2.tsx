@@ -282,13 +282,13 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                     </section>
 
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="min-w-0 rounded-[14px] bg-indigo-100 p-3">
-                            <p className="text-xs text-indigo-800">Horas esta semana</p>
-                            <p className="text-xl font-bold text-indigo-950">{fmtHours(managedStats.weekHours)}</p>
+                        <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                            <p className="text-xs text-muted-foreground">Horas esta semana</p>
+                            <p className="text-xl font-bold text-slate-900">{fmtHours(managedStats.weekHours)}</p>
                         </div>
-                        <div className="min-w-0 rounded-[14px] bg-sky-100 p-3">
-                            <p className="text-xs text-sky-800">Clases este mes</p>
-                            <p className="text-xl font-bold text-sky-950">{managedStats.monthCount}</p>
+                        <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                            <p className="text-xs text-muted-foreground">Clases este mes</p>
+                            <p className="text-xl font-bold text-slate-900">{managedStats.monthCount}</p>
                         </div>
                     </div>
                 </div>
@@ -300,22 +300,22 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
 
         return (
             <div className="space-y-5">
-                <div className="grid grid-cols-4 gap-2">
-                    <div className="min-w-0 rounded-[14px] bg-indigo-100 p-2">
-                        <p className="text-[10px] leading-tight text-indigo-800">Horas del mes</p>
-                        <p className="text-sm font-bold text-indigo-950">{fmtHours(autonomousStats.monthHours)}</p>
+                <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                        <p className="text-xs text-muted-foreground">Horas del mes</p>
+                        <p className="text-lg font-bold text-slate-900">{fmtHours(autonomousStats.monthHours)}</p>
                     </div>
-                    <div className="min-w-0 rounded-[14px] bg-sky-100 p-2">
-                        <p className="text-[10px] leading-tight text-sky-800">Turnos</p>
-                        <p className="text-sm font-bold text-sky-950">{autonomousStats.shiftCount}</p>
+                    <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                        <p className="text-xs text-muted-foreground">Turnos del mes</p>
+                        <p className="text-lg font-bold text-slate-900">{autonomousStats.shiftCount}</p>
                     </div>
-                    <div className="min-w-0 rounded-[14px] bg-emerald-100 p-2">
-                        <p className="text-[10px] leading-tight text-emerald-800">Cobrado</p>
-                        <p className="whitespace-nowrap text-xs font-bold text-emerald-950">{formatCurrency(autonomousStats.collected)}</p>
+                    <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                        <p className="text-xs text-muted-foreground">Ingresos del mes</p>
+                        <p className="whitespace-nowrap text-lg font-bold text-slate-900">{formatCurrency(autonomousStats.monthAmount)}</p>
                     </div>
-                    <div className="min-w-0 rounded-[14px] bg-amber-100 p-2">
-                        <p className="text-[10px] leading-tight text-amber-800">Pendiente</p>
-                        <p className="whitespace-nowrap text-xs font-bold text-amber-950">{formatCurrency(autonomousStats.pending)}</p>
+                    <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                        <p className="text-xs text-muted-foreground">Días de actividad</p>
+                        <p className="text-lg font-bold text-slate-900">{autonomousStats.activeDays}</p>
                     </div>
                 </div>
 
