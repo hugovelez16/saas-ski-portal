@@ -61,6 +61,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/admin/users", label: "Usuarios", icon: Users },
         { href: "/admin/modules", label: "Módulos", icon: Package },
         { href: "/admin/audit-logs", label: "Auditoría", icon: ScrollText },
+        { href: "/admin/notifications", label: "Notificaciones", icon: Bell },
         { href: "/admin/usage-report", label: "Informe de uso", icon: BarChart3 },
         { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];

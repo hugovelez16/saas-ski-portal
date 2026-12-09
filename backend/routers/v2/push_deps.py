@@ -7,6 +7,7 @@ from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepos
 from src.push.application.use_cases.broadcast_notification import BroadcastNotificationUseCase
 from src.push.application.use_cases.enqueue_work_log_notifications import EnqueueWorkLogNotificationsUseCase
 from src.push.application.use_cases.get_notification_settings import GetNotificationSettingsUseCase
+from src.push.application.use_cases.get_notification_stats import GetNotificationStatsUseCase
 from src.push.application.use_cases.list_push_subscriptions import ListPushSubscriptionsUseCase
 from src.push.application.use_cases.save_notification_settings import SaveNotificationSettingsUseCase
 from src.push.application.use_cases.send_test_push import SendTestPushUseCase
@@ -20,6 +21,7 @@ from src.push.infrastructure.broadcast_adapters import (
 )
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
 from src.push.infrastructure.notification_settings_repository import SqlAlchemyNotificationSettingsRepository
+from src.push.infrastructure.notification_stats_repository import SqlAlchemyNotificationStatsRepository
 from src.push.infrastructure.push_subscription_repository import SqlAlchemyPushSubscriptionRepository
 from src.push.infrastructure.webpush_sender import WebPushSender
 
@@ -97,6 +99,17 @@ def get_get_notification_settings_use_case(
     repo=Depends(get_notification_settings_repository),
 ) -> GetNotificationSettingsUseCase:
     return GetNotificationSettingsUseCase(repo)
+
+
+def get_notification_stats_repository(db=Depends(get_db)) -> SqlAlchemyNotificationStatsRepository:
+    return SqlAlchemyNotificationStatsRepository(db)
+
+
+def get_get_notification_stats_use_case(
+    db=Depends(get_db),
+    stats=Depends(get_notification_stats_repository),
+) -> GetNotificationStatsUseCase:
+    return GetNotificationStatsUseCase(SqlAlchemyCompanyRepository(db), stats)
 
 
 def get_save_notification_settings_use_case(
