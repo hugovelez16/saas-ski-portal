@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const {
     previewInvitation,
@@ -147,6 +147,15 @@ describe("AcceptInvitationPage", () => {
             fireEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
 
             expect(googleSignInUrlMock).toHaveBeenCalledWith("/invitations/accept?token=tok-123");
+        });
+
+        // Issue #320: el boton de Google muestra la G a la izquierda del texto (icono decorativo)
+        it("el boton Continuar con Google contiene el icono de Google", async () => {
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            const boton = screen.getByRole("button", { name: "Continuar con Google" });
+            expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
         });
 
         // R-INV-REG-03: la cuenta debe crearse con el mismo correo de la invitacion

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Loader2, MailCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { googleSignInUrl, registerV2 } from "@/lib/api/v2/auth"
@@ -114,6 +115,7 @@ function RegisterForm() {
           window.location.href = googleSignInUrl(nextPath)
         }}
       >
+        <GoogleIcon />
         Continuar con Google
       </Button>
 
