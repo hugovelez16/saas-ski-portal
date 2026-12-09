@@ -220,18 +220,20 @@ export default function ManagerCalendarPage() {
             </div>
 
             {/* Calendar Grid */}
-            <div className="flex-1 min-h-[500px] h-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+            <div className="flex flex-col h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
                 <div className="mb-3">
                     <MemberLegend members={legendMembers} />
                 </div>
-                <WorkLogCalendar
-                    events={events}
-                    initialView="timeGridDay"
-                    views={["timeGridDay", "timeGridWeek", "dayGridMonth", "listWeek"]}
-                    onEventClick={handleEventClick}
-                    onDateClick={handleDateClick}
-                    onRangeChange={handleRangeChange}
-                />
+                <div className="flex-1 min-h-0">
+                    <WorkLogCalendar
+                        events={events}
+                        initialView="timeGridDay"
+                        views={["timeGridDay", "timeGridWeek", "dayGridMonth", "listWeek"]}
+                        onEventClick={handleEventClick}
+                        onDateClick={handleDateClick}
+                        onRangeChange={handleRangeChange}
+                    />
+                </div>
             </div>
 
             {/* Event Details Dialog */}

@@ -5,6 +5,7 @@
  */
 
 .work-log-calendar {
+  height: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -63,7 +64,8 @@
   outline-offset: 2px;
 }
 
-.work-log-calendar .fc .fc-button-active {
+/* FullCalendar usa .fc .fc-button-primary:not(:disabled).fc-button-active (0,4,0) y gana al selector anterior. */
+.work-log-calendar .fc .fc-button-primary:not(:disabled).fc-button-active {
   color: var(--primary-foreground);
 }
 
