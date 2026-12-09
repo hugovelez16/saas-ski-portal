@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { askAssistant } from "@/lib/api/v2/assistant";
 import { AssistantChat, ASSISTANT_NAME } from "@/components/help/assistant-chat";
@@ -302,5 +302,95 @@ describe("AssistantChat", () => {
     const { container } = render(<AssistantChat />);
 
     expect(container.firstElementChild).toHaveAttribute("data-tutorial", "assistant-chat");
+  });
+});
+
+type ViewportListener = (event?: unknown) => void;
+
+interface FakeVisualViewport {
+  height: number;
+  offsetTop: number;
+  addEventListener: ReturnType<typeof vi.fn>;
+  removeEventListener: ReturnType<typeof vi.fn>;
+  emit: (type: "resize" | "scroll") => void;
+}
+
+const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualViewport => {
+  const listeners = new Map<string, Set<ViewportListener>>();
+  return {
+    height,
+    offsetTop,
+    addEventListener: vi.fn((type: string, listener: ViewportListener) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: ViewportListener) => {
+      listeners.get(type)?.delete(listener);
+    }),
+    emit: (type) => {
+      listeners.get(type)?.forEach((listener) => listener({ type }));
+    },
+  };
+};
+
+describe("AssistantChat con teclado virtual (#337)", () => {
+  const originalVisualViewport = window.visualViewport;
+  const originalInnerHeight = window.innerHeight;
+  let vv: FakeVisualViewport;
+  let scrollToSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 800 });
+    vv = createFakeVisualViewport(800, 0);
+    Object.defineProperty(window, "visualViewport", { configurable: true, writable: true, value: vv });
+    scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    scrollToSpy.mockRestore();
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      writable: true,
+      value: originalVisualViewport,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: originalInnerHeight,
+    });
+  });
+
+  it("ocupa el espacio flexible sin calculo fijo de 12rem y mantiene el form fijo abajo", () => {
+    const { container } = render(<AssistantChat />);
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(root).toHaveClass("flex-1", "min-h-0");
+    expect(root.className).not.toContain("12rem");
+    expect(root.style.height).not.toContain("12rem");
+
+    const log = screen.getByRole("log");
+    expect(log).toHaveClass("min-h-0", "flex-1", "overflow-y-auto", "overscroll-contain");
+
+    const form = getInput().closest("form");
+    expect(form).not.toBeNull();
+    expect(form).toHaveClass("shrink-0");
+  });
+
+  it("al abrirse el teclado evita scroll de ventana y lleva el historial al final", () => {
+    render(<AssistantChat />);
+
+    const log = screen.getByRole("log");
+    const logScrollTo = vi.fn();
+    log.scrollTo = logScrollTo;
+
+    act(() => {
+      vv.height = 420;
+      vv.offsetTop = 20;
+      vv.emit("resize");
+    });
+
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    expect(logScrollTo).toHaveBeenCalled();
   });
 });

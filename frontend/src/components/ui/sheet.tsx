@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
 
 const Sheet = SheetPrimitive.Root
 
@@ -37,7 +38,7 @@ const sheetVariants = cva(
             side: {
                 top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
                 bottom:
-                    "inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+                    "inset-x-0 bottom-0 border-t max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
                 left: "inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
                 right:
                     "inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
@@ -56,22 +57,71 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
     React.ElementRef<typeof SheetPrimitive.Content>,
     SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
-    <SheetPortal>
-        <SheetOverlay />
-        <SheetPrimitive.Content
-            ref={ref}
-            className={cn(sheetVariants({ side }), className)}
-            {...props}
-        >
-            <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-            </SheetPrimitive.Close>
-            {children}
-        </SheetPrimitive.Content>
-    </SheetPortal>
-))
+>(({ side = "right", className, children, style, onFocusCapture, ...props }, ref) => {
+    const contentRef = React.useRef<HTMLDivElement | null>(null)
+    const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport()
+
+    const setRefs = React.useCallback(
+        (node: HTMLDivElement | null) => {
+            contentRef.current = node
+            if (typeof ref === "function") {
+                ref(node)
+            } else if (ref) {
+                ref.current = node
+            }
+        },
+        [ref]
+    )
+
+    React.useEffect(() => {
+        if (side === "bottom" && keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
+            window.scrollTo(0, 0)
+        }
+    }, [side, keyboardOpen, offsetTop])
+
+    React.useEffect(() => {
+        if (side === "bottom" && keyboardOpen) {
+            scrollFocusedFieldIntoView(contentRef.current)
+        }
+    }, [side, keyboardOpen, viewportHeight])
+
+    const bottomOffset =
+        side === "bottom" && keyboardOpen && viewportHeight !== null && typeof window !== "undefined"
+            ? Math.max(0, window.innerHeight - viewportHeight - offsetTop)
+            : 0
+
+    const viewportStyle: React.CSSProperties | undefined =
+        side === "bottom" && keyboardOpen && viewportHeight !== null
+            ? {
+                  maxHeight: `${Math.max(0, viewportHeight - 32)}px`,
+                  bottom: `${bottomOffset}px`,
+              }
+            : undefined
+
+    return (
+        <SheetPortal>
+            <SheetOverlay />
+            <SheetPrimitive.Content
+                ref={setRefs}
+                className={cn(sheetVariants({ side }), className)}
+                style={{ ...viewportStyle, ...style }}
+                onFocusCapture={(event) => {
+                    onFocusCapture?.(event)
+                    if (side === "bottom" && keyboardOpen) {
+                        scrollFocusedFieldIntoView(contentRef.current, event.target)
+                    }
+                }}
+                {...props}
+            >
+                <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+                    <X className="h-4 w-4" />
+                    <span className="sr-only">Close</span>
+                </SheetPrimitive.Close>
+                {children}
+            </SheetPrimitive.Content>
+        </SheetPortal>
+    )
+})
 SheetContent.displayName = SheetPrimitive.Content.displayName
 
 const SheetHeader = ({

@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { Home, Calendar, Clock, Users } from 'lucide-react';
 import { BottomNav } from '@/components/mobile/bottom-nav';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -216,5 +216,93 @@ describe('BottomNav (#301)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Más' }));
 
         expect(onOpenMore).toHaveBeenCalledTimes(1);
+    });
+});
+
+type ViewportListener = (event?: unknown) => void;
+
+interface FakeVisualViewport {
+    height: number;
+    offsetTop: number;
+    addEventListener: ReturnType<typeof vi.fn>;
+    removeEventListener: ReturnType<typeof vi.fn>;
+    emit: (type: 'resize' | 'scroll') => void;
+}
+
+const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualViewport => {
+    const listeners = new Map<string, Set<ViewportListener>>();
+    return {
+        height,
+        offsetTop,
+        addEventListener: vi.fn((type: string, listener: ViewportListener) => {
+            if (!listeners.has(type)) listeners.set(type, new Set());
+            listeners.get(type)!.add(listener);
+        }),
+        removeEventListener: vi.fn((type: string, listener: ViewportListener) => {
+            listeners.get(type)?.delete(listener);
+        }),
+        emit: (type) => {
+            listeners.get(type)?.forEach((listener) => listener({ type }));
+        },
+    };
+};
+
+describe('BottomNav con teclado virtual (#337)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+
+    beforeEach(() => {
+        vi.mocked(usePathname).mockReturnValue('/');
+        setPermissions(true);
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
+        vv = createFakeVisualViewport(800, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: originalInnerHeight,
+        });
+    });
+
+    it('al abrirse el teclado se oculta sin perder su posicion fija inferior', () => {
+        renderNav();
+
+        act(() => {
+            vv.height = 450;
+            vv.emit('resize');
+        });
+
+        const nav = document.querySelector('nav[aria-label="Navegación principal"]');
+        expect(nav).not.toBeNull();
+        expect(nav).toHaveClass('fixed', 'bottom-0', 'hidden', 'pointer-events-none');
+        expect(nav).toHaveAttribute('aria-hidden', 'true');
+        expect(nav).toHaveAttribute('data-keyboard-open', 'true');
+    });
+
+    it('al cerrarse el teclado vuelve a mostrarse', () => {
+        renderNav();
+
+        act(() => {
+            vv.height = 450;
+            vv.emit('resize');
+        });
+
+        act(() => {
+            vv.height = 800;
+            vv.emit('resize');
+        });
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        expect(nav).not.toHaveClass('hidden', 'pointer-events-none');
+        expect(nav).not.toHaveAttribute('aria-hidden');
     });
 });

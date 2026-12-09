@@ -9,7 +9,7 @@ export function MobileHeader({ title }: { title: string }) {
     const initial = user?.firstName?.[0]?.toUpperCase() ?? "";
 
     return (
-        <header className="sticky top-0 z-40 bg-slate-900 pt-[env(safe-area-inset-top)] text-slate-50 shadow-md">
+        <header className="sticky top-0 z-40 shrink-0 bg-slate-900 pt-[env(safe-area-inset-top)] text-slate-50 shadow-md">
             <div className="flex h-14 items-center justify-between gap-3 px-4">
                 <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
                 <Link

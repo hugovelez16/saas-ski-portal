@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { usePathname } from 'next/navigation';
 import AppLayout from '@/app/(app)/layout';
 import { useAuth } from '@/context/AuthContext';
 import { useModules } from '@/hooks/useModules';
@@ -67,6 +68,7 @@ vi.mock('@/components/app-version', () => ({
 describe('Shell movil', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
 
         vi.mocked(useQuery).mockReturnValue({
             data: [{ id: 'c1', name: 'Escuela' }],
@@ -167,5 +169,203 @@ describe('Shell movil', () => {
         expect(screen.queryByText('Cerrar sesión')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Más' }));
         expect(screen.getByText('Cerrar sesión')).toBeInTheDocument();
+    });
+});
+
+type ViewportListener = (event?: unknown) => void;
+
+interface FakeVisualViewport {
+    height: number;
+    offsetTop: number;
+    addEventListener: ReturnType<typeof vi.fn>;
+    removeEventListener: ReturnType<typeof vi.fn>;
+    emit: (type: 'resize' | 'scroll') => void;
+}
+
+const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualViewport => {
+    const listeners = new Map<string, Set<ViewportListener>>();
+    return {
+        height,
+        offsetTop,
+        addEventListener: vi.fn((type: string, listener: ViewportListener) => {
+            if (!listeners.has(type)) listeners.set(type, new Set());
+            listeners.get(type)!.add(listener);
+        }),
+        removeEventListener: vi.fn((type: string, listener: ViewportListener) => {
+            listeners.get(type)?.delete(listener);
+        }),
+        emit: (type) => {
+            listeners.get(type)?.forEach((listener) => listener({ type }));
+        },
+    };
+};
+
+describe('Shell movil con teclado virtual (#337)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+    let scrollToSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
+        vv = createFakeVisualViewport(800, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+        scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        scrollToSpy.mockRestore();
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: originalInnerHeight,
+        });
+    });
+
+    it('con teclado abierto fija el shell al viewport visual, mantiene cabecera y oculta barra y footer', () => {
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        act(() => {
+            vv.height = 450;
+            vv.offsetTop = 40;
+            vv.emit('resize');
+        });
+
+        const shell = document.querySelector('[data-mobile-shell="true"]') as HTMLElement | null;
+        expect(shell).not.toBeNull();
+        expect(shell).toHaveClass('fixed', 'overflow-hidden', 'h-dvh');
+        expect(shell!.style.height).toBe('450px');
+        expect(shell!.style.top).toBe('40px');
+
+        const header = document.querySelector('header');
+        expect(header).toHaveClass('shrink-0');
+
+        const main = document.querySelector('main');
+        expect(main).toHaveClass('pb-0');
+        expect(main).not.toHaveClass('pb-[calc(5rem+env(safe-area-inset-bottom))]');
+
+        expect(document.querySelector('footer')).toBeNull();
+
+        const nav = document.querySelector('nav[aria-label="Navegación principal"]');
+        expect(nav).toHaveClass('hidden');
+        expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('en /help cede el alto disponible al chat sin calculo fijo de 12rem', () => {
+        vi.mocked(usePathname).mockReturnValue('/help');
+
+        render(
+            <AppLayout>
+                <div>Chat</div>
+            </AppLayout>
+        );
+
+        const main = document.querySelector('main');
+        expect(main).toHaveClass('overflow-hidden');
+
+        const content = document.querySelector('[data-tutorial="content"]');
+        expect(content).toHaveClass('flex', 'min-h-0', 'flex-col');
+    });
+
+    it('en formularios en pagina mantiene scroll interno y lleva al campo enfocado al abrirse el teclado', () => {
+        vi.mocked(usePathname).mockReturnValue('/profile');
+
+        render(
+            <AppLayout>
+                <form>
+                    <input aria-label="Nombre" />
+                </form>
+            </AppLayout>
+        );
+
+        const main = document.querySelector('main');
+        expect(main).toHaveClass('overflow-y-auto', 'overscroll-contain');
+
+        const input = screen.getByRole('textbox', { name: 'Nombre' });
+        const scrollIntoViewMock = vi.fn();
+        input.scrollIntoView = scrollIntoViewMock;
+
+        act(() => {
+            input.focus();
+            vv.height = 450;
+            vv.offsetTop = 24;
+            vv.emit('resize');
+        });
+
+        expect(scrollIntoViewMock).toHaveBeenCalledWith({ block: 'nearest' });
+        expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('en escritorio (/dashboard y /help) mantiene el comportamiento esperado sin regresiones', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+
+        const { unmount } = render(
+            <AppLayout>
+                <div>Escritorio</div>
+            </AppLayout>
+        );
+
+        expect(document.querySelector('[data-mobile-shell="true"]')).toBeNull();
+        const dashboardMain = document.querySelector('main');
+        expect(dashboardMain).not.toHaveClass('overflow-hidden');
+        const dashboardRoot = dashboardMain?.parentElement;
+        expect(dashboardRoot).toHaveClass('min-h-screen');
+        expect(dashboardRoot).not.toHaveClass('h-dvh', 'overflow-hidden');
+        expect(document.querySelector('footer')).toHaveClass('shrink-0');
+
+        unmount();
+
+        vi.mocked(usePathname).mockReturnValue('/help');
+        render(
+            <AppLayout>
+                <div>Chat escritorio</div>
+            </AppLayout>
+        );
+
+        const helpMain = document.querySelector('main');
+        expect(helpMain).toHaveClass('min-h-0', 'overflow-hidden');
+        const helpRoot = helpMain?.parentElement;
+        expect(helpRoot).toHaveClass('h-dvh', 'overflow-hidden');
+        expect(document.querySelector('[data-tutorial="content"]')).toHaveClass('flex', 'min-h-0', 'flex-col');
     });
 });
