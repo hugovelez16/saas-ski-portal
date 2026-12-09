@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
 import { PushInvitation } from "@/components/push/push-preferences";
+import { SwRegister } from "@/components/push/sw-register";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
@@ -409,6 +410,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
         <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+            <SwRegister />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>
     );

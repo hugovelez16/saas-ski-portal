@@ -35,6 +35,19 @@ function defineGlobal(target: object, key: string, value: unknown) {
   });
 }
 
+// Quita un global para simular un navegador que no lo expone (p. ej. http sin localhost).
+function ocultarGlobal(target: object, key: string) {
+  const original = Object.getOwnPropertyDescriptor(target, key);
+  if (original) {
+    delete (target as Record<string, unknown>)[key];
+  }
+  restores.push(() => {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    }
+  });
+}
+
 function makeSubscription(endpoint: string) {
   const keys = { p256dh: btoa(crypto.randomUUID()), auth: btoa(crypto.randomUUID()) };
   return {
@@ -49,16 +62,25 @@ interface BrowserOptions {
   permission: "default" | "granted" | "denied";
   activeSubscription?: ReturnType<typeof makeSubscription> | null;
   requestResult?: "granted" | "denied" | "default";
+  // Issue #318: por defecto contexto seguro (jsdom no define isSecureContext).
+  secure?: boolean;
 }
 
 // Simula el navegador: permiso de notificaciones, service worker y PushManager.
-function setBrowser({ permission, activeSubscription = null, requestResult = "granted" }: BrowserOptions) {
+function setBrowser({
+  permission,
+  activeSubscription = null,
+  requestResult = "granted",
+  secure = true,
+}: BrowserOptions) {
   const newSubscription = makeSubscription(`https://push.example/${crypto.randomUUID()}`);
   const pushManager = {
     getSubscription: vi.fn().mockResolvedValue(activeSubscription),
     subscribe: vi.fn().mockResolvedValue(newSubscription),
   };
   const registration = { pushManager, showNotification: vi.fn() };
+  // Espia sobre el acceso a navigator.serviceWorker.ready (solo debe leerse en contexto seguro).
+  const readySpy = vi.fn(() => Promise.resolve(registration));
 
   const notification = {
     permission,
@@ -70,13 +92,16 @@ function setBrowser({ permission, activeSubscription = null, requestResult = "gr
 
   defineGlobal(window, "Notification", notification);
   defineGlobal(window, "PushManager", function PushManager() {});
+  defineGlobal(window, "isSecureContext", secure);
   defineGlobal(navigator, "serviceWorker", {
-    ready: Promise.resolve(registration),
+    get ready() {
+      return readySpy();
+    },
     getRegistration: vi.fn().mockResolvedValue(registration),
     register: vi.fn().mockResolvedValue(registration),
   });
 
-  return { notification, pushManager, newSubscription };
+  return { notification, pushManager, newSubscription, readySpy };
 }
 
 function renderSettings() {
@@ -209,5 +234,32 @@ describe("PushSettings", () => {
       expect(pushApi.deletePushSubscription).toHaveBeenCalledWith(firstId);
     });
     expect(pushApi.deletePushSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin contexto seguro muestra el aviso HTTPS y no consulta serviceWorker.ready", async () => {
+    // Issue #318: sin HTTPS no hay service worker; no se ofrece Activar ni se espera ready
+    const { readySpy } = setBrowser({ permission: "default", secure: false });
+
+    renderSettings();
+
+    expect(await screen.findByText("Las notificaciones necesitan HTTPS")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /activar/i })).not.toBeInTheDocument();
+    expect(readySpy).not.toHaveBeenCalled();
+  });
+
+  it("en http sin localhost (APIs push ausentes) muestra el aviso HTTPS y no el de no soportado", async () => {
+    // Issue #318: en contexto no seguro el navegador no expone serviceWorker, PushManager ni Notification
+    ocultarGlobal(window, "Notification");
+    ocultarGlobal(window, "PushManager");
+    ocultarGlobal(navigator, "serviceWorker");
+    defineGlobal(window, "isSecureContext", false);
+
+    renderSettings();
+
+    expect(await screen.findByText("Las notificaciones necesitan HTTPS")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Este navegador no admite notificaciones push."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /activar/i })).not.toBeInTheDocument();
   });
 });

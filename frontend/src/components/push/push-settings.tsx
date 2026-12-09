@@ -58,13 +58,18 @@ export function PushSettings() {
   const [soportado, setSoportado] = useState<boolean | null>(null);
   const [permiso, setPermiso] = useState<NotificationPermission>("default");
   const [suscrito, setSuscrito] = useState(false);
+  const [contextoSeguro, setContextoSeguro] = useState(true);
 
   // Estado del navegador: solo en cliente, porque Notification y serviceWorker no existen en el servidor.
   useEffect(() => {
     let activo = true;
+    // El contexto seguro se evalua antes del soporte: en http sin localhost faltan las APIs y no debe verse "no admite push".
+    const seguro = window.isSecureContext;
+    setContextoSeguro(seguro);
     const soporte = navegadorSoportaPush();
     setSoportado(soporte);
-    if (!soporte) return;
+    // Sin contexto seguro (HTTPS o localhost) no hay service worker: no se consulta serviceWorker.ready.
+    if (!seguro || !soporte) return;
     setPermiso(Notification.permission);
     leerSuscripcionNavegador()
       .then((suscripcion) => {
@@ -81,7 +86,7 @@ export function PushSettings() {
   const { data: dispositivos = [], isLoading: cargandoLista } = useQuery({
     queryKey: LISTA_KEY,
     queryFn: listPushSubscriptions,
-    enabled: soportado === true,
+    enabled: soportado === true && contextoSeguro,
   });
 
   const activar = useMutation({
@@ -175,6 +180,10 @@ export function PushSettings() {
 
   if (soportado === null) {
     return null;
+  }
+
+  if (!contextoSeguro) {
+    return <p className="text-sm text-slate-600">Las notificaciones necesitan HTTPS</p>;
   }
 
   if (!soportado) {
