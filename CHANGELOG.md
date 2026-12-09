@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Mapa de pantallas del asistente de ayuda: nuevo `docs/producto/mapa-de-pantallas.md` (ruta, nombre en el menu de escritorio y movil, rol y datos de cada pantalla, y diferencias entre empresa gestionada y autonoma), anadido a la lista cerrada de `markdown_knowledge.py`, y regla en `SYSTEM_PROMPT_BASE` para citar solo pantallas y rutas de la documentacion (#328)
 - Logo de Google (la G multicolor, SVG inline en `frontend/src/components/auth/google-icon.tsx`, oculto a lectores de pantalla) a la izquierda del texto en el boton "Continuar con Google" de las pantallas de inicio de sesion, registro y aceptacion de invitacion; texto y comportamiento del boton sin cambios (#320)
 - Guia de identidad visual `docs/frontend/design.md`, extraida del escritorio: colores con clase Tailwind y hex, tipografia, radios, sombras, botones, tarjeta de metrica, reglas del movil, prohibiciones y decisiones abiertas; indexada en `docs/README.md` (#316)
 - Pantalla del asistente de ayuda rehecha como chat y acceso reubicado: `/help` muestra un historial con burbujas diferenciadas, mensaje de bienvenida con "¿En que puedo ayudarte?" y tres preguntas de ejemplo, un unico campo de entrada (Enter envia, Mayus+Enter salto de linea) con boton de enviar y estado de carga. La entrada "Ayuda" se retira del menu lateral y el acceso pasa al panel del boton flotante de ayuda ("Preguntar al asistente", junto a "Ver tutorial"); el tutorial incluye un paso que lo senala (#310).
