@@ -7,6 +7,8 @@ import { HelpCircle } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { getHelpContent, resolveHelpRole } from "@/lib/help"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { useMobileLayout } from "@/hooks/use-mobile-layout"
 import { useTutorial } from "@/components/help/tutorial"
 import {
     Sheet,
@@ -26,6 +28,7 @@ export function HelpButton() {
     const open = openedPath !== null && openedPath === pathname
     const [isDesktop, setIsDesktop] = useState(false)
     const { start } = useTutorial()
+    const isMobileLayout = useMobileLayout()
 
     useEffect(() => {
         // Entornos sin matchMedia (jsdom): se queda la hoja inferior.
@@ -51,7 +54,12 @@ export function HelpButton() {
                 aria-label="Ayuda de esta página"
                 data-tutorial="help-button"
                 onClick={() => setOpenedPath(pathname)}
-                className="fixed bottom-24 right-4 z-40 rounded-full bg-background shadow-md sm:bottom-6 sm:right-6"
+                className={cn(
+                    "fixed right-4 z-40 rounded-full bg-background shadow-md sm:right-6",
+                    isMobileLayout
+                        ? "bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]"
+                        : "bottom-24 sm:bottom-6"
+                )}
             >
                 <HelpCircle className="h-5 w-5" />
             </Button>

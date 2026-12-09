@@ -4,6 +4,8 @@ export const dynamic = "force-dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours, format } from "date-fns";
 import { useMemo, useState, useEffect, useCallback } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
     type CalendarLog,
     WorkLogCalendar,
@@ -28,6 +30,11 @@ export default function ManagerCalendarPage() {
     const queryClient = useQueryClient();
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const { canCreateWorkLog } = usePermissions();
+    const wantsNew = searchParams?.get("nuevo") === "1";
 
     const [selectedLogs, setSelectedLogs] = useState<any[]>([]);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -142,6 +149,14 @@ export default function ManagerCalendarPage() {
         }
         return data;
     }, [selectedDate, selectedAllDay]);
+
+    // Boton "+" de la barra movil: abre el dialogo de alta una sola vez y limpia el parametro.
+    useEffect(() => {
+        if (!wantsNew || !canCreateWorkLog) return;
+        setSelectedDate(null);
+        setIsCreateOpen(true);
+        router.replace(pathname);
+    }, [wantsNew, canCreateWorkLog, router, pathname]);
 
     // Reset user filter if company changes
     useEffect(() => {

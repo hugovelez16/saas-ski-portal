@@ -34,7 +34,9 @@ vi.mock('@/lib/api/settings', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-    useRouter: () => ({ push: vi.fn() }),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    usePathname: () => '/calendar',
+    useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@/components/work-log-calendar', async (importOriginal) => ({

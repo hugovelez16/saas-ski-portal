@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
@@ -16,6 +16,10 @@ import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
+import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
+import { MobileHeader } from "@/components/mobile/mobile-header";
+import { MoreSheet } from "@/components/mobile/more-sheet";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 
@@ -55,6 +59,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { user, loading, logout } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
+    const isMobileLayout = useMobileLayout();
+    const [moreOpen, setMoreOpen] = useState(false);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -68,9 +74,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     ];
 
     const workerNavItems = [
-        { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
-        { href: "/list", label: "Work Logs", icon: FileText },
-        { href: "/calendar", label: "Calendar", icon: Calendar },
+        { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+        { href: "/list", label: "Turnos", icon: FileText },
+        { href: "/calendar", label: "Calendario", icon: Calendar },
         { href: "/help", label: "Ayuda", icon: HelpCircle },
     ];
 
@@ -236,6 +242,45 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
     // (Account Group removed: Informes moved to Manager/Worker sections)
 
+    // Shell movil (issue #301): items de la barra inferior y de la hoja "Mas" segun rol.
+    let mobileBarItems: BottomNavItem[] = [];
+    let createHref: string | undefined;
+    if (activeRole === 'worker') {
+        mobileBarItems = [
+            { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+            { href: "/calendar", label: "Calendario", icon: Calendar },
+            { href: "/list", label: "Turnos", icon: CalendarDays },
+        ];
+        createHref = "/calendar?nuevo=1";
+    } else if (activeRole === 'manager') {
+        mobileBarItems = [
+            { href: "/manager/dashboard", label: "Inicio", icon: LayoutDashboard },
+            { href: "/manager/calendar", label: "Calendario", icon: Calendar },
+            { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
+        ];
+        createHref = "/manager/calendar?nuevo=1";
+    } else if (isPlatformAdmin) {
+        mobileBarItems = [
+            { href: "/admin/companies", label: "Empresas", icon: Building2 },
+            { href: "/admin/users", label: "Usuarios", icon: Users },
+            { href: "/admin/modules", label: "Módulos", icon: Package },
+        ];
+    }
+    const barHrefs = new Set(mobileBarItems.map((item) => item.href));
+    const moreItems = navGroups
+        .flatMap((group) => group.items)
+        .filter((item) => !barHrefs.has(item.href) && item.href !== "/help");
+
+    const allNavItems = navGroups.flatMap((group) => group.items);
+    const matchedItem = allNavItems.find(
+        (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+    );
+    const mobileTitle = matchedItem
+        ? matchedItem.label
+        : pathname === "/profile" || pathname.startsWith("/profile/")
+          ? "Perfil"
+          : "Vesotel";
+
     useEffect(() => {
         if (!loading) {
             if (!user) {
@@ -304,6 +349,38 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     {children}
                 </main>
             </div>
+        );
+    }
+
+    if (isMobileLayout) {
+        return (
+            <TutorialProvider>
+                <SidebarProvider>
+                    <div className="flex min-h-screen flex-col bg-slate-50">
+                        <MobileHeader title={mobileTitle} />
+                        <main className="flex flex-1 flex-col overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom))]">
+                            <ViewAsBanner />
+                            <div data-tutorial="content" className="flex-1 p-4">
+                                {user.activeCompanyId && (
+                                    <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
+                                )}
+                                {children}
+                            </div>
+                            <footer className="px-4 py-1.5 text-center">
+                                <AppVersion />
+                            </footer>
+                        </main>
+                        <BottomNav
+                            items={mobileBarItems}
+                            createHref={createHref}
+                            onOpenMore={() => setMoreOpen(true)}
+                            moreActive={moreOpen}
+                        />
+                        <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} items={moreItems} />
+                        <HelpButton />
+                    </div>
+                </SidebarProvider>
+            </TutorialProvider>
         );
     }
 
