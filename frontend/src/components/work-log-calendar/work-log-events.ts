@@ -21,6 +21,8 @@ export interface CalendarLog {
 export interface WorkLogEventOptions {
   title?: string;
   color?: WorkLogEventColor;
+  /** Nombre corto del monitor; se guarda en extendedProps.monitorName para la lista (#336). */
+  monitorName?: string;
 }
 
 const TIME_RE = /^(\d{2}):(\d{2})(?::\d{2})?$/;
@@ -77,7 +79,7 @@ export function workLogToEvent(log: CalendarLog, opts: WorkLogEventOptions = {})
     id: log.id,
     title: opts.title || log.description || log.type,
     classNames: [`fc-event-${color}`],
-    extendedProps: { log },
+    extendedProps: opts.monitorName !== undefined ? { log, monitorName: opts.monitorName } : { log },
     allDay: startTime === null,
   };
 

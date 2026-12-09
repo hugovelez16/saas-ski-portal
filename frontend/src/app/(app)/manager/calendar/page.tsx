@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import {
     type CalendarLog,
     WorkLogCalendar,
+    canSeeAmounts,
     colorForMember,
     workLogToEvent,
 } from "@/components/work-log-calendar";
@@ -123,6 +124,7 @@ export default function ManagerCalendarPage() {
             return workLogToEvent(log as CalendarLog, {
                 title: `${userName}: ${log.description || log.type}`,
                 color: colorForMember(log.userId, orderedMemberIds),
+                monitorName: userName,
             });
         });
     }, [workLogs, selectedCompany, selectedUserIdFilter, orderedMemberIds]);
@@ -247,7 +249,7 @@ export default function ManagerCalendarPage() {
             {/* Calendar Grid */}
             <div className="flex flex-col min-w-0 overflow-hidden h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <MemberLegend members={legendMembers} />
+                    <MemberLegend members={legendMembers} selectedId={selectedUserIdFilter} onSelect={setSelectedUserIdFilter} />
                     <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Vistas del calendario">
                         {(
                             [
@@ -298,7 +300,8 @@ export default function ManagerCalendarPage() {
                             onEventClick={handleEventClick}
                             onDateClick={handleDateClick}
                             onRangeChange={handleRangeChange}
-                            className="[&_.fc-toolbar-chunk:last-child]:hidden"
+                            showAmounts={canSeeAmounts({ userId: currentUser?.id ?? "", role })}
+                            className="work-log-calendar--week-wide [&_.fc-toolbar-chunk:last-child]:hidden"
                         />
                     )}
                 </div>

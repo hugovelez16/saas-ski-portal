@@ -12,7 +12,8 @@ import esLocale from "@fullcalendar/core/locales/es";
 import type { DateClickArg } from "@fullcalendar/interaction";
 import type { DatesSetArg, DayCellContentArg, EventClickArg, EventContentArg, EventInput } from "@fullcalendar/core";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { CalendarLog } from "./work-log-events";
 import "./work-log-calendar.css";
 
 export type WorkLogCalendarView = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek";
@@ -40,6 +41,8 @@ export interface WorkLogCalendarProps {
   onDaySelect?: (date: Date) => void;
   /** Notifica cambios de vista (p. ej. dayGridMonth, listWeek, timeGridDay). */
   onViewChange?: (view: WorkLogCalendarView) => void;
+  /** Muestra el importe en la vista lista. Solo debe activarse con permiso (canSeeAmounts). */
+  showAmounts?: boolean;
 }
 
 const DEFAULT_VIEWS: WorkLogCalendarView[] = ["dayGridMonth", "timeGridWeek", "timeGridDay", "listWeek"];
@@ -71,6 +74,21 @@ const MOBILE_CALENDAR_VIEWS = {
   timeGridDay: {
     titleFormat: { day: "numeric" as const, month: "short" as const, year: "numeric" as const },
   },
+};
+
+// Issue #336: el apilado y la no superposicion horizontal solo aplican a la semana (timeGridDay no los necesita).
+const WEEK_VIEW_OPTIONS = {
+  eventMaxStack: 4,
+  slotEventOverlap: false,
+};
+
+const DESKTOP_CALENDAR_VIEWS = {
+  timeGridWeek: WEEK_VIEW_OPTIONS,
+};
+
+const MOBILE_CALENDAR_VIEWS_WITH_WEEK = {
+  ...MOBILE_CALENDAR_VIEWS,
+  timeGridWeek: WEEK_VIEW_OPTIONS,
 };
 
 function toLocalDateKey(date: Date): string {
@@ -134,12 +152,32 @@ function resolveMobileViews(views: WorkLogCalendarView[]): WorkLogCalendarView[]
   return result;
 }
 
-function renderEventContent(arg: EventContentArg) {
+type LogAmounts = { netAmount?: number | null; grossAmount?: number | null };
+
+function renderEventContent(arg: EventContentArg, showAmounts: boolean) {
+  if (arg.view.type === "listWeek") {
+    const log = arg.event.extendedProps.log as (CalendarLog & LogAmounts) | undefined;
+    const monitorName = arg.event.extendedProps.monitorName as string | undefined;
+    const amount = log?.netAmount ?? log?.grossAmount;
+    // El titulo del manager lleva el prefijo "Monitor: "; se quita para no repetir el nombre.
+    const prefix = monitorName ? `${monitorName}: ` : "";
+    const description = prefix && arg.event.title.startsWith(prefix) ? arg.event.title.slice(prefix.length) : arg.event.title;
+    return (
+      <div className="work-log-event work-log-event-list">
+        {monitorName ? <span className="work-log-event-monitor">{monitorName}</span> : null}
+        {log?.type ? <span className="work-log-event-type">{log.type}</span> : null}
+        {showAmounts && typeof amount === "number" ? (
+          <span className="work-log-event-amount">{formatCurrency(amount)}</span>
+        ) : null}
+        <span className="work-log-event-title" title={arg.event.title}>{description}</span>
+      </div>
+    );
+  }
   const showTime = arg.view.type.startsWith("timeGrid") && !arg.event.allDay && Boolean(arg.timeText);
   return (
     <div className="work-log-event">
       {showTime ? <span className="work-log-event-time">{arg.timeText}</span> : null}
-      <span className="work-log-event-title">{arg.event.title}</span>
+      <span className="work-log-event-title" title={arg.event.title}>{arg.event.title}</span>
     </div>
   );
 }
@@ -158,6 +196,7 @@ export function WorkLogCalendarInner({
   selectedDate,
   onDaySelect,
   onViewChange,
+  showAmounts = false,
 }: WorkLogCalendarProps) {
   const hookMobile = useMobileLayout();
   const isMobile = mobile ?? hookMobile;
@@ -269,7 +308,7 @@ export function WorkLogCalendarInner({
         locale={esLocale}
         firstDay={1}
         initialView={effectiveInitialView}
-        views={isMobile ? MOBILE_CALENDAR_VIEWS : undefined}
+        views={isMobile ? MOBILE_CALENDAR_VIEWS_WITH_WEEK : DESKTOP_CALENDAR_VIEWS}
         headerToolbar={headerToolbar}
         buttonText={isMobile ? MOBILE_BUTTON_TEXT : BUTTON_TEXT}
         events={events}
@@ -277,14 +316,15 @@ export function WorkLogCalendarInner({
         allDaySlot
         nowIndicator
         eventDisplay="block"
-        dayMaxEvents
+        dayMaxEvents={3}
+        moreLinkContent={(arg) => `+${arg.num} más`}
         editable={false}
         selectable={false}
         navLinks={false}
         slotMinTime={slotMinTime}
         slotMaxTime={slotMaxTime}
         dayCellContent={compactMonth ? renderMobileDayCell : undefined}
-        eventContent={renderEventContent}
+        eventContent={(arg) => renderEventContent(arg, showAmounts)}
         eventClick={onEventClick ? handleEventClick : undefined}
         dateClick={compactMonth ? undefined : onDateClick ? handleDateClick : undefined}
         datesSet={isMobile || onRangeChange || onViewChange ? handleDatesSet : undefined}

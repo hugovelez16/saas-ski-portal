@@ -102,7 +102,66 @@
 
 .work-log-calendar .work-log-event-time {
   flex-shrink: 0;
+  white-space: nowrap;
   font-weight: 600;
+}
+
+/* Vista lista: monitor, tipo e importe en una fila. */
+.work-log-calendar .work-log-event-list {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  overflow: visible;
+}
+
+.work-log-calendar .work-log-event-monitor {
+  font-weight: 600;
+}
+
+.work-log-calendar .work-log-event-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semana: columnas con ancho minimo legible. Opt-in con work-log-calendar--week-wide; en movil la semana es una lista. */
+.work-log-calendar.work-log-calendar--week-wide:not(.work-log-calendar--mobile):has(.fc-timeGridWeek-view) .fc {
+  min-width: 60rem;
+}
+
+/* Leyenda de monitores (#336): el contenedor no hereda el ancho ni el scroll del calendario. */
+.work-log-calendar-legend {
+  height: auto;
+  overflow: visible;
+}
+
+.work-log-calendar .fc.work-log-legend {
+  min-width: 0;
+}
+
+.work-log-calendar .work-log-legend-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--fc-event-border-color);
+}
+
+.work-log-calendar .fc .work-log-legend-swatch:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-border-color: oklch(0.82 0.07 var(--wlc-h));
+}
+
+.dark .work-log-calendar .fc .work-log-legend-swatch:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-border-color: oklch(0.5 0.09 var(--wlc-h));
+}
+
+.work-log-calendar .work-log-legend-chip[aria-pressed="true"] {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 1px #0f172a;
+  font-weight: 600;
+}
+
+.dark .work-log-calendar .work-log-legend-chip[aria-pressed="true"] {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 1px #f8fafc;
 }
 
 .work-log-calendar .work-log-event-title {
