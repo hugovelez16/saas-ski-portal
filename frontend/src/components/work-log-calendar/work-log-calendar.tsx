@@ -2,7 +2,7 @@
 
 // Issue #247: calendario de jornadas basado en FullCalendar (paquetes MIT, serie 6.1.x).
 // Los eventos llegan ya construidos (work-log-events.ts); aqui no se calculan importes.
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -10,7 +10,8 @@ import listPlugin from "@fullcalendar/list";
 import interactionPlugin from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 import type { DateClickArg } from "@fullcalendar/interaction";
-import type { DatesSetArg, EventClickArg, EventContentArg, EventInput } from "@fullcalendar/core";
+import type { DatesSetArg, DayCellContentArg, EventClickArg, EventContentArg, EventInput } from "@fullcalendar/core";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { cn } from "@/lib/utils";
 import "./work-log-calendar.css";
 
@@ -31,6 +32,14 @@ export interface WorkLogCalendarProps {
   slotMinTime?: string;
   slotMaxTime?: string;
   className?: string;
+  /** Fuerza o desactiva el modo movil; por defecto usa useMobileLayout(). */
+  mobile?: boolean;
+  /** Dia seleccionado en formato YYYY-MM-DD para resaltar en la cuadricula compacta movil. */
+  selectedDate?: string | null;
+  /** Al pasarse en modo movil, activa la cuadricula compacta del mes con puntos y seleccion de dia. */
+  onDaySelect?: (date: Date) => void;
+  /** Notifica cambios de vista (p. ej. dayGridMonth, listWeek, timeGridDay). */
+  onViewChange?: (view: WorkLogCalendarView) => void;
 }
 
 const DEFAULT_VIEWS: WorkLogCalendarView[] = ["dayGridMonth", "timeGridWeek", "timeGridDay", "listWeek"];
@@ -42,6 +51,88 @@ const BUTTON_TEXT = {
   day: "Día",
   list: "Lista",
 };
+
+const MOBILE_BUTTON_TEXT = {
+  today: "Hoy",
+  month: "Mes",
+  week: "Semana",
+  day: "Día",
+  list: "Semana",
+};
+
+const MOBILE_CALENDAR_VIEWS = {
+  dayGridMonth: {
+    dayHeaderFormat: { weekday: "short" as const },
+    titleFormat: { month: "long" as const, year: "numeric" as const },
+  },
+  listWeek: {
+    titleFormat: { day: "numeric" as const, month: "short" as const, year: "numeric" as const },
+  },
+  timeGridDay: {
+    titleFormat: { day: "numeric" as const, month: "short" as const, year: "numeric" as const },
+  },
+};
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseEventDay(value: EventInput["start"]): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  }
+  if (typeof value === "string") {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (!match) return null;
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return null;
+}
+
+function getEventDayKeys(events: EventInput[]): Set<string> {
+  const keys = new Set<string>();
+  for (const event of events) {
+    const start = parseEventDay(event.start);
+    if (!start) continue;
+    const end = parseEventDay(event.end);
+    if (!end) {
+      keys.add(toLocalDateKey(start));
+      continue;
+    }
+    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    // En FullCalendar los eventos allDay tienen end exclusivo.
+    if (event.allDay) {
+      lastDay.setDate(lastDay.getDate() - 1);
+    }
+    if (lastDay < start) {
+      keys.add(toLocalDateKey(start));
+      continue;
+    }
+    const cursor = new Date(start);
+    let guard = 0;
+    while (cursor <= lastDay && guard < 366) {
+      keys.add(toLocalDateKey(cursor));
+      cursor.setDate(cursor.getDate() + 1);
+      guard += 1;
+    }
+  }
+  return keys;
+}
+
+function resolveMobileViews(views: WorkLogCalendarView[]): WorkLogCalendarView[] {
+  const result: WorkLogCalendarView[] = [];
+  for (const view of views) {
+    const mapped: WorkLogCalendarView = view === "timeGridWeek" ? "listWeek" : view;
+    if (!result.includes(mapped)) {
+      result.push(mapped);
+    }
+  }
+  return result;
+}
 
 function renderEventContent(arg: EventContentArg) {
   const showTime = arg.view.type.startsWith("timeGrid") && !arg.event.allDay && Boolean(arg.timeText);
@@ -63,11 +154,33 @@ export function WorkLogCalendarInner({
   slotMinTime = "06:00:00",
   slotMaxTime = "22:00:00",
   className,
+  mobile,
+  selectedDate,
+  onDaySelect,
+  onViewChange,
 }: WorkLogCalendarProps) {
-  // Los callbacks se guardan en ref para que FullCalendar no reenganche handlers ni dispare datesSet por cambios de identidad.
-  const handlersRef = useRef({ onEventClick, onDateClick, onRangeChange });
+  const hookMobile = useMobileLayout();
+  const isMobile = mobile ?? hookMobile;
+  const calendarRef = useRef<FullCalendar | null>(null);
+
+  const effectiveViews = useMemo(
+    () => (isMobile ? resolveMobileViews(views) : views),
+    [isMobile, views],
+  );
+  const effectiveInitialView: WorkLogCalendarView =
+    isMobile && initialView === "timeGridWeek" ? "listWeek" : initialView;
+  const [activeView, setActiveView] = useState<WorkLogCalendarView>(effectiveInitialView);
+
   useEffect(() => {
-    handlersRef.current = { onEventClick, onDateClick, onRangeChange };
+    if (isMobile && activeView === "timeGridWeek") {
+      calendarRef.current?.getApi().changeView("listWeek");
+    }
+  }, [isMobile, activeView]);
+
+  // Los callbacks se guardan en ref para que FullCalendar no reenganche handlers ni dispare datesSet por cambios de identidad.
+  const handlersRef = useRef({ onEventClick, onDateClick, onRangeChange, onDaySelect, onViewChange });
+  useEffect(() => {
+    handlersRef.current = { onEventClick, onDateClick, onRangeChange, onDaySelect, onViewChange };
   });
 
   const handleEventClick = (info: EventClickArg) => {
@@ -80,23 +193,87 @@ export function WorkLogCalendarInner({
   };
 
   const handleDatesSet = (arg: DatesSetArg) => {
+    const viewType = arg.view.type as WorkLogCalendarView;
+    setActiveView(viewType);
+    handlersRef.current.onViewChange?.(viewType);
     const activeEnd = arg.view.activeEnd;
     // activeEnd es el inicio del dia siguiente al ultimo visible; se resta un dia para dar el ultimo visible.
     const lastVisible = new Date(activeEnd.getFullYear(), activeEnd.getMonth(), activeEnd.getDate() - 1);
     handlersRef.current.onRangeChange?.({ start: arg.view.activeStart, end: lastVisible });
   };
 
+  const compactMonth = isMobile && Boolean(onDaySelect) && activeView === "dayGridMonth";
+  const eventDayKeys = useMemo(
+    () => (compactMonth ? getEventDayKeys(events) : new Set<string>()),
+    [compactMonth, events],
+  );
+
+  const renderMobileDayCell = (arg: DayCellContentArg) => {
+    const dateKey = toLocalDateKey(arg.date);
+    const isSelected = selectedDate === dateKey;
+    const hasEvents = eventDayKeys.has(dateKey);
+
+    const triggerSelect = (e: React.SyntheticEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handlersRef.current.onDaySelect?.(arg.date);
+    };
+
+    return (
+      <span
+        role="button"
+        tabIndex={0}
+        aria-pressed={isSelected}
+        aria-label={`${arg.dayNumberText}${hasEvents ? ", con turnos" : ""}`}
+        className="work-log-mobile-day-btn"
+        onClick={triggerSelect}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            triggerSelect(e);
+          }
+        }}
+      >
+        <span className="work-log-day-number">{arg.dayNumberText}</span>
+        {hasEvents ? (
+          <span className="work-log-day-dot" aria-hidden="true" />
+        ) : (
+          <span className="work-log-day-dot-placeholder" aria-hidden="true" />
+        )}
+      </span>
+    );
+  };
+
+  const headerToolbar = isMobile
+    ? {
+        left: "prev,next",
+        center: "title",
+        right: effectiveViews.length > 0 ? `today ${effectiveViews.join(",")}` : "today",
+      }
+    : { left: "prev,next today", center: "title", right: views.join(",") };
+
+  const calendarHeight =
+    compactMonth || (isMobile && Boolean(onDaySelect) && activeView === "listWeek") ? "auto" : "100%";
+
   return (
-    <div className={cn("work-log-calendar", className)}>
+    <div
+      className={cn(
+        "work-log-calendar",
+        isMobile && "work-log-calendar--mobile",
+        compactMonth && "work-log-calendar--compact-month",
+        className,
+      )}
+    >
       <FullCalendar
+        ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
         locale={esLocale}
         firstDay={1}
-        initialView={initialView}
-        headerToolbar={{ left: "prev,next today", center: "title", right: views.join(",") }}
-        buttonText={BUTTON_TEXT}
+        initialView={effectiveInitialView}
+        views={isMobile ? MOBILE_CALENDAR_VIEWS : undefined}
+        headerToolbar={headerToolbar}
+        buttonText={isMobile ? MOBILE_BUTTON_TEXT : BUTTON_TEXT}
         events={events}
-        height="100%"
+        height={calendarHeight}
         allDaySlot
         nowIndicator
         eventDisplay="block"
@@ -106,10 +283,11 @@ export function WorkLogCalendarInner({
         navLinks={false}
         slotMinTime={slotMinTime}
         slotMaxTime={slotMaxTime}
+        dayCellContent={compactMonth ? renderMobileDayCell : undefined}
         eventContent={renderEventContent}
         eventClick={onEventClick ? handleEventClick : undefined}
-        dateClick={onDateClick ? handleDateClick : undefined}
-        datesSet={onRangeChange ? handleDatesSet : undefined}
+        dateClick={compactMonth ? undefined : onDateClick ? handleDateClick : undefined}
+        datesSet={isMobile || onRangeChange || onViewChange ? handleDatesSet : undefined}
       />
     </div>
   );
