@@ -154,7 +154,7 @@ function resolveMobileViews(views: WorkLogCalendarView[]): WorkLogCalendarView[]
 
 type LogAmounts = { netAmount?: number | null; grossAmount?: number | null };
 
-function renderEventContent(arg: EventContentArg, showAmounts: boolean) {
+function renderEventContent(arg: EventContentArg, showAmounts: boolean, isMobile: boolean) {
   if (arg.view.type === "listWeek") {
     const log = arg.event.extendedProps.log as (CalendarLog & LogAmounts) | undefined;
     const monitorName = arg.event.extendedProps.monitorName as string | undefined;
@@ -162,10 +162,16 @@ function renderEventContent(arg: EventContentArg, showAmounts: boolean) {
     // El titulo del manager lleva el prefijo "Monitor: "; se quita para no repetir el nombre.
     const prefix = monitorName ? `${monitorName}: ` : "";
     const description = prefix && arg.event.title.startsWith(prefix) ? arg.event.title.slice(prefix.length) : arg.event.title;
+    const typeText = isMobile
+      ? (arg.event.extendedProps.typeLabel as string | undefined) || log?.type
+      : log?.type;
+    const showType = isMobile
+      ? Boolean(typeText && typeText !== description)
+      : Boolean(typeText);
     return (
       <div className="work-log-event work-log-event-list">
         {monitorName ? <span className="work-log-event-monitor">{monitorName}</span> : null}
-        {log?.type ? <span className="work-log-event-type">{log.type}</span> : null}
+        {showType ? <span className="work-log-event-type">{typeText}</span> : null}
         {showAmounts && typeof amount === "number" ? (
           <span className="work-log-event-amount">{formatCurrency(amount)}</span>
         ) : null}
@@ -206,15 +212,23 @@ export function WorkLogCalendarInner({
     () => (isMobile ? resolveMobileViews(views) : views),
     [isMobile, views],
   );
-  const effectiveInitialView: WorkLogCalendarView =
+  const mappedInitialView: WorkLogCalendarView =
     isMobile && initialView === "timeGridWeek" ? "listWeek" : initialView;
+  const effectiveInitialView: WorkLogCalendarView =
+    effectiveViews.length > 0 && !effectiveViews.includes(mappedInitialView)
+      ? effectiveViews[0]
+      : mappedInitialView;
   const [activeView, setActiveView] = useState<WorkLogCalendarView>(effectiveInitialView);
 
   useEffect(() => {
     if (isMobile && activeView === "timeGridWeek") {
       calendarRef.current?.getApi().changeView("listWeek");
+      return;
     }
-  }, [isMobile, activeView]);
+    if (effectiveViews.length > 0 && !effectiveViews.includes(activeView)) {
+      calendarRef.current?.getApi().changeView(effectiveViews[0]);
+    }
+  }, [isMobile, activeView, effectiveViews]);
 
   // Los callbacks se guardan en ref para que FullCalendar no reenganche handlers ni dispare datesSet por cambios de identidad.
   const handlersRef = useRef({ onEventClick, onDateClick, onRangeChange, onDaySelect, onViewChange });
@@ -324,7 +338,7 @@ export function WorkLogCalendarInner({
         slotMinTime={slotMinTime}
         slotMaxTime={slotMaxTime}
         dayCellContent={compactMonth ? renderMobileDayCell : undefined}
-        eventContent={(arg) => renderEventContent(arg, showAmounts)}
+        eventContent={(arg) => renderEventContent(arg, showAmounts, isMobile)}
         eventClick={onEventClick ? handleEventClick : undefined}
         dateClick={compactMonth ? undefined : onDateClick ? handleDateClick : undefined}
         datesSet={isMobile || onRangeChange || onViewChange ? handleDatesSet : undefined}
