@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 import { Banknote, Clock, ArrowUpRight, ArrowDownRight, CalendarDays, Sparkles, Moon, Layers } from "lucide-react";
-import { WorkLog, Company } from "@/lib/types";
+import { WorkLog, Company, WorkLogSummary } from "@/lib/types";
 import { useMemo } from "react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, eachMonthOfInterval, parseISO, differenceInCalendarDays } from "date-fns";
 import { es } from "date-fns/locale";
@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { WorkLogCard } from "@/components/work-log/work-log-card";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { usePermissions } from "@/hooks/use-permissions";
-import { getAutonomousStats, getManagedStats, getRecentLogs, getTodayLogs } from "@/lib/work-log-status";
+import { getManagedStats, getRecentLogs, getSummaryStats, getTodayLogs } from "@/lib/work-log-status";
 
 const COLOR_PALETTE = [
     "#3b82f6", // Blue
@@ -34,9 +34,11 @@ interface OverviewV3Props {
     onNavigate: (tab: string) => void;
     selectedDate: Date;
     onViewLog?: (log: WorkLog) => void;
+    /** Resumen del mes del servidor (GET /work-logs/summary). Solo lo usa la vista movil. */
+    summary?: WorkLogSummary;
 }
 
-export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, onNavigate, selectedDate, onViewLog }: OverviewV3Props) {
+export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, onNavigate, selectedDate, onViewLog, summary }: OverviewV3Props) {
     const activeCompany = useMemo(() => {
         return companies.find(c => c.id === activeCompanyId) || companies[0] || null;
     }, [companies, activeCompanyId]);
@@ -288,14 +290,14 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                         </div>
                         <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                             <p className="text-xs text-muted-foreground">Clases este mes</p>
-                            <p className="text-xl font-bold text-slate-900">{managedStats.monthCount}</p>
+                            <p className="text-xl font-bold text-slate-900">{summary?.totals.logsCount ?? 0}</p>
                         </div>
                     </div>
                 </div>
             );
         }
 
-        const autonomousStats = getAutonomousStats(workLogs, now, selectedDate);
+        const monthStats = getSummaryStats(summary);
         const recentShifts = getRecentLogs(workLogs, 5);
 
         return (
@@ -303,20 +305,30 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                 <div className="grid grid-cols-2 gap-3">
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Horas del mes</p>
-                        <p className="text-lg font-bold text-slate-900">{fmtHours(autonomousStats.monthHours)}</p>
+                        <p className="text-lg font-bold text-slate-900">{fmtHours(monthStats.monthHours)}</p>
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Turnos del mes</p>
-                        <p className="text-lg font-bold text-slate-900">{autonomousStats.shiftCount}</p>
+                        <p className="text-lg font-bold text-slate-900">{monthStats.shiftCount}</p>
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Ingresos del mes</p>
-                        <p className="whitespace-nowrap text-lg font-bold text-slate-900">{formatCurrency(autonomousStats.monthAmount)}</p>
+                        <p className="whitespace-nowrap text-lg font-bold text-slate-900">{formatCurrency(monthStats.monthNet)}</p>
+                        <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                            <span>Bruto</span>
+                            <span className="whitespace-nowrap">{formatCurrency(monthStats.monthGross)}</span>
+                        </div>
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Días de actividad</p>
-                        <p className="text-lg font-bold text-slate-900">{autonomousStats.activeDays}</p>
+                        <p className="text-lg font-bold text-slate-900">{monthStats.activeDays}</p>
                     </div>
+                    {monthStats.monthDays > 0 && (
+                        <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
+                            <p className="text-xs text-muted-foreground">Días trabajados</p>
+                            <p className="text-lg font-bold text-slate-900">{monthStats.monthDays}</p>
+                        </div>
+                    )}
                 </div>
 
                 <section className="space-y-3">

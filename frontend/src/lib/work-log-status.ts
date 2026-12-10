@@ -7,7 +7,7 @@ import {
     parse,
     startOfWeek,
 } from "date-fns";
-import type { WorkLog } from "@/lib/types";
+import type { WorkLog, WorkLogSummary } from "@/lib/types";
 
 // Issue #302: logica pura de estado y agregados de turnos para el dashboard movil.
 // Todas las fechas se interpretan en hora local.
@@ -32,8 +32,6 @@ const toEnd = (log: WorkLog): Date => {
 };
 
 const hoursOf = (log: WorkLog): number => Number(log.durationHours || log.duration || 0) || 0;
-
-const amountOf = (log: WorkLog): number => Number(log.netAmount ?? log.grossAmount ?? log.amount) || 0;
 
 /** Estado de un turno respecto a `now`: antes del inicio, en curso o terminado. */
 export function getWorkLogStatus(log: WorkLog, now: Date): WorkLogStatus {
@@ -78,21 +76,18 @@ export function getManagedStats(logs: WorkLog[], now: Date, selectedDate: Date) 
 }
 
 /**
- * Metricas de empresa autonoma sobre los turnos del mes de `selectedDate`.
- * `_now` se conserva en la firma por compatibilidad; los agregados no dependen de la hora.
+ * Metricas del mes para la vista movil autonoma. Salen de `totals` del resumen del servidor
+ * (GET /work-logs/summary), sin sumar turnos en cliente. Sin resumen todo vale 0.
  */
-export function getAutonomousStats(logs: WorkLog[], _now: Date, selectedDate: Date) {
-    let monthHours = 0;
-    let shiftCount = 0;
-    let monthAmount = 0;
-    const activeDayKeys = new Set<string>();
-
-    for (const log of logs) {
-        if (!isSameMonth(dateOnly(log.startDate), selectedDate)) continue;
-        monthHours += hoursOf(log);
-        shiftCount += 1;
-        monthAmount += amountOf(log);
-        activeDayKeys.add(log.startDate.slice(0, 10));
-    }
-    return { monthHours, shiftCount, monthAmount, activeDays: activeDayKeys.size };
+export function getSummaryStats(summary: WorkLogSummary | undefined) {
+    const totals = summary?.totals;
+    return {
+        monthHours: totals?.totalHours ?? 0,
+        monthDays: totals?.totalDays ?? 0,
+        fixedCount: totals?.fixedCount ?? 0,
+        shiftCount: totals?.logsCount ?? 0,
+        monthNet: totals?.totalNet ?? 0,
+        monthGross: totals?.totalGross ?? 0,
+        activeDays: totals?.uniqueDays ?? 0,
+    };
 }
