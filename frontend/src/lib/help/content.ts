@@ -413,7 +413,7 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
                 "Editar las tarifas en \"Tarifas de la Empresa\": importe por tipo de turno, bruta o neta, impuestos y \"Guardar Tarifas\".",
             ],
             notes: [
-                "Sin empresa activa verás \"Selecciona una empresa en el menú principal para configurar tus tarifas.\".",
+                "La pantalla tiene dos bloques: \"Mi cuenta\" (datos, contraseña, verificación en dos pasos y dispositivos con avisos) y el de la empresa activa (preferencias de avisos, calendario y tarifas). Sin empresa activa solo verás \"Mi cuenta\".",
                 "Si la empresa no tiene tipos de turno, no habrá tarifas que editar.",
                 "La suma de impuestos no puede superar el 100%.",
             ],
