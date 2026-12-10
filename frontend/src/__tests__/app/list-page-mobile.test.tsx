@@ -224,6 +224,23 @@ describe('ListPage en movil (#303)', () => {
         expect(screen.getAllByRole('button', { name: /Turno / })).toHaveLength(3);
     });
 
+    it('los inputs de fecha movil tienen clases de ancho acotado y el grid usa columnas minmax (#361)', async () => {
+        // Issue #361: en iOS Safari los input type="date" se salen del grid de 2 columnas
+        render(<ListPage />);
+
+        await screen.findByRole('button', { name: /Turno primero/ });
+
+        for (const label of ['Desde', 'Hasta']) {
+            const input = screen.getByLabelText(label);
+            for (const cls of ['min-h-11', 'w-full', 'min-w-0', 'max-w-full', 'appearance-none']) {
+                expect(input).toHaveClass(cls);
+            }
+            // input -> label (flex) -> div grid
+            const grid = input.parentElement?.parentElement;
+            expect(grid).toHaveClass('grid-cols-[minmax(0,1fr)_minmax(0,1fr)]');
+        }
+    });
+
     it('al pulsar una tarjeta abre WorkLogDetailSheet y en gestionada oculta importes', async () => {
         mockedUsePermissions.mockReturnValue({
             isPlatformAdmin: false,
