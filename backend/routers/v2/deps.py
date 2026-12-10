@@ -58,10 +58,16 @@ from src.module.infrastructure.company_monthly_usage_repository import SqlAlchem
 from src.module.infrastructure.company_plan_month_repository import SqlAlchemyCompanyPlanMonthRepository
 from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
-from src.support.application.use_cases.create_support_report import CreateSupportReportUseCase
-from src.support.infrastructure.email_support_notifier import EmailSupportNotifier
-from src.support.infrastructure.support_rate_limiter import RedisSupportRateLimiter
-from src.support.infrastructure.support_report_repository import SqlAlchemySupportReportRepository
+
+from routers.v2.support_deps import (  # noqa: F401
+    get_create_support_report_use_case,
+    get_get_support_report_use_case,
+    get_list_support_reports_use_case,
+    get_support_notifier,
+    get_support_rate_limiter,
+    get_support_report_repository,
+    get_update_support_report_status_use_case,
+)
 
 
 def get_company_repository(db: Session = Depends(get_db)) -> SqlAlchemyCompanyRepository:
@@ -280,19 +286,3 @@ def get_ask_assistant_use_case(
     knowledge: KnowledgeSourcePort = Depends(get_knowledge_source),
 ) -> AskAssistantUseCase:
     return AskAssistantUseCase(assistant, knowledge)
-
-
-def get_support_notifier() -> EmailSupportNotifier:
-    return EmailSupportNotifier()
-
-
-def get_support_rate_limiter() -> RedisSupportRateLimiter:
-    return RedisSupportRateLimiter(limit=5, window_seconds=3600)
-
-
-def get_create_support_report_use_case(
-    db: Session = Depends(get_db),
-    notifier=Depends(get_support_notifier),
-    rate_limiter=Depends(get_support_rate_limiter),
-) -> CreateSupportReportUseCase:
-    return CreateSupportReportUseCase(SqlAlchemySupportReportRepository(db), notifier, rate_limiter)

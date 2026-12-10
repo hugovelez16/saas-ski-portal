@@ -39,6 +39,8 @@ def world(db):
         ("GET", lambda w: "/v2/admin/audit-logs/actions"),
         ("GET", lambda w: "/v2/admin/audit-logs/purge-preview?before=2026-01-01T00:00:00Z"),
         ("POST", lambda w: "/v2/admin/audit-logs/purge"),
+        ("GET", lambda w: "/v2/admin/support-reports"),
+        ("PATCH", lambda w: f"/v2/admin/support-reports/{uuid.uuid4()}"),
     ],
 )
 @pytest.mark.parametrize("actor", ["worker", "manager", "pa_view_as_manager"])

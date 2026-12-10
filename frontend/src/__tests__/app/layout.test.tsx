@@ -104,6 +104,7 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.getByText('Gestión de Empresas')).toBeInTheDocument();
         expect(screen.getByText('Usuarios')).toBeInTheDocument();
         expect(screen.getByText('Módulos')).toBeInTheDocument();
+        expect(screen.getByText('Reportes de soporte')).toBeInTheDocument();
     });
 
     it('Scenario 2: Platform Admin in Querkus context (sin modulos activos) debe ver Facturación y NO Parte Diario ni Informes', () => {

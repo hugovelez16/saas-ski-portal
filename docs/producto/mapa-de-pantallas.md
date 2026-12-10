@@ -83,7 +83,11 @@ Con el contexto neutro (sin elegir empresa ni rol) el menu lateral muestra el gr
 - "Parte Diario" (`/admin/daily-reports`): lo que hace cada miembro de una empresa hora a hora.
 - "Usuarios" (`/admin/users`): usuarios de la plataforma, su ficha en `/admin/users/[userId]` y la simulacion de un usuario.
 - "Módulos" (`/admin/modules`): modulos y suscripciones por empresa. Detalle en `/admin/modules/[moduleId]`.
+
+### Control y seguimiento del administrador
+
 - "Auditoría" (`/admin/audit-logs`): registro de acciones.
+- "Reportes de soporte" (`/admin/support-reports`): listado, filtro y resolucion de reportes de soporte.
 - "Notificaciones" (`/admin/notifications`): contadores de envios por empresa.
 - "Informe de uso" (`/admin/usage-report`): uso mensual por escuela para facturar.
 

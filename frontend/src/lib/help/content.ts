@@ -42,6 +42,15 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Purgar los registros anteriores a una fecha, con motivo opcional.",
         ],
     },
+    "/admin/support-reports": {
+        title: "Reportes de soporte",
+        actions: [
+            "Filtrar los reportes por estado (nuevo o resuelto) y tipo (manual o error).",
+            "Expandir una fila con Ver para revisar descripción, URL, detalle técnico, User-Agent, autor y empresa.",
+            "Marcar un reporte como resuelto o reabrirlo.",
+            "Paginar con Anterior y Siguiente.",
+        ],
+    },
     "/admin/notifications": {
         title: "Notificaciones",
         actions: [
