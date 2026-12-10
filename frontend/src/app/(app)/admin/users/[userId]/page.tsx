@@ -48,6 +48,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
+import { RateModeField } from "@/components/rate-mode-field";
 
 const LOGS_PAGE_SIZE = 50;
 
@@ -285,7 +286,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         </div>
 
                         <div className="space-y-4 border-t pt-6">
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-2">
                                 <h3 className="text-sm font-semibold flex items-center gap-2 text-indigo-600">
                                     <Database className="h-4 w-4" />
                                     Impuestos y Deducciones (Per-User)
@@ -294,11 +295,11 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                     control={form.control}
                                     name="isGross"
                                     render={({ field }) => (
-                                        <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                                            <FormLabel className="text-xs font-bold text-muted-foreground">{field.value ? "Tarifa bruta (se descuentan los impuestos)" : "Tarifa neta (sin deduccion)"}</FormLabel>
-                                            <FormControl>
-                                                <Switch checked={field.value} onCheckedChange={field.onChange} />
-                                            </FormControl>
+                                        <FormItem className="min-w-0 space-y-0">
+                                            <RateModeField
+                                                isGross={field.value}
+                                                onChange={field.onChange}
+                                            />
                                         </FormItem>
                                     )}
                                 />
