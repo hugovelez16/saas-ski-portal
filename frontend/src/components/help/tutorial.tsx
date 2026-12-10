@@ -8,24 +8,40 @@ import {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
     type CSSProperties,
 } from "react"
 
 import { useAuth } from "@/context/AuthContext"
 import {
     getTutorialSteps,
+    INSTALL_IPHONE_STEP_ID,
+    markInstallGuideSeen,
     markTutorialSeen,
     resolveHelpRole,
+    resolveIphoneInstallVariant,
+    shouldAutoStartInstallGuide,
     shouldAutoStartTutorial,
+    type IphoneInstallVariant,
 } from "@/lib/help"
+import { detectPushEnvironment } from "@/lib/push-platform"
 import { Button } from "@/components/ui/button"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
 
 interface TutorialContextValue {
     start: () => void
+    startAtStep: (stepId: string) => void
 }
 
-const TutorialContext = createContext<TutorialContextValue>({ start: () => {} })
+const TutorialContext = createContext<TutorialContextValue>({
+    start: () => {},
+    startAtStep: () => {},
+})
+
+const subscribeNoop = () => () => {}
+const getServerInstallVariant = (): IphoneInstallVariant | null => null
+const getClientInstallVariant = (): IphoneInstallVariant | null =>
+    resolveIphoneInstallVariant(detectPushEnvironment())
 
 export function useTutorial(): TutorialContextValue {
     return useContext(TutorialContext)
@@ -118,10 +134,20 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
 
     const userId = user?.id ?? null
     const blocked = !!user?.mustChangePassword
-    const steps = useMemo(
-        () => getTutorialSteps(resolveHelpRole(user), isMobile),
-        [user, isMobile],
+    const installVariant = useSyncExternalStore(
+        subscribeNoop,
+        getClientInstallVariant,
+        getServerInstallVariant,
     )
+    const installEnv = useMemo(
+        () => (installVariant ? { platform: installVariant, installed: false } : null),
+        [installVariant],
+    )
+    const steps = useMemo(
+        () => getTutorialSteps(resolveHelpRole(user), isMobile, installEnv),
+        [user, isMobile, installEnv],
+    )
+    const hasInstallStep = steps.some((s) => s.id === INSTALL_IPHONE_STEP_ID)
     const step = steps[Math.min(index, steps.length - 1)]
     const isFirst = index === 0
     const isLast = index >= steps.length - 1
@@ -138,13 +164,27 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
         setOpen(true)
     }, [userId, blocked])
 
+    const startAtStep = useCallback(
+        (stepId: string) => {
+            if (!userId || blocked) return
+            const targetIndex = steps.findIndex((s) => s.id === stepId)
+            rememberFocus()
+            setIndex(targetIndex >= 0 ? targetIndex : 0)
+            setOpen(true)
+        },
+        [userId, blocked, steps],
+    )
+
     const close = useCallback(() => {
-        if (userId) markTutorialSeen(userId)
+        if (userId) {
+            markTutorialSeen(userId)
+            if (hasInstallStep) markInstallGuideSeen(userId)
+        }
         setOpen(false)
         const previous = previousFocus.current
         previousFocus.current = null
         if (previous && previous.isConnected) previous.focus()
-    }, [userId])
+    }, [userId, hasInstallStep])
 
     // Arranque automatico una sola vez por usuario.
     useEffect(() => {
@@ -155,8 +195,15 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
             rememberFocus()
             setIndex(0)
             setOpen(true)
+        } else if (shouldAutoStartInstallGuide(userId, installEnv)) {
+            const installIndex = steps.findIndex((s) => s.id === INSTALL_IPHONE_STEP_ID)
+            if (installIndex >= 0) {
+                rememberFocus()
+                setIndex(installIndex)
+                setOpen(true)
+            }
         }
-    }, [userId, blocked])
+    }, [userId, blocked, installEnv, steps])
 
     // Posicion del elemento resaltado.
     useEffect(() => {
@@ -217,7 +264,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
         return () => document.removeEventListener("keydown", onKeyDown)
     }, [open, close])
 
-    const value = useMemo(() => ({ start }), [start])
+    const value = useMemo(() => ({ start, startAtStep }), [start, startAtStep])
 
     const rect = measured.target === step.target ? measured.rect : null
     const highlighted = open && rect !== null

@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Ghost, HelpCircle, LifeBuoy, LogOut, Scale, Sparkles, User, type LucideIcon } from "lucide-react";
+import { Building2, Ghost, HelpCircle, LifeBuoy, LogOut, Scale, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
 import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useTutorial } from "@/components/help/tutorial";
+import { INSTALL_IPHONE_STEP_ID, resolveIphoneInstallVariant, type IphoneInstallVariant } from "@/lib/help";
+import { detectPushEnvironment } from "@/lib/push-platform";
 import { cn } from "@/lib/utils";
 
 // Issue #301: hoja "Más" del shell movil con las entradas que no caben en la barra.
@@ -41,10 +43,21 @@ function GroupHeading({ children }: { children: string }) {
     );
 }
 
+const subscribeNoop = () => () => {};
+const getServerInstallVariant = (): IphoneInstallVariant | null => null;
+const getClientInstallVariant = (): IphoneInstallVariant | null =>
+    resolveIphoneInstallVariant(detectPushEnvironment());
+
 export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
     const { user, logout, stopImpersonation } = useAuth();
     const { openSupportReport } = useSupportReport();
-    const { start } = useTutorial();
+    const { start, startAtStep } = useTutorial();
+    const installVariant = useSyncExternalStore(
+        subscribeNoop,
+        getClientInstallVariant,
+        getServerInstallVariant,
+    );
+    const showInstallButton = installVariant !== null;
     const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
 
     const { data: companies = [] } = useQuery({
@@ -147,6 +160,21 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 <HelpCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Ayuda</span>
                             </button>
+
+                            {showInstallButton && (
+                                <button
+                                    type="button"
+                                    className={rowClass}
+                                    onClick={() => {
+                                        close();
+                                        // Tras cerrar la hoja, Radix devuelve el foco al disparador; el tutorial se abre despues.
+                                        setTimeout(() => startAtStep(INSTALL_IPHONE_STEP_ID), 0);
+                                    }}
+                                >
+                                    <Smartphone className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                    <span>Instalar en iPhone</span>
+                                </button>
+                            )}
 
                             <Link href="/help" onClick={close} className={rowClass}>
                                 <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />

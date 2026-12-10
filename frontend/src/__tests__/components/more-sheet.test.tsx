@@ -8,13 +8,21 @@ import { render, screen, within, fireEvent, waitFor } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Home } from "lucide-react";
 import { MoreSheet, type MoreSheetItem } from "@/components/mobile/more-sheet";
+import { INSTALL_IPHONE_STEP_ID } from "@/lib/help";
 
 const mocks = vi.hoisted(() => ({
     logout: vi.fn(),
     stopImpersonation: vi.fn(),
     openSupportReport: vi.fn(),
     startTutorial: vi.fn(),
+    startTutorialAtStep: vi.fn(),
 }));
+
+let mockPushEnv: {
+    platform: "ios-safari" | "ios-other-browser" | "android" | "desktop";
+    installed: boolean;
+    permission: "default" | "granted" | "denied" | "unsupported";
+} = { platform: "desktop", installed: false, permission: "unsupported" };
 
 vi.mock("@/context/AuthContext", () => ({
     useAuth: () => ({
@@ -43,7 +51,11 @@ vi.mock("@/components/support/support-report-context", () => ({
 }));
 
 vi.mock("@/components/help/tutorial", () => ({
-    useTutorial: () => ({ start: mocks.startTutorial }),
+    useTutorial: () => ({ start: mocks.startTutorial, startAtStep: mocks.startTutorialAtStep }),
+}));
+
+vi.mock("@/lib/push-platform", () => ({
+    detectPushEnvironment: () => mockPushEnv,
 }));
 
 vi.mock("@/components/auth/scope-selection-dialog", () => ({
@@ -71,6 +83,7 @@ function group(name: string): HTMLElement {
 describe("MoreSheet: agrupacion de entradas (#327)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
     });
 
     // Issue #327: el grupo Cuenta reune perfil y cambio de contexto.
@@ -113,6 +126,7 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
 describe("MoreSheet: acciones (#327)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
     });
 
     // Issue #327: Ayuda es un boton que lanza el tutorial, no un enlace.
@@ -161,6 +175,10 @@ describe("MoreSheet: acciones (#327)", () => {
 });
 
 describe("MoreSheet: objetivos tactiles (#327)", () => {
+    beforeEach(() => {
+        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
+    });
+
     // Issue #327: cada entrada de los grupos tiene al menos 44 px de altura (min-h-11).
     it("cada enlace y boton de los grupos tiene la clase min-h-11", () => {
         renderSheet();
@@ -174,5 +192,51 @@ describe("MoreSheet: objetivos tactiles (#327)", () => {
         for (const entry of entries) {
             expect(entry.className).toContain("min-h-11");
         }
+    });
+});
+
+describe("MoreSheet: boton Instalar en iPhone (#363)", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
+    });
+
+    it("muestra el boton en el grupo Ayuda cuando es ios-safari sin instalar y cumple min-h-11", () => {
+        mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
+        renderSheet();
+
+        const btn = within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" });
+        expect(btn).toBeInTheDocument();
+        expect(btn.className).toContain("min-h-11");
+    });
+
+    it("muestra el boton en el grupo Ayuda cuando es ios-other-browser sin instalar", () => {
+        mockPushEnv = { platform: "ios-other-browser", installed: false, permission: "unsupported" };
+        renderSheet();
+
+        expect(within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" })).toBeInTheDocument();
+    });
+
+    it.each([
+        ["ios-safari instalado", { platform: "ios-safari" as const, installed: true }],
+        ["ios-other-browser instalado", { platform: "ios-other-browser" as const, installed: true }],
+        ["android", { platform: "android" as const, installed: false }],
+        ["desktop", { platform: "desktop" as const, installed: false }],
+    ])("oculta el boton en %s", (_label, env) => {
+        mockPushEnv = { ...env, permission: "unsupported" };
+        renderSheet();
+
+        expect(within(group("Ayuda")).queryByRole("button", { name: "Instalar en iPhone" })).not.toBeInTheDocument();
+    });
+
+    it("pulsar Instalar en iPhone cierra la hoja y abre el tutorial en el paso de instalacion", async () => {
+        mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
+        const { onOpenChange } = renderSheet();
+
+        fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" }));
+
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        await waitFor(() => expect(mocks.startTutorialAtStep).toHaveBeenCalledWith(INSTALL_IPHONE_STEP_ID));
+        expect(mocks.startTutorial).not.toHaveBeenCalled();
     });
 });

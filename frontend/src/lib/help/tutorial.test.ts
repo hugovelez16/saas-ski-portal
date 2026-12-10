@@ -11,6 +11,13 @@ import {
     hasSeenTutorial,
     markTutorialSeen,
     shouldAutoStartTutorial,
+    INSTALL_IPHONE_STEP_ID,
+    shouldShowIphoneInstall,
+    resolveIphoneInstallVariant,
+    installGuideStorageKey,
+    hasSeenInstallGuide,
+    markInstallGuideSeen,
+    shouldAutoStartInstallGuide,
     type HelpRole,
 } from '@/lib/help';
 
@@ -354,5 +361,168 @@ describe('tutorial en modo escritorio sin cambios (#327)', () => {
         const targets = getTutorialSteps(role, false).map((step) => step.target);
         expect(targets).toContain(MENU_TARGET);
         expect(targets).toContain(CONTEXT_TARGET);
+    });
+});
+
+describe('paso de instalacion en iPhone (#363)', () => {
+    const IOS_SAFARI_UNINSTALLED = { platform: 'ios-safari' as const, installed: false };
+    const IOS_OTHER_UNINSTALLED = { platform: 'ios-other-browser' as const, installed: false };
+    const IOS_SAFARI_INSTALLED = { platform: 'ios-safari' as const, installed: true };
+    const IOS_OTHER_INSTALLED = { platform: 'ios-other-browser' as const, installed: true };
+    const ANDROID = { platform: 'android' as const, installed: false };
+    const DESKTOP = { platform: 'desktop' as const, installed: false };
+
+    it('shouldShowIphoneInstall devuelve true solo para iOS sin instalar', () => {
+        expect(shouldShowIphoneInstall(IOS_SAFARI_UNINSTALLED)).toBe(true);
+        expect(shouldShowIphoneInstall(IOS_OTHER_UNINSTALLED)).toBe(true);
+        expect(shouldShowIphoneInstall(IOS_SAFARI_INSTALLED)).toBe(false);
+        expect(shouldShowIphoneInstall(IOS_OTHER_INSTALLED)).toBe(false);
+        expect(shouldShowIphoneInstall(ANDROID)).toBe(false);
+        expect(shouldShowIphoneInstall(DESKTOP)).toBe(false);
+        expect(shouldShowIphoneInstall(null)).toBe(false);
+        expect(shouldShowIphoneInstall(undefined)).toBe(false);
+    });
+
+    it('resolveIphoneInstallVariant devuelve la variante exacta o null', () => {
+        expect(resolveIphoneInstallVariant(IOS_SAFARI_UNINSTALLED)).toBe('ios-safari');
+        expect(resolveIphoneInstallVariant(IOS_OTHER_UNINSTALLED)).toBe('ios-other-browser');
+        expect(resolveIphoneInstallVariant(IOS_SAFARI_INSTALLED)).toBeNull();
+        expect(resolveIphoneInstallVariant(IOS_OTHER_INSTALLED)).toBeNull();
+        expect(resolveIphoneInstallVariant(ANDROID)).toBeNull();
+        expect(resolveIphoneInstallVariant(DESKTOP)).toBeNull();
+        expect(resolveIphoneInstallVariant(null)).toBeNull();
+    });
+
+    it.each(ALL_VARIANTS)(
+        'en ios-safari no instalado incluye el paso install-iphone antes del paso final para el rol %s',
+        (role) => {
+            for (const mobile of [true, false]) {
+                const steps = getTutorialSteps(role, mobile, IOS_SAFARI_UNINSTALLED);
+                const installIndex = steps.findIndex((s) => s.id === INSTALL_IPHONE_STEP_ID);
+
+                expect(installIndex).toBeGreaterThan(0);
+                expect(installIndex).toBe(steps.length - 2);
+                expect(steps[steps.length - 1].target).toBe(HELP_BUTTON_TARGET);
+
+                const installStep = steps[installIndex];
+                expect(installStep.target).toBeNull();
+                expect(installStep.description).toMatch(/Compartir/);
+                expect(installStep.description).toMatch(/Safari/);
+                expect(installStep.description).toMatch(/Añadir a pantalla de inicio/);
+                expect(installStep.description).toMatch(/icono nuevo/);
+                expect(installStep.description).toMatch(/acceso rápido/i);
+                expect(installStep.description).toMatch(/app real/i);
+                expect(EMOJI_REGEX.test(installStep.title)).toBe(false);
+                expect(EMOJI_REGEX.test(installStep.description)).toBe(false);
+                if (mobile) {
+                    expect(installStep.title).not.toMatch(SIDE_PANEL_WORDS);
+                    expect(installStep.description).not.toMatch(SIDE_PANEL_WORDS);
+                }
+                expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
+            }
+        },
+    );
+
+    it.each(ALL_VARIANTS)(
+        'en ios-other-browser no instalado indica abrir la pagina en Safari para el rol %s',
+        (role) => {
+            const steps = getTutorialSteps(role, true, IOS_OTHER_UNINSTALLED);
+            const installStep = steps.find((s) => s.id === INSTALL_IPHONE_STEP_ID);
+
+            expect(installStep).toBeDefined();
+            expect(installStep!.target).toBeNull();
+            expect(installStep!.title).toMatch(/Safari/);
+            expect(installStep!.description).toMatch(/Safari/);
+            expect(EMOJI_REGEX.test(installStep!.title)).toBe(false);
+            expect(EMOJI_REGEX.test(installStep!.description)).toBe(false);
+            expect(installStep!.title).not.toMatch(SIDE_PANEL_WORDS);
+            expect(installStep!.description).not.toMatch(SIDE_PANEL_WORDS);
+        },
+    );
+
+    it.each([
+        ['ios-safari instalado', IOS_SAFARI_INSTALLED],
+        ['ios-other-browser instalado', IOS_OTHER_INSTALLED],
+        ['android', ANDROID],
+        ['desktop', DESKTOP],
+    ])('no incluye el paso de instalacion en %s', (_label, env) => {
+        for (const role of ALL_VARIANTS) {
+            const steps = getTutorialSteps(role, true, env);
+            expect(steps.some((s) => s.id === INSTALL_IPHONE_STEP_ID)).toBe(false);
+        }
+    });
+});
+
+describe('registro de visto del aviso de instalacion (#363)', () => {
+    it('installGuideStorageKey usa prefijo install-guide-seen y varia por usuario', () => {
+        const userA = crypto.randomUUID();
+        const userB = crypto.randomUUID();
+        expect(installGuideStorageKey(userA)).toBe(`install-guide-seen:${userA}`);
+        expect(installGuideStorageKey(userA)).not.toBe(installGuideStorageKey(userB));
+    });
+
+    it('hasSeenInstallGuide y markInstallGuideSeen persisten por usuario y valor "1"', () => {
+        const storage = createFakeStorage();
+        const userA = crypto.randomUUID();
+        const userB = crypto.randomUUID();
+
+        expect(hasSeenInstallGuide(userA, storage)).toBe(false);
+        markInstallGuideSeen(userA, storage);
+
+        expect(storage.store.get(installGuideStorageKey(userA))).toBe('1');
+        expect(hasSeenInstallGuide(userA, storage)).toBe(true);
+        expect(hasSeenInstallGuide(userB, storage)).toBe(false);
+
+        storage.setItem(installGuideStorageKey(userB), '0');
+        expect(hasSeenInstallGuide(userB, storage)).toBe(false);
+    });
+
+    it('usa window.localStorage por defecto', () => {
+        const storage = createFakeStorage();
+        vi.stubGlobal('window', { localStorage: storage });
+        const userId = crypto.randomUUID();
+
+        expect(hasSeenInstallGuide(userId)).toBe(false);
+        markInstallGuideSeen(userId);
+        expect(hasSeenInstallGuide(userId)).toBe(true);
+    });
+
+    it('no molesta al usuario si el almacenamiento falla o no existe window', () => {
+        const userId = crypto.randomUUID();
+        expect(hasSeenInstallGuide(userId, createThrowingStorage())).toBe(true);
+        expect(
+            shouldAutoStartInstallGuide(
+                userId,
+                { platform: 'ios-safari', installed: false },
+                createThrowingStorage(),
+            ),
+        ).toBe(false);
+        expect(() => markInstallGuideSeen(userId, createThrowingStorage())).not.toThrow();
+
+        vi.stubGlobal('window', undefined);
+        expect(hasSeenInstallGuide(userId)).toBe(true);
+    });
+
+    it('shouldAutoStartInstallGuide respeta plataforma, estado visto e independencia del tutorial', () => {
+        const storage = createFakeStorage();
+        const userId = crypto.randomUUID();
+        const safari = { platform: 'ios-safari' as const, installed: false };
+        const otherIos = { platform: 'ios-other-browser' as const, installed: false };
+
+        markTutorialSeen(userId, storage);
+        expect(shouldAutoStartInstallGuide(userId, safari, storage)).toBe(true);
+        expect(shouldAutoStartInstallGuide(userId, otherIos, storage)).toBe(true);
+        expect(
+            shouldAutoStartInstallGuide(userId, { platform: 'ios-safari', installed: true }, storage),
+        ).toBe(false);
+        expect(
+            shouldAutoStartInstallGuide(userId, { platform: 'android', installed: false }, storage),
+        ).toBe(false);
+        expect(
+            shouldAutoStartInstallGuide(userId, { platform: 'desktop', installed: false }, storage),
+        ).toBe(false);
+
+        markInstallGuideSeen(userId, storage);
+        expect(shouldAutoStartInstallGuide(userId, safari, storage)).toBe(false);
     });
 });
