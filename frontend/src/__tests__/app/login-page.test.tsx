@@ -144,6 +144,33 @@ describe("LoginPage", () => {
     expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
   });
 
+  // Issue #352: mostrar u ocultar la contrasena en el formulario de login
+  it("permite mostrar y ocultar la contrasena sin enviar el formulario", () => {
+    const secret = crypto.randomUUID();
+    render(<LoginPage />);
+
+    const passwordInput = screen.getByLabelText("Password");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    fireEvent.change(passwordInput, { target: { value: secret } });
+
+    const showButton = screen.getByRole("button", { name: "Mostrar contraseña" });
+    expect(showButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(showButton);
+
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(passwordInput).toHaveValue(secret);
+    expect(loginMock).not.toHaveBeenCalled();
+
+    const hideButton = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(hideButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(hideButton);
+
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(passwordInput).toHaveValue(secret);
+    expect(screen.getByRole("button", { name: "Mostrar contraseña" })).toHaveAttribute("aria-pressed", "false");
+  });
+
   describe("parametros de retorno de Google", () => {
     const originalUrl = window.location.pathname + window.location.search;
 
