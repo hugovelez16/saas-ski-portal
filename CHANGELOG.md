@@ -26,7 +26,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Tipo de Cambio SemVer
 
-- **MAJOR**: primera version estable (1.0.0). Incluye notificaciones push, reportes de soporte, acceso con Google, asistente y 11 migraciones, sin cambios incompatibles de la API.
+- **MAJOR**: primera version estable (1.0.0). Incluye notificaciones push, reportes de soporte, acceso con Google, asistente y 11 migraciones. Incluye cambios incompatibles de API: se retiran las rutas v1 `/api/token`, `/api/verify-2fa`, `/api/users`, `/api/modules...`, `/api/auth/switch-scope`, `/api/admin/impersonate` y `/audit-logs` (sustituidas por `/api/v2/...`), y los campos de `/v2/admin/audit-logs` pasan a `snake_case`.
 
 ### Anadido
 

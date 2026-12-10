@@ -32,7 +32,7 @@ Notas:
 - [ ] Comprobar que la variable `NEXT_PUBLIC_CONTACT_EMAIL` existe antes del merge a `main` (es la misma variable de repositorio).
 - [ ] #202: anadir `https://<host produccion>/api/v2/auth/google/callback` como URI de redireccion autorizada del cliente OAuth de Vesotel y definir las tres variables `GOOGLE_OAUTH_*` en el `.env` de produccion antes de desplegar.
 - [ ] Antes de desplegar la v1.0.0: definir en el `.env` de produccion `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` (notificaciones push) y `SUPPORT_EMAIL` (reportes de soporte). Ver la tabla de variables.
-- [ ] Antes de desplegar las 11 migraciones nuevas desde la v0.29.0 (`b7e1a0d10016` a `b7e1a0d1001e`, `5a8e2c1f9d07` y `6a1d0c9e3b52`): hacer backup de la base de datos y seguir "Migraciones con paso previo" de `docs/operaciones/despliegue.md`.
+- [ ] Antes de desplegar las 11 migraciones nuevas desde la v0.29.0 (`b7e1a0d10016` a `b7e1a0d1001e`, `5a8e2c1f9d07` y `6a1d0c9e3b52`): comprobar que el stack de produccion en Komodo define `DEPLOY_ENV=prod` y un `BACKUP_DIR` escribible por el usuario `saas_user` en `${BACKUP_DIR}/pre-migrate` (sin imprimir secretos). Tras desplegar, comprobar que el servicio `migrate` genero el backup automatico (`pg_dump -Fc` validado con `pg_restore --list`, seccion "Migraciones con paso previo" de `docs/operaciones/despliegue.md`). Un volcado manual adicional es opcional. Unica reparacion de datos entre estas 11: `b7e1a0d10016` (R-TAR-07), que se repara a si misma; `backend/scripts/repair_member_is_gross.py` es consulta opcional con `--dry-run`.
 - [ ] Bloques con migracion y script de reparacion (PR-06, PR-09, PR-10, PR-11, PR-23): backup y `--apply` previos, segun las secciones 9 y 10 del plan.
 
 ## Cambios de comportamiento a comunicar
