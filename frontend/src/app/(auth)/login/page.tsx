@@ -8,6 +8,7 @@ import { getLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import {
   Dialog,
@@ -236,9 +237,8 @@ export default function LoginPage() {
                       Forgot password?
                     </Button>
                   </div>
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     placeholder={isDevMode ? "••••••••" : ""}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { getCompany } from "@/lib/api/companies";
 import { CompanyResponse } from "@/lib/types";
+import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
 
 export type PermissionRole = 'platform_admin' | 'manager' | 'worker' | null;
 
@@ -11,6 +12,7 @@ export interface Permissions {
     role: PermissionRole;
     isManaged: boolean;
     canCreateWorkLog: boolean;
+    hasActiveWorkLogTypes: boolean;
     canEditWorkLog: (log: { userId: string }) => boolean;
     canManageMembers: boolean;
     canInviteMembers: boolean;
@@ -61,6 +63,7 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
         role,
         isManaged,
         canCreateWorkLog: canWrite && (isManagerLike || isAutonomousWorker),
+        hasActiveWorkLogTypes: hasActiveWorklogTypes(activeCompany?.worklogDefinitions),
         canEditWorkLog: (log) =>
             canWrite && (isManagerLike || (isAutonomousWorker && log.userId === userId)),
         canManageMembers: canWrite && isPlatformAdmin,
