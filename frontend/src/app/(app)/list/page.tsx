@@ -406,7 +406,7 @@ export default function ListPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
               <span>Desde</span>
               <input
@@ -414,7 +414,7 @@ export default function ListPage() {
                 aria-label="Desde"
                 value={mobileDateFrom}
                 onChange={(e) => updateMobileDate(e.target.value, mobileDateTo)}
-                className="min-h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
@@ -424,7 +424,7 @@ export default function ListPage() {
                 aria-label="Hasta"
                 value={mobileDateTo}
                 onChange={(e) => updateMobileDate(mobileDateFrom, e.target.value)}
-                className="min-h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
           </div>
