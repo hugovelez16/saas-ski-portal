@@ -34,7 +34,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { RateModeField } from "@/components/rate-mode-field";
 
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -578,7 +578,7 @@ export default function ProfilePage() {
                         </div>
 
                         <div className="space-y-4 border-t pt-4">
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div className="min-w-0 space-y-0.5">
                               <h3 className="text-base font-semibold">Configuración de Impuestos</h3>
                               <p className="text-sm text-muted-foreground">Configura las retenciones para tus tarifas.</p>
@@ -587,16 +587,12 @@ export default function ProfilePage() {
                               control={rateForm.control}
                               name="isGross"
                               render={({ field }) => (
-                                <FormItem className="flex min-w-0 flex-row items-center gap-2 space-y-0">
-                                  <FormLabel className="min-w-0 text-base">{field.value ? "Tarifa bruta (se descuentan los impuestos)" : "Tarifa neta (sin deduccion)"}</FormLabel>
-                                  <FormControl>
-                                    <Switch
-                                      className="shrink-0"
-                                      disabled={!canEditRates}
-                                      checked={field.value}
-                                      onCheckedChange={field.onChange}
-                                    />
-                                  </FormControl>
+                                <FormItem className="min-w-0 space-y-0">
+                                  <RateModeField
+                                    isGross={field.value}
+                                    onChange={field.onChange}
+                                    disabled={!canEditRates}
+                                  />
                                 </FormItem>
                               )}
                             />

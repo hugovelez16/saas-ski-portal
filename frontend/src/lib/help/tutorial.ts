@@ -1,4 +1,10 @@
+import type { PushEnvironment } from "@/lib/push-platform";
 import type { HelpRole } from "./content";
+
+export type InstallPromptEnv = Pick<PushEnvironment, "platform" | "installed">;
+export type IphoneInstallVariant = "ios-safari" | "ios-other-browser";
+
+export const INSTALL_IPHONE_STEP_ID = "install-iphone";
 
 export interface TutorialStep {
     id: string;
@@ -168,22 +174,72 @@ const MOBILE_ASSISTANT_STEP: TutorialStep = {
     target: '[data-tutorial="more"]',
 };
 
-/** Pasos del tutorial para un rol; sin rol reconocible se usa la variante worker. */
-export function getTutorialSteps(role: HelpRole | null, mobile = false): TutorialStep[] {
-    const key = role ?? "worker";
-    if (!mobile) {
-        return STEPS[key].map((step) => ({ ...step }));
+const INSTALL_IPHONE_SAFARI_STEP: TutorialStep = {
+    id: INSTALL_IPHONE_STEP_ID,
+    title: "Instala la aplicación en tu iPhone",
+    description:
+        "Añádela a tu pantalla de inicio para tener acceso rápido y usarla como una app real: pulsa Compartir en Safari, elige «Añadir a pantalla de inicio» y abre la aplicación desde el icono nuevo.",
+    target: null,
+};
+
+const INSTALL_IPHONE_OTHER_BROWSER_STEP: TutorialStep = {
+    id: INSTALL_IPHONE_STEP_ID,
+    title: "Abre esta página en Safari",
+    description:
+        "Para añadir la aplicación a la pantalla de inicio de tu iPhone necesitas abrirla en Safari. Copia la dirección y ábrela en Safari para instalarla con acceso rápido y apariencia de app real.",
+    target: null,
+};
+
+export function resolveIphoneInstallVariant(
+    env: InstallPromptEnv | null | undefined,
+): IphoneInstallVariant | null {
+    if (!env || env.installed) return null;
+    if (env.platform === "ios-safari" || env.platform === "ios-other-browser") {
+        return env.platform;
     }
+    return null;
+}
+
+export function shouldShowIphoneInstall(env: InstallPromptEnv | null | undefined): boolean {
+    return resolveIphoneInstallVariant(env) !== null;
+}
+
+export function getIphoneInstallStep(env?: InstallPromptEnv | null): TutorialStep | null {
+    const variant = resolveIphoneInstallVariant(env);
+    if (!variant) return null;
+    return variant === "ios-safari"
+        ? { ...INSTALL_IPHONE_SAFARI_STEP }
+        : { ...INSTALL_IPHONE_OTHER_BROWSER_STEP };
+}
+
+/** Pasos del tutorial para un rol; sin rol reconocible se usa la variante worker. */
+export function getTutorialSteps(
+    role: HelpRole | null,
+    mobile = false,
+    env?: InstallPromptEnv | null,
+): TutorialStep[] {
+    const key = role ?? "worker";
     const desktop = STEPS[key];
-    const byId = (id: string) => desktop.find((step) => step.id === id)!;
-    return [
-        byId("welcome"),
-        MOBILE_NAV_STEPS[key],
-        MOBILE_MORE_STEP,
-        byId("content"),
-        MOBILE_ASSISTANT_STEP,
-        HELP_STEP,
-    ].map((step) => ({ ...step }));
+    let steps: TutorialStep[];
+    if (!mobile) {
+        steps = desktop.map((step) => ({ ...step }));
+    } else {
+        const byId = (id: string) => desktop.find((step) => step.id === id)!;
+        steps = [
+            byId("welcome"),
+            MOBILE_NAV_STEPS[key],
+            MOBILE_MORE_STEP,
+            byId("content"),
+            MOBILE_ASSISTANT_STEP,
+            HELP_STEP,
+        ].map((step) => ({ ...step }));
+    }
+
+    const installStep = getIphoneInstallStep(env);
+    if (installStep) {
+        steps.splice(steps.length - 1, 0, installStep);
+    }
+    return steps;
 }
 
 export function tutorialStorageKey(userId: string): string {
@@ -226,4 +282,43 @@ export function shouldAutoStartTutorial(
     storage?: Pick<Storage, "getItem">,
 ): boolean {
     return !hasSeenTutorial(userId, storage);
+}
+
+export function installGuideStorageKey(userId: string): string {
+    return `install-guide-seen:${userId}`;
+}
+
+/** true si el usuario ya vio el aviso de instalacion o si no hay almacenamiento utilizable. */
+export function hasSeenInstallGuide(
+    userId: string,
+    storage?: Pick<Storage, "getItem">,
+): boolean {
+    try {
+        const store = storage ?? defaultStorage();
+        if (!store) return true;
+        return store.getItem(installGuideStorageKey(userId)) === "1";
+    } catch {
+        return true;
+    }
+}
+
+export function markInstallGuideSeen(
+    userId: string,
+    storage?: Pick<Storage, "setItem">,
+): void {
+    try {
+        const store = storage ?? defaultStorage();
+        store?.setItem(installGuideStorageKey(userId), "1");
+    } catch {
+        // Sin almacenamiento: no se molesta al usuario.
+    }
+}
+
+export function shouldAutoStartInstallGuide(
+    userId: string,
+    env: InstallPromptEnv | null | undefined,
+    storage?: Pick<Storage, "getItem">,
+): boolean {
+    if (!shouldShowIphoneInstall(env)) return false;
+    return !hasSeenInstallGuide(userId, storage);
 }
