@@ -610,6 +610,7 @@ export default function ProfilePage() {
                                     onChange={field.onChange}
                                     disabled={!canEditRates}
                                     isManaged={isCompanyManaged}
+                                    allowAddCustom={!isCompanyManaged && canEditRates}
                                   />
                                   <FormMessage />
                                 </FormItem>
