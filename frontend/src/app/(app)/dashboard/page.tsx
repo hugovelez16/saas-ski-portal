@@ -10,6 +10,7 @@ import { es } from "date-fns/locale"
 import api from "@/lib/api"
 import { getCompany } from "@/lib/api/companies"
 import { getUserRates } from "@/lib/api/settings"
+import { hasActiveWorklogTypes } from "@/lib/worklog-definitions"
 import { WorkLog } from "@/lib/types"
 import { getWorkLogs } from "@/lib/api/v2/work-log-queries"
 import { deleteWorkLog } from "@/lib/api/v2/work-logs"
@@ -98,12 +99,15 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between space-y-2">
         <h2 className={cn("font-bold tracking-tight", isMobile ? "text-xl" : "text-3xl")}>Dashboard</h2>
         <div className="flex items-center space-x-2">
-          <UserCreateWorkLogDialog
-            user={user}
-            onLogUpdate={() => {
-              queryClient.invalidateQueries({ queryKey: ["workLogs"] })
-            }}
-          />
+          {/* Issue #338: sin tipos de turno activos en la empresa no hay alta */}
+          {hasActiveWorklogTypes(activeCompany?.worklogDefinitions) && (
+            <UserCreateWorkLogDialog
+              user={user}
+              onLogUpdate={() => {
+                queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -178,20 +182,22 @@ export default function DashboardPage() {
       </Tabs>
       )}
 
-      {/* Edit Log Dialog */}
-      <UserCreateWorkLogDialog
-        user={user}
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
-        logToEdit={selectedLog}
-        applyToGroup={applyToGroup}
-        onLogUpdate={() => {
-          queryClient.invalidateQueries({ queryKey: ["workLogs"] })
-          setIsEditOpen(false)
-        }}
-      >
-        <div className="hidden" />
-      </UserCreateWorkLogDialog>
+      {/* Edit Log Dialog: sin tipos activos solo se monta al editar (issue #338) */}
+      {(hasActiveWorklogTypes(activeCompany?.worklogDefinitions) || isEditOpen) && (
+        <UserCreateWorkLogDialog
+          user={user}
+          open={isEditOpen}
+          onOpenChange={setIsEditOpen}
+          logToEdit={selectedLog}
+          applyToGroup={applyToGroup}
+          onLogUpdate={() => {
+            queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+            setIsEditOpen(false)
+          }}
+        >
+          <div className="hidden" />
+        </UserCreateWorkLogDialog>
+      )}
       
       {/* Details Dialog */}
       <WorkLogDetailsDialog
