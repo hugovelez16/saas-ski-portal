@@ -201,6 +201,33 @@ describe("RegisterPage", () => {
     expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
   });
 
+  // Issue #352: mostrar u ocultar la contrasena en el formulario de registro
+  it("permite mostrar y ocultar la contrasena sin enviar el formulario", () => {
+    const secret = crypto.randomUUID();
+    render(<RegisterPage />);
+
+    const passwordInput = screen.getByLabelText("Contraseña");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    fireEvent.change(passwordInput, { target: { value: secret } });
+
+    const showButton = screen.getByRole("button", { name: "Mostrar contraseña" });
+    expect(showButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(showButton);
+
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(passwordInput).toHaveValue(secret);
+    expect(registerMock).not.toHaveBeenCalled();
+
+    const hideButton = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(hideButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(hideButton);
+
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(passwordInput).toHaveValue(secret);
+    expect(screen.getByRole("button", { name: "Mostrar contraseña" })).toHaveAttribute("aria-pressed", "false");
+  });
+
   // R-AUTH-REG-07: el enlace a login conserva el destino de retorno (next)
   it("el enlace a login incluye el parametro next", () => {
     const next = "/invitations/accept?token=abc";
