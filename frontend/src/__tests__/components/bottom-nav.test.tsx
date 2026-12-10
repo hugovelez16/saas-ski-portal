@@ -16,8 +16,12 @@ vi.mock('@/hooks/use-permissions', () => ({
     usePermissions: vi.fn(),
 }));
 
-const setPermissions = (canCreateWorkLog: boolean) => {
-    vi.mocked(usePermissions).mockReturnValue({ canCreateWorkLog } as unknown as ReturnType<typeof usePermissions>);
+// Issue #338: el alta exige tambien que la empresa tenga tipos de turno activos.
+const setPermissions = (canCreateWorkLog: boolean, hasActiveWorkLogTypes = true) => {
+    vi.mocked(usePermissions).mockReturnValue({
+        canCreateWorkLog,
+        hasActiveWorkLogTypes,
+    } as unknown as ReturnType<typeof usePermissions>);
 };
 
 const items = [
@@ -63,6 +67,16 @@ describe('BottomNav (#301)', () => {
         renderNav();
 
         expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+    });
+
+    it('oculta el boton "+" si la empresa no tiene tipos de turno activos, aunque haya permiso', () => {
+        // Issue #338: sin tipos activos no hay alta posible desde la barra
+        setPermissions(true, false);
+        renderNav();
+
+        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        expect(interactiveLabels(nav)).toEqual(['Inicio', 'Calendario', 'Partes', 'Usuarios', 'Más']);
     });
 
     it('oculta el boton "+" si no se pasa createHref, aunque haya permiso', () => {
