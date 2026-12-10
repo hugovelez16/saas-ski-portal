@@ -27,12 +27,13 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { RateModeField } from "@/components/rate-mode-field";
 import { useToast } from "@/hooks/use-toast";
 import { updateMemberRates } from "@/lib/api/companies";
 import { CompanyMember, Company } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
+import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
 
 const rateFormSchema = z.object({
     rates: z.record(z.coerce.number().min(0)),
@@ -72,34 +73,36 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
             taxOverrides: {},
         },
     });
+    const { isDirty } = form.formState;
 
     // Reset form when member or open state changes
     useEffect(() => {
         if (open && member) {
             const initialRates: Record<string, number> = {};
             worklogKeys.forEach(key => {
-                initialRates[key] = member.ratesConfig?.[key]?.base_rate || 0;
+                initialRates[key] = Number(member.ratesConfig?.[key]?.base_rate) || 0;
             });
 
             // Scan all rates to find existing tax configurations (pulling from the user's data)
             const config = member.ratesConfig || {};
             const allRateEntries = Object.values(config);
-            
+
             // Find the first rate that has these values defined
-            const entryWithIsGross = allRateEntries.find(r => r.is_gross !== undefined);
             const entryWithOverrides = allRateEntries.find(r => r.tax_overrides && Object.keys(r.tax_overrides).length > 0);
 
             form.reset({
                 rates: initialRates,
-                isGross: entryWithIsGross?.is_gross !== undefined ? entryWithIsGross.is_gross : false,
-                taxOverrides: { ...(entryWithOverrides?.tax_overrides || {}) },
+                isGross: member.isGross === true,
+                taxOverrides: compactTaxOverrides(entryWithOverrides?.tax_overrides || {}),
             });
         }
     }, [member, open, form, JSON.stringify(worklogKeys)]);
 
     const mutation = useMutation({
-        mutationFn: (values: any) => updateMemberRates(company.id, userId, values.ratesConfig),
-        onSuccess: () => {
+        mutationFn: (values: { ratesConfig: Record<string, any>; isGross: boolean; savedFormValues: RateFormValues }) =>
+            updateMemberRates(company.id, userId, values.ratesConfig, values.isGross),
+        onSuccess: (_data, variables) => {
+            form.reset(variables.savedFormValues);
             toast({ title: "Tarifas actualizadas correctamente" });
             queryClient.invalidateQueries({ queryKey: ["companyRates", company.id] });
             setOpen(false);
@@ -117,16 +120,27 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
             return;
         }
         const ratesConfig: Record<string, any> = {};
+        const normalizedRates: Record<string, number> = {};
+        const normalizedTaxOverrides = compactTaxOverrides(data.taxOverrides ?? {});
         
         worklogKeys.forEach(key => {
+            const baseRate = Number(data.rates[key]) || 0;
+            normalizedRates[key] = baseRate;
             ratesConfig[key] = {
-                base_rate: data.rates[key] || 0,
-                is_gross: data.isGross,
-                tax_overrides: compactTaxOverrides(data.taxOverrides ?? {})
+                base_rate: baseRate,
+                tax_overrides: normalizedTaxOverrides
             };
         });
 
-        mutation.mutate({ ratesConfig });
+        mutation.mutate({
+            ratesConfig,
+            isGross: data.isGross,
+            savedFormValues: {
+                rates: normalizedRates,
+                isGross: data.isGross,
+                taxOverrides: normalizedTaxOverrides,
+            },
+        });
     }
 
     return (
@@ -189,6 +203,8 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                                                     type="number" 
                                                                     step="0.01" 
                                                                     {...field} 
+                                                                    value={field.value ?? ""}
+                                                                    onChange={(e) => field.onChange(parseRateInputValue(e.target.value))}
                                                                     className="pl-7 h-10 bg-slate-50/50 dark:bg-slate-900/50 border-slate-200 focus-visible:ring-indigo-500" 
                                                                 />
                                                             </div>
@@ -204,7 +220,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
 
                             {/* TAXES SECTION */}
                             <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-5">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="flex items-center gap-2">
                                         <Database className="h-4 w-4 text-indigo-600" />
                                         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">Configuración Fiscal</h3>
@@ -213,15 +229,11 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                         control={form.control}
                                         name="isGross"
                                         render={({ field }) => (
-                                            <FormItem className="flex flex-row items-center gap-3 space-y-0 bg-white dark:bg-slate-950 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm">
-                                                <FormLabel className="text-xs font-semibold cursor-pointer">{field.value ? "Tarifa bruta (se descuentan los impuestos)" : "Tarifa neta (sin deduccion)"}</FormLabel>
-                                                <FormControl>
-                                                    <Switch
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                        className="data-[state=checked]:bg-indigo-600"
-                                                    />
-                                                </FormControl>
+                                            <FormItem className="min-w-0 space-y-0">
+                                                <RateModeField
+                                                    isGross={field.value}
+                                                    onChange={field.onChange}
+                                                />
                                             </FormItem>
                                         )}
                                     />
@@ -236,7 +248,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                                 <TaxOverridesFields
                                                     companyTaxConfig={company.taxConfig || {}}
                                                     value={field.value || {}}
-                                                    onChange={field.onChange}
+                                                    onChange={(next) => field.onChange(normalizeTaxOverridesChange(next, company.taxConfig))}
                                                     isManaged={Boolean(company.isManaged)}
                                                 />
                                                 <FormMessage />
@@ -255,7 +267,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                 <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500">
                                     Cancelar
                                 </Button>
-                                <Button type="submit" disabled={mutation.isPending} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
+                                <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
                                     {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Database className="mr-2 h-4 w-4" />}
                                     Guardar Cambios
                                 </Button>

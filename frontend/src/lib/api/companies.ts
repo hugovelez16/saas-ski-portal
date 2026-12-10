@@ -1,5 +1,4 @@
-import api from "@/lib/api";
-import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, DailyReportResponse, DashboardSummaryResponse, MyCompany } from "@/lib/types";
+import { CompanyFull, CompanyResponse, CompanyUpdatePayload, CompanyWithMembers, CompanyMemberResponse, MyCompany } from "@/lib/types";
 import { fromV2Company, fromV2CompanyWithMembers, fromV2Member, toV2CompanyBody } from "@/lib/api/v2/adapters";
 import * as v2Companies from "@/lib/api/v2/companies";
 import * as v2Members from "@/lib/api/v2/members";
@@ -110,16 +109,6 @@ export const getCompaniesDetailed = async (options?: { asAdmin?: boolean } | obj
     );
 };
 
-// Parte diario de un dia (date: YYYY-MM-DD). Los importes solo vienen a manager y platform admin.
-export const getDailyReport = async (companyId: string, date: string): Promise<DailyReportResponse> => {
-    const response = await api.get<DailyReportResponse>(`/companies/${companyId}/daily-report`, {
-        params: { date }
-    });
-    return response.data;
-};
-
-
-
 export const getMyCompanies = async (): Promise<MyCompany[]> => {
     return v2Companies.listMyCompanies();
 };
@@ -128,22 +117,41 @@ export const getMyCompanies = async (): Promise<MyCompany[]> => {
 // `status`: los valores que activaban la membresia en v1 ("active", "approved", "true", "1"); cualquier otro la desactiva.
 const ACTIVE_STATUS_VALUES = new Set(["active", "approved", "true", "1"]);
 
-export const updateMemberStatus = async (companyId: string, userId: string, status: string): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberStatus(companyId, userId, ACTIVE_STATUS_VALUES.has(status)));
+export const updateMemberStatus = async (
+    companyId: string,
+    userId: string,
+    status: string,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberStatus(companyId, userId, ACTIVE_STATUS_VALUES.has(status), options));
 };
 
-export const addCompanyMember = async (companyId: string, email: string): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.addMember(companyId, email));
+export const addCompanyMember = async (
+    companyId: string,
+    email: string,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.addMember(companyId, email, options));
 };
 
 export type MemberRole = 'worker' | 'manager';
 
-export const updateMemberRole = async (companyId: string, userId: string, role: MemberRole): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberRole(companyId, userId, role));
+export const updateMemberRole = async (
+    companyId: string,
+    userId: string,
+    role: MemberRole,
+    options?: v2Members.OverLimitOptions
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberRole(companyId, userId, role, options));
 };
 
-export const updateMemberRates = async (companyId: string, userId: string, ratesConfig: Record<string, any>): Promise<CompanyMemberResponse> => {
-    return fromV2Member(await v2Members.setMemberRates(companyId, userId, ratesConfig));
+export const updateMemberRates = async (
+    companyId: string,
+    userId: string,
+    ratesConfig: Record<string, any>,
+    isGross?: boolean
+): Promise<CompanyMemberResponse> => {
+    return fromV2Member(await v2Members.setMemberRates(companyId, userId, ratesConfig, isGross));
 };
 
 export const updateMemberSettings = async (companyId: string, userId: string, settings: Record<string, any>): Promise<CompanyMemberResponse> => {
@@ -172,18 +180,4 @@ export const getCompanyMembers = async (companyId: string, status?: string): Pro
 
 export const updateCompanyMembersOrder = async (companyId: string, userIds: string[]): Promise<any> => {
     return v2Members.reorderMembers(companyId, userIds);
-};
-
-export const getCompanyDashboardSummary = async (
-    companyId: string,
-    params?: { startDate?: string; endDate?: string }
-): Promise<DashboardSummaryResponse> => {
-    const queryParams: Record<string, string> = {};
-    if (params?.startDate) queryParams.start_date = params.startDate;
-    if (params?.endDate) queryParams.end_date = params.endDate;
-
-    const response = await api.get<DashboardSummaryResponse>(`/companies/${companyId}/dashboard-summary`, {
-        params: queryParams
-    });
-    return response.data;
 };

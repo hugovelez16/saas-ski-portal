@@ -6,15 +6,13 @@ interna repite comprobaciones inline de PA.
 El orden de registro importa: `/modules/subscriptions` debe ir antes de `/modules/{module_id}`.
 """
 
-import crud
-import models
-import schemas as legacy_schemas
-from database import get_db
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session, joinedload
 
 from routers import deps
-from routers import modules as modules_router
+from routers.v2 import deps as v2_deps
+from routers.v2 import module_schemas
 
 router = APIRouter(
     prefix="/admin",
@@ -23,74 +21,69 @@ router = APIRouter(
 )
 
 
-@router.get("/modules", response_model=list[legacy_schemas.AppModuleResponse])
-def list_modules_admin(include_inactive: bool = True, db: Session = Depends(get_db)):
-    return crud.get_modules(db, include_inactive=include_inactive)
+@router.get("/modules", response_model=list[module_schemas.ModuleOut])
+async def list_modules_admin(include_inactive: bool = True, use_case=Depends(v2_deps.get_list_modules_use_case)):
+    modules = await use_case.execute(include_inactive=include_inactive)
+    return [module_schemas.module_out(module) for module in modules]
 
 
-@router.post("/modules", response_model=legacy_schemas.AppModuleResponse)
-def create_module_admin(
-    data: legacy_schemas.AppModuleCreate,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.post("/modules", response_model=module_schemas.ModuleOut)
+async def create_module_admin(
+    body: module_schemas.ModuleCreateIn,
+    use_case=Depends(v2_deps.get_create_module_use_case),
 ):
-    return modules_router.create_module(data=data, db=db, current_user=actor)
-
-
-@router.get("/modules/subscriptions", response_model=list[legacy_schemas.ModuleSubscriptionResponse])
-def list_subscriptions_admin(
-    company_id: str | None = None,
-    module_id: str | None = None,
-    db: Session = Depends(get_db),
-):
-    return (
-        db.query(models.ModuleSubscription)
-        .options(
-            joinedload(models.ModuleSubscription.module),
-            joinedload(models.ModuleSubscription.company),
-        )
-        .filter(
-            (models.ModuleSubscription.company_id == company_id) if company_id else True,
-            (models.ModuleSubscription.module_id == module_id) if module_id else True,
-        )
-        .order_by(models.ModuleSubscription.created_at.desc())
-        .all()
+    module = await use_case.execute(
+        code_name=body.code_name, name=body.name, description=body.description, is_active=body.is_active
     )
+    return module_schemas.module_out(module)
 
 
-@router.post("/modules/subscriptions", response_model=legacy_schemas.ModuleSubscriptionResponse)
-def create_subscription_admin(
-    data: legacy_schemas.ModuleSubscriptionCreate,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.get("/modules/subscriptions", response_model=list[module_schemas.SubscriptionOut])
+async def list_subscriptions_admin(
+    company_id: UUID | None = None,
+    module_id: UUID | None = None,
+    use_case=Depends(v2_deps.get_list_subscriptions_use_case),
 ):
-    return modules_router.create_subscription(data=data, db=db, current_user=actor)
+    views = await use_case.execute(company_id=company_id, module_id=module_id)
+    return [module_schemas.subscription_out(view) for view in views]
 
 
-@router.put("/modules/subscriptions/{sub_id}", response_model=legacy_schemas.ModuleSubscriptionResponse)
-def update_subscription_admin(
-    sub_id: str,
-    data: legacy_schemas.ModuleSubscriptionUpdate,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.post("/modules/subscriptions", response_model=module_schemas.SubscriptionOut)
+async def create_subscription_admin(
+    body: module_schemas.SubscriptionCreateIn,
+    use_case=Depends(v2_deps.get_create_subscription_use_case),
 ):
-    return modules_router.update_subscription(sub_id=sub_id, data=data, db=db, current_user=actor)
+    view = await use_case.execute(
+        module_id=body.module_id,
+        company_id=body.company_id,
+        status=body.status,
+        expires_at=body.expires_at,
+        notes=body.notes,
+    )
+    return module_schemas.subscription_out(view)
 
 
-@router.get("/modules/{module_id}", response_model=legacy_schemas.AppModuleResponse)
-def get_module_admin(
-    module_id: str,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.put("/modules/subscriptions/{sub_id}", response_model=module_schemas.SubscriptionOut)
+async def update_subscription_admin(
+    sub_id: UUID,
+    body: module_schemas.SubscriptionUpdateIn,
+    use_case=Depends(v2_deps.get_update_subscription_use_case),
 ):
-    return modules_router.get_module(module_id=module_id, db=db, current_user=actor)
+    view = await use_case.execute(sub_id=sub_id, changes=body.model_dump(exclude_unset=True))
+    return module_schemas.subscription_out(view)
 
 
-@router.put("/modules/{module_id}", response_model=legacy_schemas.AppModuleResponse)
-def update_module_admin(
-    module_id: str,
-    data: legacy_schemas.AppModuleUpdate,
-    db: Session = Depends(get_db),
-    actor: models.User = Depends(deps.require_platform_admin),
+@router.get("/modules/{module_id}", response_model=module_schemas.ModuleOut)
+async def get_module_admin(module_id: UUID, use_case=Depends(v2_deps.get_get_module_use_case)):
+    module = await use_case.execute(module_id=module_id)
+    return module_schemas.module_out(module)
+
+
+@router.put("/modules/{module_id}", response_model=module_schemas.ModuleOut)
+async def update_module_admin(
+    module_id: UUID,
+    body: module_schemas.ModuleUpdateIn,
+    use_case=Depends(v2_deps.get_update_module_use_case),
 ):
-    return modules_router.update_module(module_id=module_id, data=data, db=db, current_user=actor)
+    module = await use_case.execute(module_id=module_id, changes=body.model_dump(exclude_unset=True))
+    return module_schemas.module_out(module)

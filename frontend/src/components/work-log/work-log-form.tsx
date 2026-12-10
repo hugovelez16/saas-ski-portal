@@ -15,6 +15,7 @@ import { parseDate } from "@internationalized/date";
 import type { DateValue } from "react-aria-components";
 import type { WorkLogCreate } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
+import { getActiveWorklogDefinitions } from "@/lib/worklog-definitions";
 
 import {
     Select,
@@ -40,18 +41,11 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
 
     const selectedCompany = companies.find(c => c.id === formData.companyId);
 
-    const worklogDefinitions = React.useMemo(() => {
-        const raw: Record<string, any> = selectedCompany?.worklogDefinitions || {
-            "particular": { "unit": "hours", "label": "Particular", "options": [], "is_active": true }
-        };
-        const filtered: Record<string, any> = {};
-        for (const [key, def] of Object.entries(raw)) {
-            if (def?.is_active !== false || key === editingType) {
-                filtered[key] = def;
-            }
-        }
-        return filtered;
-    }, [selectedCompany?.worklogDefinitions, editingType]);
+    const worklogDefinitions: Record<string, any> = React.useMemo(
+        () => getActiveWorklogDefinitions(selectedCompany?.worklogDefinitions, editingType),
+        [selectedCompany?.worklogDefinitions, editingType],
+    );
+    const hasTypes = Object.keys(worklogDefinitions).length > 0;
 
     const currentDefinition = worklogDefinitions[logType] || null;
 
@@ -70,7 +64,8 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
     useEffect(() => {
         const availableKeys = Object.keys(worklogDefinitions);
         if (availableKeys.length > 0 && (!logType || !availableKeys.includes(logType))) {
-            setLogType(availableKeys[0]);
+            // Antes el estado inicial era "particular": se conserva como preseleccion si existe
+            setLogType(availableKeys.includes('particular') ? 'particular' : availableKeys[0]);
         }
     }, [worklogDefinitions, logType, setLogType]);
 
@@ -146,7 +141,12 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                 </div>
             )}
 
-            {Object.keys(worklogDefinitions).length > 0 && (
+            {!hasTypes && (
+                <p className="text-sm text-muted-foreground">Tu empresa aún no tiene tipos de turno</p>
+            )}
+
+            {hasTypes && (
+            <>
                 <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
                     <Label className="text-left sm:text-right">Tipo</Label>
                     <RadioGroup value={logType} className="sm:col-span-3 flex gap-4" onValueChange={setLogType}>
@@ -158,7 +158,6 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                         ))}
                     </RadioGroup>
                 </div>
-            )}
 
             {!isRange ? (
                 <>
@@ -264,6 +263,8 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                         ))}
                     </div>
                 </div>
+            )}
+            </>
             )}
         </div>
     );

@@ -1,8 +1,10 @@
 # Tarifa
 
 Prefijo: `R-TAR`. Tabla: `company_members` (columna `rates_config`). Modelo: `CompanyMember` (`backend/models.py`).
-Valores de dominio: `backend/src/domain/value_objects/rate_definition.py`, `tax_configuration.py` y
-`calculation_snapshot.py`; motor: `backend/src/domain/services/work_log_calculation_service.py`.
+Valores de dominio: `backend/src/work_log/domain/value_objects/rate_definition.py`, `tax_configuration.py` y
+`calculation_snapshot.py`; motor (unico, #230): `backend/src/work_log/domain/services/work_log_calculation_service.py`
+(`calculate_work_log`, que usan los casos de uso de escritura de turnos (#231), y `WorkLogCalculationService.calculate`, que
+comparten el mismo nucleo `_liquidate`).
 
 La tarifa ([glosario](../glosario.md)) es el precio de un miembro por tipo de turno. Con los impuestos de la
 empresa y el bruto o neto del miembro da el importe de cada turno (liquidacion). Este fichero recoge tambien la
@@ -17,7 +19,7 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 |---|---|---|---|
 | `company_members.rates_config` | JSONB | No | Tipo de turno -> tarifa (R-TAR-01) |
 | `base_rate` | numerico | Si | Precio por hora, por dia o fijo, segun la unidad del tipo; >= 0 y finito |
-| `is_gross` | bool | No | Hoy por tipo, dentro de cada entrada; objetivo: uno por miembro (R-TAR-05) |
+| `company_members.is_gross` | bool | Si | Bruto o neto del miembro, uno para todos sus tipos (R-TAR-05); por defecto `false` |
 | `tax_overrides` | JSON | No | Nombre de impuesto -> tasa 0 a 1, o `null` (no sustituye); hoy por tipo, dentro de cada entrada |
 | `extras` | JSON | No | Plus -> `value` (>= 0) y `per_unit` (bool), solo para `options` del tipo; hoy por tipo, dentro de cada entrada |
 | `companies.settings.default_is_gross` | bool | No | Valor de `is_gross` que se copia a los miembros nuevos (R-EMP-46) |
@@ -39,9 +41,9 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-05 | Cada miembro tiene un unico ajuste bruto o neto (`is_gross`), igual para todos sus tipos de turno | Cerrado | S2 | pendiente de implementar (issue de seguimiento): hoy `is_gross` es por tipo en `RateEntry` |
-| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento) |
-| R-TAR-07 | Durante la migracion de `is_gross` (de `RateEntry` a uno por miembro, #116), si un miembro tiene tipos mezclados pasa a `companies.settings.default_is_gross` y se avisa al manager; ambos formatos se leen solo durante la migracion y el campo antiguo en `RateEntry` se borra al terminar | Cerrado | S2, O17, Repaso 2026-11-25 | `backend/src/domain/value_objects/rate_definition.py` lee `is_gross` de cada tipo |
+| R-TAR-05 | Cada miembro tiene un unico ajuste bruto o neto (`is_gross`), igual para todos sus tipos de turno | Cerrado | S2, #116 | `backend/models.py:CompanyMember.is_gross`; calculo: `rate_definition.py:RateDefinition.from_dict` y `work_log_calculation_service.py:calculate_work_log` (`is_gross` del miembro) |
+| R-TAR-06 | Al dar de alta un miembro se le copia `companies.settings.default_is_gross`. Cambiar ese valor despues no modifica a los miembros que ya existen | Cerrado | S2, R-EMP-46, Repaso 2026-11-25, #116 | `add_member.py` y `accept_invitation.py` |
+| R-TAR-07 | En la migracion de `is_gross` (de `RateEntry` a uno por miembro, #116), si un miembro tiene tipos mezclados pasa a `companies.settings.default_is_gross` y se registra un `member.rates_changed` con el valor anterior, el nuevo y el motivo; el PA lo revisa en la auditoria (el manager no tiene acceso, R-AUD-06) y avisa al manager si hace falta. La propia migracion aplica esta reparacion (el script la permite revisar antes en modo consulta) y borra el campo antiguo de cada entrada | Cerrado | S2, O17, Repaso 2026-11-25, triaje #116 (2026-11-28) | `backend/scripts/repair_member_is_gross.py`; `backend/migrations/versions/b7e1a0d10016_member_is_gross.py` |
 
 ### Impuestos del miembro
 
@@ -49,7 +51,7 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 |---|---|---|---|---|
 | R-TAR-08 | En empresa gestionada el miembro no toca impuestos y solo existen los de la empresa (R-ACC-74). En empresa autonoma cambia los porcentajes de los impuestos de la empresa (0 a 1 o `null`) y puede crear impuestos propios con nombre nuevo (solo aplican a sus turnos). Si la empresa pasa a gestionada, se conservan pero el miembro deja de editarlos; el manager decide si los quita | Cerrado | S4, O9, Repaso 2026-11-25 (D5) | valor: `backend/contracts.py:validate_tax_overrides`; nombres segun modo: pendiente de implementar (issue de seguimiento) |
 | R-TAR-09 | Los impuestos efectivos son los de la empresa mas los overrides del miembro con valor. Para la misma clave manda el miembro, tambien con 0 | Cerrado | O9, S4 | `backend/contracts.py:resolve_taxes` |
-| R-TAR-10 | Una empresa sin impuestos (`tax_config: {}`, R-EMP-36) liquida sin deducciones: bruto y neto salen iguales. El seed no trae impuestos (R-EMP-37) | Cerrado | revision-base 8 ("Seed") | `backend/src/domain/value_objects/tax_configuration.py` |
+| R-TAR-10 | Una empresa sin impuestos (`tax_config: {}`, R-EMP-36) liquida sin deducciones: bruto y neto salen iguales. El seed no trae impuestos (R-EMP-37) | Cerrado | revision-base 8 ("Seed") | `backend/src/work_log/domain/value_objects/tax_configuration.py` |
 
 ### Liquidacion de un turno
 
@@ -57,20 +59,20 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-11 | Importe base: con unidad por hora o por dia, duracion x `base_rate`; con unidad fija, `base_rate` | Cerrado | 7 | `work_log_calculation_service.py:calculate` |
-| R-TAR-12 | Con tarifa bruta: bruto = base + extras; neto = bruto x (1 - S) | Cerrado | S2, S3 | `work_log_calculation_service.py:calculate` |
-| R-TAR-13 | Con tarifa neta no se deduce nada: neto = base + extras; bruto = neto / (1 - S) si `S` < 1, y bruto = neto si `S` >= 1 (`S` nunca supera 1 al guardar, R-TAR-16) | Cerrado | S2, S3, O28, Repaso 2026-11-25 | `work_log_calculation_service.py:calculate` |
-| R-TAR-14 | Cada importe se calcula con decimales exactos (nunca coma flotante) y se redondea a 2 decimales, con la mitad hacia arriba | Cerrado | 7, Repaso 2026-11-25 (ronda 2 5.2) | `work_log_calculation_service.py` (`ROUND_HALF_UP`); `crud.calculate_dynamic_work_log` usa `float`: pendiente de implementar (issue de seguimiento) |
-| R-TAR-15 | Cada turno guarda `gross_amount` y `net_amount` (R-TUR-16) y un `calculation_snapshot` con la tarifa, los extras y los impuestos usados | Cerrado | S3, T5 | `backend/src/domain/value_objects/calculation_snapshot.py` |
+| R-TAR-11 | Importe base: con unidad por hora o por dia, duracion x `base_rate`; con unidad fija, `base_rate` | Cerrado | 7 | `work_log_calculation_service.py:_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`) |
+| R-TAR-12 | Con tarifa bruta: bruto = base + extras; neto = bruto x (1 - S) | Cerrado | S2, S3 | `work_log_calculation_service.py:_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`) |
+| R-TAR-13 | Con tarifa neta no se deduce nada: neto = base + extras; bruto = neto / (1 - S) si `S` < 1, y bruto = neto si `S` >= 1 (`S` nunca supera 1 al guardar, R-TAR-16) | Cerrado | S2, S3, O28, Repaso 2026-11-25 | `work_log_calculation_service.py:_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`) |
+| R-TAR-14 | Cada importe se calcula con decimales exactos (nunca coma flotante) y se redondea a 2 decimales, con la mitad hacia arriba | Cerrado | 7, Repaso 2026-11-25 (ronda 2 5.2) | `work_log_calculation_service.py:_liquidate` y `money.py:round_cents` (`Decimal` y `ROUND_HALF_UP`; `float` solo al serializar el resultado) |
+| R-TAR-15 | Cada turno guarda `gross_amount` y `net_amount` (R-TUR-16) y un `calculation_snapshot` con la tarifa, los extras y los impuestos usados | Cerrado | S3, T5 | `work_log_calculation_service.py:calculate_work_log` (snapshot persistido, version `2.3-free-taxes`); `backend/src/work_log/domain/value_objects/calculation_snapshot.py` |
 | R-TAR-16 | Se rechaza guardar impuestos (de empresa o de miembro) si la suma de tasas efectivas supera 1 (100 %). El editor de impuestos muestra la suma de los porcentajes y avisa si pasa del 100 % | Cerrado | R-TAR-12, O28, Repaso 2026-11-25 (ronda 2 5.3) | pendiente de implementar (issue de seguimiento): `backend/contracts.py:TaxConfig` solo acota cada tasa |
-| R-TAR-30 | El servidor calcula siempre los totales de cualquier periodo (tambien al cambiar de periodo en la vista): agrupa los turnos por trabajador y por conjunto de impuestos efectivo, suma el bruto de cada grupo, aplica la retencion una sola vez y redondea; el total neto del periodo es la suma de esos netos. El `net_amount` de cada turno queda como orientativo | Cerrado | Repaso 2026-11-25 (ronda 2 5.2) | pendiente de implementar (issue de seguimiento): hoy se suma `net_amount` turno a turno |
+| R-TAR-30 | El servidor calcula siempre los totales de cualquier periodo (tambien al cambiar de periodo en la vista): agrupa los turnos por trabajador y por conjunto de impuestos efectivo, suma el bruto de cada grupo, aplica la retencion una sola vez y redondea; el total neto del periodo es la suma de esos netos. El `net_amount` de cada turno queda como orientativo | Cerrado | Repaso 2026-11-25 (ronda 2 5.2) | Dashboard: `backend/src/work_log/domain/services/dashboard_period_block.py`, `dashboard_workers_block.py` (usan `grouped_net_total.py`). Billing: pendiente de implementar (issue de seguimiento): hoy se suma `net_amount` turno a turno |
 
 ### Pluses
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-17 | Un plus es una opcion (`options`) del tipo de turno con valor en `extras` de la tarifa del miembro: importe fijo, o por unidad (valor x duracion) si `per_unit` es true | Cerrado | S5 | `work_log_calculation_service.py:calculate` |
-| R-TAR-18 | Solo se suman los pluses que el turno tiene activados en sus opciones | Cerrado | S5 | `crud.py:calculate_dynamic_work_log` (`opciones`) |
+| R-TAR-17 | Un plus es una opcion (`options`) del tipo de turno con valor en `extras` de la tarifa del miembro: importe fijo, o por unidad (valor x duracion) si `per_unit` es true | Cerrado | S5 | `work_log_calculation_service.py:_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`) |
+| R-TAR-18 | Solo se suman los pluses que el turno tiene activados en sus opciones | Cerrado | S5 | `work_log_calculation_service.py:calculate_work_log` (`opciones`) |
 | R-TAR-19 | Guardar tarifas nunca borra lo que la pantalla de edicion no toca (extras y overrides de otros tipos); la pantalla lleva valor y "fijo / por unidad" | Cerrado | S5 | pendiente de implementar (issue de seguimiento): `set_member_rates.py` guarda el `rates_config` recibido completo |
 | R-TAR-20 | Cantidad editable de cada plus por turno (nocturnidad = dias - 1, "2 festivos"): aplazada hasta que un cliente lo pida | Cerrado (aplazado) | S5, O24, Repaso 2026-11-25 | sin implementar |
 
@@ -78,7 +80,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-21 | **Retirada.** El importe manual (y `allow_manual_amount`) se elimina por completo: la liquidacion sale siempre de tarifa e impuestos (`count = 0` en produccion, R-TUR-18) | Retirada | S6, T2, O23, Repaso 2026-11-25 (ronda 2 4.3) | pendiente de implementar (issue de seguimiento): rama `manual_override` de `crud.py` y del motor de dominio |
+| R-TAR-21 | **Retirada.** El importe manual (y `allow_manual_amount`) se elimina por completo: la liquidacion sale siempre de tarifa e impuestos (`count = 0` en produccion, R-TUR-18) | Retirada | S6, T2, O23, Repaso 2026-11-25 (ronda 2 4.3) | implementado: ya no existe en el codigo (ni `manual_override` ni `allow_manual_amount` en `backend/` ni en `frontend/src/`; comprobado en #235) |
 | R-TAR-22 | **Retirada.** `price_type` ya no existe: el panel muestra siempre bruto y neto, sustituida por R-TAR-15 | Retirada | S3, T5 | pendiente de implementar (issue de seguimiento): `backend/contracts.py:BusinessLogic` |
 
 ### Acceso y trazabilidad
@@ -92,9 +94,9 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-25 | La billing basica (pagina de facturacion y costes) no es un modulo: la ven PA y manager de la empresa activa; el worker no. La retirada del modulo `billing` es de #70 | Cerrado | P17, matriz de permisos | `backend/routers/work_logs.py:get_billing_summary` (manager); modulo `billing`: pendiente de implementar (issue de seguimiento) |
+| R-TAR-25 | La billing basica (pagina de facturacion y costes) no es un modulo: la ven PA y manager de la empresa activa; el worker no. La retirada del modulo `billing` es de #70 | Cerrado | P17, matriz de permisos | `backend/routers/v2/work_logs_read.py:get_billing_summary` (`GET /v2/work-logs/billing-summary`, manager) y `backend/src/work_log/application/use_cases/get_billing_summary.py`; modulo `billing`: pendiente de implementar (issue de seguimiento) |
 | R-TAR-26 | Muestra, por miembro y tipo de turno, en un rango de fechas: horas, dias distintos, numero de turnos, total bruto y total neto | Cerrado | S3, T5 | `backend/migrations/versions/7d19bd7c379c_add_get_billing_summary_function.py` |
-| R-TAR-27 | El total bruto del periodo es la suma de `gross_amount`; el total neto se calcula en el servidor agrupando por trabajador y conjunto de impuestos efectivo (R-TAR-30). No se recalcula con la tarifa vigente ni se elige tipo de precio | Cerrado | S3, T5, R-TUR-25, Repaso 2026-11-25 (ronda 2 5.2) | `get_billing_summary` (hoy suma `net_amount` turno a turno: pendiente de implementar) |
+| R-TAR-27 | El total bruto del periodo es la suma de `gross_amount`; el total neto se calcula en el servidor agrupando por trabajador y conjunto de impuestos efectivo (R-TAR-30). No se recalcula con la tarifa vigente ni se elige tipo de precio | Cerrado | S3, T5, R-TUR-25, Repaso 2026-11-25 (ronda 2 5.2) | Dashboard: `backend/src/work_log/application/use_cases/get_dashboard_summary.py`. Billing: `get_billing_summary` (hoy suma `net_amount` turno a turno: pendiente de implementar) |
 | R-TAR-28 | Entran los turnos cuyo rango de fechas solapa con el rango consultado, con su importe completo (no se reparte por dias) | Cerrado | 7, Repaso 2026-11-25 | `get_billing_summary` (`end_date >= s_date AND start_date <= e_date`) |
 | R-TAR-29 | La billing basica incluye a los miembros inactivos en el periodo consultado, marcados como inactivos (alineado con R-TUR-27 y O6) | Cerrado | O6, R-TUR-27, O27, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): `get_billing_summary` filtra `cm.is_active = true` |
 
@@ -115,7 +117,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 ## Ejemplos de liquidacion
 
-Verificados con `cd backend && pytest tests/domain/test_work_log_calculation_service.py -q`: 8 passed.
+Verificados con `cd backend && pytest tests/work_log/test_work_log_calculation_service.py -q`: 10 passed.
 
 | Caso | Calculo | Test |
 |---|---|---|

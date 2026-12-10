@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from "axios";
+import { AxiosError, AxiosHeaders, CanceledError, InternalAxiosRequestConfig } from "axios";
 import api, {
   setErrorNotifier,
+  setAuthToken,
   formatErrorDetail,
   isSuspendedCompanyError,
   describeLoadError,
@@ -9,7 +10,11 @@ import api, {
   SUSPENDED_COMPANY_MESSAGE,
 } from "@/lib/api";
 
-function failWith(status: number, data: unknown) {
+const NETWORK_TITLE = "Error de conexion";
+const NETWORK_DESCRIPTION = "No se ha podido conectar con el servidor. Comprueba tu conexion.";
+const SUPPORT_DETAIL_KEYS = ["endpoint", "method", "status", "message", "request_id"];
+
+function failWith(status: number, data: unknown, headers: Record<string, string> = {}) {
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     throw new AxiosError(
       `status ${status}`,
@@ -20,10 +25,16 @@ function failWith(status: number, data: unknown) {
         status,
         statusText: String(status),
         data,
-        headers: {},
+        headers,
         config: { ...config, headers: new AxiosHeaders() },
       },
     );
+  };
+}
+
+function failNetwork() {
+  api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    throw new AxiosError("Network Error", "ERR_NETWORK", config);
   };
 }
 
@@ -39,14 +50,13 @@ describe("api response interceptor", () => {
     setErrorNotifier(null);
   });
 
+  // R-ACC-47 (issue #94): el 403 (y los 4xx de negocio) notifica sin supportDetail: no se ofrece boton de soporte.
   it.each([
     [403, "Sin permiso"],
     [404, "No encontrado"],
     [409, "Conflicto"],
     [422, "Datos no validos"],
-    [500, "Error del servidor"],
-    [503, "Error del servidor"],
-  ])("status %i notifica con titulo %s y el detail del backend", async (status, title) => {
+  ])("status %i notifica con titulo %s, el detail del backend y sin supportDetail", async (status, title) => {
     failWith(status, { detail: "Mensaje del backend" });
 
     await expect(api.get("/x")).rejects.toBeTruthy();
@@ -57,6 +67,16 @@ describe("api response interceptor", () => {
       title,
       description: "Mensaje del backend",
     });
+    expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
+  });
+
+  // R-ACC-15: el 401 no notifica ni ofrece el boton (AuthContext cierra la sesion); el 400 tampoco.
+  it.each([400, 401])("status %i no notifica", async (status) => {
+    failWith(status, { detail: "Peticion no valida" });
+
+    await expect(api.get("/x")).rejects.toBeTruthy();
+
+    expect(notifier).not.toHaveBeenCalled();
   });
 
   it("une de forma legible el detail lista de FastAPI 422", async () => {
@@ -102,16 +122,6 @@ describe("api response interceptor", () => {
     expect(notifier).not.toHaveBeenCalled();
   });
 
-  it("no notifica si el error no tiene respuesta (red)", async () => {
-    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-      throw new AxiosError("Network Error", "ERR_NETWORK", config);
-    };
-
-    await expect(api.get("/x")).rejects.toBeTruthy();
-
-    expect(notifier).not.toHaveBeenCalled();
-  });
-
   it("propaga el error original para que el llamador lo gestione", async () => {
     failWith(409, { detail: "Conflicto" });
 
@@ -125,6 +135,184 @@ describe("api response interceptor", () => {
     failWith(500, { detail: "boom" });
 
     await expect(api.get("/x")).rejects.toBeTruthy();
+  });
+
+  // #94:5xx lleva supportDetail con las 5 claves; no se incluye nada mas.
+  describe("errores 5xx con supportDetail", () => {
+    it.each([500, 502, 503])("status %i notifica con titulo de servidor y supportDetail", async (status) => {
+      failWith(status, { detail: "Mensaje del backend" }, { "x-request-id": "req-abc" });
+
+      await expect(api.get("/x")).rejects.toBeTruthy();
+
+      expect(notifier).toHaveBeenCalledTimes(1);
+      expect(notifier).toHaveBeenCalledWith({
+        variant: "destructive",
+        title: "Error del servidor",
+        description: "Mensaje del backend",
+        supportDetail: {
+          endpoint: "/x",
+          method: "GET",
+          status,
+          message: "Mensaje del backend",
+          request_id: "req-abc",
+        },
+      });
+    });
+
+    it("supportDetail solo contiene las 5 claves permitidas", async () => {
+      failWith(500, { detail: "boom" }, { "x-request-id": "req-1" });
+
+      await expect(api.get("/x")).rejects.toBeTruthy();
+
+      const detail = notifier.mock.calls[0][0].supportDetail;
+      expect(Object.keys(detail).every((key) => SUPPORT_DETAIL_KEYS.includes(key))).toBe(true);
+      expect(Object.keys(detail).sort()).toEqual([...SUPPORT_DETAIL_KEYS].sort());
+    });
+
+    it("request_id queda vacio si la respuesta no trae x-request-id", async () => {
+      failWith(500, { detail: "boom" });
+
+      await expect(api.get("/x")).rejects.toBeTruthy();
+
+      const detail = notifier.mock.calls[0][0].supportDetail;
+      expect(detail.request_id).toBeUndefined();
+      expect(detail.status).toBe(500);
+    });
+
+    it("endpoint no incluye la query string y method va en mayusculas", async () => {
+      failWith(500, { detail: "boom" });
+
+      await expect(api.post("/v2/companies?limit=10&page=2", {})).rejects.toBeTruthy();
+
+      const detail = notifier.mock.calls[0][0].supportDetail;
+      expect(detail.endpoint).toBe("/v2/companies");
+      expect(detail.method).toBe("POST");
+    });
+
+    it("no incluye el cuerpo de la peticion, las cabeceras ni el token", async () => {
+      const token = crypto.randomUUID();
+      const secretBody = crypto.randomUUID();
+      setAuthToken(token);
+      failWith(500, { detail: "boom" }, { "x-request-id": "req-2" });
+
+      try {
+        await expect(api.post("/x", { clave: secretBody })).rejects.toBeTruthy();
+      } finally {
+        setAuthToken(null);
+      }
+
+      const serialized = JSON.stringify(notifier.mock.calls[0][0].supportDetail);
+      expect(serialized).not.toContain(token);
+      expect(serialized).not.toContain(secretBody);
+      expect(serialized).not.toContain("Authorization");
+    });
+  });
+
+  // #94:fallo de red (sin respuesta) notifica con supportDetail sin status.
+  describe("fallo de red con supportDetail", () => {
+    it("notifica Error de conexion con supportDetail sin status", async () => {
+      failNetwork();
+
+      await expect(api.get("/x")).rejects.toBeTruthy();
+
+      expect(notifier).toHaveBeenCalledTimes(1);
+      const arg = notifier.mock.calls[0][0];
+      expect(arg.variant).toBe("destructive");
+      expect(arg.title).toBe(NETWORK_TITLE);
+      expect(arg.description).toBe(NETWORK_DESCRIPTION);
+      expect(arg.supportDetail.endpoint).toBe("/x");
+      expect(arg.supportDetail.method).toBe("GET");
+      expect(typeof arg.supportDetail.message).toBe("string");
+      expect(arg.supportDetail.message.length).toBeGreaterThan(0);
+      expect(arg.supportDetail).not.toHaveProperty("status");
+    });
+
+    it("supportDetail de red solo contiene claves permitidas", async () => {
+      failNetwork();
+
+      await expect(api.get("/x")).rejects.toBeTruthy();
+
+      const keys = Object.keys(notifier.mock.calls[0][0].supportDetail);
+      expect(keys.every((key) => SUPPORT_DETAIL_KEYS.includes(key))).toBe(true);
+    });
+
+    it("no notifica con meta.silent aunque no haya respuesta", async () => {
+      failNetwork();
+
+      await expect(api.get("/x", { meta: { silent: true } })).rejects.toBeTruthy();
+
+      expect(notifier).not.toHaveBeenCalled();
+    });
+  });
+
+  // #94:una peticion cancelada nunca notifica.
+  it("una peticion cancelada no notifica", async () => {
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new CanceledError("canceled", "ERR_CANCELED", config);
+    };
+
+    await expect(api.get("/x")).rejects.toBeTruthy();
+
+    expect(notifier).not.toHaveBeenCalled();
+  });
+
+  // #94:el propio endpoint de soporte no ofrece supportDetail (evita bucles).
+  it("un 500 en /v2/support/reports no lleva supportDetail", async () => {
+    failWith(500, { detail: "boom" }, { "x-request-id": "req-3" });
+
+    await expect(api.post("/v2/support/reports", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
+  });
+
+  it("un fallo de red en /v2/support/reports no lleva supportDetail", async () => {
+    failNetwork();
+
+    await expect(api.post("/v2/support/reports", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
+  });
+
+  // #288: el 409 de confirmacion de plan lo gestiona el dialogo (PlanLimitWarning), no el toast.
+  it("409 plan_limit_confirmation_required no notifica (lo gestiona PlanLimitWarning)", async () => {
+    failWith(409, {
+      detail: "Superas los 10 monitores de tu plan",
+      plan_limit: { code: "plan_limit_confirmation_required", plan: "pista_verde", role: "worker" },
+    });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).not.toHaveBeenCalled();
+  });
+
+  // #288: el limite duro sigue notificando por toast con titulo "Conflicto" y el detail del backend.
+  it("409 plan_hard_limit notifica con titulo Conflicto y el detail del backend", async () => {
+    failWith(409, {
+      detail: "Has alcanzado el maximo de monitores de este plan",
+      plan_limit: { code: "plan_hard_limit", plan: "pista_roja", limit: 50, contact_plan: "pista_negra" },
+    });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier).toHaveBeenCalledWith({
+      variant: "destructive",
+      title: "Conflicto",
+      description: "Has alcanzado el maximo de monitores de este plan",
+    });
+  });
+
+  // #288: un 409 sin plan_limit (p. ej. planes personalizados) sigue notificando como conflicto.
+  it("409 sin plan_limit notifica con titulo Conflicto", async () => {
+    failWith(409, { detail: "Ya existe un miembro con ese email" });
+
+    await expect(api.post("/v2/companies/c-1/members", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0][0].title).toBe("Conflicto");
+    expect(notifier.mock.calls[0][0].description).toBe("Ya existe un miembro con ese email");
   });
 });
 

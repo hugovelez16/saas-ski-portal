@@ -13,26 +13,35 @@ from contextlib import asynccontextmanager
 from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
 from database import SessionLocal
-from domain.exceptions.domain_exceptions import (
-    ConflictException,
-    DomainException,
-    EntityNotFoundException,
-    InactiveMembershipException,
-    InvalidRateConfigurationException,
-    ModuleAccessDeniedException,
-    UnauthorizedDomainActionException,
-    ValidationDomainException,
-)
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from log_redaction import install_log_redaction, redact_calendar_feed_path
+from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_exception_handler
 
 # Import modular routers
-from routers import audit_logs, auth, companies, modules, users, v2, work_logs
+from routers import v2
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from src.push.domain.notification_policy import PENDING_LOOP_INTERVAL_SECONDS
+from src.push.infrastructure.background_tasks_queue import process_pending_notifications_job
+from src.shared.domain.domain_exceptions import (
+    AuthenticationException,
+    BadRequestException,
+    ConflictException,
+    DomainException,
+    EmailDeliveryException,
+    EntityNotFoundException,
+    InactiveMembershipException,
+    InvalidRateConfigurationException,
+    ModuleAccessDeniedException,
+    RateLimitExceededException,
+    ServiceUnavailableException,
+    UnauthorizedDomainActionException,
+    ValidationDomainException,
+)
 
 
 def perform_session_cleanup():
@@ -72,6 +81,18 @@ async def cleanup_expired_sessions_loop():
             print(f"Error en bucle de limpieza de sesiones: {e}")
         # Esperar 24 horas
         await asyncio.sleep(86400)
+
+
+async def push_notifications_loop():
+    """
+    Bucle en segundo plano (issue #99): genera recordatorios de turno y despacha avisos aplazados cada minuto.
+    """
+    while True:
+        try:
+            await process_pending_notifications_job()
+        except Exception as e:
+            print(f"Error en bucle de avisos push: {e}")
+        await asyncio.sleep(PENDING_LOOP_INTERVAL_SECONDS)
 
 
 @asynccontextmanager
@@ -121,6 +142,10 @@ async def lifespan(app: FastAPI):
 
     # Iniciar la tarea periódica de limpieza de sesiones en segundo plano
     cleanup_task = asyncio.create_task(cleanup_expired_sessions_loop())
+    # Iniciar el bucle de avisos push (recordatorios y aplazados, issue #99)
+    # En ENVIRONMENT=test no se arranca: sus consultas concurrentes con el DDL de los tests de migracion
+    # sobre PostgreSQL provocan deadlocks. El caso de uso y el job se prueban directamente.
+    push_task = None if os.getenv("ENVIRONMENT") == "test" else asyncio.create_task(push_notifications_loop())
 
     yield
 
@@ -130,6 +155,13 @@ async def lifespan(app: FastAPI):
         await cleanup_task
     except asyncio.CancelledError:
         print("Tarea periódica de limpieza de sesiones cancelada.")
+    # Cancelar el bucle de avisos push al apagar la aplicación
+    if push_task is not None:
+        push_task.cancel()
+        try:
+            await push_task
+        except asyncio.CancelledError:
+            print("Bucle de avisos push cancelado.")
     # Shutdown logic can be added here if needed (e.g. closing Redis connections)
 
 
@@ -139,6 +171,7 @@ app = FastAPI(
     root_path="/api",
     lifespan=lifespan,
 )
+install_log_redaction()
 
 
 @app.exception_handler(PolicyError)
@@ -154,6 +187,11 @@ DOMAIN_EXCEPTION_STATUS = (
     (InactiveMembershipException, 403),
     (ModuleAccessDeniedException, 403),
     (InvalidRateConfigurationException, 422),
+    (AuthenticationException, 401),
+    (RateLimitExceededException, 429),
+    (ServiceUnavailableException, 503),
+    (BadRequestException, 400),
+    (EmailDeliveryException, 500),
 )
 
 
@@ -161,7 +199,20 @@ DOMAIN_EXCEPTION_STATUS = (
 async def domain_exception_handler(request: Request, exc: DomainException):
     """Traduce las excepciones de dominio (v2) a HTTP; una DomainException sin mapear sale como 400."""
     status_code = next((code for cls, code in DOMAIN_EXCEPTION_STATUS if isinstance(exc, cls)), 400)
-    return JSONResponse(status_code=status_code, content={"detail": exc.message})
+    headers: dict[str, str] = {}
+    if isinstance(exc, AuthenticationException) and exc.www_authenticate:
+        headers["WWW-Authenticate"] = exc.www_authenticate
+    if isinstance(exc, RateLimitExceededException) and exc.retry_after is not None:
+        headers["Retry-After"] = str(exc.retry_after)
+    content = {"detail": exc.message}
+    payload = getattr(exc, "payload", None)
+    if isinstance(payload, dict) and payload:
+        content["plan_limit"] = payload
+    if status_code >= 500:
+        request_id = getattr(request.state, "request_id", None)
+        content["request_id"] = request_id
+        headers[REQUEST_ID_HEADER] = request_id
+    return JSONResponse(status_code=status_code, content=content, headers=headers or None)
 
 
 @app.exception_handler(MissingWorklogUnitError)
@@ -198,14 +249,19 @@ def health_check():
     return {"status": "ok", "version": os.getenv("APP_VERSION", "dev")}
 
 
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     origin = request.headers.get("origin")
-    print(f"Incoming Request: {request.method} {request.url.path} | Origin: {origin}")
+    request_id = getattr(request.state, "request_id", None)
+    ruta = redact_calendar_feed_path(request.url.path)
+    print(f"Incoming Request: {request.method} {ruta} | Origin: {origin} | request_id={request_id}")
     try:
         return await call_next(request)
     except Exception as e:
-        print(f"Request Failed: {e}")
+        print(f"Request Failed: request_id={request_id} | {e}")
         raise e
 
 
@@ -219,16 +275,12 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Count"],
+    expose_headers=["X-Total-Count", REQUEST_ID_HEADER],
 )
+# Se registra despues de CORS: queda como el middleware mas externo (issue #59).
+app.add_middleware(RequestIdMiddleware)
 
 # Include routers
-app.include_router(auth.router)
-app.include_router(users.router)
-app.include_router(work_logs.router)
-app.include_router(companies.router)
-app.include_router(modules.router)
-app.include_router(audit_logs.router)
 app.include_router(v2.router)
 
 if __name__ == "__main__":

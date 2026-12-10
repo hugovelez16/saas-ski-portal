@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const {
     previewInvitation,
@@ -23,6 +23,14 @@ const {
 vi.mock("@/lib/api/v2/invitations", () => ({
     previewInvitation,
     acceptInvitation,
+}));
+
+const { googleSignInUrlMock } = vi.hoisted(() => ({
+    googleSignInUrlMock: vi.fn(),
+}));
+
+vi.mock("@/lib/api/v2/auth", () => ({
+    googleSignInUrl: googleSignInUrlMock,
 }));
 
 vi.mock("@/context/AuthContext", () => ({
@@ -111,5 +119,51 @@ describe("AcceptInvitationPage", () => {
         expect(await screen.findByText("Esta invitacion es para otro correo")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Cerrar sesion y cambiar de cuenta" }));
         expect(logoutMock).toHaveBeenCalled();
+    });
+
+    // R-MEM-23 (invitacion solo para su correo) y R-ACC-80 (alta con verificacion)
+    describe("sin sesion: alta de cuenta con la invitacion", () => {
+        beforeEach(() => {
+            googleSignInUrlMock.mockReturnValue("/api/v2/auth/google/start");
+        });
+
+        // R-INV-REG-01: enlace de registro que conserva el retorno a la invitacion
+        it("ofrece Crear cuenta con next apuntando a la invitacion", async () => {
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            const link = screen.getByRole("link", { name: "Crear cuenta" });
+            expect(link).toHaveAttribute(
+                "href",
+                `/register?next=${encodeURIComponent("/invitations/accept?token=tok-123")}`
+            );
+        });
+
+        // R-INV-REG-02: alta con Google conserva el retorno a la invitacion
+        it("ofrece Continuar con Google con googleSignInUrl del retorno a la invitacion", async () => {
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            fireEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
+
+            expect(googleSignInUrlMock).toHaveBeenCalledWith("/invitations/accept?token=tok-123");
+        });
+
+        // Issue #320: el boton de Google muestra la G a la izquierda del texto (icono decorativo)
+        it("el boton Continuar con Google contiene el icono de Google", async () => {
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            const boton = screen.getByRole("button", { name: "Continuar con Google" });
+            expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
+        });
+
+        // R-INV-REG-03: la cuenta debe crearse con el mismo correo de la invitacion
+        it("indica que debe registrarse con el mismo correo de la invitacion", async () => {
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            expect(screen.getByText(/mismo correo/)).toBeInTheDocument();
+        });
     });
 });

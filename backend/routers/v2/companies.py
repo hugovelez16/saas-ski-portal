@@ -6,22 +6,22 @@ from uuid import UUID
 import access_policy
 import models
 from access_policy import PolicyError
-from application.use_cases.company.create_company import CreateCompanyUseCase
-from application.use_cases.company.delete_company import DeleteCompanyUseCase
-from application.use_cases.company.get_company import GetCompanyUseCase
-from application.use_cases.company.get_worklog_definition_usage import GetWorklogDefinitionUsageUseCase
-from application.use_cases.company.list_companies import ListCompaniesUseCase
-from application.use_cases.company.list_my_companies import ListMyCompaniesUseCase
-from application.use_cases.company.list_user_companies import ListUserCompaniesUseCase
-from application.use_cases.company.update_company import UpdateCompanyUseCase
 from auth import get_verified_user
 from database import get_db
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
+from src.company.application.use_cases.create_company import CreateCompanyUseCase
+from src.company.application.use_cases.delete_company import DeleteCompanyUseCase
+from src.company.application.use_cases.get_company import GetCompanyUseCase
+from src.company.application.use_cases.get_worklog_definition_usage import GetWorklogDefinitionUsageUseCase
+from src.company.application.use_cases.list_companies import ListCompaniesUseCase
+from src.company.application.use_cases.list_my_companies import ListMyCompaniesUseCase
+from src.company.application.use_cases.list_user_companies import ListUserCompaniesUseCase
+from src.company.application.use_cases.update_company import UpdateCompanyUseCase
 
 from routers import deps
+from routers.v2 import company_deps, schemas
 from routers.v2 import deps as v2_deps
-from routers.v2 import schemas
 
 router = APIRouter(tags=["v2-companies"])
 
@@ -53,8 +53,9 @@ async def create_company(
     actor: models.User = Depends(deps.require_platform_admin),
     company_repo=Depends(v2_deps.get_company_repository),
     audit_log=Depends(v2_deps.get_audit_log),
+    default_modules=Depends(company_deps.get_default_module_subscriber),
 ):
-    company = await CreateCompanyUseCase(company_repo, audit_log).execute(
+    company = await CreateCompanyUseCase(company_repo, audit_log, default_modules).execute(
         actor_id=str(actor.id),
         name=body.name,
         tax_config=body.tax_config.as_dict(),

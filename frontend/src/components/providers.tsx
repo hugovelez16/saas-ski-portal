@@ -7,8 +7,10 @@ import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
 
 import { Toaster } from "@/components/ui/toaster";
+import { ToastAction } from "@/components/ui/toast";
+import { SupportReportProvider, useSupportReport } from "@/components/support/support-report-context";
 import { useToast } from "@/hooks/use-toast";
-import { setErrorNotifier } from "@/lib/api";
+import { setErrorNotifier, type ErrorNotification } from "@/lib/api";
 
 type CaptureResult = {
   uuid: string;
@@ -131,7 +133,8 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
 
     const isResetPasswordPage =
       typeof window !== "undefined" &&
-      window.location.pathname.startsWith("/reset-password");
+      (window.location.pathname.startsWith("/reset-password") ||
+        window.location.pathname.startsWith("/verify-email"));
 
     posthog.init(apiKey, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
@@ -162,11 +165,29 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
 
 function ApiErrorNotifier() {
   const { toast } = useToast();
+  const { openSupportReport } = useSupportReport();
 
   useEffect(() => {
-    setErrorNotifier(toast);
+    setErrorNotifier((notification: ErrorNotification) => {
+      const { supportDetail, ...visible } = notification;
+      if (!supportDetail) {
+        toast(visible);
+        return;
+      }
+      toast({
+        ...visible,
+        action: (
+          <ToastAction
+            altText="Enviar a soporte"
+            onClick={() => openSupportReport(supportDetail, notification.title)}
+          >
+            Enviar a soporte
+          </ToastAction>
+        ),
+      });
+    });
     return () => setErrorNotifier(null);
-  }, [toast]);
+  }, [toast, openSupportReport]);
 
   return null;
 }
@@ -179,10 +200,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <PostHogInit>
       <QueryClientProvider client={queryClient}>
-        {children}
-        <ApiErrorNotifier />
-        <Toaster />
-        <SonnerToaster />
+        <SupportReportProvider>
+          {children}
+          <ApiErrorNotifier />
+          <Toaster />
+          <SonnerToaster />
+        </SupportReportProvider>
       </QueryClientProvider>
     </PostHogInit>
   );

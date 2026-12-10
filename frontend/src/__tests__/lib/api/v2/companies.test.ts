@@ -171,6 +171,7 @@ describe('API v2 Companies client', () => {
                 role: 'worker',
                 is_active_member: true,
                 rates_config: { particular: { base_rate: 10 } },
+                is_gross: false,
             };
             (mockedApi.get as any).mockResolvedValue({ data: [withMembership] });
 

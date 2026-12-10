@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WorkLogDetailsDialog } from '@/components/work-log/details-dialog';
 import { UserCreateWorkLogDialog } from '@/components/work-log/user-dialog';
 import { ManagerAddWorkLogDialog } from '@/components/work-log/manager-add-log-dialog';
-import { previewWorkLogRecalculation, updateWorkLog } from '@/lib/api/work-logs';
+import { previewWorkLogRecalculation, updateWorkLog } from '@/lib/api/v2/work-logs';
 import type { Company, WorkLog, WorkLogRecalculatePreview } from '@/lib/types';
 
 const { authState, toastMock } = vi.hoisted(() => ({
@@ -25,10 +25,12 @@ vi.mock('@/lib/api/companies', () => ({
     getMyCompanies: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@/lib/api/work-logs', () => ({
+vi.mock('@/lib/api/v2/work-logs', () => ({
     createWorkLog: vi.fn(),
+    createWorkLogBulk: vi.fn(),
     previewWorkLogRecalculation: vi.fn(),
     updateWorkLog: vi.fn(),
+    deleteWorkLog: vi.fn(),
 }));
 
 const mockedPreview = vi.mocked(previewWorkLogRecalculation);

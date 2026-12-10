@@ -7,6 +7,7 @@ fastapi ni sqlalchemy (ver test_access_policy_purity.py).
 import pytest
 from access_policy import (
     MSG_FORBIDDEN,
+    MSG_IMPERSONATION_READONLY,
     MSG_MANAGED_READONLY,
     MSG_NO_ACCESS,
     MSG_SUSPENDED,
@@ -17,6 +18,7 @@ from access_policy import (
     ROLE_WORKER,
     CompanyFacts,
     PolicyError,
+    assert_impersonation_read_only,
     assert_view_as_read_only,
     authorize_company,
     can_edit_member_rates,
@@ -28,7 +30,15 @@ from access_policy import (
 
 COMPANY_ID = "company-a"
 OTHER_COMPANY_ID = "company-b"
-ALLOWLISTED_PATHS = ["/auth/switch-scope", "/logout", "/refresh-token"]
+ALLOWLISTED_PATHS = ["/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"]
+IMPERSONATION_ALLOWLISTED_PATHS = [
+    "/v2/auth/switch-scope",
+    "/v2/auth/logout",
+    "/v2/auth/stop-impersonation",
+    "/api/v2/auth/switch-scope",
+    "/api/v2/auth/logout",
+    "/api/v2/auth/stop-impersonation",
+]
 
 
 def _facts(
@@ -266,13 +276,14 @@ def test_view_as_manager_with_other_token_company_gets_switch_company_403():
 
 
 def test_view_as_worker_post_to_work_logs_is_rejected_read_only_403():
+    """R-ACC-47: en modo ver como, un metodo no seguro responde 403."""
     with pytest.raises(PolicyError) as exc_info:
-        assert_view_as_read_only(ROLE_WORKER, "POST", "/work-logs")
+        assert_view_as_read_only(ROLE_WORKER, "POST", "/v2/work-logs")
     _assert_policy_error(exc_info, 403, MSG_VIEW_AS_READONLY)
 
 
 def test_view_as_worker_get_is_allowed():
-    assert_view_as_read_only(ROLE_WORKER, "GET", "/work-logs")
+    assert_view_as_read_only(ROLE_WORKER, "GET", "/v2/work-logs")
 
 
 @pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
@@ -289,11 +300,41 @@ def test_view_as_manager_unsafe_methods_are_rejected(method):
 
 @pytest.mark.parametrize("path", ALLOWLISTED_PATHS)
 def test_view_as_post_to_allowlisted_path_is_allowed(path):
+    """R-ACC-47: en modo ver como, se permiten switch-scope, logout y refresh-token."""
     assert_view_as_read_only(ROLE_WORKER, "POST", path)
 
 
 def test_without_view_as_write_is_allowed():
-    assert_view_as_read_only(None, "POST", "/work-logs")
+    assert_view_as_read_only(None, "POST", "/v2/work-logs")
+
+
+# ---------------------------------------------------------------------------
+# assert_impersonation_read_only
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
+def test_impersonation_safe_methods_are_allowed(method):
+    assert_impersonation_read_only("impersonated", method, "/v2/work-logs")
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_impersonation_unsafe_methods_are_rejected(method):
+    """R-ACC-66: durante suplantacion, todo metodo distinto de GET/HEAD/OPTIONS responde 403."""
+    with pytest.raises(PolicyError) as exc_info:
+        assert_impersonation_read_only("impersonated", method, "/v2/work-logs")
+    _assert_policy_error(exc_info, 403, MSG_IMPERSONATION_READONLY)
+
+
+@pytest.mark.parametrize("path", IMPERSONATION_ALLOWLISTED_PATHS)
+def test_impersonation_post_to_allowlisted_path_is_allowed(path):
+    """R-ACC-66: durante suplantacion, solo se permiten switch-scope, logout y stop-impersonation."""
+    assert_impersonation_read_only("impersonated", "POST", path)
+
+
+@pytest.mark.parametrize("scope", ["full", None])
+def test_non_impersonated_scope_allows_writes(scope):
+    assert_impersonation_read_only(scope, "POST", "/v2/work-logs")
 
 
 # ---------------------------------------------------------------------------

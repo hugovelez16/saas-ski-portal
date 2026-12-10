@@ -64,16 +64,16 @@ class TestDevAuthBypass(unittest.TestCase):
         self.assertIsNotNone(access_token)
         self.assertIsNotNone(refresh_token)
 
-        # El token ya no lleva claim `is_admin`: el rol de plataforma se lee de BD en /users/me.
+        # El token ya no lleva claim `is_admin`: el rol de plataforma se lee de BD en /v2/me.
         payload = auth.jwt.decode(access_token, auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])
         self.assertEqual(payload.get("sub"), str(user.id))
         self.assertNotIn("is_admin", payload)
 
         self.client.cookies.clear()
         self.client.cookies.set("access_token", access_token)
-        resp = self.client.get("/users/me")
+        resp = self.client.get("/v2/me")
         self.assertEqual(resp.status_code, 200, resp.text)
-        self.assertIs(resp.json()["isPlatformAdmin"], True)
+        self.assertIs(resp.json()["is_platform_admin"], True)
 
     def test_dev_seed_is_idempotent(self):
         user1 = dev_seed.ensure_dev_admin_user(self.db)

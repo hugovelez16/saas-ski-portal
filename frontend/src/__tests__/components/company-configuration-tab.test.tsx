@@ -38,11 +38,15 @@ vi.mock("@/components/modules/CompanyModulesList", () => ({
 vi.mock("@/components/admin/worklog-definition-builder", () => ({
     WorklogDefinitionBuilder: () => <div data-testid="worklog-builder" />,
 }));
+vi.mock("@/components/admin/company-plan-months", () => ({
+    CompanyPlanMonths: () => <div data-testid="plan-months" />,
+}));
 vi.mock("@/components/admin/tax-config-builder", () => ({
     TaxConfigBuilder: () => <div data-testid="tax-builder" />,
 }));
 
 import { CompanyConfigurationTab } from "@/components/admin/company-configuration-tab";
+import { updateCompany } from "@/lib/api/companies";
 
 const company = {
     id: "c-1",
@@ -153,5 +157,25 @@ describe("CompanyConfigurationTab", () => {
         expect(managersInput).toBeDisabled();
         expect(monitorsInput.value).toBe("10");
         expect(managersInput.value).toBe("1");
+    });
+
+    it("el indicador de guardado no comparte esquina con el boton de ayuda", async () => {
+        // Issue #205: el indicador no debe solapar el boton de ayuda
+        // (fixed bottom-24 right-4 z-40 ... sm:bottom-6 sm:right-6).
+        permissions.isPlatformAdmin = true;
+        permissions.role = "admin";
+        vi.mocked(updateCompany).mockReturnValue(new Promise(() => {}));
+        renderTab();
+
+        fireEvent.click(screen.getByRole("button", { name: /Guardar Ajustes de Plataforma/i }));
+
+        const label = await screen.findByText("Guardando cambios...");
+        const indicator = label.closest("div.fixed") as HTMLElement | null;
+        expect(indicator).not.toBeNull();
+        const className = indicator!.className;
+        expect(className).toContain("fixed");
+        expect(className).not.toContain("right-8");
+        expect(className).toContain("right-24");
+        expect(className).toContain("z-50");
     });
 });

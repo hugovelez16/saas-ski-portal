@@ -71,11 +71,12 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
      --enter --wait-submit 20 --json
    ```
 
-   Si arranco: `scripts/project-estado.sh <n> "En curso"`.
+   Si arranco: `gh issue edit <n> --remove-label listo` (pasa a "En curso", que
+   se deduce del worktree; ver `docs/flujo/issues.md`).
 
    - Modelo: `sonnet` con esfuerzo `medium` por defecto; `opus` solo con la
      label `modelo/opus`.
-   - Como maximo 2 issues en "En curso" a la vez, sin compartir "Ficheros
+   - Como maximo 2 issues en curso a la vez (con worktree o PR abierto), sin compartir "Ficheros
      probables" (salvo `CHANGELOG.md`). Dos issues con migracion Alembic no van
      en paralelo: generarian dos heads.
 
@@ -98,7 +99,7 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
 5. **Limpiar:** `/issue-work` archiva su propio worktree tras el merge, como
    ultima accion: `$ORCA worktree rm --worktree path:<ruta> --run-hooks
    --allow-failed-archive-hook --delete-branch --json`. Antes cierra la issue
-   si sigue abierta, la mueve a "Hecho" y publica el informe como comentario.
+   si sigue abierta y publica el informe como comentario.
    `--run-hooks` lanza `./bin/orca-archive`, que baja el stack del worktree con
    `down -v`. Tu solo archivas a mano (desde Orca) los worktrees sin merge
    (`NO APTO`, checks en rojo, migracion con paso previo) cuando ya no los
@@ -106,6 +107,15 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
    skill `workspace-clean`.
 
 6. **Actualizar** el checkout principal: `/daily-sync`.
+
+## Agentes externos
+
+Orca puede lanzar codex, cursor, grok y antigravity en un worktree. Los lanza el orquestador (no el usuario a mano), un agente por worktree y sin solapar ficheros.
+
+- Codex, cursor y grok: nivel haiku. Solo tareas acotadas y mecanicas (buscar, editar una lista cerrada de ficheros, renombrados), con cuota limitada.
+- Antigravity (suscripcion Pro): ademas puede recibir auth, migraciones, seguridad y diseno.
+- Leen `AGENTS.md` en la raiz, que les ordena leer `CLAUDE.md`. El prompt debe repetir las prohibiciones: sin `git commit`, `git push` ni PR, sin leer `.env`, solo herramientas de edicion.
+- El orquestador verifica con `git diff` y tests antes de dar el resultado por bueno; el commit, el push y el PR los hace el flujo de `/issue-work`.
 
 ## Sin Orca (terminal)
 

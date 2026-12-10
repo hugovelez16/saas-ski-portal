@@ -7,7 +7,7 @@ import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { deleteWorkLog } from "@/lib/api/work-logs";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
 import { Pencil, Trash2, Sparkles, Moon } from "lucide-react";
@@ -237,7 +237,7 @@ export function WorkLogsTable({
                     if (val === null || val === undefined || val === false || val === "") return <span />;
 
                     if (typeof val === 'boolean') {
-                        return Icon ? <Icon className="h-4 w-4 text-indigo-500" /> : <Badge variant="secondary" className="text-[10px]">Sí</Badge>;
+                        return Icon ? <Icon className="h-4 w-4 text-slate-500" /> : <Badge variant="secondary" className="text-[10px]">Sí</Badge>;
                     }
                     
                     if (typeof val === 'object') {

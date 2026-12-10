@@ -130,10 +130,29 @@ describe('Type Definitions — Compile-time Safety', () => {
             role: 'worker',
             isActive: true,
             joinedAt: '2026-01-01',
+            isGross: false,
         };
 
         expect(member.userId).toBe('u-1');
         expect(member.isActive).toBe(true);
+    });
+
+    // R-EMP-45: el ajuste bruto/neto es un campo del miembro, no de cada entrada de rates_config.
+    it('CompanyMember should carry isGross at member level', () => {
+        const member: CompanyMember = {
+            userId: 'u-1',
+            companyId: 'c-1',
+            role: 'worker',
+            isActive: true,
+            joinedAt: '2026-01-01',
+            isGross: true,
+            ratesConfig: {
+                tutorial: { base_rate: 15, tax_overrides: { irpf: 0.02 } },
+            },
+        };
+
+        expect(member.isGross).toBe(true);
+        expect(member.ratesConfig?.tutorial).not.toHaveProperty('is_gross');
     });
 
     it('UserCompanyRate should include optional user relation', () => {
@@ -163,11 +182,11 @@ describe('Type Definitions — Compile-time Safety', () => {
         const config: Record<string, any> = {
             tutorial: {
                 base_rate: 15,
-                is_gross: true,
                 tax_overrides: { irpf: 0.02 }
             }
         };
         expect(config.tutorial.base_rate).toBe(15);
+        expect(config.tutorial).not.toHaveProperty('is_gross');
     });
 
     it('Session should have expected fields', () => {

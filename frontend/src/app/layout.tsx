@@ -8,16 +8,24 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: "Clases Vesotel",
   description: "Gestión de Jornadas de Esquí",
+  appleWebApp: {
+    title: "Vesotel",
+    capable: true,
+    statusBarStyle: "default",
+  },
   icons: {
     icon: "/logo.webp",
+    apple: "/apple-icon.png",
   },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   maximumScale: 1,
   userScalable: false,
+  themeColor: "#002845",
 };
 
 export default function RootLayout({

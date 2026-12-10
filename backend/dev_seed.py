@@ -2,6 +2,7 @@
 Modulo de inicializacion automatica de usuario administrador de plataforma y empresa Demo para desarrollo local.
 """
 import os
+from datetime import UTC, datetime
 
 import audit
 import auth
@@ -53,6 +54,7 @@ def _ensure_demo_member(
             is_active=True,
             is_2fa_enabled=False,
             must_change_password=False,
+            email_verified_at=datetime.now(UTC),
         )
         db.add(user)
         db.commit()
@@ -122,6 +124,7 @@ def ensure_dev_admin_user(db: Session) -> models.User:
             is_active=True,
             is_2fa_enabled=False,
             must_change_password=False,
+            email_verified_at=datetime.now(UTC),
         )
         db.add(user)
         db.flush()
@@ -156,6 +159,9 @@ def ensure_dev_admin_user(db: Session) -> models.User:
             updated = True
         if user.is_2fa_enabled:
             user.is_2fa_enabled = False
+            updated = True
+        if user.email_verified_at is None:
+            user.email_verified_at = datetime.now(UTC)
             updated = True
         if updated:
             db.commit()

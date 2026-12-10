@@ -33,6 +33,7 @@ import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateUser, resetUser2fa } from "@/lib/api/users";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Pencil } from "lucide-react";
 import { User } from "@/lib/types";
@@ -54,8 +55,10 @@ export function UserEditDialog({ user, trigger }: UserEditDialogProps) {
     const [open, setOpen] = useState(false);
     const { toast } = useToast();
     const queryClient = useQueryClient();
+    const { user: currentUser } = useAuth();
     const { isPlatformAdmin, isReadOnlyView } = usePermissions();
     const canResetPassword = isPlatformAdmin && !isReadOnlyView;
+    const canDemotePlatformAdmin = user.role === "admin" && currentUser?.id !== user.id;
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -80,8 +83,16 @@ export function UserEditDialog({ user, trigger }: UserEditDialogProps) {
 
     const mutation = useMutation({
         mutationFn: (values: z.infer<typeof formSchema>) => {
-            const data: any = { ...values };
-            if (!data.password) delete data.password; // Don't send empty string
+            const data: Partial<User> & { password?: string } = {
+                email: values.email,
+                firstName: values.firstName,
+                lastName: values.lastName,
+            };
+            if (values.password) data.password = values.password;
+            // R-ACC-65: ningun endpoint concede el rol admin; solo se admite degradar otro PA a user.
+            if (canDemotePlatformAdmin && values.role === "user") {
+                data.role = "user";
+            }
             return updateUser(user.id, data);
         },
         onSuccess: () => {
@@ -220,27 +231,29 @@ export function UserEditDialog({ user, trigger }: UserEditDialogProps) {
                                 </FormItem>
                             )}
                         />
-                        <FormField
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Role</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a role" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value="user">User</SelectItem>
-                                            <SelectItem value="admin">Admin</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {canDemotePlatformAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="role"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Role</FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a role" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="user">User</SelectItem>
+                                                <SelectItem value="admin">Admin</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
                         <DialogFooter>
                             <Button type="submit" disabled={mutation.isPending}>
                                 {mutation.isPending ? "Saving..." : "Save Changes"}

@@ -1,5 +1,5 @@
 """
-Pruebas HTTP de la vista reducida de empresa en `/modules/subscriptions` (PR-13, P7).
+Pruebas HTTP de la vista reducida de empresa en `/v2/modules/subscriptions` (PR-13, P7).
 
 Las vistas de empresa de v1 (`/users/me/companies`, `/companies/{id}`, `/companies/detailed` y
 `/users/{id}/companies`) se retiran en PR-21.0; sus casos viven en tests/routers/v2/test_v2_companies.py.
@@ -41,7 +41,7 @@ def _assert_no_leak(text):
         assert fragment not in text, fragment
 
 
-# --- GET /modules/subscriptions ---
+# --- GET /v2/modules/subscriptions ---
 
 
 def test_subscriptions_manager_gets_brief_company(client, db, world):
@@ -58,13 +58,13 @@ def test_subscriptions_manager_gets_brief_company(client, db, world):
     db.commit()
 
     as_user(client, world.manager, world.company, claims=MANAGER_CLAIMS)
-    resp = client.get("/modules/subscriptions")
+    resp = client.get("/v2/modules/subscriptions")
     assert resp.status_code == 200, resp.text
     assert len(resp.json()) == 1
     assert set(resp.json()[0]["company"]) == {"id", "name"}
     _assert_no_leak(resp.text)
 
     as_user(client, world.pa, claims=PA_CLAIMS)
-    resp = client.get("/modules/subscriptions")
+    resp = client.get("/v2/modules/subscriptions")
     assert resp.status_code == 200, resp.text
-    assert resp.json()[0]["company"]["isActive"] is True
+    assert resp.json()[0]["company"]["is_active"] is True

@@ -1,7 +1,8 @@
 """Fabricas de datos para los tests. Cada funcion persiste el objeto y lo devuelve refrescado."""
 
+import secrets
 import uuid
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import auth
 import models
@@ -13,8 +14,15 @@ def make_user(
     email: str | None = None,
     role: str = "user",
     is_active: bool = True,
-    password: str = "pw12345678",
+    password: str = secrets.token_urlsafe(),
+    email_verified: bool = True,
+    email_verified_at: datetime | None = None,
 ) -> models.User:
+    resolved_verified_at = (
+        email_verified_at
+        if email_verified_at is not None
+        else (datetime.now(UTC) if email_verified else None)
+    )
     user = models.User(
         email=email or f"u_{uuid.uuid4().hex[:6]}@test.com",
         hashed_password=auth.get_password_hash(password),
@@ -22,6 +30,7 @@ def make_user(
         last_name="User",
         role=models.UserRole(role),
         is_active=is_active,
+        email_verified_at=resolved_verified_at,
     )
     db.add(user)
     db.commit()
@@ -65,16 +74,20 @@ def make_member(
     role: str = "worker",
     is_active: bool = True,
     rates_config: dict | None = None,
+    is_gross: bool = True,
 ) -> models.CompanyMember:
+    """`is_gross` es la columna por miembro (R-TAR-05); por defecto True en la fabrica, que conserva el
+    comportamiento bruto de las tarifas de prueba (la columna real tiene default False)."""
     member = models.CompanyMember(
         user_id=user.id,
         company_id=company.id,
         role=models.CompanyRole(role),
         is_active=is_active,
+        is_gross=is_gross,
         rates_config=(
             rates_config
             if rates_config is not None
-            else {"particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}}
+            else {"particular": {"base_rate": 20.0, "tax_overrides": {}}}
         ),
     )
     db.add(member)

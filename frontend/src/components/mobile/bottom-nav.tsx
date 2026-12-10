@@ -1,0 +1,96 @@
+"use client";
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useVisualViewport } from '@/hooks/use-visual-viewport';
+import { cn } from '@/lib/utils';
+
+// Issue #301: barra de navegacion inferior del shell movil.
+export interface BottomNavItem {
+    href: string;
+    label: string;
+    icon: LucideIcon;
+}
+
+interface BottomNavProps {
+    items: BottomNavItem[];
+    createHref?: string;
+    onOpenMore: () => void;
+    moreActive?: boolean;
+}
+
+const isActivePath = (pathname: string, href: string) =>
+    pathname === href || pathname.startsWith(href + '/');
+
+const tabClass = (active: boolean) =>
+    [
+        'flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs',
+        active ? 'bg-slate-100 text-slate-900' : 'text-slate-500',
+    ].join(' ');
+
+export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
+    const pathname = usePathname();
+    const { canCreateWorkLog, hasActiveWorkLogTypes } = usePermissions();
+    const { keyboardOpen } = useVisualViewport();
+    const showCreate = Boolean(createHref) && canCreateWorkLog && hasActiveWorkLogTypes;
+
+    const renderItem = (item: BottomNavItem) => {
+        const active = isActivePath(pathname, item.href);
+        const Icon = item.icon;
+        return (
+            <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={tabClass(active)}
+            >
+                <Icon className="h-6 w-6" aria-hidden="true" />
+                <span className="text-xs">{item.label}</span>
+            </Link>
+        );
+    };
+
+    return (
+        <nav
+            aria-label="Navegación principal"
+            aria-hidden={keyboardOpen || undefined}
+            data-keyboard-open={keyboardOpen ? 'true' : undefined}
+            data-tutorial="bottom-nav"
+            className={cn(
+                'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]',
+                keyboardOpen && 'pointer-events-none hidden',
+            )}
+        >
+            <div className="flex items-end justify-around px-1">
+                {items.slice(0, 2).map(renderItem)}
+
+                {showCreate && (
+                    <div className="flex flex-1 justify-center">
+                        <Link
+                            href={createHref as string}
+                            aria-label="Añadir registro"
+                            className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md"
+                        >
+                            <Plus className="h-6 w-6" aria-hidden="true" />
+                        </Link>
+                    </div>
+                )}
+
+                {items.slice(2).map(renderItem)}
+
+                <button
+                    type="button"
+                    aria-label="Más"
+                    data-tutorial="more"
+                    onClick={onOpenMore}
+                    className={tabClass(moreActive)}
+                >
+                    <MoreHorizontal className="h-6 w-6" aria-hidden="true" />
+                    <span className="text-xs">Más</span>
+                </button>
+            </div>
+        </nav>
+    );
+}

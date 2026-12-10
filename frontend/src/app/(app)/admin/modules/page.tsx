@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getModules, getSubscriptions, createModule, createSubscription, updateSubscription } from "@/lib/api/modules";
+import { getModules, getSubscriptions, createModule, createSubscription, updateSubscription } from "@/lib/api/v2/modules";
 import { getCompanies } from "@/lib/api/companies";
 import { AxiosError } from "axios";
 import { AppModule, ModuleSubscription } from "@/lib/types";
@@ -110,7 +110,7 @@ export default function AdminModulesPage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                 <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-indigo-50 p-2.5 text-indigo-600">
+                    <div className="rounded-lg bg-slate-100 p-2.5 text-slate-900">
                         <Package className="h-6 w-6" />
                     </div>
                     <div>
@@ -118,7 +118,7 @@ export default function AdminModulesPage() {
                         <p className="text-sm text-slate-500 font-medium">Catálogo de funcionalidades de la plataforma y control de suscripciones</p>
                     </div>
                 </div>
-                <Button onClick={() => setShowCreateModule(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+                <Button onClick={() => setShowCreateModule(true)} className="bg-slate-900 hover:bg-slate-800 text-white font-semibold">
                     <PlusCircle className="mr-2 h-4 w-4" />
                     Nuevo Módulo
                 </Button>
@@ -163,7 +163,7 @@ export default function AdminModulesPage() {
                                 placeholder="export_pdf"
                                 value={newModule.codeName}
                                 onChange={e => setNewModule(p => ({ ...p, codeName: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                             <p className="text-[10px] text-slate-400 font-medium">Snake_case, sin espacios. Identificador único permanente.</p>
                         </div>
@@ -173,7 +173,7 @@ export default function AdminModulesPage() {
                                 placeholder="Exportación a PDF"
                                 value={newModule.name}
                                 onChange={e => setNewModule(p => ({ ...p, name: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                         <div className="space-y-1">
@@ -182,7 +182,7 @@ export default function AdminModulesPage() {
                                 value={newModule.description}
                                 onChange={e => setNewModule(p => ({ ...p, description: e.target.value }))}
                                 placeholder="Describe brevemente el propósito de este módulo..."
-                                className="min-h-[80px] bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="min-h-[80px] bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                     </div>
@@ -191,7 +191,7 @@ export default function AdminModulesPage() {
                         <Button
                             onClick={() => createModuleMutation.mutate(newModule)}
                             disabled={!newModule.codeName || !newModule.name || createModuleMutation.isPending}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold"
                         >
                             Crear Módulo
                         </Button>
@@ -209,13 +209,13 @@ export default function AdminModulesPage() {
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-800">Añadir Suscripción</DialogTitle>
-                        <p className="text-xs text-indigo-600 font-semibold">{showAddSubscription?.name}</p>
+                        <p className="text-xs text-slate-900 font-semibold">{showAddSubscription?.name}</p>
                     </DialogHeader>
                     <div className="space-y-4 py-2">
                         <div className="space-y-1">
                             <Label className="text-xs font-bold text-slate-600">Seleccionar Empresa</Label>
                             <Select value={newSub.companyId} onValueChange={v => setNewSub(p => ({ ...p, companyId: v }))}>
-                                <SelectTrigger className="bg-slate-50/50 focus:ring-indigo-500">
+                                <SelectTrigger className="bg-slate-50/50 focus:ring-slate-500">
                                     <SelectValue placeholder="Selecciona una empresa..." />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -243,7 +243,7 @@ export default function AdminModulesPage() {
                                 type="date"
                                 value={newSub.expiresAt}
                                 onChange={e => setNewSub(p => ({ ...p, expiresAt: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                         <div className="space-y-1">
@@ -252,7 +252,7 @@ export default function AdminModulesPage() {
                                 placeholder="Regalo, Pago Stripe #123..."
                                 value={newSub.notes}
                                 onChange={e => setNewSub(p => ({ ...p, notes: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                     </div>
@@ -270,7 +270,7 @@ export default function AdminModulesPage() {
                                 });
                             }}
                             disabled={!newSub.companyId || addSubMutation.isPending}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold"
                         >
                             Crear Suscripción
                         </Button>
@@ -314,7 +314,7 @@ export default function AdminModulesPage() {
                                 type="date"
                                 value={editSubForm.expiresAt}
                                 onChange={e => setEditSubForm(p => ({ ...p, expiresAt: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                         <div className="space-y-1">
@@ -323,7 +323,7 @@ export default function AdminModulesPage() {
                                 placeholder="Regalo, Pago Stripe #123..."
                                 value={editSubForm.notes}
                                 onChange={e => setEditSubForm(p => ({ ...p, notes: e.target.value }))}
-                                className="bg-slate-50/50 focus-visible:ring-indigo-500"
+                                className="bg-slate-50/50 focus-visible:ring-slate-500"
                             />
                         </div>
                     </div>
@@ -342,7 +342,7 @@ export default function AdminModulesPage() {
                                 });
                             }}
                             disabled={editSubMutation.isPending}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold"
                         >
                             Guardar Cambios
                         </Button>

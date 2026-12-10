@@ -1,5 +1,6 @@
 """Pruebas de normalizacion de email sin mayusculas y fechas timestamptz con UTC (#135)."""
 
+import secrets
 from datetime import UTC
 
 import auth
@@ -31,9 +32,10 @@ def test_email_unique_case_insensitive_index(db):
 
 
 def test_login_is_case_insensitive(client, db):
-    make_user(db, email="Juan@x.com")
+    password = secrets.token_urlsafe()
+    make_user(db, email="Juan@x.com", password=password)
 
-    resp = client.post("/token", data={"username": "JUAN@X.COM", "password": "pw12345678"})
+    resp = client.post("/v2/auth/token", data={"username": "JUAN@X.COM", "password": password})
 
     assert resp.status_code == 200, resp.text
 

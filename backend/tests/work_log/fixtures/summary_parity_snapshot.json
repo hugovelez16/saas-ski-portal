@@ -1,0 +1,313 @@
+{
+  "empresa_completa": {
+    "start_date": "2026-07-01",
+    "end_date": "2026-07-31",
+    "totals": {
+      "logs_count": 7,
+      "total_hours": 14.0,
+      "total_days": 0.0,
+      "total_net": 67.75,
+      "total_gross": 80.26,
+      "unique_days": 5,
+      "active_users": 2,
+      "fixed_count": 0
+    },
+    "by_type": [
+      {
+        "type": "particular",
+        "logs_count": 6,
+        "hours": 12.0,
+        "net": 57.75,
+        "gross": 68.5,
+        "unit": "hours"
+      },
+      {
+        "type": "tutorial",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 10.0,
+        "gross": 11.76,
+        "unit": "hours"
+      }
+    ],
+    "by_day": [
+      {
+        "date": "2026-07-01",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 7.0,
+        "gross": 8.0
+      },
+      {
+        "date": "2026-07-10",
+        "logs_count": 3,
+        "hours": 6.0,
+        "net": 22.75,
+        "gross": 26.76
+      },
+      {
+        "date": "2026-07-15",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 15.0,
+        "gross": 18.0
+      },
+      {
+        "date": "2026-07-20",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 20.0,
+        "gross": 24.0
+      },
+      {
+        "date": "2026-07-31",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 3.0,
+        "gross": 3.5
+      }
+    ],
+    "by_user": [
+      {
+        "user_id": "trabajador2@paridad.test",
+        "first_name": "Test",
+        "last_name": "Dos",
+        "email": "trabajador2@paridad.test",
+        "logs_count": 2,
+        "hours": 4.0,
+        "net": 23.0,
+        "gross": 27.5,
+        "unique_days": 2
+      },
+      {
+        "user_id": "trabajador1@paridad.test",
+        "first_name": "Test",
+        "last_name": "Uno",
+        "email": "trabajador1@paridad.test",
+        "logs_count": 5,
+        "hours": 10.0,
+        "net": 44.75,
+        "gross": 52.76,
+        "unique_days": 3
+      }
+    ]
+  },
+  "un_usuario": {
+    "start_date": "2026-07-01",
+    "end_date": "2026-07-31",
+    "totals": {
+      "logs_count": 5,
+      "total_hours": 10.0,
+      "total_days": 0.0,
+      "total_net": 44.75,
+      "total_gross": 52.76,
+      "unique_days": 3,
+      "active_users": 1,
+      "fixed_count": 0
+    },
+    "by_type": [
+      {
+        "type": "particular",
+        "logs_count": 4,
+        "hours": 8.0,
+        "net": 34.75,
+        "gross": 41.0,
+        "unit": "hours"
+      },
+      {
+        "type": "tutorial",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 10.0,
+        "gross": 11.76,
+        "unit": "hours"
+      }
+    ],
+    "by_day": [
+      {
+        "date": "2026-07-01",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 7.0,
+        "gross": 8.0
+      },
+      {
+        "date": "2026-07-10",
+        "logs_count": 3,
+        "hours": 6.0,
+        "net": 22.75,
+        "gross": 26.76
+      },
+      {
+        "date": "2026-07-15",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 15.0,
+        "gross": 18.0
+      }
+    ],
+    "by_user": [
+      {
+        "user_id": "trabajador1@paridad.test",
+        "first_name": "Test",
+        "last_name": "Uno",
+        "email": "trabajador1@paridad.test",
+        "logs_count": 5,
+        "hours": 10.0,
+        "net": 44.75,
+        "gross": 52.76,
+        "unique_days": 3
+      }
+    ]
+  },
+  "sin_empresa_solo_activas": {
+    "start_date": "2026-07-01",
+    "end_date": "2026-07-31",
+    "totals": {
+      "logs_count": 8,
+      "total_hours": 16.0,
+      "total_days": 0.0,
+      "total_net": 167.75,
+      "total_gross": 180.26,
+      "unique_days": 5,
+      "active_users": 3,
+      "fixed_count": 0
+    },
+    "by_type": [
+      {
+        "type": "particular",
+        "logs_count": 7,
+        "hours": 14.0,
+        "net": 157.75,
+        "gross": 168.5,
+        "unit": "hours"
+      },
+      {
+        "type": "tutorial",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 10.0,
+        "gross": 11.76,
+        "unit": "hours"
+      }
+    ],
+    "by_day": [
+      {
+        "date": "2026-07-01",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 7.0,
+        "gross": 8.0
+      },
+      {
+        "date": "2026-07-10",
+        "logs_count": 4,
+        "hours": 8.0,
+        "net": 122.75,
+        "gross": 126.76
+      },
+      {
+        "date": "2026-07-15",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 15.0,
+        "gross": 18.0
+      },
+      {
+        "date": "2026-07-20",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 20.0,
+        "gross": 24.0
+      },
+      {
+        "date": "2026-07-31",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 3.0,
+        "gross": 3.5
+      }
+    ],
+    "by_user": [
+      {
+        "user_id": "trabajador2@paridad.test",
+        "first_name": "Test",
+        "last_name": "Dos",
+        "email": "trabajador2@paridad.test",
+        "logs_count": 2,
+        "hours": 4.0,
+        "net": 23.0,
+        "gross": 27.5,
+        "unique_days": 2
+      },
+      {
+        "user_id": "trabajador3@paridad.test",
+        "first_name": "Test",
+        "last_name": "Tres",
+        "email": "trabajador3@paridad.test",
+        "logs_count": 1,
+        "hours": 2.0,
+        "net": 100.0,
+        "gross": 100.0,
+        "unique_days": 1
+      },
+      {
+        "user_id": "trabajador1@paridad.test",
+        "first_name": "Test",
+        "last_name": "Uno",
+        "email": "trabajador1@paridad.test",
+        "logs_count": 5,
+        "hours": 10.0,
+        "net": 44.75,
+        "gross": 52.76,
+        "unique_days": 3
+      }
+    ]
+  },
+  "importes_agrupados": {
+    "start_date": "2026-07-01",
+    "end_date": "2026-07-31",
+    "totals": {
+      "logs_count": 2,
+      "total_hours": 4.0,
+      "total_days": 0.0,
+      "total_net": 12.75,
+      "total_gross": 15.0,
+      "unique_days": 1,
+      "active_users": 1,
+      "fixed_count": 0
+    },
+    "by_type": [
+      {
+        "type": "particular",
+        "logs_count": 2,
+        "hours": 4.0,
+        "net": 12.75,
+        "gross": 15.0,
+        "unit": "hours"
+      }
+    ],
+    "by_day": [
+      {
+        "date": "2026-07-10",
+        "logs_count": 2,
+        "hours": 4.0,
+        "net": 12.75,
+        "gross": 15.0
+      }
+    ],
+    "by_user": [
+      {
+        "user_id": "agrupado@paridad.test",
+        "first_name": "Test",
+        "last_name": "Agrupado",
+        "email": "agrupado@paridad.test",
+        "logs_count": 2,
+        "hours": 4.0,
+        "net": 12.75,
+        "gross": 15.0,
+        "unique_days": 1
+      }
+    ]
+  }
+}

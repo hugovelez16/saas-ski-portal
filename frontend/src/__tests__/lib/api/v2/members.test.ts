@@ -31,6 +31,7 @@ const memberOut: MemberOut = {
     is_active: true,
     sort_order: 0,
     rates_config: {},
+    is_gross: false,
     settings: {},
     joined_at: '2026-01-01T00:00:00Z',
     updated_at: null,
@@ -150,6 +151,50 @@ describe('API v2 Members client', () => {
 
             const sentBody = (mockedApi.put as any).mock.calls[0][1];
             expect(sentBody).not.toHaveProperty('ratesConfig');
+        });
+
+        // R-EMP-45: is_gross es un campo del miembro y viaja fuera de rates_config.
+        it('PUT .../rates sends is_gross next to rates_config when provided', async () => {
+            const ratesConfig = { tutorial: { base_rate: 12, tax_overrides: {} } };
+            (mockedApi.put as any).mockResolvedValue({ data: { ...memberOut, is_gross: true } });
+
+            const result = await setMemberRates('c-1', 'u-1', ratesConfig, true);
+
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/members/u-1/rates', {
+                rates_config: ratesConfig,
+                is_gross: true,
+            });
+            expect(result.is_gross).toBe(true);
+        });
+
+        it('PUT .../rates sends is_gross false when provided as false (not omitted)', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: memberOut });
+
+            await setMemberRates('c-1', 'u-1', {}, false);
+
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/members/u-1/rates', {
+                rates_config: {},
+                is_gross: false,
+            });
+        });
+
+        it('PUT .../rates omits is_gross when the argument is undefined', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: memberOut });
+
+            await setMemberRates('c-1', 'u-1', {});
+
+            const sentBody = (mockedApi.put as any).mock.calls[0][1];
+            expect(sentBody).not.toHaveProperty('is_gross');
+        });
+
+        it('PUT .../rates never sends is_gross inside a rates_config entry', async () => {
+            const ratesConfig = { particular: { base_rate: 30, tax_overrides: {} } };
+            (mockedApi.put as any).mockResolvedValue({ data: memberOut });
+
+            await setMemberRates('c-1', 'u-1', ratesConfig, true);
+
+            const sentBody = (mockedApi.put as any).mock.calls[0][1];
+            expect(sentBody.rates_config.particular).not.toHaveProperty('is_gross');
         });
     });
 

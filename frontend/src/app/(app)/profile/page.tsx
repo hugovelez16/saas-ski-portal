@@ -3,13 +3,16 @@ export const dynamic = "force-dynamic";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Building2 } from "lucide-react";
+import { Loader2, Building2, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { TwoFactorCard } from "@/components/auth/two-factor-card";
+import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-settings";
+import { PushPreferences } from "@/components/push/push-preferences";
+import { PushSettings } from "@/components/push/push-settings";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,16 +34,18 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { RateModeField } from "@/components/rate-mode-field";
 
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { getUserRates, updateUserRates } from "@/lib/api/settings";
 import { getCompany } from "@/lib/api/companies";
 import { updateMe, changePassword } from "@/lib/api/users";
 import { useAuth } from "@/context/AuthContext";
 import { Company, CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
+import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
 
 // User Info Form
 const userFormSchema = z.object({
@@ -71,6 +76,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
+  const isMobileLayout = useMobileLayout();
   // Queries
 
 
@@ -82,6 +89,7 @@ export default function ProfilePage() {
     enabled: Boolean(activeCompanyId),
   });
   const worklogDefinitions = currentCompany?.worklogDefinitions || {};
+  const activeCompanyName = currentCompany?.name?.trim() || "esta empresa";
 
   const isCompanyManaged = Boolean(currentCompany?.isManaged);
   const permissions = usePermissions(currentCompany ?? null);
@@ -116,6 +124,7 @@ export default function ProfilePage() {
       taxOverrides: {},
     }
   });
+  const { isDirty: isRateFormDirty } = rateForm.formState;
 
   const passwordForm = useForm({
     resolver: zodResolver(passwordSchema),
@@ -142,22 +151,21 @@ export default function ProfilePage() {
       const member = rates[0] as CompanyMember;
       const ratesConfig = member.ratesConfig || {};
       
-      let isGross = false;
+      const isGross = member.isGross === true;
       let taxOverrides: Record<string, number | null> = {};
-      
+
       const shiftKeys = Object.keys(worklogDefinitions || {});
       const shiftRates: Record<string, number> = {};
-      
+
       let foundTaxes = false;
-      
+
       for (const key of shiftKeys) {
          const shiftData = ratesConfig[key] as any;
          if (shiftData && typeof shiftData === 'object') {
-             shiftRates[key] = shiftData.base_rate || 0;
+             shiftRates[key] = Number(shiftData.base_rate) || 0;
              if (!foundTaxes) {
-                 isGross = shiftData.is_gross !== undefined ? shiftData.is_gross : false;
                  if (shiftData.tax_overrides) {
-                     taxOverrides = { ...shiftData.tax_overrides };
+                     taxOverrides = compactTaxOverrides(shiftData.tax_overrides);
                      foundTaxes = true;
                  }
              }
@@ -210,11 +218,18 @@ export default function ProfilePage() {
 
 
   const rateMutation = useMutation({
-    mutationFn: (payload: any) => {
-      const { companyId, ...data } = payload;
+    mutationFn: (payload: {
+      companyId: string;
+      ratesConfig: Record<string, any>;
+      isGross: boolean;
+      existingSettings?: unknown;
+      savedFormValues: RateFormValues;
+    }) => {
+      const { companyId, savedFormValues: _savedFormValues, ...data } = payload;
       return updateUserRates(companyId, user!.id, data);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      rateForm.reset(variables.savedFormValues);
       toast({ title: "Tarifas actualizadas correctamente" });
       queryClient.invalidateQueries({ queryKey: ["rates", activeCompanyId] });
       queryClient.invalidateQueries({ queryKey: ["myCompanies"] });
@@ -256,20 +271,29 @@ export default function ProfilePage() {
     const existingRatesConfig = member?.ratesConfig ? { ...member.ratesConfig } : {};
 
     const ratesConfig: Record<string, any> = { ...existingRatesConfig };
+    const normalizedRates: Record<string, number> = {};
+    const normalizedTaxOverrides = compactTaxOverrides(data.taxOverrides ?? {});
     const shiftKeys = Object.keys(worklogDefinitions || {});
     
     for (const key of shiftKeys) {
+        const baseRate = Number(data.rates[key]) || 0;
+        normalizedRates[key] = baseRate;
         ratesConfig[key] = {
-            base_rate: data.rates[key] || 0,
-            is_gross: data.isGross,
-            tax_overrides: compactTaxOverrides(data.taxOverrides ?? {})
+            base_rate: baseRate,
+            tax_overrides: normalizedTaxOverrides
         };
     }
 
     const payload = {
       companyId: activeCompanyId,
       ratesConfig,
-      existingSettings: member?.settings
+      isGross: data.isGross,
+      existingSettings: member?.settings,
+      savedFormValues: {
+        rates: normalizedRates,
+        isGross: data.isGross,
+        taxOverrides: normalizedTaxOverrides,
+      },
     };
 
     rateMutation.mutate(payload);
@@ -288,24 +312,46 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-semibold text-lg md:text-2xl">Profile</h1>
-        <Button variant="outline" onClick={() => router.push("/login")}>
-          Logout
-        </Button>
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Profile</h1>
+        {!isMobileLayout && (
+          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
+            Logout
+          </Button>
+        )}
       </div>
 
-      <div className="grid gap-6">
-        {/* User Info Section */}
-        <Card>
-          <CardHeader>
-            <CardTitle>User Information</CardTitle>
-            <CardDescription>Update your personal details.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...userForm}>
-              <form onSubmit={userForm.handleSubmit(onUserSubmit)} className="grid gap-4 md:grid-cols-2">
+      <div className="min-w-0 space-y-8 md:space-y-10">
+        <section aria-labelledby="profile-account-heading" className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-1 border-b border-slate-200 pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <User className="h-5 w-5 shrink-0 text-slate-700" aria-hidden="true" />
+              <h2
+                id="profile-account-heading"
+                className="min-w-0 break-words text-lg font-semibold text-slate-900 md:text-xl"
+              >
+                Mi cuenta
+              </h2>
+              <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                Todas tus empresas
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Tus datos personales, tu contraseña y los dispositivos con avisos. Son los mismos en todas tus empresas.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6">
+            {/* User Info Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle>User Information</CardTitle>
+                <CardDescription>Update your personal details.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...userForm}>
+                  <form onSubmit={userForm.handleSubmit(onUserSubmit)} className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <FormField
                   control={userForm.control}
                   name="firstName"
@@ -334,7 +380,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" disabled={userMutation.isPending}>
+                  <Button type="submit" className="min-h-11" disabled={userMutation.isPending}>
                     {userMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Details
                   </Button>
@@ -352,7 +398,7 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent>
             <Form {...passwordForm}>
-              <form onSubmit={passwordForm.handleSubmit((data) => passwordMutation.mutate(data))} className="grid gap-4 md:grid-cols-2">
+              <form onSubmit={passwordForm.handleSubmit((data) => passwordMutation.mutate(data))} className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <FormField
                   control={passwordForm.control}
                   name="current_password"
@@ -396,7 +442,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" disabled={passwordMutation.isPending} variant="outline">
+                  <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
                     {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Update Password
                   </Button>
@@ -406,161 +452,206 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        {/* Two-Factor Authentication Section */}
-        <TwoFactorCard />
+            {/* Two-Factor Authentication Section */}
+            <TwoFactorCard />
 
-        <div className="space-y-6">
-
-            {/* Rates Section */}
+            {/* Notificaciones push (issue #96) */}
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Tarifas de la Empresa</CardTitle>
-                    <CardDescription>
-                      {canEditRates 
-                        ? "Gestiona tus tarifas para la empresa activa."
-                        : "Consulta las tarifas fijadas por la dirección (Modo Gestionado)."}
-                    </CardDescription>
-                  </div>
-                  {isCompanyManaged && (
-                    <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      Modo Gestionado
-                    </Badge>
-                  )}
-                </div>
+                <CardTitle>Notificaciones</CardTitle>
+                <CardDescription>
+                  Este dispositivo recibe avisos de tu cuenta.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                {!activeCompanyId ? (
-                  <div className="mb-6 text-center p-4 text-muted-foreground border rounded-md">
-                    Selecciona una empresa en el menú principal para configurar tus tarifas.
-                  </div>
-                ) : (
-                  <>
-                    {currentCompany && (
-                      <div className="mb-6 flex items-center justify-between px-4 py-3 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 rounded-lg">
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-5 w-5 text-indigo-600" />
-                          <div>
-                            <p className="text-sm font-medium text-indigo-900 dark:text-indigo-100">Empresa activa:</p>
-                            <p className="text-lg font-bold text-indigo-700 dark:text-indigo-400">{currentCompany.name}</p>
-                          </div>
-                        </div>
-                        {isCompanyManaged && (
-                          <Badge variant="outline" className="border-amber-300 text-amber-700 dark:text-amber-300">
-                            Tarifas fijadas por empresa
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-
-                    {isCompanyManaged && !canEditRates && (
-                      <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-200">
-                        La administración de esta empresa gestiona directamente los convenios y tarifas. Los valores mostrados a continuación son exclusivamente de consulta.
-                      </div>
-                    )}
-
-                    <Form {...rateForm}>
-                      <form className="space-y-8" onSubmit={rateForm.handleSubmit(onRateSubmit)}>
-                        <fieldset disabled={!canEditRates} className="space-y-8">
-                          <div className="grid gap-4 md:grid-cols-2">
-                            {Object.entries(worklogDefinitions || {}).map(([key, def]: [string, any]) => (
-                              <FormField
-                                key={key}
-                                control={rateForm.control}
-                                name={`rates.${key}`}
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Tarifa para {def.label} (€)</FormLabel>
-                                    <FormControl>
-                                      <Input 
-                                        type="number" 
-                                        step="0.01" 
-                                        disabled={!canEditRates}
-                                        {...field} 
-                                        value={field.value ?? ""} 
-                                        onChange={e => field.onChange(e.target.value === "" ? undefined : parseFloat(e.target.value))} 
-                                      />
-                                    </FormControl>
-                                    {def.unit === "days" ? (
-                                      <FormDescription>Se calculará por día</FormDescription>
-                                    ) : def.unit === "fixed" ? (
-                                      <FormDescription>Se calculará por evento fijo</FormDescription>
-                                    ) : (
-                                      <FormDescription>Se calculará por hora</FormDescription>
-                                    )}
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-                            ))}
-                            {Object.keys(worklogDefinitions || {}).length === 0 && (
-                              <div className="col-span-2 text-center p-4 text-muted-foreground border rounded-md">
-                                La empresa no ha definido tipos de turnos todavía.
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="space-y-4 border-t pt-4">
-                            <div className="flex items-center justify-between">
-                              <div className="space-y-0.5">
-                                <h3 className="text-base font-semibold">Configuración de Impuestos</h3>
-                                <p className="text-sm text-muted-foreground">Configura las retenciones para tus tarifas.</p>
-                              </div>
-                              <FormField
-                                control={rateForm.control}
-                                name="isGross"
-                                render={({ field }) => (
-                                  <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                                    <FormLabel className="text-base">{field.value ? "Tarifa bruta (se descuentan los impuestos)" : "Tarifa neta (sin deduccion)"}</FormLabel>
-                                    <FormControl>
-                                      <Switch
-                                        disabled={!canEditRates}
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                      />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-                            </div>
-
-                            {rateForm.watch("isGross") && (
-                              <FormField
-                                control={rateForm.control}
-                                name="taxOverrides"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <TaxOverridesFields
-                                      companyTaxConfig={currentCompany?.taxConfig || {}}
-                                      value={field.value || {}}
-                                      onChange={field.onChange}
-                                      disabled={!canEditRates}
-                                      isManaged={isCompanyManaged}
-                                    />
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-
-                            )}
-                          </div>
-                        </fieldset>
-
-                        {canEditRates && (
-                          <Button disabled={rateMutation.isPending} type="submit">
-                            {rateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Guardar Tarifas
-                          </Button>
-                        )}
-                      </form>
-                    </Form>
-                  </>
-                )}
+                <PushSettings />
               </CardContent>
             </Card>
+          </div>
+        </section>
 
-        </div>
+        {activeCompanyId && (
+          <section
+            aria-labelledby="profile-company-heading"
+            className="min-w-0 space-y-4 border-t border-slate-200 pt-6 md:pt-8"
+          >
+            <div className="min-w-0 space-y-1 rounded-lg border border-slate-200 border-l-4 border-l-slate-900 bg-white px-4 py-3 shadow-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Building2 className="h-5 w-5 shrink-0 text-slate-900" aria-hidden="true" />
+                <h2
+                  id="profile-company-heading"
+                  className="min-w-0 break-words text-lg font-semibold text-slate-900 md:text-xl"
+                >
+                  En {activeCompanyName}
+                </h2>
+                <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                  Solo esta empresa
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Solo se aplica a esta empresa. Estos ajustes cambian al cambiar de empresa.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6">
+              {/* Preferencias de avisos push (issue #99) */}
+              {user && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Preferencias de avisos</CardTitle>
+                    <CardDescription>
+                      Elige qué avisos recibes de {activeCompanyName}.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <PushPreferences companyId={activeCompanyId} userId={user.id} />
+                  </CardContent>
+                </Card>
+              )}
+
+              <CalendarFeedSettings companyName={currentCompany?.name} />
+
+              {/* Rates Section */}
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <CardTitle>Tarifas de la Empresa</CardTitle>
+                      <CardDescription>
+                        {canEditRates 
+                          ? "Gestiona tus tarifas para la empresa activa."
+                          : "Consulta las tarifas fijadas por la dirección (Modo Gestionado)."}
+                      </CardDescription>
+                    </div>
+                    {isCompanyManaged && (
+                      <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        Modo Gestionado
+                      </Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {currentCompany && (
+                    <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Building2 className="h-5 w-5 shrink-0 text-slate-700" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-600">Empresa activa:</p>
+                          <p className="break-words text-lg font-bold text-slate-900">{currentCompany.name}</p>
+                        </div>
+                      </div>
+                      {isCompanyManaged && (
+                        <Badge variant="outline" className="border-amber-300 text-amber-700 dark:text-amber-300">
+                          Tarifas fijadas por empresa
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {isCompanyManaged && !canEditRates && (
+                    <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-200">
+                      La administración de esta empresa gestiona directamente los convenios y tarifas. Los valores mostrados a continuación son exclusivamente de consulta.
+                    </div>
+                  )}
+
+                  <Form {...rateForm}>
+                    <form className="space-y-8" onSubmit={rateForm.handleSubmit(onRateSubmit)}>
+                      <fieldset disabled={!canEditRates} className="min-w-0 space-y-8">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                          {Object.entries(worklogDefinitions || {}).map(([key, def]: [string, any]) => (
+                            <FormField
+                              key={key}
+                              control={rateForm.control}
+                              name={`rates.${key}`}
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Tarifa para {def.label} (€)</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      type="number" 
+                                      step="0.01" 
+                                      disabled={!canEditRates}
+                                      {...field} 
+                                      value={field.value ?? ""} 
+                                      onChange={e => field.onChange(parseRateInputValue(e.target.value, undefined))} 
+                                    />
+                                  </FormControl>
+                                  {def.unit === "days" ? (
+                                    <FormDescription>Se calculará por día</FormDescription>
+                                  ) : def.unit === "fixed" ? (
+                                    <FormDescription>Se calculará por evento fijo</FormDescription>
+                                  ) : (
+                                    <FormDescription>Se calculará por hora</FormDescription>
+                                  )}
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          ))}
+                          {Object.keys(worklogDefinitions || {}).length === 0 && (
+                            <div className="md:col-span-2 text-center p-4 text-muted-foreground border rounded-md">
+                              La empresa no ha definido tipos de turnos todavía.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-4 border-t pt-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0 space-y-0.5">
+                              <h3 className="text-base font-semibold">Configuración de Impuestos</h3>
+                              <p className="text-sm text-muted-foreground">Configura las retenciones para tus tarifas.</p>
+                            </div>
+                            <FormField
+                              control={rateForm.control}
+                              name="isGross"
+                              render={({ field }) => (
+                                <FormItem className="min-w-0 space-y-0">
+                                  <RateModeField
+                                    isGross={field.value}
+                                    onChange={field.onChange}
+                                    disabled={!canEditRates}
+                                  />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+
+                          {rateForm.watch("isGross") && (
+                            <FormField
+                              control={rateForm.control}
+                              name="taxOverrides"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <TaxOverridesFields
+                                    companyTaxConfig={currentCompany?.taxConfig || {}}
+                                    value={field.value || {}}
+                                    onChange={(next) => field.onChange(normalizeTaxOverridesChange(next, currentCompany?.taxConfig))}
+                                    disabled={!canEditRates}
+                                    isManaged={isCompanyManaged}
+                                    allowAddCustom={!isCompanyManaged && canEditRates}
+                                  />
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                          )}
+                        </div>
+                      </fieldset>
+
+                      {canEditRates && (
+                        <Button className="min-h-11" disabled={rateMutation.isPending || !isRateFormDirty} type="submit">
+                          {rateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Guardar Tarifas
+                        </Button>
+                      )}
+                    </form>
+                  </Form>
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+        )}
       </div>
 
       <div className="border-t border-slate-200 pt-4">

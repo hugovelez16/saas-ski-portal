@@ -1,12 +1,13 @@
 """
-Retirada de los endpoints de empresa de la API v1 (PR-21.0).
+Retirada de los endpoints de empresa de la API v1 (PR-21.0 y #233).
 
 Los endpoints de /companies y /users/{id}/companies (gestion de empresas, membresias, tarifas y vistas
 de empresa) se eliminan de v1; su sustituto es la API v2 (/v2/...). Se comprueba en dos niveles:
 el esquema OpenAPI de la aplicacion no contiene la operacion y una peticion real responde 404 o 405.
 
-Los endpoints que se mantienen en v1 (dashboard-summary y daily-report) se comprueban en positivo para
-detectar retiradas por error.
+El parte diario (GET /companies/{id}/daily-report) se retira en #232 y pasa a /v2/companies/{id}/daily-report.
+El resumen del dashboard (GET /companies/{id}/dashboard-summary) se retira en #233 y pasa a
+/v2/companies/{id}/dashboard-summary. No quedan operaciones de empresa mantenidas en v1 (KEPT_OPERATIONS vacia).
 """
 
 import re
@@ -37,12 +38,11 @@ RETIRED_OPERATIONS = [
     ("GET", "/companies/{}/rates-v2"),
     ("GET", "/users/me/companies"),
     ("GET", "/users/{}/companies"),
+    ("GET", "/companies/{}/daily-report"),
+    ("GET", "/companies/{}/dashboard-summary"),
 ]
 
-KEPT_OPERATIONS = [
-    ("GET", "/companies/{}/dashboard-summary"),
-    ("GET", "/companies/{}/daily-report"),
-]
+KEPT_OPERATIONS = []
 
 
 def _normalize(path: str) -> str:
@@ -82,13 +82,3 @@ def test_retired_operation_answers_404_or_405(client, method, path):
     assert resp.status_code in ABSENT_STATUS, f"{method} {path}: {resp.status_code} {resp.text}"
 
 
-@pytest.mark.parametrize("method, path", KEPT_OPERATIONS, ids=[_op_id(op) for op in KEPT_OPERATIONS])
-def test_kept_operation_is_still_in_v1_openapi(method, path):
-    assert (method, _normalize(path)) in _v1_operations()
-
-
-@pytest.mark.parametrize("method, path", KEPT_OPERATIONS, ids=[_op_id(op) for op in KEPT_OPERATIONS])
-def test_kept_operation_still_routes(client, method, path):
-    resp = client.request(method, _concrete(path))
-
-    assert resp.status_code not in ABSENT_STATUS, f"{method} {path}: {resp.status_code} {resp.text}"

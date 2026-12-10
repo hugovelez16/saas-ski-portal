@@ -1,0 +1,344 @@
+/* Issue #247: estilos del calendario de jornadas.
+ * Las variables --fc-* de FullCalendar se mapean a los tokens shadcn de globals.css.
+ * En modo oscuro cambian solas porque los tokens se redefinen bajo .dark.
+ * Selectores con .work-log-calendar delante para ganar especificidad a los estilos base de FullCalendar.
+ */
+
+.work-log-calendar {
+  height: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.work-log-calendar .fc {
+  min-width: 36rem;
+  color: var(--foreground);
+  font-family: inherit;
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--background);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-neutral-text-color: var(--muted-foreground);
+  --fc-today-bg-color: color-mix(in oklch, var(--accent) 60%, transparent);
+  --fc-now-indicator-color: var(--primary);
+  --fc-list-event-hover-bg-color: var(--accent);
+  --fc-highlight-color: color-mix(in oklch, var(--accent) 70%, transparent);
+  --fc-button-bg-color: var(--background);
+  --fc-button-border-color: var(--border);
+  --fc-button-text-color: var(--foreground);
+  --fc-button-hover-bg-color: var(--accent);
+  --fc-button-hover-border-color: var(--border);
+  --fc-button-active-bg-color: var(--primary);
+  --fc-button-active-border-color: var(--primary);
+}
+
+/* Cabecera: en movil los botones saltan de linea en vez de desbordar. */
+.work-log-calendar .fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.work-log-calendar .fc .fc-toolbar-chunk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.work-log-calendar .fc .fc-toolbar-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Botones con aspecto shadcn. */
+.work-log-calendar .fc .fc-button {
+  border-width: 1px;
+  border-radius: var(--radius);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: none;
+  box-shadow: none;
+}
+
+.work-log-calendar .fc .fc-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* FullCalendar usa .fc .fc-button-primary:not(:disabled).fc-button-active (0,4,0) y gana al selector anterior. */
+.work-log-calendar .fc .fc-button-primary:not(:disabled).fc-button-active {
+  color: var(--primary-foreground);
+}
+
+.work-log-calendar .fc .fc-button-group > .fc-button {
+  margin-left: 0;
+}
+
+/* Eventos con colores de la paleta (suaves en claro y en oscuro). */
+.work-log-calendar .fc-event-sky { --wlc-h: 230; }
+.work-log-calendar .fc-event-emerald { --wlc-h: 160; }
+.work-log-calendar .fc-event-rose { --wlc-h: 17; }
+.work-log-calendar .fc-event-amber { --wlc-h: 80; }
+.work-log-calendar .fc-event-violet { --wlc-h: 293; }
+.work-log-calendar .fc-event-orange { --wlc-h: 55; }
+
+.work-log-calendar .fc .fc-event:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-bg-color: oklch(0.95 0.03 var(--wlc-h));
+  --fc-event-border-color: oklch(0.82 0.07 var(--wlc-h));
+  --fc-event-text-color: oklch(0.32 0.08 var(--wlc-h));
+}
+
+.dark .work-log-calendar .fc .fc-event:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-bg-color: oklch(0.32 0.05 var(--wlc-h));
+  --fc-event-border-color: oklch(0.5 0.09 var(--wlc-h));
+  --fc-event-text-color: oklch(0.94 0.03 var(--wlc-h));
+}
+
+.work-log-calendar .work-log-event {
+  display: flex;
+  gap: 0.25rem;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.work-log-calendar .work-log-event-time {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Vista lista: monitor, tipo e importe en una fila. */
+.work-log-calendar .work-log-event-list {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  overflow: visible;
+}
+
+.work-log-calendar .work-log-event-monitor {
+  font-weight: 600;
+}
+
+.work-log-calendar .work-log-event-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semana: columnas con ancho minimo legible. Opt-in con work-log-calendar--week-wide; en movil la semana es una lista. */
+.work-log-calendar.work-log-calendar--week-wide:not(.work-log-calendar--mobile):has(.fc-timeGridWeek-view) .fc {
+  min-width: 60rem;
+}
+
+/* Leyenda de monitores (#336): el contenedor no hereda el ancho ni el scroll del calendario. */
+.work-log-calendar-legend {
+  height: auto;
+  overflow: visible;
+}
+
+.work-log-calendar .fc.work-log-legend {
+  min-width: 0;
+}
+
+.work-log-calendar .work-log-legend-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--fc-event-border-color);
+}
+
+.work-log-calendar .fc .work-log-legend-swatch:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-border-color: oklch(0.82 0.07 var(--wlc-h));
+}
+
+.dark .work-log-calendar .fc .work-log-legend-swatch:is(.fc-event-sky, .fc-event-emerald, .fc-event-rose, .fc-event-amber, .fc-event-violet, .fc-event-orange) {
+  --fc-event-border-color: oklch(0.5 0.09 var(--wlc-h));
+}
+
+.work-log-calendar .work-log-legend-chip[aria-pressed="true"] {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 1px #0f172a;
+  font-weight: 600;
+}
+
+.dark .work-log-calendar .work-log-legend-chip[aria-pressed="true"] {
+  border-color: #f8fafc;
+  box-shadow: 0 0 0 1px #f8fafc;
+}
+
+.work-log-calendar .work-log-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Issue #303: ajustes exclusivos para movil (useMobileLayout) en 390 px sin desborde horizontal. */
+.work-log-calendar.work-log-calendar--mobile {
+  overflow-x: hidden;
+}
+
+.work-log-calendar.work-log-calendar--mobile .fc {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  --fc-button-active-bg-color: #0f172a;
+  --fc-button-active-border-color: #0f172a;
+  --fc-now-indicator-color: #0f172a;
+}
+
+.work-log-calendar--mobile .fc .fc-header-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.work-log-calendar--mobile .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.work-log-calendar--mobile .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(3) {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.5rem;
+}
+
+.work-log-calendar--mobile .fc .fc-toolbar-title {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.work-log-calendar--mobile .fc .fc-button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.work-log-calendar--mobile .fc .fc-col-header-cell-cushion {
+  padding: 0.375rem 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.work-log-calendar--mobile .fc .fc-daygrid-day-frame {
+  min-height: 2.75rem;
+}
+
+/* Cuadricula compacta del mes con marcas de punto por dia. */
+.work-log-calendar--compact-month .fc .fc-dayGridMonth-view .fc-daygrid-day-events,
+.work-log-calendar--compact-month .fc .fc-dayGridMonth-view .fc-daygrid-day-bottom {
+  display: none;
+}
+
+.work-log-calendar--compact-month .fc .fc-dayGridMonth-view .fc-daygrid-day-top {
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.work-log-calendar--compact-month .fc .fc-dayGridMonth-view .fc-daygrid-day-number {
+  width: 100%;
+  padding: 0;
+}
+
+.work-log-calendar--compact-month .work-log-mobile-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.work-log-calendar--compact-month .work-log-day-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.work-log-calendar--compact-month .work-log-mobile-day-btn[aria-pressed="true"] .work-log-day-number {
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.work-log-calendar--compact-month .work-log-day-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background-color: #0f172a;
+}
+
+.work-log-calendar--compact-month .work-log-day-dot-placeholder {
+  width: 0.375rem;
+  height: 0.375rem;
+}
+
+/* Vista semanal legible (listWeek) en movil. */
+.work-log-calendar--mobile .fc .fc-list-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.work-log-calendar--mobile .fc .fc-list-day-cushion {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.work-log-calendar--mobile .fc .fc-list-event {
+  cursor: pointer;
+}
+
+.work-log-calendar--mobile .fc .fc-list-event td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.work-log-calendar--mobile .fc .fc-list-event-time {
+  width: 5.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.work-log-calendar--mobile .fc .fc-list-event-graphic {
+  width: 1.5rem;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+.work-log-calendar--mobile .fc .fc-list-event-title {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Vista diaria en movil con objetivos tactiles >= 44 px. */
+.work-log-calendar--mobile .fc .fc-timegrid-slot {
+  height: 2.75rem;
+}
+
+.work-log-calendar--mobile .fc .fc-timegrid-event {
+  min-height: 2.75rem;
+}
+
+.work-log-calendar--mobile .fc .fc-timegrid-event .fc-event-main {
+  padding: 0.25rem 0.375rem;
+}

@@ -1,4 +1,4 @@
-"""Pruebas HTTP de la API centralizada de administracion `/v2/admin/...` (R-ACC-25, R-ACC-26, R-ACC-61, R-ACC-69)."""
+"""Pruebas HTTP de la API centralizada de administracion `/v2/admin/...` (R-ACC-25, R-ACC-26, R-ACC-50, R-ACC-61, R-ACC-69)."""
 
 import uuid
 
@@ -39,10 +39,13 @@ def world(db):
         ("GET", lambda w: "/v2/admin/audit-logs/actions"),
         ("GET", lambda w: "/v2/admin/audit-logs/purge-preview?before=2026-01-01T00:00:00Z"),
         ("POST", lambda w: "/v2/admin/audit-logs/purge"),
+        ("GET", lambda w: "/v2/admin/support-reports"),
+        ("PATCH", lambda w: f"/v2/admin/support-reports/{uuid.uuid4()}"),
     ],
 )
 @pytest.mark.parametrize("actor", ["worker", "manager", "pa_view_as_manager"])
 def test_v2_admin_router_rejects_non_acting_pa_with_403(client, world, method, path_fn, actor):
+    """R-ACC-25, R-ACC-50: solo el PA actuando accede a /v2/admin/... y a la suplantacion."""
     if actor == "worker":
         as_user(client, world.worker, world.company)
     elif actor == "manager":
@@ -98,6 +101,7 @@ def test_reserved_email_domains_rejected_with_422(client, world, bad_domain):
 
 
 def test_v2_admin_impersonate_and_audit_logs_work_for_pa(client, world):
+    """R-ACC-25, R-ACC-50: el PA puede suplantar y consultar auditoria en /v2/admin/..."""
     as_user(client, world.pa)
 
     imp = client.post(f"/v2/admin/impersonate/{world.worker.id}")

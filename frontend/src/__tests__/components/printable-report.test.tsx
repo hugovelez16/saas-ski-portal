@@ -7,11 +7,11 @@ import type { WorkLog, WorkLogSummary } from "@/lib/types";
 const summary: WorkLogSummary = {
     startDate: "2026-01-01",
     endDate: "2026-01-31",
-    totals: { logsCount: 3, totalHours: 12, totalNet: 400, totalGross: 450, uniqueDays: 2, activeUsers: 1 },
+    totals: { logsCount: 3, totalHours: 12, totalNet: 400, totalGross: 450, uniqueDays: 2, activeUsers: 1, totalDays: 0, fixedCount: 0 },
     byType: [
-        { type: "particular", logsCount: 2, hours: 8, net: 200, gross: 220 },
-        { type: "evento", logsCount: 3, hours: 0, net: 90, gross: 100 },
-        { type: "tutorial", logsCount: 1, hours: 4, net: 110, gross: 130 },
+        { type: "particular", unit: "hours", logsCount: 2, hours: 8, net: 200, gross: 220 },
+        { type: "evento", unit: "fixed", logsCount: 3, hours: 0, net: 90, gross: 100 },
+        { type: "tutorial", unit: "hours", logsCount: 1, hours: 4, net: 110, gross: 130 },
     ],
     byDay: [
         { date: "2026-01-05", logsCount: 2, hours: 8, net: 200, gross: 220 },

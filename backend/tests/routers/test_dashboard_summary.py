@@ -1,5 +1,5 @@
 """
-Resumen del dashboard de empresa (GET /companies/{cid}/dashboard-summary) por HTTP.
+Resumen del dashboard de empresa (GET /v2/companies/{cid}/dashboard-summary) por HTTP.
 
 Los casos marcados con `# PR-03:` cambian respecto al codigo anterior.
 """
@@ -123,11 +123,12 @@ def dashboard(db):
 
 
 def test_get_dashboard_summary_metrics(client, db, dashboard):
+    # R-TUR-29: el panel devuelve siempre bruto y neto (total_gross y total_net), sin elegir tipo de precio
     as_user(client, dashboard.manager_user, dashboard.company)
     today = date.today()
 
     resp = client.get(
-        f"/companies/{dashboard.company.id}/dashboard-summary",
+        f"/v2/companies/{dashboard.company.id}/dashboard-summary",
         params={"start_date": today.isoformat(), "end_date": today.isoformat()},
     )
 
@@ -135,21 +136,21 @@ def test_get_dashboard_summary_metrics(client, db, dashboard):
     summary = resp.json()
 
     # Check today metrics
-    assert summary["todayMetrics"]["todayHours"] == 5.0
-    assert summary["todayMetrics"]["todayLogsCount"] == 2
-    assert summary["todayMetrics"]["todayActiveMembersCount"] == 2
+    assert summary["today_metrics"]["today_hours"] == 5.0
+    assert summary["today_metrics"]["today_logs_count"] == 2
+    assert summary["today_metrics"]["today_active_members_count"] == 2
 
     # Check period metrics
-    assert summary["periodMetrics"]["totalHours"] == 5.0
-    assert summary["periodMetrics"]["totalNet"] == 125.0
-    assert summary["periodMetrics"]["totalGross"] == 150.0
+    assert summary["period_metrics"]["total_hours"] == 5.0
+    assert summary["period_metrics"]["total_net"] == 125.0
+    assert summary["period_metrics"]["total_gross"] == 150.0
 
     # Check workers summary follows sort order (manager=1, worker1=10, worker2=20)
-    workers = summary["workersSummary"]
+    workers = summary["workers_summary"]
     assert len(workers) == 3
-    assert workers[0]["userId"] == str(dashboard.manager_user.id)
-    assert workers[1]["userId"] == str(dashboard.worker_user1.id)
-    assert workers[2]["userId"] == str(dashboard.worker_user2.id)
+    assert workers[0]["user_id"] == str(dashboard.manager_user.id)
+    assert workers[1]["user_id"] == str(dashboard.worker_user1.id)
+    assert workers[2]["user_id"] == str(dashboard.worker_user2.id)
 
 
 def test_unauthorized_access_denied(client, db, dashboard):
@@ -157,7 +158,7 @@ def test_unauthorized_access_denied(client, db, dashboard):
     today = date.today()
 
     resp = client.get(
-        f"/companies/{dashboard.company.id}/dashboard-summary",
+        f"/v2/companies/{dashboard.company.id}/dashboard-summary",
         params={"start_date": today.isoformat(), "end_date": today.isoformat()},
     )
 
@@ -240,13 +241,13 @@ def test_period_net_totals_group_by_worker_and_effective_tax_set(client, db):
 
     as_user(client, manager, company)
     resp = client.get(
-        f"/companies/{company.id}/dashboard-summary",
+        f"/v2/companies/{company.id}/dashboard-summary",
         params={"start_date": "2026-04-01", "end_date": "2026-04-30"},
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["periodMetrics"]["totalGross"] == 20.13
-    assert body["periodMetrics"]["totalNet"] == 17.12
-    by_user = {w["userId"]: w for w in body["workersSummary"]}
-    assert by_user[str(worker_a.id)]["totalNet"] == 8.59
-    assert by_user[str(worker_b.id)]["totalNet"] == 8.53
+    assert body["period_metrics"]["total_gross"] == 20.13
+    assert body["period_metrics"]["total_net"] == 17.12
+    by_user = {w["user_id"]: w for w in body["workers_summary"]}
+    assert by_user[str(worker_a.id)]["total_net"] == 8.59
+    assert by_user[str(worker_b.id)]["total_net"] == 8.53

@@ -20,13 +20,15 @@ import {
     PanelLeftOpen,
     Ghost,
     Building2,
-    Scale
+    Scale,
+    LifeBuoy
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
+import { useSupportReport } from "@/components/support/support-report-context";
 
 
 // Sidebar Context for global state if needed
@@ -59,9 +61,9 @@ export type NavGroup = {
 export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { expanded, setExpanded } = useContext(SidebarContext);
     const { user, logout, stopImpersonation } = useAuth();
+    const { openSupportReport } = useSupportReport();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const [isMobile, setIsMobile] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
 
@@ -88,14 +90,6 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const toggleGroup = (index: number) => {
         setOpenGroups(prev => ({ ...prev, [index]: !prev[index] }));
     };
-
-    // Detect mobile screen
-    useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 768);
-        checkMobile();
-        window.addEventListener("resize", checkMobile);
-        return () => window.removeEventListener("resize", checkMobile);
-    }, []);
 
     // Helper to render items
     const renderItems = (items: NavItem[]) => (
@@ -235,6 +229,15 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     </div>
                                 </button>
 
+                                <button
+                                    type="button"
+                                    onClick={() => { openSupportReport(); setMobileOpen(false); }}
+                                    className="flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <LifeBuoy size={18} className="flex-shrink-0" />
+                                    <span>Soporte</span>
+                                </button>
+
                                 <Link
                                     href="/aviso-legal"
                                     onClick={() => setMobileOpen(false)}
@@ -291,7 +294,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                 {/* Company Switcher Area (Removed) */}
 
-                <nav className="flex-1 p-4 overflow-x-hidden overflow-y-auto custom-scrollbar">
+                <nav data-tutorial="menu" className="flex-1 p-4 overflow-x-hidden overflow-y-auto custom-scrollbar">
                     {navGroups.map((group, i) => (
                         <div key={i} className="mb-2">
                             {/* Divider if not first and not collapsed mode (or divider in collapsed too?) */}
@@ -365,7 +368,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         </button>
                     )}
 
-                    <Link href="/profile" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
+                    <Link href="/profile" data-tutorial="context" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
                         {!expanded ? (
                             <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold">
                                 {user?.firstName?.[0]}
@@ -382,6 +385,20 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             </>
                         )}
                     </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => openSupportReport()}
+                        aria-label="Soporte"
+                        title="Soporte"
+                        className={cn(
+                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <LifeBuoy size={18} className="flex-shrink-0" />
+                        {expanded && <span>Soporte</span>}
+                    </button>
 
                     <Link
                         href="/aviso-legal"

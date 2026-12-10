@@ -6,16 +6,15 @@ It uses OAuth2 with Password Flow and JWT tokens.
 """
 
 import hashlib
+import logging
 import os
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import access_policy
-import crud
 import models
 import pyotp
-import schemas
 from cryptography.fernet import Fernet
 from database import get_db
 from fastapi import Depends, HTTPException, Request, status
@@ -26,6 +25,10 @@ from passlib.context import CryptContext
 from redis_config import redis_manager
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from src.access.infrastructure.token_data import TokenData
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+
+logger = logging.getLogger(__name__)
 
 # Cryptographic Configuration
 # RS256 (Asymmetric) is used for signing and verification.
@@ -120,9 +123,6 @@ def create_refresh_token(data: dict):
     return jwt.encode(to_encode, PRIVATE_KEY, algorithm=ALGORITHM)
 
 
-_consumed_reset_jtis = set()
-
-
 def create_reset_token(email: str) -> str:
     """Creates a short-lived JWT reset token (valid for 30 minutes)."""
     to_encode = {"sub": email, "type": "reset"}
@@ -132,8 +132,12 @@ def create_reset_token(email: str) -> str:
     return jwt.encode(to_encode, PRIVATE_KEY, algorithm=ALGORITHM)
 
 
+def _reset_jti_key(jti: str) -> str:
+    return f"revoked_reset_jti:{jti}"
+
+
 def verify_reset_token(token: str) -> str | None:
-    """Verifies the reset token, ensuring it has not been consumed yet."""
+    """Verifica el token de reseteo; None si es invalido, ya consumido o Redis no responde (fallo cerrado)."""
     try:
         payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
         if payload.get("type") != "reset":
@@ -141,16 +145,15 @@ def verify_reset_token(token: str) -> str | None:
         jti = payload.get("jti")
         if not jti:
             return None
-        # Check Redis if available
         try:
-            from redis_config import redis_manager
-
-            redis_client = redis_manager.get_client()
-            if redis_client and redis_client.get(f"revoked_reset_jti:{jti}"):
+            redis_client = redis_manager.client
+            if redis_client is None:
+                logger.error("Redis no disponible al verificar token de reseteo; se rechaza")
+                return None
+            if redis_client.get(_reset_jti_key(jti)):
                 return None
         except Exception:
-            pass
-        if jti in _consumed_reset_jtis:
+            logger.error("Error de Redis al verificar token de reseteo; se rechaza")
             return None
         return payload.get("sub")
     except JWTError:
@@ -158,23 +161,22 @@ def verify_reset_token(token: str) -> str | None:
 
 
 def consume_reset_token(token: str) -> bool:
-    """Marks a reset token as consumed so it cannot be replayed."""
+    """Reclamo atomico de un solo uso del token de reseteo; True solo para el primer llamante."""
     try:
         payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
         jti = payload.get("jti")
         if not jti:
             return False
-        _consumed_reset_jtis.add(jti)
-        try:
-            from redis_config import redis_manager
-
-            redis_client = redis_manager.get_client()
-            if redis_client:
-                redis_client.setex(f"revoked_reset_jti:{jti}", 3600, "consumed")
-        except Exception:
-            pass
-        return True
+        redis_client = redis_manager.client
+        if redis_client is None:
+            logger.error("Redis no disponible al consumir token de reseteo; se rechaza")
+            return False
+        claimed = redis_client.set(_reset_jti_key(jti), "consumed", nx=True, ex=3600)
+        return bool(claimed)
     except JWTError:
+        return False
+    except Exception:
+        logger.error("Error de Redis al consumir token de reseteo; se rechaza")
         return False
 
 
@@ -260,7 +262,7 @@ def generate_user_tokens(
     return access_token, refresh_token
 
 
-def _attach_context(db: Session, user: models.User, token_data: schemas.TokenData, view_as_claim, request: Request | None):
+def _attach_context(db: Session, user: models.User, token_data: TokenData, view_as_claim, request: Request | None):
     """Fija en el usuario (transitorio) el contexto de la peticion.
 
     El rol de plataforma sale de BD (el claim `is_admin` se ignora) y el rol activo de la
@@ -323,7 +325,7 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
         if jti and redis_manager.get(f"bl_{jti}"):
             raise credentials_exception
 
-        token_data = schemas.TokenData(
+        token_data = TokenData(
             user_id=user_id,
             company_id=payload.get("cid"),
             scope=payload.get("scope", "full"),
@@ -334,7 +336,7 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
     except JWTError:
         raise credentials_exception
 
-    user = crud.get_user(db, user_id=token_data.user_id)
+    user = SqlAlchemyUserRepository(db).get_orm_by_id(token_data.user_id)
     if user is None:
         raise credentials_exception
     if user.is_active is False:
@@ -387,7 +389,7 @@ async def get_verified_user(
         if scope == "2fa_pending":
             raise two_fa_exception
 
-        token_data = schemas.TokenData(
+        token_data = TokenData(
             user_id=user_id,
             company_id=payload.get("cid"),
             scope=payload.get("scope", "full"),
@@ -398,7 +400,7 @@ async def get_verified_user(
     except JWTError:
         raise credentials_exception
 
-    user = crud.get_user(db, user_id=token_data.user_id)
+    user = SqlAlchemyUserRepository(db).get_orm_by_id(token_data.user_id)
     if user is None:
         raise credentials_exception
     if user.is_active is False:
@@ -503,6 +505,8 @@ def create_session(
     device_name: str = None,
     ip_address: str = None,
     expires_at: datetime | None = None,
+    *,
+    commit: bool = True,
 ):
     session = models.UserSession(
         user_id=user_id,
@@ -513,7 +517,10 @@ def create_session(
         last_active=datetime.now(UTC),
     )
     db.add(session)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return session
 
 
@@ -532,7 +539,7 @@ def get_session_by_token(db: Session, refresh_token: str):
     )
 
 
-def revoke_session(db: Session, refresh_token: str):
+def revoke_session(db: Session, refresh_token: str, *, commit: bool = True):
     token_hash = hash_refresh_token(refresh_token)
     session = (
         db.query(models.UserSession)
@@ -545,7 +552,10 @@ def revoke_session(db: Session, refresh_token: str):
     if session:
         session.is_active = False
         session.revoked_at = datetime.now(UTC)
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
     return session
 
 

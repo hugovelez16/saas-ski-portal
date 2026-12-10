@@ -55,8 +55,8 @@ export default function ForceChangePasswordPage() {
       // Redirect based on role
       if (user?.role === 'admin') {
         router.push('/admin/companies')
-      } else if (user?.isManager) {
-        router.push('/manager/daily-reports')
+      } else if (user?.activeRole === 'manager') {
+        router.push('/manager/calendar')
       } else {
         router.push('/dashboard')
       }

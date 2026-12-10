@@ -4,6 +4,7 @@ import * as React from "react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 
 const PERCENT_SCALE = 10000;
 
@@ -18,7 +19,12 @@ interface TaxOverridesFieldsProps {
     disabled?: boolean;
     /** Si true (empresa gestionada), los impuestos propios existentes se conservan sin permitir editarlos. */
     isManaged?: boolean;
+    /** Si true (y no disabled), permite anadir impuestos propios del usuario. */
+    allowAddCustom?: boolean;
 }
+
+// Debe coincidir con TAX_NAME_MAX de backend/contracts.py.
+const CUSTOM_TAX_NAME_MAX = 50;
 
 /** Convierte 0.0648 en "6.48" para mostrarlo en pantalla. */
 export function fractionToPercentText(v: number | null | undefined): string {
@@ -97,10 +103,22 @@ function sameValue(a: number | null, b: number | null | undefined): boolean {
     return a === bb || (Number.isNaN(a) && Number.isNaN(bb));
 }
 
-export function TaxOverridesFields({ companyTaxConfig, value, onChange, disabled, isManaged = false }: TaxOverridesFieldsProps) {
+export function TaxOverridesFields({
+    companyTaxConfig,
+    value,
+    onChange,
+    disabled,
+    isManaged = false,
+    allowAddCustom = false,
+}: TaxOverridesFieldsProps) {
     const companyKeys = Object.keys(companyTaxConfig || {});
     const extraKeys = Object.keys(value || {}).filter((k) => !companyKeys.includes(k));
     const allKeys = [...companyKeys, ...extraKeys];
+    const showAddCustom = allowAddCustom && !disabled;
+
+    const [newName, setNewName] = useState("");
+    const [newPercent, setNewPercent] = useState("");
+    const [addError, setAddError] = useState<string | null>(null);
 
     const [texts, setTexts] = useState<Record<string, string>>(() => {
         const t: Record<string, string> = {};
@@ -128,11 +146,89 @@ export function TaxOverridesFields({ companyTaxConfig, value, onChange, disabled
         onChange({ ...(value || {}), [key]: parsePercentText(text) });
     };
 
+    const handleAddCustom = () => {
+        const name = newName.trim();
+        const currentKeys = [...companyKeys, ...Object.keys(value || {})].map((k) => k.trim());
+        const parsed = parsePercentText(newPercent);
+
+        if (name === "") {
+            setAddError("Introduce un nombre para el impuesto.");
+            return;
+        }
+        if (name.length > CUSTOM_TAX_NAME_MAX) {
+            setAddError(`El nombre no puede superar ${CUSTOM_TAX_NAME_MAX} caracteres.`);
+            return;
+        }
+        if (currentKeys.includes(name)) {
+            setAddError("Ya existe un impuesto con ese nombre.");
+            return;
+        }
+        if (parsed === null || Number.isNaN(parsed)) {
+            setAddError("Introduce un porcentaje entre 0 y 100.");
+            return;
+        }
+        if (exceedsMaxTaxSum(companyTaxConfig, { ...(value || {}), [name]: parsed })) {
+            setAddError("La suma efectiva de impuestos superaría el 100% (máximo 100%).");
+            return;
+        }
+
+        onChange({ ...(value || {}), [name]: parsed });
+        setNewName("");
+        setNewPercent("");
+        setAddError(null);
+    };
+
+    const addBlock = showAddCustom ? (
+        <div className="space-y-3 rounded-md border p-4">
+            <p className="text-sm font-medium">Añadir impuesto</p>
+            <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-1.5">
+                    <Label htmlFor="tax-custom-name">Nombre del impuesto</Label>
+                    <Input
+                        id="tax-custom-name"
+                        type="text"
+                        value={newName}
+                        onChange={(e) => {
+                            setNewName(e.target.value);
+                            setAddError(null);
+                        }}
+                    />
+                </div>
+                <div className="space-y-1.5">
+                    <Label htmlFor="tax-custom-percent">Porcentaje del impuesto (%)</Label>
+                    <Input
+                        id="tax-custom-percent"
+                        type="text"
+                        inputMode="decimal"
+                        value={newPercent}
+                        onChange={(e) => {
+                            setNewPercent(e.target.value);
+                            setAddError(null);
+                        }}
+                    />
+                </div>
+                <div className="flex items-end">
+                    <Button type="button" variant="outline" onClick={handleAddCustom}>
+                        Añadir impuesto
+                    </Button>
+                </div>
+            </div>
+            {addError && (
+                <p role="alert" className="text-xs text-destructive">
+                    {addError}
+                </p>
+            )}
+        </div>
+    ) : null;
+
     if (allKeys.length === 0) {
         return (
-            <p className="text-sm text-muted-foreground">
-                La empresa no tiene impuestos definidos y este usuario no tiene overrides.
-            </p>
+            <>
+                <p className="text-sm text-muted-foreground">
+                    La empresa no tiene impuestos definidos y este usuario no tiene overrides.
+                </p>
+                {addBlock}
+            </>
         );
     }
 
@@ -190,6 +286,7 @@ export function TaxOverridesFields({ companyTaxConfig, value, onChange, disabled
                     </p>
                 )}
             </div>
+            {addBlock}
         </div>
     );
 }

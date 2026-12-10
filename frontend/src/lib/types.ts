@@ -64,6 +64,7 @@ export interface Company {
     role?: string;
     isActiveMember?: boolean;
     ratesConfig?: DynamicRateConfig | null;
+    isGross?: boolean | null;
     isManaged?: boolean;
     isActive?: boolean;
 }
@@ -101,7 +102,6 @@ export type CompanyUpdatePayload = Partial<
 
 export interface DynamicRateEntry {
     base_rate: number;
-    is_gross: boolean;
     tax_overrides: Record<string, number | null>;
 }
 
@@ -117,6 +117,7 @@ export interface CompanyMember {
     isActive: boolean;
     status?: string;
     ratesConfig?: DynamicRateConfig | null;
+    isGross: boolean;
     settings?: Record<string, any>;
     joinedAt: string | null;
     sortOrder?: number;
@@ -461,6 +462,10 @@ export interface DashboardSummaryResponse {
 export interface WorkLogTotals {
     logsCount: number;
     totalHours: number;
+    /** Dias trabajados (unidad de los turnos por dias). */
+    totalDays: number;
+    /** Turnos de tipo fijo. */
+    fixedCount: number;
     totalNet: number;
     totalGross: number;
     uniqueDays: number;
@@ -470,6 +475,8 @@ export interface WorkLogTotals {
 /** Desglose por tipo de turno de GET /work-logs/summary. */
 export interface WorkLogTypeTotals {
     type: string;
+    /** Unidad del tipo de turno (hours, days, fixed...). */
+    unit: string;
     logsCount: number;
     hours: number;
     net: number;

@@ -137,4 +137,74 @@ describe('usePermissions', () => {
 
         expect(mockedGetCompany).not.toHaveBeenCalled();
     });
+
+    // Issue #338: el alta de turno requiere al menos un tipo de turno activo en la empresa
+    describe('hasActiveWorkLogTypes (#338)', () => {
+        const worklogCompany = (worklogDefinitions: Record<string, any> | undefined) =>
+            company({ worklogDefinitions } as Partial<CompanyResponse>);
+
+        it('es true cuando la empresa pasada tiene un tipo activo', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            const { result } = renderHook(
+                () =>
+                    usePermissions(
+                        worklogCompany({
+                            clase: { label: 'Clase', unit: 'hours', options: [], is_active: true },
+                        }),
+                    ),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.hasActiveWorkLogTypes).toBe(true);
+        });
+
+        // R-EMP-41: un tipo desactivado no cuenta como alta posible
+        it('es false cuando todos los tipos de la empresa pasada estan inactivos', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            const { result } = renderHook(
+                () =>
+                    usePermissions(
+                        worklogCompany({
+                            antiguo: { label: 'Antiguo', unit: 'hours', options: [], is_active: false },
+                        }),
+                    ),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.hasActiveWorkLogTypes).toBe(false);
+        });
+
+        // #338: sin definiciones no hay fallback a "particular"
+        it('es false cuando la empresa pasada no tiene definiciones', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            const { result } = renderHook(() => usePermissions(worklogCompany(undefined)), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.hasActiveWorkLogTypes).toBe(false);
+        });
+
+        it('es true cuando la empresa activa cargada por getCompany tiene un tipo activo', async () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            mockedGetCompany.mockResolvedValue(
+                company({
+                    worklogDefinitions: {
+                        viaje: { label: 'Viaje', unit: 'days', options: [], is_active: true },
+                    },
+                } as Partial<CompanyResponse>),
+            );
+            const { result } = renderHook(() => usePermissions(), { wrapper: makeWrapper() });
+
+            await waitFor(() => expect(result.current.hasActiveWorkLogTypes).toBe(true));
+        });
+
+        // #338: mientras la empresa no esta cargada no se ofrece el alta
+        it('es false mientras la empresa activa aun no esta cargada', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            mockedGetCompany.mockReturnValue(new Promise(() => {}));
+            const { result } = renderHook(() => usePermissions(), { wrapper: makeWrapper() });
+
+            expect(result.current.hasActiveWorkLogTypes).toBe(false);
+        });
+    });
 });

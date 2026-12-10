@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { getCompany, getCompanyMembers, getCompaniesDetailed } from "@/lib/api/companies";
 import { getUsers } from "@/lib/api/users";
-import { getAllWorkLogReport, getWorkLogReport } from "@/lib/api/work-logs";
+import { getAllWorkLogReport, getWorkLogReport } from "@/lib/api/v2/work-log-queries";
 import { useModules } from "@/hooks/useModules";
 import { Company } from "@/lib/types";
 
@@ -472,7 +472,7 @@ export default function ReportsPage() {
 
     return (
         <div className="container mx-auto py-8 max-w-3xl px-4">
-            <h1 className="text-3xl font-bold mb-8">Informes y Exportación</h1>
+            <h1 className="text-2xl font-bold mb-8 sm:text-3xl">Informes y Exportación</h1>
 
             <Card className="mb-8">
                 <CardHeader>
@@ -506,7 +506,7 @@ export default function ReportsPage() {
                                         variant={reportType === 'individual' ? 'default' : 'ghost'}
                                         size="sm"
                                         onClick={() => setReportType('individual')}
-                                        className="flex-1"
+                                        className="min-h-11 flex-1"
                                     >
                                         <UserIcon size={14} className="mr-2" /> Individual
                                     </Button>
@@ -514,7 +514,7 @@ export default function ReportsPage() {
                                         variant={reportType === 'company' ? 'default' : 'ghost'}
                                         size="sm"
                                         onClick={() => setReportType('company')}
-                                        className="flex-1"
+                                        className="min-h-11 flex-1"
                                     >
                                         <Building2 size={14} className="mr-2" /> Empresa
                                     </Button>
@@ -606,7 +606,7 @@ export default function ReportsPage() {
                                                     key={i}
                                                     variant={isSelected ? "default" : "outline"}
                                                     onClick={() => setSelectedMonth(i.toString())}
-                                                    className={cn("h-9 text-xs capitalize", isSelected ? "" : "hover:bg-accent")}
+                                                    className={cn("h-11 text-xs capitalize sm:h-9", isSelected ? "" : "hover:bg-accent")}
                                                 >
                                                     {format(new Date(2000, i, 1), 'MMM', { locale: es })}
                                                 </Button>
@@ -636,14 +636,14 @@ export default function ReportsPage() {
                                 <Label className="mb-2">Rango de Fechas</Label>
                                 <Popover>
                                     <PopoverTrigger asChild>
-                                        <Button id="date" variant={"outline"} className={cn("w-[300px] justify-start text-left font-normal", !dateRange && "text-muted-foreground")}>
+                                        <Button id="date" variant={"outline"} className={cn("min-h-11 w-full justify-start text-left font-normal sm:w-[300px]", !dateRange && "text-muted-foreground")}>
                                             <CalendarIcon className="mr-2 h-4 w-4" />
                                             {dateRange?.from ? (
                                                 dateRange.to ? <>{format(dateRange.from, "LLL dd, y", { locale: es })} - {format(dateRange.to, "LLL dd, y", { locale: es })}</> : format(dateRange.from, "LLL dd, y", { locale: es })
                                             ) : <span>Selecciona fechas</span>}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="center">
+                                    <PopoverContent className="w-auto max-w-[calc(100vw-2rem)] overflow-auto p-0" align="center">
                                         <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} locale={es} />
                                     </PopoverContent>
                                 </Popover>
@@ -663,18 +663,18 @@ export default function ReportsPage() {
 
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                        <Button onClick={handleNativePDF} disabled={loading === 'native'} variant="outline" className="w-full h-auto py-3 whitespace-normal">
+                        <Button onClick={handleNativePDF} disabled={loading === 'native'} variant="outline" className="w-full min-h-11 h-auto py-3 whitespace-normal">
                             {loading === 'native' ? <Loader2 className="mr-2 h-4 w-4 animate-spin shrink-0" /> : <Download className="mr-2 h-4 w-4 shrink-0" />}
                             <span className="truncate">Descargar PDF ({reportType === 'company' ? 'Empresa' : 'Individual'})</span>
                         </Button>
 
-                        <Button onClick={handleGenerateText} disabled={loading === 'text'} variant="outline" className="w-full h-auto py-3 whitespace-normal">
+                        <Button onClick={handleGenerateText} disabled={loading === 'text'} variant="outline" className="w-full min-h-11 h-auto py-3 whitespace-normal">
                             {loading === 'text' ? <Loader2 className="mr-2 h-4 w-4 animate-spin shrink-0" /> : <Copy className="mr-2 h-4 w-4 shrink-0" />}
                             <span className="truncate">Copiar Resumen</span>
                         </Button>
 
                         {/* CSV - Simplified basic export */}
-                        <Button onClick={handleGenerateCSV} disabled={loading === 'csv'} variant="outline" className="w-full h-auto py-3 whitespace-normal sm:col-span-2">
+                        <Button onClick={handleGenerateCSV} disabled={loading === 'csv'} variant="outline" className="w-full min-h-11 h-auto py-3 whitespace-normal sm:col-span-2">
                             {loading === 'csv' ? <Loader2 className="mr-2 h-4 w-4 animate-spin shrink-0" /> : <FileSpreadsheet className="mr-2 h-4 w-4 shrink-0" />}
                             Descargar CSV
                         </Button>
@@ -699,8 +699,8 @@ export default function ReportsPage() {
                         />
                     </div>
                     <DialogFooter>
-                        <Button variant="secondary" onClick={() => setTextDialogOpen(false)}>Cerrar</Button>
-                        <Button onClick={handleCopyText}>
+                        <Button variant="secondary" className="min-h-11" onClick={() => setTextDialogOpen(false)}>Cerrar</Button>
+                        <Button className="min-h-11" onClick={handleCopyText}>
                             <Copy className="mr-2 h-4 w-4" /> Copiar
                         </Button>
                     </DialogFooter>

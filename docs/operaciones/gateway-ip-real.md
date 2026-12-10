@@ -35,10 +35,15 @@ Zonas en `gateway/nginx.conf` (y `nginx.dev.conf`), por IP real, estado 429:
 
 | Zona | Rutas | Tasa | Rafaga |
 |---|---|---|---|
-| `auth_zone` | `/api/token`, `/api/verify-2fa`, `/api/auth/dev-login`, `/api/auth/forgot-password`, `/api/auth/reset-password`, `/api/2fa/*`, `/api/admin/impersonate/*`, `/api/users/me/change-password`, `/api/users/{id}/reset-password-email` | 10 por minuto | 5 |
-| `refresh_zone` | `/api/refresh-token` | 60 por minuto | 20 |
+| `auth_zone` | `/api/v2/auth/token`, `/api/v2/auth/verify-2fa`, `/api/v2/auth/dev-login`, `/api/v2/auth/forgot-password`, `/api/v2/auth/reset-password`, `/api/v2/auth/verify-email`, `/api/v2/auth/2fa/*`, `/api/v2/admin/impersonate/*`, `/api/v2/me/change-password`, `/api/v2/admin/users/{id}/reset-password-email` | 10 por minuto | 5 |
+| `register_zone` | `/api/v2/auth/register`, `/api/v2/auth/resend-verification` | 5 por minuto | 4 |
+| `refresh_zone` | `/api/v2/auth/refresh-token` | 60 por minuto | 20 |
 | `api_zone` | todo `/api/` | 600 por minuto | 200 |
+
+Para comprobar los limites tras desplegar, envia mas de 5 peticiones seguidas (rafaga) a `POST /api/v2/auth/token` o `POST /api/v2/auth/forgot-password` y verifica que el gateway devuelve `429` antes de llegar al backend; para `refresh_zone`, supera la rafaga de 20 en `POST /api/v2/auth/refresh-token`.
+
+Para `register_zone`, envia 6 peticiones seguidas desde la misma IP a `POST /api/v2/auth/resend-verification` con correos distintos (por ejemplo `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"email":"prueba-N@vesotel.com"}' https://<dominio>/api/v2/auth/resend-verification`): las 5 primeras dan `202` y la sexta `429` del gateway. Usa correos distintos para no confundirlo con el limite por correo del backend (3 por hora, `429` con cabecera `Retry-After`, R-ACC-90), que si llega al backend.
 
 Las tasas de `refresh_zone` y `api_zone` son holgadas por varias pestanas y NAT de escuela. Quedan por decidir y ajustar con datos reales.
 
-Pendiente fuera de este cambio: bloqueo de `/verify-2fa` por usuario y limite por usuario en `/refresh-token`, en el backend con Redis (#93).
+Pendiente fuera de este cambio: bloqueo de `/api/v2/auth/verify-2fa` por usuario y limite por usuario en `/api/v2/auth/refresh-token`, en el backend con Redis (#93), con el mismo `RateLimiterPort` que usa el registro publico (#201).

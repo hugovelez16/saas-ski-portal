@@ -104,6 +104,7 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.getByText('Gestión de Empresas')).toBeInTheDocument();
         expect(screen.getByText('Usuarios')).toBeInTheDocument();
         expect(screen.getByText('Módulos')).toBeInTheDocument();
+        expect(screen.getByText('Reportes de soporte')).toBeInTheDocument();
     });
 
     it('Scenario 2: Platform Admin in Querkus context (sin modulos activos) debe ver Facturación y NO Parte Diario ni Informes', () => {
@@ -199,8 +200,8 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.getByText('Usuarios')).toBeInTheDocument();
         expect(screen.getByText('Turnos')).toBeInTheDocument();
 
-        // Active modules + Facturación basica in the sidebar
-        expect(screen.getByText('Parte Diario')).toBeInTheDocument();
+        // El parte diario del manager es la vista de día de su Calendario: no hay entrada propia
+        expect(screen.queryByText('Parte Diario')).not.toBeInTheDocument();
         expect(screen.getByText('Facturación')).toBeInTheDocument();
         expect(screen.getByText('Informes')).toBeInTheDocument();
     });
@@ -300,5 +301,96 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
 
         const legalLink = screen.getByRole('link', { name: 'Información legal' });
         expect(legalLink).toHaveAttribute('href', '/aviso-legal');
+    });
+});
+
+describe('AppLayout: sin entrada Ayuda en el sidebar (#310, retira la entrada de #254)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'querkus-id', name: 'Querkus' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    });
+
+    // #310: el worker no ve enlace Ayuda en el sidebar (la ayuda se abre desde el boton flotante)
+    it('worker no ve el enlace Ayuda en el sidebar', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@vesotel.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
+    });
+
+    // #310: el manager no ve enlace Ayuda en el sidebar
+    it('manager no ve el enlace Ayuda en el sidebar', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'manager-id',
+                email: 'laura@vesotel.com',
+                firstName: 'Laura',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'manager',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido manager</div>
+            </AppLayout>
+        );
+
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
+    });
+
+    // #310: el administrador de plataforma sin rol activo no ve enlace Ayuda en el sidebar
+    it('administrador de plataforma sin rol activo no ve el enlace Ayuda en el sidebar', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'admin-id',
+                email: 'hugo@vesotel.com',
+                role: 'admin',
+                isPlatformAdmin: true,
+                activeRole: null,
+                activeCompanyId: null,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div>Contenido admin</div>
+            </AppLayout>
+        );
+
+        expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
     });
 });

@@ -26,19 +26,21 @@ vi.mock("@/lib/api", () => {
       post: vi.fn(),
     },
     setAuthToken: vi.fn(),
+    setSessionExpiredHandler: vi.fn(),
   };
 });
 
 // Mock next/navigation
+const routerPushMock = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({
-    push: vi.fn(),
+    push: routerPushMock,
   })),
 }));
 
 // Import after mocks are set up
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import api from "@/lib/api";
+import api, { setSessionExpiredHandler } from "@/lib/api";
 
 // Test component that uses useAuth
 const TestComponent = ({ onAuthReady }: { onAuthReady?: (auth: any) => void }) => {
@@ -356,8 +358,8 @@ describe("AuthContext", () => {
 
       const postMock = vi.mocked(api.post);
       postMock.mockImplementation((url: string) => {
-        if (url === "/token") {
-          return Promise.resolve({ data: { accessToken: "token123" } });
+        if (url === "/v2/auth/token") {
+          return Promise.resolve({ data: { access_token: "token123" } });
         }
         return Promise.resolve({});
       });
@@ -382,8 +384,8 @@ describe("AuthContext", () => {
 
       vi.clearAllMocks();
       postMock.mockImplementation((url: string) => {
-        if (url === "/token") {
-          return Promise.resolve({ data: { accessToken: "token123" } });
+        if (url === "/v2/auth/token") {
+          return Promise.resolve({ data: { access_token: "token123" } });
         }
         return Promise.resolve({});
       });
@@ -394,7 +396,7 @@ describe("AuthContext", () => {
       });
 
       expect(postMock).toHaveBeenCalledWith(
-        "/token",
+        "/v2/auth/token",
         expect.any(URLSearchParams),
         expect.any(Object)
       );
@@ -524,12 +526,109 @@ describe("AuthContext", () => {
             expect(screen.getByTestId("loading")).toHaveTextContent("ready");
           });
 
-          expect(api.post).not.toHaveBeenCalledWith("/logout");
+          expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
         } finally {
           (window as any).location = originalLocation;
         }
       }
     );
+  });
+
+  // Issue #349: AuthProvider registra el manejador de sesion expirada del interceptor de api.ts.
+  describe("manejador de sesion expirada (issue #349)", () => {
+    const registeredHandler = (): (() => void) => {
+      const calls = vi.mocked(setSessionExpiredHandler).mock.calls;
+      const handler = calls.at(-1)?.[0];
+      expect(handler).toBeTypeOf("function");
+      return handler as () => void;
+    };
+
+    const sessionUser: UserProfile = {
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      role: "worker",
+      activeCompanyId: "c1",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00",
+    };
+
+    const renderReady = async () => {
+      vi.mocked(api.get).mockResolvedValueOnce({ data: sessionUser });
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+      });
+    };
+
+    const withLocation = async (pathname: string, run: () => Promise<void>) => {
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, pathname };
+      try {
+        await run();
+      } finally {
+        (window as any).location = originalLocation;
+      }
+    };
+
+    it("registra un manejador con setSessionExpiredHandler al montar", async () => {
+      await renderReady();
+
+      expect(setSessionExpiredHandler).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    it("el manejador en una ruta no publica cierra sesion y redirige a /login", async () => {
+      await withLocation("/dashboard", async () => {
+        await renderReady();
+        const handler = registeredHandler();
+        vi.mocked(api.post).mockClear();
+        vi.mocked(api.post).mockResolvedValue({});
+        routerPushMock.mockClear();
+
+        await act(async () => {
+          handler();
+        });
+
+        await waitFor(() => {
+          expect(routerPushMock).toHaveBeenCalledWith("/login");
+        });
+        expect(api.post).toHaveBeenCalledWith("/v2/auth/logout");
+      });
+    });
+
+    it("el manejador en una ruta publica (/login) no redirige ni llama a logout", async () => {
+      await withLocation("/login", async () => {
+        await renderReady();
+        const handler = registeredHandler();
+        vi.mocked(api.post).mockClear();
+        routerPushMock.mockClear();
+
+        await act(async () => {
+          handler();
+          await Promise.resolve();
+        });
+
+        expect(routerPushMock).not.toHaveBeenCalled();
+        expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
+      });
+    });
+
+    it("la comprobacion de sesion pide /v2/me con meta.skipSessionExpired", async () => {
+      await renderReady();
+
+      expect(api.get).toHaveBeenCalledWith(
+        "/v2/me",
+        expect.objectContaining({
+          meta: expect.objectContaining({ skipSessionExpired: true }),
+        })
+      );
+    });
   });
 
   describe("comprobacion de sesion silenciosa en la landing", () => {
@@ -552,19 +651,19 @@ describe("AuthContext", () => {
       }
     };
 
-    it("en / pide /users/me sin notificar errores", async () => {
+    it("en / pide /v2/me sin notificar errores", async () => {
       await renderOn("/");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: true }) }));
     });
 
-    it("en una pagina legal pide /users/me sin notificar errores", async () => {
+    it("en una pagina legal pide /v2/me sin notificar errores", async () => {
       await renderOn("/privacidad");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: true } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: true }) }));
     });
 
     it("fuera de la landing mantiene las notificaciones de error", async () => {
       await renderOn("/dashboard");
-      expect(api.get).toHaveBeenCalledWith("/users/me", { meta: { silent: false } });
+      expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: false }) }));
     });
   });
 
@@ -616,8 +715,8 @@ describe("AuthContext", () => {
       tokenResponse: Record<string, unknown> = { accessToken: "t1" }
     ) => {
       vi.mocked(api.post).mockImplementation((url: string) => {
-        if (url === "/token") return Promise.resolve({ data: tokenResponse });
-        if (url === "/verify-2fa") return Promise.resolve({ data: { accessToken: "t2" } });
+        if (url === "/v2/auth/token") return Promise.resolve({ data: tokenResponse });
+        if (url === "/v2/auth/verify-2fa") return Promise.resolve({ data: { access_token: "t2" } });
         return Promise.resolve({});
       });
       vi.mocked(api.get).mockResolvedValue({ data: workerUser() });
@@ -659,13 +758,13 @@ describe("AuthContext", () => {
       localStorage.clear();
     });
 
-    it("login envia company_id guardado en el formulario de /token", async () => {
+    it("login envia company_id guardado en el formulario de /v2/auth/token", async () => {
       localStorage.setItem(LAST_KEY, "c9");
       const ref = await renderAuth(null);
 
       await loginWith(ref);
 
-      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/token")![1] as URLSearchParams;
+      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/v2/auth/token")![1] as URLSearchParams;
       expect(form.get("company_id")).toBe("c9");
     });
 
@@ -674,7 +773,7 @@ describe("AuthContext", () => {
 
       await loginWith(ref);
 
-      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/token")![1] as URLSearchParams;
+      const form = vi.mocked(api.post).mock.calls.find((c) => c[0] === "/v2/auth/token")![1] as URLSearchParams;
       expect(form.has("company_id")).toBe(false);
     });
 
@@ -691,7 +790,7 @@ describe("AuthContext", () => {
       }
     });
 
-    it("tras requires_2fa, el paso 2FA envia companyId guardado", async () => {
+    it("tras requires_2fa, el paso 2FA envia company_id guardado", async () => {
       localStorage.setItem(LAST_KEY, "c9");
       const ref = await renderAuth(null);
 
@@ -702,10 +801,10 @@ describe("AuthContext", () => {
         await ref.current.verify2FA("123456", localStorage.getItem(LAST_KEY) ?? undefined);
       });
 
-      expect(bodyOf("/verify-2fa")).toEqual({ code: "123456", companyId: "c9" });
+      expect(bodyOf("/v2/auth/verify-2fa")).toEqual({ code: "123456", company_id: "c9" });
     });
 
-    it("tras requires_2fa, sin valor guardado el paso 2FA no envia companyId", async () => {
+    it("tras requires_2fa, sin valor guardado el paso 2FA no envia company_id", async () => {
       const ref = await renderAuth(null);
 
       const result = await loginWith(ref, { requires_2fa: true });
@@ -715,8 +814,8 @@ describe("AuthContext", () => {
         await ref.current.verify2FA("123456", localStorage.getItem(LAST_KEY) ?? undefined);
       });
 
-      expect(bodyOf("/verify-2fa")).toEqual({ code: "123456" });
-      expect(bodyOf("/verify-2fa")).not.toHaveProperty("companyId");
+      expect(bodyOf("/v2/auth/verify-2fa")).toEqual({ code: "123456" });
+      expect(bodyOf("/v2/auth/verify-2fa")).not.toHaveProperty("company_id");
     });
 
     it("fetchUser guarda activeCompanyId de un worker", async () => {
@@ -731,23 +830,23 @@ describe("AuthContext", () => {
       expect(localStorage.getItem(LAST_KEY)).toBeNull();
     });
 
-    it("switchScope(id) envia companyId sin companyRole", async () => {
+    it("switchScope(id) envia company_id sin companyRole", async () => {
       const ref = await renderAuth(workerUser());
 
       await switchAndGetHref(ref, "c2", workerUser({ activeCompanyId: "c2" }));
 
-      const body = bodyOf("/auth/switch-scope");
-      expect(body).toMatchObject({ companyId: "c2" });
+      const body = bodyOf("/v2/auth/switch-scope");
+      expect(body).toMatchObject({ company_id: "c2" });
       expect(body).not.toHaveProperty("companyRole");
-      expect(body.viewAs).toBeUndefined();
+      expect(body.view_as).toBeUndefined();
     });
 
-    it("switchScope(id, 'worker') envia viewAs", async () => {
+    it("switchScope(id, 'worker') envia view_as", async () => {
       const ref = await renderAuth(adminUser());
 
       await switchAndGetHref(ref, "c2", adminUser({ activeCompanyId: "c2" }), "worker");
 
-      expect(api.post).toHaveBeenCalledWith("/auth/switch-scope", { companyId: "c2", viewAs: "worker" });
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: "c2", view_as: "worker" });
     });
 
     it("switchScope guarda la empresa activa en la clave unica", async () => {
@@ -821,8 +920,21 @@ describe("AuthContext", () => {
 
       const href = await switchAndGetHref(ref, null, adminUser({ activeCompanyId: null, activeRole: null }));
 
-      expect(api.post).toHaveBeenCalledWith("/auth/switch-scope", { companyId: null, viewAs: undefined });
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: null, view_as: undefined });
       expect(href).toBe("/admin/companies");
+    });
+
+    it("stopImpersonation llama a /v2/auth/stop-impersonation y redirige a /admin/users", async () => {
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+      vi.mocked(api.post).mockResolvedValue({ data: { message: "Returned to admin session" } });
+      vi.mocked(api.get).mockResolvedValue({ data: adminUser() });
+
+      await act(async () => {
+        await ref.current.stopImpersonation();
+      });
+
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/stop-impersonation");
+      expect(routerPushMock).toHaveBeenCalledWith("/admin/users");
     });
   });
 });

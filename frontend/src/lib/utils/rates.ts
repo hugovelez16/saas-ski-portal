@@ -22,7 +22,7 @@ export function getPrimaryRateEntry(ratesConfig: DynamicRateConfig | null | unde
  * `userId` and `companyId` are "" when not available; do not match on them in that case.
  */
 export function mapMemberToLegacyRate(
-    member: Pick<CompanyMember, "ratesConfig"> & Partial<Pick<CompanyMember, "userId" | "companyId" | "user">>
+    member: Pick<CompanyMember, "ratesConfig"> & Partial<Pick<CompanyMember, "userId" | "companyId" | "user">> & { isGross?: boolean | null }
 ): UserCompanyRate {
     const primary = getPrimaryRateEntry(member.ratesConfig);
     const entry = primary?.entry;
@@ -35,7 +35,7 @@ export function mapMemberToLegacyRate(
         dailyRate: member.ratesConfig?.particular?.base_rate || 0,
         nightRate: member.ratesConfig?.night?.base_rate || 0,
         coordinationRate: member.ratesConfig?.coordination?.base_rate || 0,
-        isGross: entry?.is_gross !== undefined ? entry.is_gross : false,
+        isGross: member.isGross ?? false,
         deductionSs: entry?.tax_overrides?.ss ?? undefined,
         deductionIrpf: entry?.tax_overrides?.irpf ?? 0,
         deductionExtra: entry?.tax_overrides?.extra ?? 0,

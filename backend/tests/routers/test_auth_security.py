@@ -6,6 +6,7 @@ Cubren el comportamiento de PR-01.1 a PR-01.5.
 """
 
 import inspect
+import secrets
 
 import auth
 import dev_seed
@@ -17,8 +18,15 @@ import seed
 from tests.factories import as_user, make_company, make_member, make_user
 
 ADMIN_EMAIL = "nuevo-admin@test.com"
-ADMIN_PASSWORD = "pw12345678"
+ADMIN_PASSWORD = secrets.token_urlsafe()
 ADMIN_COMPANY = "Empresa Seed Test"
+
+_make_user = make_user
+
+
+def make_user(db, **kwargs):
+    kwargs.setdefault("password", ADMIN_PASSWORD)
+    return _make_user(db, **kwargs)
 
 
 def _seed_env(monkeypatch):
@@ -42,7 +50,7 @@ def test_2fa_pending_token_reaches_verify_2fa(client, db):
     user = make_user(db)
     as_user(client, user, scope="2fa_pending")
 
-    resp = client.post("/verify-2fa", json={"code": "000000"})
+    resp = client.post("/v2/auth/verify-2fa", json={"code": "000000"})
 
     assert resp.status_code == 400, resp.text
     assert resp.json().get("detail") == "2FA not enabled for this user"
@@ -52,9 +60,10 @@ def test_2fa_pending_token_reaches_verify_2fa(client, db):
 
 
 def test_login_rejects_inactive_user(client, db):
+    """R-ACC-10, R-ACC-16: usuario desactivado recibe 403 en login."""
     user = make_user(db, is_active=False)
 
-    resp = client.post("/token", data={"username": user.email, "password": ADMIN_PASSWORD})
+    resp = client.post("/v2/auth/token", data={"username": user.email, "password": ADMIN_PASSWORD})
 
     assert resp.status_code == 403, resp.text
     assert resp.json().get("detail") == "Cuenta desactivada. Contacta con el administrador"
@@ -63,16 +72,35 @@ def test_login_rejects_inactive_user(client, db):
 def test_login_active_user_ok(client, db):
     user = make_user(db, is_active=True)
 
-    resp = client.post("/token", data={"username": user.email, "password": ADMIN_PASSWORD})
+    resp = client.post("/v2/auth/token", data={"username": user.email, "password": ADMIN_PASSWORD})
 
     assert resp.status_code == 200, resp.text
 
 
+def test_login_rejects_unverified_user_with_403_and_allows_pa(client, db):
+    """R-ACC-83: usuario sin verificar recibe 403 propio en login; el PA sigue entrando."""
+    unverified = make_user(db, is_active=True)
+    unverified.email_verified_at = None
+    pa = make_user(db, role="admin", is_active=True)
+    pa.email_verified_at = None
+    db.commit()
+
+    resp = client.post("/v2/auth/token", data={"username": unverified.email, "password": ADMIN_PASSWORD})
+    assert resp.status_code == 403, resp.text
+    assert "verificar" in resp.json().get("detail", "").lower()
+    assert resp.json().get("detail") != "Cuenta desactivada. Contacta con el administrador"
+    assert not resp.headers.get_list("set-cookie")
+
+    pa_resp = client.post("/v2/auth/token", data={"username": pa.email, "password": ADMIN_PASSWORD})
+    assert pa_resp.status_code == 200, pa_resp.text
+
+
 def test_valid_token_of_inactive_user_rejected(client, db):
+    """R-ACC-16: token vigente de usuario inactivo responde 401."""
     user = make_user(db, is_active=False)
     as_user(client, user)
 
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
 
     assert resp.status_code == 401, resp.text
 
@@ -83,7 +111,7 @@ def test_refresh_rejects_inactive_user(client, db):
     auth.create_session(db, str(user.id), refresh_token)
     client.cookies.set("refresh_token", refresh_token)
 
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
 
@@ -102,12 +130,13 @@ def test_public_registration_removed(client, db, path):
 
 
 def test_create_user_requires_platform_admin(client, db):
+    """R-ACC-11: solo el PA crea usuarios desde /v2/admin/users."""
     company = make_company(db)
     manager = make_user(db)
     make_member(db, manager, company, role="manager")
     as_user(client, manager, company, claims={"role": "manager"})
 
-    resp = client.post("/users", json={"email": "new2@test.com", "password": "x"})
+    resp = client.post("/v2/admin/users", json={"email": "new2@test.com", "send_email": False})
 
     assert resp.status_code == 403, resp.text
 

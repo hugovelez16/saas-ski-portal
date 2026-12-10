@@ -36,7 +36,13 @@ describe("homePathFor", () => {
     });
 
     it("lleva al responsable al parte diario", () => {
-        expect(homePathFor({ ...baseUser, isManager: true })).toBe("/manager/daily-reports");
+        // Issue #307: el destino depende del rol activo de la empresa actual
+        expect(homePathFor({ ...baseUser, isManager: true, activeRole: "manager" })).toBe("/manager/calendar");
+    });
+
+    it("no lleva a /manager a un responsable de otra empresa con rol activo worker", () => {
+        // Issue #307: isManager true con activeRole worker (manager en otra empresa). R-ACC-04: manda el rol activo de la empresa actual, no isManager.
+        expect(homePathFor({ ...baseUser, isManager: true, activeRole: "worker" })).toBe("/dashboard");
     });
 
     it("lleva al resto al dashboard", () => {
@@ -65,9 +71,9 @@ describe("SessionRedirect", () => {
     });
 
     it("con sesion redirige al inicio del rol y tapa la landing", () => {
-        withAuth({ ...baseUser, isManager: true });
+        withAuth({ ...baseUser, isManager: true, activeRole: "manager" });
         const { container } = render(<SessionRedirect />);
-        expect(replace).toHaveBeenCalledWith("/manager/daily-reports");
+        expect(replace).toHaveBeenCalledWith("/manager/calendar");
         expect(container.firstChild).not.toBeNull();
     });
 });

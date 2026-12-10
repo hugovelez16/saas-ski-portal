@@ -1,10 +1,15 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import api, { setAuthToken } from "@/lib/api";
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import api, { setAuthToken, setSessionExpiredHandler } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
+import { fromV2User } from "@/lib/api/v2/adapters";
+import type { UserV2 } from "@/lib/api/v2/users";
+import { devLoginV2, loginWithPasswordV2, logoutV2, stopImpersonationV2, switchScopeV2, verify2faV2 } from "@/lib/api/v2/auth";
+import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
+import { isSafeInternalPath } from "@/lib/safe-internal-path";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 
@@ -49,24 +54,46 @@ function resetAnalytics() {
   posthog.reset();
 }
 
-function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
+export function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
   return Boolean(u?.isPlatformAdmin || u?.role === 'admin');
 }
 
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
     if (isPlatformAdminUser(u)) return '/admin/companies';
-    if (u?.isManager) return '/manager/daily-reports';
+    // Issue #307: isManager vale para cualquier empresa; manda el rol activo de la empresa actual (R-ACC-04).
+    if (u?.activeRole === 'manager') return '/manager/calendar';
     return '/dashboard';
 }
 
 // Rutas que un visitante sin sesion puede abrir: un 401 en ellas no cierra sesion ni redirige a /login.
 const VISITOR_PATHS: string[] = ['/', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
-const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/forgot-password', '/reset-password'];
+const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
 function safeInternalPath(path?: string): string | null {
-    if (!path || !path.startsWith('/') || path.startsWith('//')) return null;
-    return path;
+    return isSafeInternalPath(path) ? path : null;
+}
+
+// Da de baja la suscripcion push de este dispositivo (issue #96). Un fallo no impide cerrar sesion.
+async function darDeBajaSuscripcionPush() {
+  let suscripcionId: string | null = null;
+  try {
+    suscripcionId = localStorage.getItem('push_subscription_id');
+  } catch {
+    return;
+  }
+  if (!suscripcionId) return;
+  try {
+    await deletePushSubscription(suscripcionId);
+  } catch (error) {
+    console.error("No se pudo dar de baja la suscripcion push:", error);
+  } finally {
+    try {
+      localStorage.removeItem('push_subscription_id');
+    } catch {
+      // Sin acceso a localStorage no hay id que limpiar
+    }
+  }
 }
 
 // Un PA o una sesion suplantada no guardan empresa recordada.
@@ -79,20 +106,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
+    const loggingOutRef = useRef(false);
 
     const fetchUser = async (retryDev: boolean = true): Promise<UserProfile | null> => {
         try {
             // En la landing y en las paginas legales la comprobacion de sesion es silenciosa: un visitante no debe ver errores del backend.
             const onVisitorPage = typeof window !== 'undefined' && VISITOR_PATHS.includes(window.location.pathname);
-            const response = await api.get<UserProfile>('/users/me', { meta: { silent: onVisitorPage } });
-            setUser(response.data);
-            identifyUser(response.data);
-            rememberActiveCompany(response.data);
-            return response.data;
+            const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage, skipSessionExpired: true } });
+            const profile = fromV2User(response.data);
+            setUser(profile);
+            identifyUser(profile);
+            rememberActiveCompany(profile);
+            return profile;
         } catch (error: any) {
             if (error.response?.status === 401 && retryDev && process.env.NEXT_PUBLIC_DEV_LOGIN_BYPASS === 'true') {
                 try {
-                    await api.post('/auth/dev-login');
+                    await devLoginV2();
                     return await fetchUser(false);
                 } catch {
                     // Si falla el auto-login en dev, continuar con flujo habitual
@@ -129,9 +158,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const devLogin = async () => {
         try {
-            const response = await api.post('/auth/dev-login');
-            const tokenData = response.data;
-            setAuthToken(tokenData.accessToken);
+            const tokenData = await devLoginV2();
+            setAuthToken(tokenData.access_token);
             const userData = await fetchUser();
 
             router.push(homePathFor(userData));
@@ -164,30 +192,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             formData.append('company_id', lastCompanyId);
         }
 
-        const response = await api.post('/token', formData, {
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            }
-        });
+        const tokenData = await loginWithPasswordV2(formData);
 
-        // Backend returns snake_case: access_token, requires_2fa, device_token
-        const tokenData = response.data;
-
-        if (tokenData.requires2fa || tokenData.requires2Fa || tokenData.requires_2fa) {
+        if (tokenData.requires_2fa) {
             // Provisional token is also in a cookie now
             return { requires2FA: true };
         }
 
-        setAuthToken(tokenData.accessToken);
-        // If device token returned (e.g. rotated), update it
-        if (tokenData.deviceToken) {
-            try {
-                localStorage.setItem('device_token', tokenData.deviceToken);
-            } catch {
-                // Storage no disponible: el device token no se persiste
-            }
-        }
-
+        setAuthToken(tokenData.access_token);
 
         const userData = await fetchUser();
 
@@ -196,15 +208,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const verify2FA = async (code: string, companyId?: string, redirectTo?: string) => {
-        const body: { code: string; companyId?: string } = { code };
+        const body: { code: string; company_id?: string } = { code };
         if (companyId) {
-            body.companyId = companyId;
+            body.company_id = companyId;
         }
-        const response = await api.post('/verify-2fa', body);
-        // Backend returns snake_case
-        const tokenData = response.data;
+        const tokenData = await verify2faV2(body);
         // setAuthToken handles the 'cookie' signal
-        setAuthToken(tokenData.accessToken);
+        setAuthToken(tokenData.access_token);
 
         const userData = await fetchUser();
 
@@ -213,16 +223,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             router.push(safeNext);
         } else if (userData?.role === 'admin') {
             router.push('/admin/companies');
-        } else if (userData?.isManager) {
-            router.push('/manager/daily-reports');
+        } else if (userData?.activeRole === 'manager') {
+            router.push('/manager/calendar');
         } else {
             router.push('/dashboard');
         }
     };
 
     const logout = async () => {
+        // Idempotente: las peticiones que fallan durante el cierre no relanzan otro logout.
+        if (loggingOutRef.current) return;
+        loggingOutRef.current = true;
+        // La baja push necesita la sesion activa: va antes de cerrarla en el servidor.
+        await darDeBajaSuscripcionPush();
         try {
-            await api.post('/logout');
+            await logoutV2();
         } catch (error) {
             console.error("Logout failed on server:", error);
         } finally {
@@ -232,12 +247,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             localStorage.removeItem('token');
             sessionStorage.removeItem('token');
             router.push('/login');
+            loggingOutRef.current = false;
         }
     };
 
+    // Ultima version de logout para el manejador de sesion caducada (evita closures viejas).
+    const logoutRef = useRef(logout);
+    logoutRef.current = logout;
+
+    // Issue #349: si el interceptor no puede renovar la sesion, cierra sesion (o limpia el estado en paginas publicas).
+    useEffect(() => {
+        setSessionExpiredHandler(() => {
+            const path = window.location.pathname;
+            if (!PUBLIC_PATHS.includes(path)) {
+                logoutRef.current();
+            } else {
+                setAuthToken(null);
+                setUser(null);
+            }
+        });
+        return () => setSessionExpiredHandler(null);
+    }, []);
+
     const stopImpersonation = async () => {
         try {
-            await api.post('/admin/stop-impersonation');
+            await stopImpersonationV2();
             // After restoring cookies on server, we need to refresh local user state
             await fetchUser();
             router.push('/admin/users'); // Go back to users management
@@ -249,7 +283,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const switchScope = async (companyId: string | null, viewAs?: 'manager' | 'worker') => {
         try {
-            await api.post('/auth/switch-scope', { companyId, viewAs });
+            await switchScopeV2({ company_id: companyId, view_as: viewAs });
             // fetchUser guarda activeCompanyId en el navegador (no aplica a PA)
             const userData = await fetchUser();
             // Force a full page reload to clear all caches and ensure everything (Sidebar, etc) reflects the new context

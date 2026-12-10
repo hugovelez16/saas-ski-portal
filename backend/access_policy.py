@@ -13,9 +13,9 @@ ROLE_WORKER = "worker"
 
 VIEW_AS_ROLES = frozenset({ROLE_WORKER, ROLE_MANAGER})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-VIEW_AS_WRITE_ALLOWLIST = frozenset({"/auth/switch-scope", "/logout", "/refresh-token"})
+VIEW_AS_WRITE_ALLOWLIST = frozenset({"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"})
 IMPERSONATION_WRITE_ALLOWLIST = frozenset(
-    {"/auth/switch-scope", "/logout", "/admin/stop-impersonation", "/v2/admin/stop-impersonation"}
+    {"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/stop-impersonation"}
 )
 
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
@@ -56,8 +56,10 @@ def normalize_member_role(role: str | None) -> str | None:
 
 
 def assert_view_as_read_only(view_as: str | None, method: str, path: str) -> None:
-    if view_as and method.upper() not in SAFE_METHODS and path not in VIEW_AS_WRITE_ALLOWLIST:
-        raise PolicyError(403, MSG_VIEW_AS_READONLY)
+    if view_as and method.upper() not in SAFE_METHODS:
+        normalized_path = path.removeprefix("/api") if path.startswith("/api/") else path
+        if path not in VIEW_AS_WRITE_ALLOWLIST and normalized_path not in VIEW_AS_WRITE_ALLOWLIST:
+            raise PolicyError(403, MSG_VIEW_AS_READONLY)
 
 
 def assert_impersonation_read_only(token_scope: str | None, method: str, path: str) -> None:

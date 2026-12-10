@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCompaniesDetailed } from "@/lib/api/companies";
 import { useAuth } from "@/context/AuthContext";
-import api, { describeLoadError } from "@/lib/api";
+import { describeLoadError } from "@/lib/api";
+import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { useState, useMemo } from "react";
 import {
     Table,
@@ -20,7 +21,6 @@ import { Loader2, ArrowUp, ArrowDown, ArrowUpDown, User as UserIcon, Calendar, S
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { Badge } from "@/components/ui/badge";
-import { WorkLog } from "@/lib/types";
 
 export default function ManagerShiftsPage() {
     const { user } = useAuth();
@@ -38,8 +38,7 @@ export default function ManagerShiftsPage() {
     const { data: workLogs = [], isLoading: loadingLogs, error: logsError } = useQuery({
         queryFn: async () => {
             if (!selectedCompanyId) return [];
-            const res = await api.get<WorkLog[]>(`/work-logs?company_id=${selectedCompanyId}`);
-            return res.data;
+            return getAllWorkLogs({ companyId: selectedCompanyId });
         },
         queryKey: ["companyWorkLogs", selectedCompanyId],
         enabled: !!selectedCompanyId

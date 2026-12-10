@@ -141,14 +141,14 @@ def test_cannot_create_work_log_in_inactive_company(client, db, world):
     as_user(client, world.worker_user, world.inactive_company, claims=WORKER_CLAIMS)
 
     resp = client.post(
-        "/work-logs",
+        "/v2/work-logs",
         json={
             "type": "particular",
-            "startDate": "2026-09-28",
-            "endDate": "2026-09-28",
+            "start_date": "2026-09-28",
+            "end_date": "2026-09-28",
             "duration": 2.0,
-            "companyId": str(world.inactive_company.id),
-            "userId": str(world.worker_user.id),
+            "company_id": str(world.inactive_company.id),
+            "user_id": str(world.worker_user.id),
         },
     )
 
@@ -174,7 +174,7 @@ def test_worker_cannot_edit_or_delete_shifts_in_managed_company(client, db, worl
     as_user(client, world.worker_user, world.managed_company, claims=WORKER_CLAIMS)
 
     # Intentar borrar como trabajador
-    resp = client.delete(f"/work-logs/{log.id}")
+    resp = client.delete(f"/v2/work-logs/{log.id}")
 
     # PR-03: el mensaje de empresa gestionada sale de access_policy (MSG_MANAGED_READONLY).
     assert resp.status_code == 403, resp.text
@@ -182,14 +182,14 @@ def test_worker_cannot_edit_or_delete_shifts_in_managed_company(client, db, worl
 
     # Intentar actualizar como trabajador
     body = {
-        "companyId": str(world.managed_company.id),
-        "userId": str(world.worker_user.id),
+        "company_id": str(world.managed_company.id),
+        "user_id": str(world.worker_user.id),
         "type": "particular",
-        "startDate": "2026-09-28",
-        "endDate": "2026-09-28",
+        "start_date": "2026-09-28",
+        "end_date": "2026-09-28",
         "duration": 3.0,
     }
-    resp = client.put(f"/work-logs/{log.id}", json=body)
+    resp = client.put(f"/v2/work-logs/{log.id}", json=body)
 
     # PR-03: el mensaje de empresa gestionada sale de access_policy (MSG_MANAGED_READONLY).
     assert resp.status_code == 403, resp.text

@@ -5,7 +5,7 @@ import { DateRange } from "react-day-picker";
 import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
 import { DateRangeFilter } from "@/components/manager/date-range-filter";
 import { BillingTable } from "@/components/manager/billing-table";
-import { getBillingSummary } from "@/lib/api/work-logs";
+import { getBillingSummary } from "@/lib/api/v2/work-log-queries";
 import { getCompaniesDetailed, getCompany } from "@/lib/api/companies";
 import { useQuery } from "@tanstack/react-query";
 import { BillingSummaryItem, DynamicBillingRow } from "@/lib/types";
@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Download, Coins, Wallet, FileText } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { UsagePanel } from "@/components/manager/usage-panel";
 import { mkConfig, generateCsv, download } from "export-to-csv";
 
 export default function ManagerBillingPage() {
@@ -177,6 +178,7 @@ export default function ManagerBillingPage() {
 
     return (
         <div className="flex flex-col gap-6 p-6">
+            {selectedCompanyId && <UsagePanel companyId={selectedCompanyId} />}
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Resumen y Facturación</h1>

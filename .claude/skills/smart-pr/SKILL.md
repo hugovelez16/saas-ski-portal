@@ -1,7 +1,6 @@
 ---
 name: smart-pr
 description: "Revisa la rama actual, analiza los diffs frente a la rama base (develop), redacta titulo y descripcion estructurada y crea el Pull Request tras confirmacion."
-disable-model-invocation: true
 ---
 
 # Skill: Smart PR & Review Requester

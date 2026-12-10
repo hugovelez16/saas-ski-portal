@@ -1,4 +1,4 @@
-"""Tests del registro de auditoria: helper `audit.record_audit` y `routers.work_logs.record_impersonation_audit`.
+"""Tests del registro de auditoria: helper `audit.record_audit`.
 
 Los imports del helper se hacen dentro de cada test para que un fallo de importacion no oculte
 los fallos propios de los tests de endpoint y de impersonacion.
@@ -6,7 +6,6 @@ los fallos propios de los tests de endpoint y de impersonacion.
 
 import uuid
 from datetime import date
-from types import SimpleNamespace
 
 import auth as auth_module
 import main
@@ -14,7 +13,6 @@ import models
 import pytest
 import seed
 from auth import get_verified_user
-from routers.work_logs import record_impersonation_audit
 from scripts.grant_platform_admin import grant_platform_admin
 from scripts.grant_platform_admin import main as grant_pa_main
 
@@ -75,7 +73,7 @@ def test_existing_2fa_reset_sets_actor(db, client):
 
     main.app.dependency_overrides[get_verified_user] = lambda: admin
 
-    response = client.post(f"/users/{target.id}/reset-2fa")
+    response = client.post(f"/v2/admin/users/{target.id}/reset-2fa")
     assert response.status_code == 200
 
     row = db.query(models.AuditLog).filter(models.AuditLog.action == "2fa_reset").one()
@@ -83,27 +81,12 @@ def test_existing_2fa_reset_sets_actor(db, client):
     assert row.target_user_id == target.id
 
 
-def test_impersonation_audit_no_longer_writes_work_log_events(db):
-    admin = make_user(db, role="admin")
-    impersonated = make_user(db)
-
-    current_user = SimpleNamespace(
-        id=impersonated.id,
-        token_scope="impersonated",
-        admin_user_id=str(admin.id),
-    )
-
-    record_impersonation_audit(db, current_user, "create_work_log", {"clave": "valor"})
-
-    assert db.query(models.AuditLog).all() == []
-
-
 def test_user_status_changed_emits_audit_in_same_transaction(db, client):
     pa = make_user(db, role="admin")
     target = make_user(db, is_active=True)
     as_user(client, pa)
 
-    resp = client.put(f"/users/{target.id}/status", params={"is_active": "false"})
+    resp = client.put(f"/v2/admin/users/{target.id}/status", params={"is_active": "false"})
     assert resp.status_code == 200, resp.text
 
     logs = db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").all()
@@ -114,7 +97,7 @@ def test_user_status_changed_emits_audit_in_same_transaction(db, client):
     assert logs[0].new_value == {"is_active": False}
 
     # Sin cambio de estado no se emite un segundo evento
-    resp_noop = client.put(f"/users/{target.id}/status", params={"is_active": "false"})
+    resp_noop = client.put(f"/v2/admin/users/{target.id}/status", params={"is_active": "false"})
     assert resp_noop.status_code == 200
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").count() == 1
 
@@ -136,7 +119,7 @@ def test_user_status_changed_not_emitted_when_invariant_blocks(db, client):
     pa = make_user(db, role="admin")
     as_user(client, pa)
 
-    resp = client.put(f"/users/{pa.id}/status", params={"is_active": "false"})
+    resp = client.put(f"/v2/admin/users/{pa.id}/status", params={"is_active": "false"})
     assert resp.status_code == 403
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").count() == 0
 
@@ -146,7 +129,7 @@ def test_user_status_changed_emitted_on_put_user(db, client):
     target = make_user(db, is_active=True)
     as_user(client, pa)
 
-    resp = client.put(f"/users/{target.id}", json={"isActive": False})
+    resp = client.put(f"/v2/admin/users/{target.id}", json={"is_active": False})
     assert resp.status_code == 200, resp.text
 
     log = db.query(models.AuditLog).filter(models.AuditLog.action == "user.status_changed").one()
@@ -157,11 +140,12 @@ def test_user_status_changed_emitted_on_put_user(db, client):
 
 
 def test_impersonation_started_and_ended_emit_audit(db, client):
+    """R-ACC-67, R-AUD-23, R-AUD-24: inicio y fin de suplantacion registran actor PA y usuario objetivo."""
     pa = make_user(db, role="admin")
     target = make_user(db)
     as_user(client, pa)
 
-    imp_resp = client.post(f"/admin/impersonate/{target.id}")
+    imp_resp = client.post(f"/v2/admin/impersonate/{target.id}")
     assert imp_resp.status_code == 200, imp_resp.text
 
     started = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.started").one()
@@ -170,7 +154,7 @@ def test_impersonation_started_and_ended_emit_audit(db, client):
 
     client.cookies.set("access_token", imp_resp.cookies.get("access_token"))
     client.cookies.set("refresh_token", imp_resp.cookies.get("refresh_token"))
-    stop_resp = client.post("/admin/stop-impersonation")
+    stop_resp = client.post("/v2/auth/stop-impersonation")
     assert stop_resp.status_code == 200, stop_resp.text
 
     ended = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").one()
@@ -179,6 +163,7 @@ def test_impersonation_started_and_ended_emit_audit(db, client):
 
 
 def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
+    """R-ACC-67, R-AUD-24: aunque el token de suplantacion este caducado, stop-impersonation audita el fin."""
     from datetime import UTC, datetime, timedelta
 
     pa = make_user(db, role="admin")
@@ -190,7 +175,7 @@ def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
     client.cookies.clear()
     client.cookies.set("access_token", expired_token)
 
-    resp = client.post("/admin/stop-impersonation")
+    resp = client.post("/v2/auth/stop-impersonation")
     assert resp.status_code == 200
 
     ended = db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").one()
@@ -199,10 +184,11 @@ def test_stop_impersonation_records_ended_even_when_token_expired(db, client):
 
 
 def test_stop_impersonation_without_impersonation_writes_no_audit(db, client):
+    """R-ACC-67, R-AUD-24: sin token impersonated no se registra impersonation.ended."""
     pa = make_user(db, role="admin")
     as_user(client, pa)
 
-    resp = client.post("/admin/stop-impersonation")
+    resp = client.post("/v2/auth/stop-impersonation")
     assert resp.status_code == 200
     assert db.query(models.AuditLog).filter(models.AuditLog.action == "impersonation.ended").count() == 0
 

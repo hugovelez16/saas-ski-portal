@@ -4,6 +4,10 @@ export const dynamic = "force-dynamic";
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getCompaniesDetailed, updateMemberStatus, updateMemberRole, MemberRole, getCompanyRates, updateCompany } from "@/lib/api/companies";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useParams, useRouter } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,8 +23,10 @@ import { useToast } from "@/hooks/use-toast";
 import { AddMemberDialog } from "@/components/admin/add-member-dialog";
 import { CompanyConfigurationTab } from "@/components/admin/company-configuration-tab";
 import { CompanyInvitationsSection } from "@/components/company/company-invitations-section";
+import { NotificationSettings } from "@/components/push/notification-settings";
 import { useAuth } from "@/context/AuthContext";
-import { CompanyMember } from "@/lib/types";
+import { getSubscriptions } from "@/lib/api/v2/modules";
+import { CompanyMember, ModuleSubscription } from "@/lib/types";
 import { DataTable } from "@/components/ui/data-table";
 import { ColumnDef } from "@tanstack/react-table";
 import { UserRatesEditDialog } from "@/components/admin/user-rates-edit-dialog";
@@ -41,19 +47,47 @@ export default function CompanyDetailsPage() {
     const company = companies.find(c => c.id === companyId);
     const { canManageMembers, canInviteMembers, canEditCompany, isReadOnlyView } = usePermissions();
 
+    const [pendingLimit, setPendingLimit] = React.useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const statusMutation = useMutation({
-        mutationFn: ({ userId, status }: { userId: string, status: string }) =>
-            updateMemberStatus(companyId as string, userId, status),
+        mutationFn: ({ userId, status, confirmOverLimit }: { userId: string, status: string, confirmOverLimit?: boolean }) =>
+            updateMemberStatus(companyId as string, userId, status, confirmOverLimit ? { confirmOverLimit: true } : undefined),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    statusMutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
+            setPendingLimit(null);
             toast({ title: "Estado membresía actualizado" });
         },    });
 
     const roleMutation = useMutation({
-        mutationFn: ({ userId, role }: { userId: string, role: MemberRole }) =>
-            updateMemberRole(companyId as string, userId, role),
+        mutationFn: ({ userId, role, confirmOverLimit }: { userId: string, role: MemberRole, confirmOverLimit?: boolean }) =>
+            confirmOverLimit
+                ? updateMemberRole(companyId as string, userId, role, { confirmOverLimit: true })
+                : updateMemberRole(companyId as string, userId, role),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    roleMutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
+            setPendingLimit(null);
             toast({ title: "Rol actualizado" });
         },    });
 
@@ -241,15 +275,53 @@ export default function CompanyDetailsPage() {
                 </TabsContent>
 
                 {/* CONFIGURATION TAB */}
-                <TabsContent value="settings" className="pt-4">
+                <TabsContent value="settings" className="pt-4 space-y-6">
                     <CompanyConfigurationTab key={company.id} company={company} />
+                    {!isReadOnlyView && <CompanyNotificationSettingsSection companyId={company.id} />}
                 </TabsContent>
             </Tabs>
+            <PlanLimitWarning
+                limit={pendingLimit?.limit ?? null}
+                message={pendingLimit?.message ?? ""}
+                isSubmitting={statusMutation.isPending || roleMutation.isPending}
+                onConfirm={() => pendingLimit?.retry()}
+                onClose={() => setPendingLimit(null)}
+            />
         </div>
     );
 }
 
 const COMPANY_NAME_MAX_LENGTH = 120;
+const PUSH_MODULE_CODE = "push_notifications";
+
+function hasLivePushModule(subscriptions: ModuleSubscription[]): boolean {
+    const now = Date.now();
+    return subscriptions.some((sub) => {
+        if (sub.module?.codeName !== PUSH_MODULE_CODE) return false;
+        if (sub.module.isActive === false) return false;
+        if (sub.status !== "active" && sub.status !== "trial") return false;
+        if (!sub.expiresAt) return true;
+        const expiresMs = Date.parse(sub.expiresAt);
+        return !Number.isNaN(expiresMs) && expiresMs > now;
+    });
+}
+
+function CompanyNotificationSettingsSection({ companyId }: { companyId: string }) {
+    const { data: subscriptions, isLoading } = useQuery({
+        queryKey: ["subscriptions", companyId],
+        queryFn: () => getSubscriptions({ companyId }),
+    });
+
+    const moduleActive = subscriptions ? hasLivePushModule(subscriptions) : true;
+
+    return (
+        <NotificationSettings
+            companyId={companyId}
+            moduleActive={moduleActive}
+            moduleLoading={isLoading}
+        />
+    );
+}
 
 function CompanyNameHeading({ companyId, name, canEdit }: { companyId: string, name: string, canEdit: boolean }) {
     const { toast } = useToast();
@@ -405,7 +477,7 @@ function TaxOverview({ company, isAdmin }: { company: any, isAdmin?: boolean }) 
                 
                 if (!primary) return <span className="text-muted-foreground text-[10px]">Sin configurar</span>;
 
-                const isGross = primary.is_gross !== false;
+                const isGross = m.isGross === true;
                 const overrides = primary.tax_overrides || {};
                 const companyTaxes = company.taxConfig || {};
                 // Efectivos: empresa + overrides no nulos del miembro

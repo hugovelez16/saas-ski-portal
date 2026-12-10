@@ -15,6 +15,10 @@ import { useAuth } from "@/context/AuthContext";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { CompanyInvitationsSection } from "@/components/company/company-invitations-section";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
 
 import {
     DndContext,
@@ -82,11 +86,25 @@ export default function ManagerUsersPage() {
 
     const activeCompanyId = currentUser?.activeCompanyId ?? null;
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const memberStatusMutation = useMutation({
-        mutationFn: ({ companyId, userId, status }: { companyId: string; userId: string; status: string }) =>
-            updateMemberStatus(companyId, userId, status),
+        mutationFn: ({ companyId, userId, status, confirmOverLimit }: { companyId: string; userId: string; status: string; confirmOverLimit?: boolean }) =>
+            updateMemberStatus(companyId, userId, status, confirmOverLimit ? { confirmOverLimit: true } : undefined),
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    memberStatusMutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
+            setPendingLimit(null);
             toast({ title: "Estado membresía actualizado" });
         },    });
 
@@ -290,6 +308,13 @@ export default function ManagerUsersPage() {
                     canInvite={!isReadOnlyView}
                 />
             )}
+            <PlanLimitWarning
+                limit={pendingLimit?.limit ?? null}
+                message={pendingLimit?.message ?? ""}
+                isSubmitting={memberStatusMutation.isPending}
+                onConfirm={() => pendingLimit?.retry()}
+                onClose={() => setPendingLimit(null)}
+            />
         </div>
     );
 }

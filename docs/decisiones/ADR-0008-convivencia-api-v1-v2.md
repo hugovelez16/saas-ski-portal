@@ -1,7 +1,6 @@
 # ADR-0008: Convivencia de API v1 y v2
 
-Estado: Aceptada (2026-11-22). En curso: hoy v2 solo cubre el area empresa y
-los endpoints de empresa existen tambien en v1.
+Estado: Aceptada (2026-11-22). Migracion completada (2026-12-06): la API v1 esta retirada y solo se monta la API v2 (`backend/main.py`); `crud.py` y `schemas.py` se borraron (#235).
 
 ## Contexto
 
@@ -32,6 +31,6 @@ Estructura interna de cada contexto: ADR-0006.
 - La deuda de v1 tiene fecha de fin por contexto, no por voluntad.
 - Cada serie de PR de un contexto incluye backend, frontend y borrado de v1; un
   contexto a medias no se deja entre releases largas.
-- Pendiente de implementar: Turnos, Usuarios y Membresias, y Modulos y billing
-  siguen en v1. La API de empresa (v2) todavia convive con su v1 hasta que el
-  frontend deje de usarla.
+- Implementado: todos los contextos (Empresa, Usuarios y Membresias, acceso, Turnos, Modulos y billing,
+  dashboard y auditoria) estan migrados a `/api/v2/` sin v1 (#196-#199, #229-#234); #235 retira `crud.py`
+  y `schemas.py`.

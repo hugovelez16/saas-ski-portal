@@ -9,6 +9,9 @@ export interface Page<T> {
     total: number;
 }
 
+/** Turno del chat de ayuda (`POST /v2/assistant/ask`). Solo cliente: no se persiste. */
+export type AssistantMessage = { role: "user" | "assistant"; content: string };
+
 export interface UserBrief {
     id: string;
     email: string;
@@ -25,6 +28,7 @@ export interface CompanyMemberV2 {
     is_active: boolean;
     sort_order: number;
     rates_config: Record<string, any>;
+    is_gross: boolean;
     settings: Record<string, any>;
     joined_at: string | null;
     user: UserBrief | null;
@@ -85,6 +89,7 @@ export interface CompanyFullWithMembership extends CompanyFull {
     role: string | null;
     is_active_member: boolean;
     rates_config: Record<string, any> | null;
+    is_gross: boolean | null;
 }
 
 export interface CompanyFullWithMembers extends CompanyFull {
@@ -100,6 +105,7 @@ export interface CompanyReduced {
     role: string | null;
     is_active_member: boolean;
     rates_config: Record<string, any> | null;
+    is_gross: boolean | null;
     worklog_definitions: Record<string, any>;
     tax_config: Record<string, number>;
 }
@@ -145,6 +151,40 @@ export interface CompanyUpdateV2 {
 
 export type MemberRoleV2 = 'worker' | 'manager';
 
+/** Payload `plan_limit` de los 409 por superar los monitores o responsables incluidos del plan. */
+export interface PlanLimitUpgradeSuggestion {
+    plan: string;
+    current_total: number;
+    upgrade_total: number;
+}
+
+/** 409 con `plan_limit.code = plan_limit_confirmation_required`: el usuario puede confirmar el cargo extra. */
+export interface PlanLimitConfirmationRequired {
+    code: 'plan_limit_confirmation_required';
+    plan: string;
+    role: MemberRoleV2;
+    included: number;
+    projected_count: number;
+    extra_members: number;
+    unit_price: number;
+    extra_cost: number;
+    monthly_total: number;
+    projected_peak_monitors: number;
+    projected_peak_managers: number;
+    pending_invitations: number;
+    upgrade_suggestion: PlanLimitUpgradeSuggestion | null;
+}
+
+/** 409 con `plan_limit.code = plan_hard_limit`: no hay confirmacion posible; se consulta el plan de contacto. */
+export interface PlanLimitHardLimit {
+    code: 'plan_hard_limit';
+    plan: string;
+    limit: number;
+    contact_plan: string;
+}
+
+export type PlanLimitInfo = PlanLimitConfirmationRequired | PlanLimitHardLimit;
+
 export interface ListCompaniesParams {
     include?: 'members';
     skip?: number;
@@ -177,4 +217,76 @@ export interface InvitationAcceptOut {
     company_id: string;
     company_name: string;
     membership: MemberOut;
+}
+
+/** Aviso de `warnings` de un turno (`/v2/work-logs`). */
+export interface WorkLogWarningV2 {
+    code: string;
+    message: string;
+    conflicting_log_ids: string[];
+    user_id?: string | null;
+}
+
+/**
+ * Turno de `/v2/work-logs` (respuesta). `extra_data` y `calculation_snapshot` se entregan
+ * tal cual: su contenido no se convierte a camelCase.
+ */
+export interface WorkLogV2 {
+    id: string;
+    user_id: string;
+    company_id: string;
+    type: string;
+    start_date: string;
+    end_date: string;
+    start_time?: string | null;
+    end_time?: string | null;
+    duration?: number | null;
+    extra_data: Record<string, any>;
+    description?: string | null;
+    net_amount: number;
+    gross_amount: number;
+    group_id?: string | null;
+    warnings?: WorkLogWarningV2[];
+    calculation_snapshot?: Record<string, any> | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+}
+
+/** Cuerpo de `POST /v2/work-logs`. */
+export interface WorkLogCreateV2 {
+    type: string;
+    start_date: string;
+    end_date: string;
+    start_time?: string | null;
+    end_time?: string | null;
+    duration?: number | null;
+    extra_data?: Record<string, any>;
+    description?: string | null;
+    company_id: string;
+    user_id: string;
+}
+
+/** Cuerpo de `POST /v2/work-logs/bulk`: igual que el simple pero con `user_ids`. */
+export interface WorkLogBulkCreateV2 extends Omit<WorkLogCreateV2, "user_id"> {
+    user_ids: string[];
+}
+
+/** Cuerpo parcial de `PUT /v2/work-logs/{id}`. */
+export type WorkLogUpdateV2 = Partial<WorkLogCreateV2>;
+
+/** Respuesta de `POST /v2/work-logs/{id}/recalculate-preview`. */
+export interface WorkLogRecalculatePreviewV2 {
+    work_log_id: string;
+    current_net_amount: number;
+    current_gross_amount: number;
+    current_duration: number;
+    new_net_amount: number;
+    new_gross_amount: number;
+    new_duration: number;
+    apply_to_group: boolean;
+    group_count: number;
+    current_group_net_amount?: number | null;
+    current_group_gross_amount?: number | null;
+    new_group_net_amount?: number | null;
+    new_group_gross_amount?: number | null;
 }

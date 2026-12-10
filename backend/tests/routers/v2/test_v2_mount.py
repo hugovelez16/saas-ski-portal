@@ -16,7 +16,7 @@ ConflictException y ValidationDomainException existen en domain_exceptions desde
 
 import main
 import pytest
-from domain.exceptions import domain_exceptions
+from src.shared.domain import domain_exceptions
 
 PROBE_PATH = "/v2/__probe__/domain-error"
 
@@ -53,7 +53,7 @@ def test_v1_health_still_returns_ok(client):
 
 
 def test_new_domain_exception_classes_exist():
-    from domain.exceptions.domain_exceptions import ConflictException, DomainException, ValidationDomainException
+    from src.shared.domain.domain_exceptions import ConflictException, DomainException, ValidationDomainException
 
     assert issubclass(ConflictException, DomainException)
     assert issubclass(ValidationDomainException, DomainException)

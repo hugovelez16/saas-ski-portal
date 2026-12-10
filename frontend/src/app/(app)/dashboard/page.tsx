@@ -5,17 +5,22 @@ import { useAuth } from "@/context/AuthContext"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { format, subMonths, addMonths } from "date-fns"
+import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 import { es } from "date-fns/locale"
 import api from "@/lib/api"
 import { getCompany } from "@/lib/api/companies"
 import { getUserRates } from "@/lib/api/settings"
+import { hasActiveWorklogTypes } from "@/lib/worklog-definitions"
 import { WorkLog } from "@/lib/types"
-import { getWorkLogs } from "@/lib/api/work-logs"
+import { getWorkLogs, getWorkLogSummary } from "@/lib/api/v2/work-log-queries"
+import { deleteWorkLog } from "@/lib/api/v2/work-logs"
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog"
+import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet"
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useState } from "react"
+import { useMobileLayout } from "@/hooks/use-mobile-layout"
+import { cn } from "@/lib/utils"
 
 // V3 Components
 import { OverviewV3 } from "@/components/dashboard/overview-v2"
@@ -37,12 +42,28 @@ export default function DashboardPage() {
   const [selectedLog, setSelectedLog] = useState<WorkLog | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [applyToGroup, setApplyToGroup] = useState(false)
+  const isMobile = useMobileLayout()
 
   // Queries
   const { data: workLogs = [], isLoading: loadingLogs } = useQuery({
     queryKey: ["workLogs", user?.activeCompanyId],
     queryFn: () => getWorkLogs(),
+    enabled: !!user,
+  });
+
+  // Issue #339: totales del mes calculados por el servidor (vista movil)
+  const monthStartDate = format(startOfMonth(selectedDate), "yyyy-MM-dd");
+  const monthEndDate = format(endOfMonth(selectedDate), "yyyy-MM-dd");
+  const { data: monthSummary } = useQuery({
+    queryKey: ["workLogSummary", user?.activeCompanyId, monthStartDate, monthEndDate],
+    queryFn: () =>
+      getWorkLogSummary({
+        companyId: user?.activeCompanyId ?? undefined,
+        startDate: monthStartDate,
+        endDate: monthEndDate,
+      }),
     enabled: !!user,
   });
 
@@ -67,17 +88,42 @@ export default function DashboardPage() {
     )
   }
 
+  const handleViewLog = (log: WorkLog) => {
+    setSelectedLog(log)
+    if (isMobile) {
+      setIsSheetOpen(true)
+    } else {
+      setIsDetailsOpen(true)
+    }
+  }
+
+  const handleDeleteLog = async (log: WorkLog) => {
+    if (!window.confirm("¿Seguro que quieres eliminar este turno?")) return
+    try {
+      await deleteWorkLog(log.id)
+      queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
+      setIsSheetOpen(false)
+    } catch (error) {
+      console.error("Error deleting log", error)
+    }
+  }
+
   return (
-    <div className="flex-1 space-y-4 p-8 pt-6">
+    <div className={cn("flex-1 space-y-4 pt-6", isMobile ? "p-4" : "p-8")}>
       <div className="flex items-center justify-between space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
+        <h2 className={cn("font-bold tracking-tight", isMobile ? "text-xl" : "text-3xl")}>Dashboard</h2>
         <div className="flex items-center space-x-2">
-          <UserCreateWorkLogDialog
-            user={user}
-            onLogUpdate={() => {
-              queryClient.invalidateQueries({ queryKey: ["workLogs"] })
-            }}
-          />
+          {/* Issue #338: sin tipos de turno activos en la empresa no hay alta */}
+          {hasActiveWorklogTypes(activeCompany?.worklogDefinitions) && (
+            <UserCreateWorkLogDialog
+              user={user}
+              onLogUpdate={() => {
+                queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+                queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -89,14 +135,20 @@ export default function DashboardPage() {
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
             <button
               onClick={handlePrevMonth}
-              className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
+              className={cn(
+                "hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm",
+                isMobile ? "flex h-11 w-11 items-center justify-center" : "p-1"
+              )}
               title="Mes anterior"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               onClick={handleNextMonth}
-              className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
+              className={cn(
+                "hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm",
+                isMobile ? "flex h-11 w-11 items-center justify-center" : "p-1"
+              )}
               title="Mes siguiente"
             >
               <ChevronRight className="h-4 w-4" />
@@ -105,6 +157,18 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {isMobile ? (
+        <OverviewV3
+          workLogs={workLogs}
+          companies={activeCompanies}
+          activeCompanyId={user?.activeCompanyId}
+          onAddRecord={() => { }}
+          onNavigate={setActiveTab}
+          selectedDate={selectedDate}
+          onViewLog={handleViewLog}
+          summary={monthSummary}
+        />
+      ) : (
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-slate-100 p-1 rounded-lg">
           <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Vista General</TabsTrigger>
@@ -119,10 +183,8 @@ export default function DashboardPage() {
             onAddRecord={() => { }}
             onNavigate={setActiveTab}
             selectedDate={selectedDate}
-            onViewLog={(log) => {
-              setSelectedLog(log)
-              setIsDetailsOpen(true)
-            }}
+            onViewLog={handleViewLog}
+            summary={monthSummary}
           />
         </TabsContent>
 
@@ -136,21 +198,25 @@ export default function DashboardPage() {
         </TabsContent>
 
       </Tabs>
+      )}
 
-      {/* Edit Log Dialog */}
-      <UserCreateWorkLogDialog
-        user={user}
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
-        logToEdit={selectedLog}
-        applyToGroup={applyToGroup}
-        onLogUpdate={() => {
-          queryClient.invalidateQueries({ queryKey: ["workLogs"] })
-          setIsEditOpen(false)
-        }}
-      >
-        <div className="hidden" />
-      </UserCreateWorkLogDialog>
+      {/* Edit Log Dialog: sin tipos activos solo se monta al editar (issue #338) */}
+      {(hasActiveWorklogTypes(activeCompany?.worklogDefinitions) || isEditOpen) && (
+        <UserCreateWorkLogDialog
+          user={user}
+          open={isEditOpen}
+          onOpenChange={setIsEditOpen}
+          logToEdit={selectedLog}
+          applyToGroup={applyToGroup}
+          onLogUpdate={() => {
+            queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+            queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
+            setIsEditOpen(false)
+          }}
+        >
+          <div className="hidden" />
+        </UserCreateWorkLogDialog>
+      )}
       
       {/* Details Dialog */}
       <WorkLogDetailsDialog
@@ -168,6 +234,20 @@ export default function DashboardPage() {
           setIsDetailsOpen(false)
           setIsEditOpen(true)
         }}
+      />
+
+      {/* Mobile Detail Sheet */}
+      <WorkLogDetailSheet
+        log={selectedLog}
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        company={activeCompany ?? null}
+        onEdit={() => {
+          setApplyToGroup(false)
+          setIsSheetOpen(false)
+          setIsEditOpen(true)
+        }}
+        onDelete={handleDeleteLog}
       />
     </div>
   )

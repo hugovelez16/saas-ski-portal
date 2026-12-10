@@ -34,8 +34,12 @@ import { useState } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { createUser } from "@/lib/api/users";
 import { getCompanies } from "@/lib/api/companies";
+import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
+import { PlanLimitInfo } from "@/lib/api/v2/types";
+import { describeLoadError } from "@/lib/api";
+import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Mail, User, Shield, UserPlus, CheckCircle2, Activity, Building } from "lucide-react";
+import { Plus, Mail, User, UserPlus, CheckCircle2, Activity, Building } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CompanyResponse } from "@/lib/types";
 
@@ -43,7 +47,6 @@ const formSchema = z.object({
     email: z.string().email("Please enter a valid email address"),
     firstName: z.string().min(2, "First name must be at least 2 characters"),
     lastName: z.string().min(2, "Last name must be at least 2 characters"),
-    role: z.enum(["admin", "user"]),
     isActive: z.boolean().default(true),
     company_id: z.string().min(1, "Please select a company or 'No company'"),
     send_email: z.boolean().default(true),
@@ -60,7 +63,6 @@ export function UserDialog() {
             email: "",
             firstName: "",
             lastName: "",
-            role: "user",
             isActive: true,
             company_id: "none",
             send_email: true,
@@ -73,11 +75,32 @@ export function UserDialog() {
         enabled: open,
     });
 
+    const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
+
     const mutation = useMutation({
-        mutationFn: (values: z.infer<typeof formSchema>) =>
-            createUser(values),
+        mutationFn: ({ values, confirmOverLimit }: { values: z.infer<typeof formSchema>; confirmOverLimit?: boolean }) => {
+            const payload = {
+                ...values,
+                companyId: values.company_id === "none" ? null : values.company_id,
+                sendEmail: values.send_email,
+            };
+            return createUser({ ...payload, ...(confirmOverLimit ? { confirmOverLimit: true } : {}) });
+        },
+        onError: (error, variables) => {
+            const limit = getPlanLimitFromError(error);
+            // Sin limite de plan el interceptor de lib/api.ts ya muestra el error.
+            if (!limit) return;
+            setPendingLimit({
+                limit,
+                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                retry: () => {
+                    mutation.mutate({ ...variables, confirmOverLimit: true });
+                },
+            });
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["users"] });
+            setPendingLimit(null);
             setOpen(false);
             form.reset();
             toast({
@@ -89,15 +112,11 @@ export function UserDialog() {
     });
 
     function onSubmit(values: z.infer<typeof formSchema>) {
-        const payload = {
-            ...values,
-            companyId: values.company_id === "none" ? null : values.company_id,
-            sendEmail: values.send_email,
-        };
-        mutation.mutate(payload);
+        mutation.mutate({ values });
     }
 
     return (
+        <>
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg transition-all duration-200 hover:scale-105 active:scale-95">
@@ -188,55 +207,28 @@ export function UserDialog() {
                                 )}
                             />
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField
-                                    control={form.control}
-                                    name="role"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel className="flex items-center gap-2 text-sm font-medium">
-                                                <Shield className="h-3.5 w-3.5 text-muted-foreground" />
-                                                System Role
-                                            </FormLabel>
-                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                <FormControl>
-                                                    <SelectTrigger className="bg-background/50 border-muted-foreground/20">
-                                                        <SelectValue placeholder="Select role" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="user">Regular User</SelectItem>
-                                                    <SelectItem value="admin">Administrator</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                            <FormMessage className="text-xs" />
-                                        </FormItem>
-                                    )}
-                                />
-
-                                <FormField
-                                    control={form.control}
-                                    name="isActive"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel className="flex items-center gap-2 text-sm font-medium">
-                                                <Activity className="h-3.5 w-3.5 text-muted-foreground" />
-                                                Active Status
-                                            </FormLabel>
-                                            <FormControl>
-                                                <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 px-3 bg-background/50 h-[40px]">
-                                                    <span className="text-sm text-muted-foreground">Enabled</span>
-                                                    <Switch
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                    />
-                                                </div>
-                                            </FormControl>
-                                            <FormMessage className="text-xs" />
-                                        </FormItem>
-                                    )}
-                                />
-                            </div>
+                            <FormField
+                                control={form.control}
+                                name="isActive"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="flex items-center gap-2 text-sm font-medium">
+                                            <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+                                            Active Status
+                                        </FormLabel>
+                                        <FormControl>
+                                            <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 px-3 bg-background/50 h-[40px]">
+                                                <span className="text-sm text-muted-foreground">Enabled</span>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            </div>
+                                        </FormControl>
+                                        <FormMessage className="text-xs" />
+                                    </FormItem>
+                                )}
+                            />
 
                             <div className="grid grid-cols-2 gap-4">
                                 <FormField
@@ -337,5 +329,13 @@ export function UserDialog() {
                 </div>
             </DialogContent>
         </Dialog>
+        <PlanLimitWarning
+            limit={pendingLimit?.limit ?? null}
+            message={pendingLimit?.message ?? ""}
+            isSubmitting={mutation.isPending}
+            onConfirm={() => pendingLimit?.retry()}
+            onClose={() => setPendingLimit(null)}
+        />
+        </>
     );
 }

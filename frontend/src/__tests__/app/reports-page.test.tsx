@@ -6,7 +6,7 @@ import ReportsPage from '@/app/(app)/reports/page';
 import PrintReportPage from '@/app/(app)/reports/print/page';
 import { useAuth } from '@/context/AuthContext';
 import { useModules } from '@/hooks/useModules';
-import { getAllWorkLogReport, getAllWorkLogs, getWorkLogReport, getWorkLogSummary } from '@/lib/api/work-logs';
+import { getAllWorkLogReport, getAllWorkLogs, getWorkLogReport, getWorkLogSummary } from '@/lib/api/v2/work-log-queries';
 import { getCompany, getCompanyMembers, getCompaniesDetailed } from '@/lib/api/companies';
 
 vi.mock('next/navigation', () => ({
@@ -42,7 +42,7 @@ vi.mock('@/lib/api/users', () => ({
     getUsers: vi.fn(),
 }));
 
-vi.mock('@/lib/api/work-logs', () => ({
+vi.mock('@/lib/api/v2/work-log-queries', () => ({
     getAllWorkLogs: vi.fn(),
     getWorkLogSummary: vi.fn(),
     getWorkLogReport: vi.fn(),
@@ -138,7 +138,7 @@ describe('ReportsPage y PrintReportPage con modulo reports', () => {
             summary: {
                 startDate: '2026-02-01',
                 endDate: '2026-02-28',
-                totals: { logsCount: 1, totalHours: 2, totalNet: 40, totalGross: 50, uniqueDays: 1, activeUsers: 1 },
+                totals: { logsCount: 1, totalHours: 2, totalNet: 40, totalGross: 50, uniqueDays: 1, activeUsers: 1, totalDays: 0, fixedCount: 0 },
                 byType: [],
                 byDay: [],
                 byUser: [],
@@ -212,7 +212,7 @@ describe('ReportsPage y PrintReportPage con modulo reports', () => {
             summary: {
                 startDate: '2026-02-01',
                 endDate: '2026-02-28',
-                totals: { logsCount: 0, totalHours: 0, totalNet: 0, totalGross: 0, uniqueDays: 0, activeUsers: 0 },
+                totals: { logsCount: 0, totalHours: 0, totalNet: 0, totalGross: 0, uniqueDays: 0, activeUsers: 0, totalDays: 0, fixedCount: 0 },
                 byType: [],
                 byDay: [],
                 byUser: [],

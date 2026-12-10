@@ -1,7 +1,6 @@
 ---
 name: release
 description: Prepara una release de saas-ski-portal - PR chore(release) que pasa [Unreleased] a [X.Y.Z] en el CHANGELOG, PR develop -> main que fusiona el usuario y, tras el merge, PR que sube develop a la siguiente version. Nunca hace el merge a main. Usar con "/release".
-disable-model-invocation: true
 ---
 
 # release
@@ -63,11 +62,10 @@ gh pr list --repo hugovelez16/saas-ski-portal --base develop --state open
    atribucion.
 5. Push de la rama y PR a `develop` con `Closes #<n>`. Merge commit
    (`gh pr merge <pr> --merge --delete-branch`) solo si los checks estan en
-   verde y `code-reviewer` da `APTO`. Mueve la issue a "En curso" al crear la
-   rama y a "En revision" al abrir el PR. Tras el merge, comprueba
+   verde y `code-reviewer` da `APTO`. Tras el merge, comprueba
    `gh pr view <pr> --json state,mergedAt` (el codigo de salida de
-   `--delete-branch` desde un worktree no es fiable) y, si `state` es `MERGED`,
-   `scripts/project-estado.sh <n> "Hecho"`.
+   `--delete-branch` desde un worktree no es fiable) y, si `state` es `MERGED`
+   y la issue sigue abierta, cierrala con `gh issue close <n>`.
 6. Abre el PR `develop` -> `main`:
 
    ```bash

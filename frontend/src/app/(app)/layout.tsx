@@ -1,18 +1,28 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
+import { PushInvitation } from "@/components/push/push-preferences";
+import { SwRegister } from "@/components/push/sw-register";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
+import { HelpButton } from "@/components/help/help-button";
+import { TutorialProvider } from "@/components/help/tutorial";
+import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
+import { MobileHeader } from "@/components/mobile/mobile-header";
+import { MoreSheet } from "@/components/mobile/more-sheet";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport";
+import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 
@@ -29,16 +39,22 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
     allowedRoles: ("manager" | "worker")[];
 }> = {
     "worker_daily_report": {
-        href: "/manager/daily-reports",
+        href: "/daily-report",
         label: "Parte Diario",
         icon: FileText,
-        allowedRoles: ["manager", "worker"],
+        allowedRoles: ["worker"],
     },
     "reports": {
         href: "/reports",
         label: "Informes",
         icon: FileText,
         allowedRoles: ["manager", "worker"],
+    },
+    "push_notifications": {
+        href: "/manager/notifications",
+        label: "Avisos al equipo",
+        icon: Bell,
+        allowedRoles: ["manager"],
     }
 };
 
@@ -46,6 +62,27 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { user, loading, logout } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
+    const isMobileLayout = useMobileLayout();
+    const [moreOpen, setMoreOpen] = useState(false);
+    const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
+    const mobileMainRef = useRef<HTMLElement | null>(null);
+    const isHelpPage = pathname === "/help" || pathname.startsWith("/help/");
+
+    useEffect(() => {
+        if (isMobileLayout && keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
+            window.scrollTo(0, 0);
+        }
+    }, [isMobileLayout, keyboardOpen, offsetTop]);
+
+    useEffect(() => {
+        if (isMobileLayout && keyboardOpen) {
+            scrollFocusedFieldIntoView(mobileMainRef.current);
+        }
+    }, [isMobileLayout, keyboardOpen, viewportHeight]);
+
+    const handleMobileFocusCapture = useCallback((event: React.FocusEvent<HTMLElement>) => {
+        scrollFocusedFieldIntoView(mobileMainRef.current, event.target);
+    }, []);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -53,12 +90,15 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/admin/users", label: "Usuarios", icon: Users },
         { href: "/admin/modules", label: "Módulos", icon: Package },
         { href: "/admin/audit-logs", label: "Auditoría", icon: ScrollText },
+        { href: "/admin/support-reports", label: "Reportes de soporte", icon: LifeBuoy },
+        { href: "/admin/notifications", label: "Notificaciones", icon: Bell },
+        { href: "/admin/usage-report", label: "Informe de uso", icon: BarChart3 },
     ];
 
     const workerNavItems = [
-        { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
-        { href: "/list", label: "Work Logs", icon: FileText },
-        { href: "/calendar", label: "Calendar", icon: Calendar },
+        { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+        { href: "/list", label: "Turnos", icon: FileText },
+        { href: "/calendar", label: "Calendario", icon: Calendar },
     ];
 
     // (commonNavItems removed as we move Informes to specific sections)
@@ -132,6 +172,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 { href: "/manager/billing", label: "Facturación", icon: Banknote }
             );
 
+            const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
+            if (pushItem) {
+                managerItems.push(pushItem);
+            }
+
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
             if (reportsItem) {
                 managerItems.push(reportsItem);
@@ -197,6 +242,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 { href: "/manager/billing", label: "Facturación", icon: Banknote }
             );
 
+            const pushItem = activeModuleItems.find(item => item.codeName === "push_notifications");
+            if (pushItem) {
+                managerItems.push(pushItem);
+            }
+
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
             if (reportsItem) {
                 managerItems.push(reportsItem);
@@ -210,6 +260,45 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }
 
     // (Account Group removed: Informes moved to Manager/Worker sections)
+
+    // Shell movil (issue #301): items de la barra inferior y de la hoja "Mas" segun rol.
+    let mobileBarItems: BottomNavItem[] = [];
+    let createHref: string | undefined;
+    if (activeRole === 'worker') {
+        mobileBarItems = [
+            { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+            { href: "/calendar", label: "Calendario", icon: Calendar },
+            { href: "/list", label: "Turnos", icon: CalendarDays },
+        ];
+        createHref = "/calendar?nuevo=1";
+    } else if (activeRole === 'manager') {
+        mobileBarItems = [
+            { href: "/manager/dashboard", label: "Inicio", icon: LayoutDashboard },
+            { href: "/manager/calendar", label: "Calendario", icon: Calendar },
+            { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
+        ];
+        createHref = "/manager/calendar?nuevo=1";
+    } else if (isPlatformAdmin) {
+        mobileBarItems = [
+            { href: "/admin/companies", label: "Empresas", icon: Building2 },
+            { href: "/admin/users", label: "Usuarios", icon: Users },
+            { href: "/admin/modules", label: "Módulos", icon: Package },
+        ];
+    }
+    const barHrefs = new Set(mobileBarItems.map((item) => item.href));
+    const moreItems = navGroups
+        .flatMap((group) => group.items)
+        .filter((item) => !barHrefs.has(item.href));
+
+    const allNavItems = navGroups.flatMap((group) => group.items);
+    const matchedItem = allNavItems.find(
+        (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+    );
+    const mobileTitle = matchedItem
+        ? matchedItem.label
+        : pathname === "/profile" || pathname.startsWith("/profile/")
+          ? "Perfil"
+          : "Vesotel";
 
     useEffect(() => {
         if (!loading) {
@@ -282,30 +371,109 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         );
     }
 
-    return (
-        <SidebarProvider>
-            <div className="flex min-h-screen flex-col md:flex-row bg-slate-50">
-                <Sidebar
-                    navGroups={navGroups}
-                />
-                <main className="flex flex-1 flex-col overflow-x-hidden">
-                    <ViewAsBanner />
-                    <div className="flex-1 p-4 md:p-8">
-                        {children}
+    if (isMobileLayout) {
+        return (
+            <TutorialProvider>
+                <SidebarProvider>
+                    <div
+                        data-mobile-shell="true"
+                        className="fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50"
+                        style={
+                            viewportHeight !== null
+                                ? { height: `${viewportHeight}px`, top: `${offsetTop}px` }
+                                : undefined
+                        }
+                    >
+                        <MobileHeader title={mobileTitle} />
+                        <main
+                            ref={mobileMainRef}
+                            onFocusCapture={handleMobileFocusCapture}
+                            className={cn(
+                                "flex min-h-0 flex-1 flex-col overflow-x-hidden overscroll-contain",
+                                isHelpPage ? "overflow-hidden" : "overflow-y-auto",
+                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]",
+                            )}
+                        >
+                            <ViewAsBanner />
+                            <div
+                                data-tutorial="content"
+                                className={cn(
+                                    "flex-1 p-4",
+                                    isHelpPage && "flex min-h-0 flex-col",
+                                    isHelpPage && keyboardOpen && "pb-2",
+                                )}
+                            >
+                                {user.activeCompanyId && (
+                                    <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
+                                )}
+                                {children}
+                            </div>
+                            {!keyboardOpen && (
+                                <footer className="shrink-0 px-4 py-1.5 text-center">
+                                    <AppVersion />
+                                </footer>
+                            )}
+                        </main>
+                        <BottomNav
+                            items={mobileBarItems}
+                            createHref={createHref}
+                            onOpenMore={() => setMoreOpen(true)}
+                            moreActive={moreOpen}
+                        />
+                        <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} items={moreItems} />
+                        <HelpButton />
                     </div>
-                    <footer className="px-4 py-1.5 text-center md:px-8">
-                        <AppVersion />
-                    </footer>
-                </main>
+                </SidebarProvider>
+            </TutorialProvider>
+        );
+    }
 
-            </div>
-        </SidebarProvider>
+    return (
+        <TutorialProvider>
+            <SidebarProvider>
+                <div
+                    className={cn(
+                        "flex flex-col md:flex-row bg-slate-50",
+                        isHelpPage ? "h-dvh overflow-hidden" : "min-h-screen",
+                    )}
+                >
+                    <Sidebar
+                        navGroups={navGroups}
+                    />
+                    <main
+                        className={cn(
+                            "flex flex-1 flex-col overflow-x-hidden",
+                            isHelpPage && "min-h-0 overflow-hidden",
+                        )}
+                    >
+                        <ViewAsBanner />
+                        <div
+                            data-tutorial="content"
+                            className={cn(
+                                "flex-1 p-4 md:p-8",
+                                isHelpPage && "flex min-h-0 flex-col",
+                            )}
+                        >
+                            {user.activeCompanyId && (
+                                <PushInvitation companyId={user.activeCompanyId} userId={user.id} />
+                            )}
+                            {children}
+                        </div>
+                        <footer className="shrink-0 px-4 py-1.5 text-center md:px-8">
+                            <AppVersion />
+                        </footer>
+                    </main>
+                    <HelpButton />
+                </div>
+            </SidebarProvider>
+        </TutorialProvider>
     );
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
         <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+            <SwRegister />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>
     );

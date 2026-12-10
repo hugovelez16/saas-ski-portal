@@ -7,9 +7,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle, Loader2, Building2, LogIn, LogOut } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { acceptInvitation, previewInvitation } from "@/lib/api/v2/invitations";
+import { googleSignInUrl } from "@/lib/api/v2/auth";
 import { formatErrorDetail } from "@/lib/api";
 import { InvitationPreviewOut } from "@/lib/api/v2/types";
 import { Button } from "@/components/ui/button";
+import { GoogleIcon } from "@/components/auth/google-icon";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { LegalFooter } from "@/components/legal-footer";
 
@@ -69,7 +71,9 @@ function AcceptInvitationContent() {
         }
     };
 
-    const loginRedirectHref = `/login?next=${encodeURIComponent(`/invitations/accept?token=${token}`)}`;
+    const invitationReturnPath = `/invitations/accept?token=${token}`;
+    const loginRedirectHref = `/login?next=${encodeURIComponent(invitationReturnPath)}`;
+    const registerRedirectHref = `/register?next=${encodeURIComponent(invitationReturnPath)}`;
 
     if (loadingPreview || authLoading) {
         return (
@@ -134,9 +138,6 @@ function AcceptInvitationContent() {
                     <p className="text-sm text-slate-600 text-center">
                         Inicia sesion con el correo al que se envio la invitacion para poder aceptarla.
                     </p>
-                    <p className="text-xs text-muted-foreground text-center">
-                        Si aun no tienes cuenta en Vesotel, el registro publico estara disponible proximamente; mientras tanto solicita el alta a tu responsable o administrador.
-                    </p>
                     <Button
                         type="button"
                         className="w-full gap-2"
@@ -145,6 +146,25 @@ function AcceptInvitationContent() {
                         <LogIn className="h-4 w-4" />
                         Iniciar sesion para aceptar
                     </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                            window.location.href = googleSignInUrl(invitationReturnPath);
+                        }}
+                    >
+                        <GoogleIcon />
+                        Continuar con Google
+                    </Button>
+                    <div className="space-y-2 text-center">
+                        <p className="text-xs text-muted-foreground">
+                            ¿No tienes cuenta? Regístrate con el mismo correo al que llegó la invitación. Si te registras con correo y contraseña, verifica tu correo y vuelve a abrir este enlace para aceptar.
+                        </p>
+                        <Button asChild variant="link" className="h-auto p-0 text-sm">
+                            <Link href={registerRedirectHref}>Crear cuenta</Link>
+                        </Button>
+                    </div>
                 </div>
             ) : (
                 <div className="space-y-4">

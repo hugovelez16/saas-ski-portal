@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getPlanLimitFromError } from '@/lib/api/v2/plan-limit';
 
 // Ensure this matches your backend URL.
 // In Docker, client-side requests go to localhost:8000 externally.
@@ -35,14 +36,30 @@ export const setAuthToken = (token: string | null) => {
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** `silent: true` evita el toast automatico del interceptor de errores. */
-    meta?: { silent?: boolean };
+    meta?: {
+      silent?: boolean;
+      /** La peticion gestiona su propio 401 y no dispara el manejador de sesion caducada. */
+      skipSessionExpired?: boolean;
+    };
+    /** Flag interno: la peticion ya se repitio tras renovar la sesion. */
+    _retriedAfterRefresh?: boolean;
   }
 }
+
+/** Datos tecnicos minimos que viajan con un reporte de error a soporte. */
+export type SupportErrorDetail = {
+  endpoint?: string;
+  method?: string;
+  status?: number;
+  message?: string;
+  request_id?: string;
+};
 
 export interface ErrorNotification {
   variant: 'destructive';
   title: string;
   description: string;
+  supportDetail?: SupportErrorDetail;
 }
 
 type ErrorNotifier = (notification: ErrorNotification) => void;
@@ -56,6 +73,45 @@ let errorNotifier: ErrorNotifier | null = null;
 export const setErrorNotifier = (fn: ErrorNotifier | null) => {
   errorNotifier = fn;
 };
+
+type SessionExpiredHandler = () => void;
+
+let sessionExpiredHandler: SessionExpiredHandler | null = null;
+
+/**
+ * Registra la funcion que se llama cuando la sesion no se puede renovar
+ * (AuthContext cierra la sesion). `null` la desregistra.
+ */
+export const setSessionExpiredHandler = (fn: SessionExpiredHandler | null) => {
+  sessionExpiredHandler = fn;
+};
+
+const REFRESH_PATH = '/v2/auth/refresh-token';
+// Rutas de autenticacion que nunca intentan renovar la sesion ante un 401.
+const NO_REFRESH_PATHS = [REFRESH_PATH, '/v2/auth/token', '/v2/auth/logout', '/v2/auth/verify-2fa', '/v2/auth/dev-login'];
+
+let refreshPromise: Promise<void> | null = null;
+
+/**
+ * Renueva el access token con el refresh token (cookie). Las peticiones que fallan
+ * a la vez comparten un unico refresh en curso.
+ */
+function refreshSession(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = api
+      .post(REFRESH_PATH, undefined, { meta: { silent: true } })
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function notifySessionExpired(config: { meta?: { skipSessionExpired?: boolean } }) {
+  if (config.meta?.skipSessionExpired) return;
+  sessionExpiredHandler?.();
+}
 
 const FALLBACK_DESCRIPTION = 'Ha ocurrido un error inesperado. Intentalo de nuevo.';
 
@@ -83,6 +139,14 @@ export function formatErrorDetail(detail: unknown): string {
 
 export const SUSPENDED_COMPANY_DETAIL = 'Empresa inactiva o suspendida';
 export const SUSPENDED_COMPANY_MESSAGE = 'Tu empresa esta suspendida. Contacta con el administrador';
+
+// Issue #307: aviso al redirigir por falta de permiso (guard de /manager y parte diario).
+export const NO_ACCESS_MESSAGE = 'No tienes acceso a esta página';
+
+/** Issue #307: true si el error es un 403 (falta de permiso para la operacion). */
+export function isForbiddenError(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 403;
+}
 
 /** True si el error es el 403 que el backend devuelve para una empresa suspendida. */
 export function isSuspendedCompanyError(error: unknown): boolean {
@@ -115,22 +179,101 @@ function titleForStatus(status: number): string | null {
   }
 }
 
-// El 401 no notifica: AuthContext cierra la sesion. Los errores sin respuesta
-// (red) y los de otros estados los gestiona el llamador.
+const NETWORK_TITLE = 'Error de conexion';
+const NETWORK_DESCRIPTION = 'No se ha podido conectar con el servidor. Comprueba tu conexion.';
+const SUPPORT_REPORTS_PATH = '/v2/support/reports';
+const SUPPORT_MESSAGE_MAX = 1000;
+
+/** Ruta de la peticion sin query string ni hash. */
+function endpointOf(url: unknown): string | undefined {
+  if (typeof url !== 'string' || !url) return undefined;
+  return url.split(/[?#]/)[0];
+}
+
+function requestIdOf(headers: unknown): string | undefined {
+  const value = (headers as Record<string, unknown> | undefined)?.['x-request-id'];
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+/** Quita las claves undefined para no enviar campos vacios. */
+function withoutUndefined(detail: SupportErrorDetail): SupportErrorDetail {
+  return Object.fromEntries(
+    Object.entries(detail).filter(([, value]) => value !== undefined),
+  ) as SupportErrorDetail;
+}
+
+// El 401 intenta una vez renovar la sesion con el refresh token y repite la peticion
+// una sola vez. Si la renovacion falla con 401 o 403, avisa al manejador de sesion
+// caducada (AuthContext cierra la sesion) y no muestra toast. Un fallo de red o del
+// servidor (5xx, 429, otros) solo rechaza la peticion. Las peticiones canceladas no
+// notifican. El 409 `plan_limit_confirmation_required` no notifica: lo muestra el
+// dialogo PlanLimitWarning de la pantalla, que permite confirmar el cargo extra.
+// El 409 `plan_hard_limit` y el resto de 409 notifican como conflicto. Los errores
+// de negocio (4xx) notifican sin datos de soporte; los 5xx y los fallos de red
+// ofrecen "Enviar a soporte" salvo en el propio endpoint de soporte.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status: number | undefined = error?.response?.status;
     const silent = Boolean(error?.config?.meta?.silent);
+    const isCancelled = axios.isCancel(error) || error?.code === 'ERR_CANCELED';
+    const config = error?.config;
 
-    if (status && !silent && errorNotifier) {
-      const title = titleForStatus(status);
-      if (title) {
-        errorNotifier({
+    if (status === 401 && config && !isCancelled) {
+      const endpoint = endpointOf(config.url);
+      if (!config._retriedAfterRefresh && !(endpoint && NO_REFRESH_PATHS.includes(endpoint))) {
+        config._retriedAfterRefresh = true;
+        return refreshSession().then(
+          () => api.request(config),
+          (refreshError) => {
+            const refreshStatus: number | undefined = refreshError?.response?.status;
+            if (refreshStatus === 401 || refreshStatus === 403) notifySessionExpired(config);
+            return Promise.reject(error);
+          },
+        );
+      }
+      if (config._retriedAfterRefresh) notifySessionExpired(config);
+    }
+
+    const isConfirmableLimit = getPlanLimitFromError(error)?.code === 'plan_limit_confirmation_required';
+
+    if (!silent && !isConfirmableLimit && errorNotifier) {
+      const endpoint = endpointOf(error?.config?.url);
+      const method: string | undefined =
+        typeof error?.config?.method === 'string' ? error.config.method.toUpperCase() : undefined;
+      const supportAllowed = endpoint !== SUPPORT_REPORTS_PATH;
+
+      if (status) {
+        const title = titleForStatus(status);
+        if (title) {
+          const description = formatErrorDetail(error.response.data?.detail) || FALLBACK_DESCRIPTION;
+          const notification: ErrorNotification = { variant: 'destructive', title, description };
+          if (status >= 500 && supportAllowed) {
+            notification.supportDetail = withoutUndefined({
+              endpoint,
+              method,
+              status,
+              message: description.slice(0, SUPPORT_MESSAGE_MAX),
+              request_id: requestIdOf(error.response.headers),
+            });
+          }
+          errorNotifier(notification);
+        }
+      } else if (!error?.response && !isCancelled) {
+        const notification: ErrorNotification = {
           variant: 'destructive',
-          title,
-          description: formatErrorDetail(error.response.data?.detail) || FALLBACK_DESCRIPTION,
-        });
+          title: NETWORK_TITLE,
+          description: NETWORK_DESCRIPTION,
+        };
+        if (supportAllowed) {
+          const message = typeof error?.message === 'string' && error.message ? error.message : NETWORK_DESCRIPTION;
+          notification.supportDetail = withoutUndefined({
+            endpoint,
+            method,
+            message: message.slice(0, SUPPORT_MESSAGE_MAX),
+          });
+        }
+        errorNotifier(notification);
       }
     }
 

@@ -45,6 +45,7 @@ def _ensure_demo_user(
             is_active=True,
             is_2fa_enabled=False,
             must_change_password=False,
+            email_verified_at=datetime.now(UTC),
         )
         db.add(user)
         db.commit()
@@ -126,6 +127,7 @@ def seed_initial_data(db: Session = None) -> bool:
             is_active=True,
             is_2fa_enabled=False,
             must_change_password=False,
+            email_verified_at=datetime.now(UTC),
         )
         db.add(admin_user)
         db.flush()

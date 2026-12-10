@@ -6,6 +6,7 @@ se consulta en BD; switch-scope, login, verify-2fa y refresh aplican las mismas 
 resolucion de empresa activa. Hasta implementar PR-04.1 estas pruebas deben fallar.
 """
 
+import secrets
 import uuid
 from datetime import datetime
 
@@ -13,13 +14,19 @@ import auth
 import pyotp
 import pytest
 
-from tests.factories import as_user, make_company, make_member, make_user
+from tests.factories import as_user, make_company, make_member
+from tests.factories import make_user as _make_user
 
-PASSWORD = "pw12345678"
+PASSWORD = secrets.token_urlsafe()
 BASE_CLAIMS = {"sub", "cid", "scope", "exp", "iat", "type", "jti"}
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_VIEW_AS = "Solo el administrador de la plataforma puede usar 'ver como'"
+
+
+def make_user(db, **kwargs):
+    kwargs.setdefault("password", PASSWORD)
+    return _make_user(db, **kwargs)
 
 
 # --- Helpers ---
@@ -54,12 +61,12 @@ def _use_refresh(client, token):
 
 
 def _login(client, user, company_id=None):
-    """POST /token (form). Deja el access token en el cliente. Devuelve (access, refresh)."""
+    """POST /v2/auth/token (form). Deja el access token en el cliente. Devuelve (access, refresh)."""
     client.cookies.clear()
     data = {"username": user.email, "password": PASSWORD}
     if company_id is not None:
         data["company_id"] = str(company_id)
-    resp = client.post("/token", data=data)
+    resp = client.post("/v2/auth/token", data=data)
     assert resp.status_code == 200, resp.text
     access = _cookie(resp, "access_token")
     refresh = _cookie(resp, "refresh_token")
@@ -68,7 +75,7 @@ def _login(client, user, company_id=None):
 
 
 def _me(client):
-    resp = client.get("/users/me")
+    resp = client.get("/v2/me")
     assert resp.status_code == 200, resp.text
     return resp.json()
 
@@ -97,7 +104,7 @@ def _user_2fa(db, **kwargs):
 
 def _verify_2fa(client, provisional, body):
     _use_token(client, provisional)
-    return client.post("/verify-2fa", json=body)
+    return client.post("/v2/auth/verify-2fa", json=body)
 
 
 def _assert_cid(payload, expected_company_id):
@@ -110,13 +117,13 @@ def _assert_cid(payload, expected_company_id):
 def _work_log_body(user, company):
     return {
         "type": "particular",
-        "startDate": "2026-01-10",
-        "endDate": "2026-01-10",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "netAmount": 40.0,
-        "userId": str(user.id),
-        "companyId": str(company.id),
+        "start_date": "2026-01-10",
+        "end_date": "2026-01-10",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "net_amount": 40.0,
+        "user_id": str(user.id),
+        "company_id": str(company.id),
     }
 
 
@@ -193,6 +200,7 @@ def test_access_token_claims_are_minimal(client, db):
 
 
 def test_platform_admin_token_without_company_has_no_cid(client, db):
+    """R-ACC-37: el PA inicia sesion siempre sin cid."""
     pa = make_user(db, role="admin")
 
     access, _ = _login(client, pa)
@@ -213,19 +221,20 @@ def test_platform_admin_token_without_company_has_no_cid(client, db):
     ],
 )
 def test_switch_scope_ignores_client_role(client, db, member_role, client_role, expected_role):
+    """R-ACC-38: switch-scope emite tokens nuevos y nunca acepta el rol enviado por el cliente."""
     user = make_user(db)
     company = make_company(db)
     make_member(db, user, company, role=member_role)
     _login(client, user)
 
     resp = client.post(
-        "/auth/switch-scope",
-        json={"companyId": str(company.id), "companyRole": client_role},
+        "/v2/auth/switch-scope",
+        json={"company_id": str(company.id), "company_role": client_role},
     )
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
-    assert _me(client)["activeRole"] == expected_role
+    assert _me(client)["active_role"] == expected_role
 
 
 # --- 3. switch-scope exige membresia activa y empresa activa ---
@@ -242,6 +251,7 @@ def test_switch_scope_ignores_client_role(client, db, member_role, client_role, 
     ],
 )
 def test_switch_scope_requires_active_membership(client, db, role, scenario, expected_detail):
+    """R-ACC-39, R-ACC-61: switch-scope de un no PA rechaza sin membresia, inactiva, inexistente y suspendida."""
     user = make_user(db)
     home, _ = _join(db, user, 1, role=role)
     _login(client, user)
@@ -258,7 +268,7 @@ def test_switch_scope_requires_active_membership(client, db, role, scenario, exp
         target = None
     target_id = target.id if target is not None else uuid.uuid4()
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(target_id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(target_id)})
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == expected_detail
@@ -268,15 +278,16 @@ def test_switch_scope_requires_active_membership(client, db, role, scenario, exp
 
 
 def test_switch_scope_platform_admin_without_company_resets_context(client, db):
+    """R-ACC-37: switch-scope sin company_id deja al PA en contexto neutro sin cid."""
     pa = make_user(db, role="admin")
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json={})
+    resp = client.post("/v2/auth/switch-scope", json={})
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
     assert "cid" not in _decode(_current_access(client))
-    assert _me(client)["activeCompanyId"] is None
+    assert _me(client)["active_company_id"] is None
 
 
 def test_switch_scope_platform_admin_active_company(client, db):
@@ -284,14 +295,14 @@ def test_switch_scope_platform_admin_active_company(client, db):
     company = make_company(db)
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
     payload = _decode(_current_access(client))
     assert payload["cid"] == str(company.id)
     assert "view_as" not in payload
-    assert _me(client)["activeRole"] is None
+    assert _me(client)["active_role"] is None
 
 
 def test_switch_scope_platform_admin_suspended_company_is_allowed(client, db):
@@ -299,7 +310,7 @@ def test_switch_scope_platform_admin_suspended_company_is_allowed(client, db):
     company = make_company(db, is_active=False)
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
@@ -307,10 +318,11 @@ def test_switch_scope_platform_admin_suspended_company_is_allowed(client, db):
 
 
 def test_switch_scope_platform_admin_nonexistent_company_returns_404(client, db):
+    """R-ACC-40 (parte vigente: empresa inexistente 404 para el PA), R-ACC-61."""
     pa = make_user(db, role="admin")
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(uuid.uuid4())})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(uuid.uuid4())})
 
     assert resp.status_code == 404, resp.text
 
@@ -323,7 +335,7 @@ def test_view_as_sets_read_only_context(client, db):
     company = make_company(db)
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id), "viewAs": "worker"})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
@@ -331,16 +343,16 @@ def test_view_as_sets_read_only_context(client, db):
     assert payload["cid"] == str(company.id)
     assert payload["view_as"] == "worker"
     me = _me(client)
-    assert me["activeRole"] == "worker"
-    assert me["viewAs"] == "worker"
-    assert me["isReadOnlyView"] is True
+    assert me["active_role"] == "worker"
+    assert me["view_as"] == "worker"
+    assert me["is_read_only_view"] is True
 
 
 @pytest.mark.parametrize(
     "payload_builder",
     [
-        pytest.param(lambda company_id: {"companyId": company_id, "viewAs": "admin"}, id="view_as_invalido"),
-        pytest.param(lambda company_id: {"viewAs": "worker"}, id="view_as_sin_company_id"),
+        pytest.param(lambda company_id: {"company_id": company_id, "view_as": "admin"}, id="view_as_invalido"),
+        pytest.param(lambda company_id: {"view_as": "worker"}, id="view_as_sin_company_id"),
     ],
 )
 def test_view_as_rejects_invalid_payloads(client, db, payload_builder):
@@ -348,7 +360,7 @@ def test_view_as_rejects_invalid_payloads(client, db, payload_builder):
     company = make_company(db)
     _login(client, pa)
 
-    resp = client.post("/auth/switch-scope", json=payload_builder(str(company.id)))
+    resp = client.post("/v2/auth/switch-scope", json=payload_builder(str(company.id)))
 
     assert resp.status_code == 422, resp.text
 
@@ -358,7 +370,7 @@ def test_view_as_denied_for_non_platform_admin(client, db):
     company, _ = _join(db, user, 1, role="manager")
     _login(client, user)
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id), "viewAs": "worker"})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
 
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_VIEW_AS
@@ -368,26 +380,27 @@ def test_switch_back_without_view_as_clears_read_only_mode(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id), "viewAs": "worker"})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
     _use_token(client, _cookie(resp, "access_token"))
 
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
     assert "view_as" not in _decode(_current_access(client))
-    assert _me(client)["isReadOnlyView"] is False
+    assert _me(client)["is_read_only_view"] is False
 
 
 def test_view_as_token_blocks_writes(client, db):
+    """R-ACC-47: mientras exista view_as, metodos no seguros responden 403."""
     pa = make_user(db, role="admin")
     worker = make_user(db)
     company, _ = _join(db, worker, 1)
     _login(client, pa)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id), "viewAs": "worker"})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
     _use_token(client, _cookie(resp, "access_token"))
 
-    resp = client.post("/work-logs", json=_work_log_body(worker, company))
+    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
 
     assert resp.status_code == 403, resp.text
 
@@ -397,13 +410,13 @@ def test_refresh_keeps_view_as(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id), "viewAs": "worker"})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     payload = _decode(_cookie(resp, "access_token"))
@@ -416,6 +429,7 @@ def test_refresh_keeps_view_as(client, db):
 
 @pytest.mark.parametrize("build", SELECTION_CASES)
 def test_login_company_selection(client, db, build):
+    """R-ACC-34: en login, company_id es una sugerencia valida solo con membresia y empresa activas."""
     user = make_user(db)
     requested, expected = build(db, user)
 
@@ -435,6 +449,7 @@ def test_login_fallback_breaks_ties_by_joined_at(client, db):
 
 
 def test_login_user_with_only_suspended_companies_has_no_cid(client, db):
+    """R-ACC-35: sin empresa activa, el token de login no lleva cid."""
     user = make_user(db)
     _join(db, user, 1, company_active=False)
 
@@ -444,16 +459,18 @@ def test_login_user_with_only_suspended_companies_has_no_cid(client, db):
 
 
 def test_login_user_without_memberships_has_no_cid_and_me_is_ok(client, db):
+    """R-ACC-35: un usuario sin membresias inicia sesion sin cid."""
     user = make_user(db)
 
     access, _ = _login(client, user)
 
     _assert_cid(_decode(access), None)
-    assert _me(client)["activeCompanyId"] is None
+    assert _me(client)["active_company_id"] is None
 
 
 @pytest.mark.parametrize("with_company_id", [False, True], ids=["sin_company_id", "con_company_id"])
 def test_platform_admin_login_has_no_cid(client, db, with_company_id):
+    """R-ACC-37: el PA inicia sesion siempre sin cid aunque envie company_id."""
     pa = make_user(db, role="admin")
     company, _ = _join(db, pa, 1)
 
@@ -467,6 +484,7 @@ def test_platform_admin_login_has_no_cid(client, db, with_company_id):
 
 @pytest.mark.parametrize("build", SELECTION_CASES)
 def test_verify_2fa_company_selection(client, db, build):
+    """R-ACC-34: en verify-2fa, company_id aplica las mismas reglas que en login."""
     user, secret = _user_2fa(db)
     requested, expected = build(db, user)
     provisional, _ = _login(client, user)
@@ -475,7 +493,7 @@ def test_verify_2fa_company_selection(client, db, build):
 
     body = {"code": pyotp.TOTP(secret).now()}
     if requested is not None:
-        body["companyId"] = str(requested)
+        body["company_id"] = str(requested)
     resp = _verify_2fa(client, provisional, body)
 
     assert resp.status_code == 200, resp.text
@@ -493,11 +511,12 @@ def test_verify_2fa_user_without_memberships_has_no_cid(client, db):
 
 
 def test_verify_2fa_platform_admin_with_company_id_has_no_cid(client, db):
+    """R-ACC-37: en verify-2fa, el PA tampoco recibe cid aunque envie company_id."""
     pa, secret = _user_2fa(db, role="admin")
     company, _ = _join(db, pa, 1)
     provisional, _ = _login(client, pa, company_id=company.id)
 
-    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "companyId": str(company.id)})
+    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), None)
@@ -507,7 +526,7 @@ def test_verify_2fa_malformed_company_id_returns_422(client, db):
     user, secret = _user_2fa(db)
     provisional, _ = _login(client, user)
 
-    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "companyId": "no-es-uuid"})
+    resp = _verify_2fa(client, provisional, {"code": pyotp.TOTP(secret).now(), "company_id": "no-es-uuid"})
 
     assert resp.status_code == 422, resp.text
 
@@ -526,7 +545,7 @@ def test_verify_2fa_rejects_token_that_is_not_pending(client, db):
     company, _ = _join(db, user, 1)
     as_user(client, user, company)
 
-    resp = client.post("/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
+    resp = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now()})
 
     assert resp.status_code == 403, resp.text
 
@@ -570,7 +589,7 @@ def test_refresh_applies_same_rules(client, db, scenario, expects_b):
     db.commit()
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), b.id if expects_b else None)
@@ -630,23 +649,24 @@ def test_cid_never_without_role(client, db, scenario):
     payload = _decode(access)
     me = _me(client)
 
-    assert (payload.get("cid") is None) == (me["activeCompanyId"] is None)
-    if me["activeRole"] is not None:
-        assert me["activeCompanyId"] is not None
-    if not me["isPlatformAdmin"]:
-        assert me["activeCompanyId"] is None or me["activeRole"] in ("worker", "manager")
+    assert (payload.get("cid") is None) == (me["active_company_id"] is None)
+    if me["active_role"] is not None:
+        assert me["active_company_id"] is not None
+    if not me["is_platform_admin"]:
+        assert me["active_company_id"] is None or me["active_role"] in ("worker", "manager")
 
 
 # --- 9. Token de impersonacion ---
 
 
 def test_impersonation_token(client, db):
+    """R-ACC-51: el token de suplantacion lleva scope=impersonated, admin_user_id y exp a 10 min."""
     pa = make_user(db, role="admin")
     target = make_user(db)
     _join(db, target, 1)
     as_user(client, pa)
 
-    resp = client.post(f"/admin/impersonate/{target.id}")
+    resp = client.post(f"/v2/admin/impersonate/{target.id}")
 
     assert resp.status_code == 200, resp.text
     payload = _decode(_cookie(resp, "access_token"))
@@ -656,8 +676,8 @@ def test_impersonation_token(client, db):
     assert set(payload) <= BASE_CLAIMS | {"admin_user_id"}
     _use_token(client, _cookie(resp, "access_token"))
     me = _me(client)
-    assert me["isImpersonated"] is True
-    assert me["isPlatformAdmin"] is False
+    assert me["is_impersonated"] is True
+    assert me["is_platform_admin"] is False
 
 
 def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(client, db):
@@ -668,13 +688,13 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
     company_a, _ = _join(db, target, 1, role="worker")
     company_b, _ = _join(db, target, 2, role="manager")
     as_user(client, pa)
-    resp = client.post(f"/admin/impersonate/{target.id}")
+    resp = client.post(f"/v2/admin/impersonate/{target.id}")
     assert resp.status_code == 200, resp.text
     initial_payload = _decode(_cookie(resp, "access_token"))
     assert initial_payload["cid"] == str(company_a.id)
     _use_token(client, _cookie(resp, "access_token"))
 
-    switch_resp = client.post("/auth/switch-scope", json={"companyId": str(company_b.id)})
+    switch_resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company_b.id)})
 
     assert switch_resp.status_code == 200, switch_resp.text
     switched_access = _cookie(switch_resp, "access_token")
@@ -688,18 +708,18 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
 
     _use_token(client, switched_access)
     me = _me(client)
-    assert me["activeCompanyId"] == str(company_b.id)
-    assert me["activeRole"] == "manager"
-    assert me["isImpersonated"] is True
-    assert me["isReadOnlyView"] is True
+    assert me["active_company_id"] == str(company_b.id)
+    assert me["active_role"] == "manager"
+    assert me["is_impersonated"] is True
+    assert me["is_read_only_view"] is True
 
     # Solo lectura durante suplantacion (R-ACC-66)
-    write_resp = client.post("/work-logs", json=_work_log_body(target, company_b))
+    write_resp = client.post("/v2/work-logs", json=_work_log_body(target, company_b))
     assert write_resp.status_code == 403, write_resp.text
 
     # No se puede renovar el refresh tras cambiar de empresa
     _use_refresh(client, switched_refresh)
-    assert client.post("/refresh-token").status_code == 401
+    assert client.post("/v2/auth/refresh-token").status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -716,31 +736,32 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
 def test_switch_scope_while_impersonating_rejects_invalid_targets(
     client, db, scenario, expected_status, expected_detail
 ):
+    """R-ACC-39, R-ACC-42, R-ACC-61: durante suplantacion, switch-scope rechaza destinos sin membresia o suspendidos."""
     pa = make_user(db, role="admin")
     target = make_user(db)
     home, _ = _join(db, target, 1)
     as_user(client, pa)
-    imp = client.post(f"/admin/impersonate/{target.id}")
+    imp = client.post(f"/v2/admin/impersonate/{target.id}")
     assert imp.status_code == 200, imp.text
     _use_token(client, _cookie(imp, "access_token"))
 
     if scenario == "sin_company_id":
         body = {}
     elif scenario == "view_as":
-        body = {"companyId": str(home.id), "viewAs": "worker"}
+        body = {"company_id": str(home.id), "view_as": "worker"}
     elif scenario == "sin_membresia":
-        body = {"companyId": str(make_company(db).id)}
+        body = {"company_id": str(make_company(db).id)}
     elif scenario == "membresia_inactiva":
         inactive = make_company(db)
         make_member(db, target, inactive, is_active=False)
-        body = {"companyId": str(inactive.id)}
+        body = {"company_id": str(inactive.id)}
     elif scenario == "empresa_suspendida":
         suspended, _ = _join(db, target, 2, company_active=False)
-        body = {"companyId": str(suspended.id)}
+        body = {"company_id": str(suspended.id)}
     else:
-        body = {"companyId": str(uuid.uuid4())}
+        body = {"company_id": str(uuid.uuid4())}
 
-    resp = client.post("/auth/switch-scope", json=body)
+    resp = client.post("/v2/auth/switch-scope", json=body)
 
     assert resp.status_code == expected_status, resp.text
     assert resp.json()["detail"] == expected_detail
@@ -755,13 +776,13 @@ def test_impersonated_session_cannot_refresh(client, db):
     target = make_user(db)
     _join(db, target, 1)
     as_user(client, pa)
-    resp = client.post(f"/admin/impersonate/{target.id}")
+    resp = client.post(f"/v2/admin/impersonate/{target.id}")
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
     assert refresh is not None, "impersonate debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 401, resp.text
     assert _cookie(resp, "access_token") is None
@@ -773,13 +794,13 @@ def test_refresh_after_switch_scope_keeps_target_company(client, db):
     _join(db, user, 1)
     b, _ = _join(db, user, 2)
     _login(client, user)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(b.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(b.id)})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), b.id)
@@ -791,7 +812,7 @@ def test_refresh_after_switch_scope_falls_back_when_target_revoked(client, db):
     a, _ = _join(db, user, 1)
     b, b_member = _join(db, user, 2)
     _login(client, user)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(b.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(b.id)})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
     assert refresh is not None, "switch-scope debe emitir refresh_token"
@@ -799,7 +820,7 @@ def test_refresh_after_switch_scope_falls_back_when_target_revoked(client, db):
     db.commit()
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), a.id)
@@ -810,17 +831,17 @@ def test_refresh_after_neutral_switch_scope_has_no_cid(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
-    resp = client.post("/auth/switch-scope", json={"companyId": str(company.id)})
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
 
-    resp = client.post("/auth/switch-scope", json={})
+    resp = client.post("/v2/auth/switch-scope", json={})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
     assert refresh is not None, "switch-scope debe emitir refresh_token"
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), None)
@@ -834,7 +855,7 @@ def test_refresh_platform_admin_with_deleted_company_drops_cid_and_view_as(clien
     auth.create_session(db, str(pa.id), refresh)
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     payload = _decode(_cookie(resp, "access_token"))
@@ -850,7 +871,7 @@ def test_refresh_platform_admin_with_suspended_company_keeps_cid(client, db):
     auth.create_session(db, str(pa.id), refresh)
 
     _use_refresh(client, refresh)
-    resp = client.post("/refresh-token")
+    resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
     _assert_cid(_decode(_cookie(resp, "access_token")), company.id)

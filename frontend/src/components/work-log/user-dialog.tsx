@@ -18,8 +18,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getCompany, getMyCompanies } from "@/lib/api/companies";
 import type { WorkLog, WorkLogCreate, WorkLogRecalculatePreview } from "@/lib/types";
 import { WorkLogForm } from "./work-log-form";
-import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/work-logs";
+import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
+import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
 import { useAuth } from "@/context/AuthContext";
 
@@ -71,7 +72,7 @@ export function UserCreateWorkLogDialog({
     const setOpen = isControlled ? onOpenChange! : setInternalOpen;
 
     const [isLoading, setIsLoading] = useState(false);
-    const [logType, setLogType] = useState<string>('particular');
+    const [logType, setLogType] = useState<string>('');
     const [formData, setFormData] = useState<Partial<WorkLogCreate>>({
         extraData: { datos: {}, opciones: {} },
     });
@@ -97,6 +98,11 @@ export function UserCreateWorkLogDialog({
 
     const companies = providedCompanies || (activeCompany ? [activeCompany] : myCompanies);
 
+    // Issue #338: en creacion no se da de alta un turno si la empresa seleccionada no tiene tipos activos
+    const selectedCompanyDefinitions = companies.find((c: any) => c.id === formData.companyId)?.worklogDefinitions;
+    const hasTypes = hasActiveWorklogTypes(selectedCompanyDefinitions);
+    const blockCreate = !logToEdit && !hasTypes;
+
     // Rol del usuario que opera en la empresa del turno. No se usa `companies` (en la ficha de
     // usuario contiene los roles del titular). Sin dato, no se ofrece recalcular.
     const turnCompanyRole = myCompanies.find((c) => c.id === logToEdit?.companyId)?.role;
@@ -118,7 +124,7 @@ export function UserCreateWorkLogDialog({
         setFormData({ 
             extraData: { datos: {}, opciones: {} } 
         });
-        setLogType('particular');
+        setLogType('');
     };
 
     // Set default company
@@ -189,6 +195,11 @@ export function UserCreateWorkLogDialog({
     const buildValidatedPayload = (): any | null => {
         if (!formData.companyId) {
             toast({ title: "Error", description: "Selecciona una empresa.", variant: "destructive" });
+            return null;
+        }
+
+        if (blockCreate) {
+            toast({ title: "Error", description: "Tu empresa aún no tiene tipos de turno activos.", variant: "destructive" });
             return null;
         }
 
@@ -284,6 +295,7 @@ export function UserCreateWorkLogDialog({
     };
 
     const handleSubmit = async () => {
+        if (blockCreate) return;
         const logData = buildValidatedPayload();
         if (!logData) return;
 
@@ -382,7 +394,7 @@ export function UserCreateWorkLogDialog({
                     <DialogClose asChild>
                         <Button variant="ghost">Cancelar</Button>
                     </DialogClose>
-                    <Button type="submit" disabled={isLoading || isPreviewLoading} onClick={handleSubmit}>
+                    <Button type="submit" disabled={isLoading || isPreviewLoading || blockCreate} onClick={handleSubmit}>
                         {(isLoading || isPreviewLoading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {logToEdit ? "Actualizar" : "Crear"}
                     </Button>

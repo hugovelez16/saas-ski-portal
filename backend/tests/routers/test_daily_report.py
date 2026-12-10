@@ -1,8 +1,8 @@
 """
-Pruebas HTTP de GET /companies/{company_id}/daily-report (PR-14, T10) y de la retirada de la vista
-de empresa para el worker con modulo en GET /work-logs y GET /companies/detailed.
+Pruebas HTTP de GET /v2/companies/{company_id}/daily-report (PR-14, T10) y de la retirada de la vista
+de empresa para el worker con modulo en GET /v2/work-logs y GET /companies/detailed.
 
-Decision P-14: el JSON del worker NO contiene las claves netAmount ni grossAmount (ausentes, no null).
+Decision P-14: el JSON del worker NO contiene las claves net_amount ni gross_amount (ausentes, no null).
 """
 
 from datetime import date, time
@@ -15,7 +15,7 @@ MODULE_CODE = "worker_daily_report"
 DAY = date(2026, 1, 10)
 PA_CLAIMS = {"is_admin": True}
 MSG_NO_MODULE = "Tu cuenta no tiene acceso al módulo 'worker_daily_report'. Contacta con el administrador."
-AMOUNT_KEYS = ("netAmount", "grossAmount")
+AMOUNT_KEYS = ("net_amount", "gross_amount")
 
 
 def _ensure_module(db) -> models.AppModule:
@@ -59,7 +59,7 @@ def _setup(db, *, subscribed: bool = True):
 
 
 def _url(company) -> str:
-    return f"/companies/{company.id}/daily-report"
+    return f"/v2/companies/{company.id}/daily-report"
 
 
 def _log_ids(resp) -> set[str]:
@@ -67,6 +67,8 @@ def _log_ids(resp) -> set[str]:
 
 
 def test_worker_with_module_sees_whole_company_without_amount_keys(client, db):
+    # R-TUR-31: el parte diario lista a todos los miembros y turnos del dia de la empresa
+    # R-TUR-32: el worker ve los turnos ajenos sin claves de importe
     company, manager, worker, other_worker = _setup(db)
     log_own = make_work_log(db, worker, company, start_date=DAY)
     log_other = make_work_log(db, other_worker, company, start_date=DAY)
@@ -78,8 +80,8 @@ def test_worker_with_module_sees_whole_company_without_amount_keys(client, db):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert _log_ids(resp) == {str(log_own.id), str(log_other.id), str(log_manager.id)}
-    assert {m["userId"] for m in body["members"]} == {str(manager.id), str(worker.id), str(other_worker.id)}
-    assert body["companyId"] == str(company.id)
+    assert {m["user_id"] for m in body["members"]} == {str(manager.id), str(worker.id), str(other_worker.id)}
+    assert body["company_id"] == str(company.id)
     assert body["date"] == DAY.isoformat()
     for log in body["logs"]:
         for key in AMOUNT_KEYS:
@@ -94,14 +96,15 @@ def test_worker_response_has_no_amount_keys_anywhere(client, db):
     resp = client.get(_url(company), params={"date": DAY.isoformat()})
 
     assert resp.status_code == 200, resp.text
-    assert "netAmount" not in resp.text
-    assert "grossAmount" not in resp.text
+    assert "net_amount" not in resp.text
+    assert "gross_amount" not in resp.text
     assert "net_amount" not in resp.text
     assert "gross_amount" not in resp.text
     assert "123.45" not in resp.text
 
 
 def test_manager_with_module_gets_amount_keys(client, db):
+    # R-TUR-32: el manager recibe las claves de importe en el parte diario
     company, manager, worker, _ = _setup(db)
     make_work_log(db, worker, company, start_date=DAY, net_amount=40.0)
     as_user(client, manager, company, claims={"role": "manager"})
@@ -113,7 +116,7 @@ def test_manager_with_module_gets_amount_keys(client, db):
     assert len(logs) == 1
     for key in AMOUNT_KEYS:
         assert key in logs[0]
-    assert logs[0]["netAmount"] == 40.0
+    assert logs[0]["net_amount"] == 40.0
 
 
 def test_pa_acting_gets_amount_keys_without_module(client, db):
@@ -141,8 +144,8 @@ def test_pa_view_as_worker_gets_no_amount_keys(client, db):
 
     assert resp.status_code == 200, resp.text
     assert len(resp.json()["logs"]) == 1
-    assert "netAmount" not in resp.text
-    assert "grossAmount" not in resp.text
+    assert "net_amount" not in resp.text
+    assert "gross_amount" not in resp.text
     assert "77.7" not in resp.text
 
 
@@ -160,6 +163,7 @@ def test_pa_view_as_manager_gets_amount_keys(client, db):
 
 
 def test_worker_without_module_is_forbidden(client, db):
+    # R-MOD-14: sin modulo worker_daily_report el worker recibe 403 en el parte diario
     company, _, worker, _ = _setup(db, subscribed=False)
     as_user(client, worker, company, claims={"role": "worker"})
 
@@ -170,6 +174,7 @@ def test_worker_without_module_is_forbidden(client, db):
 
 
 def test_manager_without_module_is_forbidden(client, db):
+    # R-MOD-14: sin modulo worker_daily_report el manager recibe 403 en el parte diario
     company, manager, _, _ = _setup(db, subscribed=False)
     as_user(client, manager, company, claims={"role": "manager"})
 
@@ -247,6 +252,7 @@ def test_log_crossing_midnight_appears_next_day(client, db):
 
 
 def test_inactive_member_with_log_appears_as_inactive(client, db):
+    # R-TUR-31: un miembro inactivo con turno ese dia aparece en el parte marcado como inactivo
     company, manager, _, _ = _setup(db)
     former = make_user(db)
     make_member(db, former, company, role="worker", is_active=False)
@@ -256,8 +262,8 @@ def test_inactive_member_with_log_appears_as_inactive(client, db):
     resp = client.get(_url(company), params={"date": DAY.isoformat()})
 
     assert resp.status_code == 200, resp.text
-    members = {m["userId"]: m for m in resp.json()["members"]}
-    assert members[str(former.id)]["isActive"] is False
+    members = {m["user_id"]: m for m in resp.json()["members"]}
+    assert members[str(former.id)]["is_active"] is False
     assert str(log.id) in _log_ids(resp)
 
 
@@ -268,7 +274,7 @@ def test_work_types_expose_full_definition(client, db):
     resp = client.get(_url(company), params={"date": DAY.isoformat()})
 
     assert resp.status_code == 200, resp.text
-    assert resp.json()["workTypes"]["colectivo"] == {"label": "Colectivo", "unit": "days", "fields": []}
+    assert resp.json()["work_types"]["colectivo"] == {"label": "Colectivo", "unit": "days", "fields": []}
 
 
 def test_logs_include_company_id(client, db):
@@ -279,7 +285,7 @@ def test_logs_include_company_id(client, db):
     resp = client.get(_url(company), params={"date": DAY.isoformat()})
 
     assert resp.status_code == 200, resp.text
-    assert {log["companyId"] for log in resp.json()["logs"]} == {str(company.id)}
+    assert {log["company_id"] for log in resp.json()["logs"]} == {str(company.id)}
 
 
 def test_logs_of_other_company_are_not_included(client, db):
@@ -305,7 +311,7 @@ def test_work_logs_worker_with_module_sees_only_own(client, db):
     as_user(client, worker, company, claims={"role": "worker"})
 
     for params in ({}, {"company_id": str(company.id)}):
-        resp = client.get("/work-logs", params=params)
+        resp = client.get("/v2/work-logs", params=params)
         assert resp.status_code == 200, resp.text
         ids = {item["id"] for item in resp.json()}
         assert str(own.id) in ids

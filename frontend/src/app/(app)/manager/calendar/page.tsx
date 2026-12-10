@@ -2,15 +2,27 @@
 export const dynamic = "force-dynamic";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
+import { addHours, format, startOfDay } from "date-fns";
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { type CalendarEvent, EventCalendar } from "@/components/event-calendar";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
+import {
+    type CalendarLog,
+    WorkLogCalendar,
+    canSeeAmounts,
+    colorForMember,
+    workLogToEvent,
+} from "@/components/work-log-calendar";
+import { DayTimeline, type DayTimelineSlotClick } from "@/components/work-log-calendar/day-timeline";
+import { MemberLegend } from "./member-legend";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-dialog";
-import { getAllWorkLogs, deleteWorkLog } from "@/lib/api/work-logs";
+import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
+import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getCompaniesDetailed, getMyCompanies } from "@/lib/api/companies";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -21,12 +33,21 @@ export default function ManagerCalendarPage() {
     const queryClient = useQueryClient();
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const { canCreateWorkLog, role } = usePermissions();
+    const wantsNew = searchParams?.get("nuevo") === "1";
 
+    const [activeView, setActiveView] = useState<"day" | "timeGridWeek" | "dayGridMonth" | "listWeek">("day");
+    const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
     const [selectedLogs, setSelectedLogs] = useState<any[]>([]);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [logToEdit, setLogToEdit] = useState<any>(null);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+    const [selectedAllDay, setSelectedAllDay] = useState(true);
+    const [selectedUserIdForCreate, setSelectedUserIdForCreate] = useState<string | null>(null);
     const [selectedUserIdFilter, setSelectedUserIdFilter] = useState<string>("all");
 
     // 1. Fetch My Managed Companies
@@ -47,11 +68,19 @@ export default function ManagerCalendarPage() {
         return companiesDetailed.find((c: any) => c.id === selectedCompanyId);
     }, [companiesDetailed, selectedCompanyId]);
 
-    // Rango visible del calendario (lo notifica EventCalendar); null hasta el primer render
-    const [visibleRange, setVisibleRange] = useState<{ startDate: string; endDate: string } | null>(null);
+    // Rango visible del calendario (lo notifica FullCalendar); null hasta el primer render de vistas FullCalendar
+    const [fcVisibleRange, setFcVisibleRange] = useState<{ startDate: string; endDate: string } | null>(null);
     const handleRangeChange = useCallback(({ start, end }: { start: Date; end: Date }) => {
-        setVisibleRange({ startDate: format(start, "yyyy-MM-dd"), endDate: format(end, "yyyy-MM-dd") });
+        setFcVisibleRange({ startDate: format(start, "yyyy-MM-dd"), endDate: format(end, "yyyy-MM-dd") });
     }, []);
+
+    const visibleRange = useMemo(() => {
+        if (activeView === "day") {
+            const dayKey = format(selectedDay, "yyyy-MM-dd");
+            return { startDate: dayKey, endDate: dayKey };
+        }
+        return fcVisibleRange;
+    }, [activeView, selectedDay, fcVisibleRange]);
 
     // Filas del rango visible de la empresa seleccionada
     const { data: workLogs = [], isLoading: loadingLogs, refetch: refetchWorkLogs } = useQuery({
@@ -74,6 +103,12 @@ export default function ManagerCalendarPage() {
         }));
     }, [selectedCompany]);
 
+    // Orden estable por id para que cada monitor conserve su color
+    const orderedMemberIds = useMemo(
+        () => companyMembers.map((m: any) => m.id as string).sort(),
+        [companyMembers],
+    );
+
     // Format events for calendar
     const events = useMemo(() => {
         let list = [...workLogs];
@@ -86,68 +121,69 @@ export default function ManagerCalendarPage() {
         return list.map((log: any) => {
             const member = selectedCompany?.members.find((m: any) => m.userId === log.userId);
             const userName = member ? `${member.user?.firstName} ${member.user?.lastName}` : "Desconocido";
-
-            let allDay = true;
-            let startTime = new Date(log.date || log.startDate);
-            let endTime = new Date(log.date || log.endDate || log.startDate);
-
-            startTime.setHours(9, 0, 0, 0);
-            endTime.setHours(17, 0, 0, 0);
-
-            if (log.startTime && log.endTime) {
-                try {
-                    const [startH, startM] = log.startTime.split(':').map(Number);
-                    const [endH, endM] = log.endTime.split(':').map(Number);
-
-                    if (!isNaN(startH) && !isNaN(startM) && !isNaN(endH) && !isNaN(endM)) {
-                        const baseDate = new Date(log.date || log.startDate);
-                        startTime = new Date(baseDate);
-                        startTime.setHours(startH, startM, 0, 0);
-
-                        endTime = new Date(baseDate);
-                        endTime.setHours(endH, endM, 0, 0);
-
-                        allDay = false;
-                    }
-                } catch (e) {
-                    console.error("Error parsing times for log", log.id, e);
-                }
-            } else if (log.type === "tutorial" && log.startDate && log.endDate) {
-                startTime = new Date(log.startDate);
-                endTime = new Date(log.endDate);
-            }
-
-            let color = "sky";
-            if (log.type === "Vacaciones") color = "emerald";
-            else if (log.type === "Baja médica") color = "rose";
-            else if (log.type === "Asuntos propios") color = "amber";
-            else if (log.type === "tutorial") color = "purple";
-
-            return {
-                allDay,
-                color: color as any,
-                description: log.description || log.notes,
-                end: endTime,
-                id: log.id,
-                start: startTime,
+            return workLogToEvent(log as CalendarLog, {
                 title: `${userName}: ${log.description || log.type}`,
-                extendedProps: log,
-            };
+                color: colorForMember(log.userId, orderedMemberIds),
+                monitorName: userName,
+            });
         });
-    }, [workLogs, selectedCompany, selectedUserIdFilter]);
+    }, [workLogs, selectedCompany, selectedUserIdFilter, orderedMemberIds]);
 
-    const handleEventClick = (event: CalendarEvent) => {
-        const extendedEvent = event as CalendarEvent & { extendedProps: any };
-        if (extendedEvent.extendedProps) {
-            setSelectedLogs([extendedEvent.extendedProps]);
+    const legendMembers = useMemo(
+        () =>
+            companyMembers.map((m: any) => ({
+                id: m.id as string,
+                name: `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim() || "Sin nombre",
+                color: colorForMember(m.id, orderedMemberIds),
+            })),
+        [companyMembers, orderedMemberIds],
+    );
+
+    const handleEventClick = (rawLog: unknown) => {
+        const received = rawLog as { id?: string } | null;
+        const found = workLogs.find((log: any) => log.id === received?.id) ?? received;
+        if (found) {
+            setSelectedLogs([found]);
             setIsDetailsOpen(true);
         }
     };
 
-    const handleDateClick = (date: Date) => {
+    const handleDateClick = ({ date, allDay }: { date: Date; allDay: boolean }) => {
+        setSelectedUserIdForCreate(null);
         setSelectedDate(date);
+        setSelectedAllDay(allDay);
         setIsCreateOpen(true);
     };
+
+    const handleSlotClick = ({ userId, date, allDay }: DayTimelineSlotClick) => {
+        setSelectedUserIdForCreate(userId);
+        setSelectedDate(date);
+        setSelectedAllDay(allDay);
+        setIsCreateOpen(true);
+    };
+
+    const createInitialData = useMemo(() => {
+        if (!selectedDate) return undefined;
+        const day = format(selectedDate, "yyyy-MM-dd");
+        const data: Record<string, string> = { startDate: day, date: day };
+        if (selectedUserIdForCreate) {
+            data.userId = selectedUserIdForCreate;
+        }
+        if (!selectedAllDay) {
+            data.startTime = format(selectedDate, "HH:mm");
+            data.endTime = format(addHours(selectedDate, 1), "HH:mm");
+        }
+        return data;
+    }, [selectedDate, selectedAllDay, selectedUserIdForCreate]);
+
+    // Boton "+" de la barra movil: abre el dialogo de alta una sola vez y limpia el parametro.
+    useEffect(() => {
+        if (!wantsNew || !canCreateWorkLog) return;
+        setSelectedUserIdForCreate(null);
+        setSelectedDate(null);
+        setIsCreateOpen(true);
+        router.replace(pathname);
+    }, [wantsNew, canCreateWorkLog, router, pathname]);
 
     // Reset user filter if company changes
     useEffect(() => {
@@ -174,7 +210,7 @@ export default function ManagerCalendarPage() {
     }
 
     return (
-        <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8 h-full bg-slate-50/30 dark:bg-slate-950/20">
+        <div className="flex flex-1 min-w-0 flex-col gap-4 p-4 md:gap-8 md:p-8 h-full bg-slate-50/30 dark:bg-slate-950/20">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
@@ -182,7 +218,7 @@ export default function ManagerCalendarPage() {
                         <CalendarIcon className="h-7 w-7 text-indigo-600" />
                         Calendario de Equipo
                     </h1>
-                    <p className="text-muted-foreground text-sm">Visualización mensual de los partes y turnos de trabajo de tu equipo.</p>
+                    <p className="text-muted-foreground text-sm">Parte diario y calendario del equipo</p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
@@ -204,22 +240,71 @@ export default function ManagerCalendarPage() {
                         </Select>
                     </div>
 
-                    <Button onClick={() => { setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
+                    <Button onClick={() => { setSelectedUserIdForCreate(null); setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
                         Añadir Registro
                     </Button>
                 </div>
             </div>
 
             {/* Calendar Grid */}
-            <div className="flex-1 min-h-[500px] h-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-                <EventCalendar
-                    events={events}
-                    initialView="month"
-                    onEventClick={handleEventClick}
-                    onDateClick={handleDateClick}
-                    onRangeChange={handleRangeChange}
-                    showAddButton={false}
-                />
+            <div className="flex flex-col min-w-0 overflow-hidden h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <MemberLegend members={legendMembers} selectedId={selectedUserIdFilter} onSelect={setSelectedUserIdFilter} />
+                    <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Vistas del calendario">
+                        {(
+                            [
+                                { id: "day", label: "Día" },
+                                { id: "timeGridWeek", label: "Semana" },
+                                { id: "dayGridMonth", label: "Mes" },
+                                { id: "listWeek", label: "Lista" },
+                            ] as const
+                        ).map((view) => (
+                            <Button
+                                key={view.id}
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setActiveView(view.id)}
+                                aria-pressed={activeView === view.id}
+                                className={cn(
+                                    "h-8 px-3 text-xs font-medium",
+                                    activeView === view.id
+                                        ? "bg-slate-900 text-slate-50 hover:bg-slate-800 hover:text-slate-50"
+                                        : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900",
+                                )}
+                            >
+                                {view.label}
+                            </Button>
+                        ))}
+                    </div>
+                </div>
+                <div className="flex-1 min-h-0 min-w-0">
+                    {activeView === "day" ? (
+                        <DayTimeline
+                            date={selectedDay}
+                            members={companyMembers}
+                            logs={workLogs}
+                            viewer={{ userId: currentUser?.id ?? "", role }}
+                            selectedMemberId={selectedUserIdFilter}
+                            orderedMemberIds={orderedMemberIds}
+                            onDateChange={setSelectedDay}
+                            onEventClick={handleEventClick}
+                            onSlotClick={handleSlotClick}
+                        />
+                    ) : (
+                        <WorkLogCalendar
+                            key={activeView}
+                            events={events}
+                            initialView={activeView}
+                            views={["timeGridWeek", "dayGridMonth", "listWeek"]}
+                            onEventClick={handleEventClick}
+                            onDateClick={handleDateClick}
+                            onRangeChange={handleRangeChange}
+                            showAmounts={canSeeAmounts({ userId: currentUser?.id ?? "", role })}
+                            className="work-log-calendar--week-wide [&_.fc-toolbar-chunk:last-child]:hidden"
+                        />
+                    )}
+                </div>
             </div>
 
             {/* Event Details Dialog */}
@@ -249,7 +334,9 @@ export default function ManagerCalendarPage() {
                             refetchWorkLogs();
                             queryClient.invalidateQueries({ queryKey: ["work-logs-daily-manager"] });
                         } catch (error) {
-                            console.error("Error deleting work log:", error);                        }
+                            console.error("Error deleting work log:", error);
+                            toast({ variant: "destructive", title: "Error", description: "No se pudo eliminar el registro." });
+                        }
                     }
                 }}
             />
@@ -262,18 +349,20 @@ export default function ManagerCalendarPage() {
                     if (!open) {
                         setLogToEdit(null);
                         setSelectedDate(null);
+                        setSelectedUserIdForCreate(null);
                     }
                 }}
                 companyId={selectedCompanyId}
                 companyName={selectedCompany?.name || "Empresa"}
                 worklogDefinitions={selectedCompany?.worklogDefinitions}
                 users={companyMembers}
-                initialData={logToEdit || (selectedDate ? { startDate: format(selectedDate, 'yyyy-MM-dd'), date: format(selectedDate, 'yyyy-MM-dd') } : undefined)}
+                initialData={logToEdit || createInitialData}
                 onSuccess={() => {
                     refetchWorkLogs();
                     queryClient.invalidateQueries({ queryKey: ["work-logs-daily-manager"] });
                     setLogToEdit(null);
                     setSelectedDate(null);
+                    setSelectedUserIdForCreate(null);
                 }}
             >
                 <span className="hidden" />

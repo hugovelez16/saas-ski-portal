@@ -1,8 +1,12 @@
 import html
+import logging
 import os
 
-from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
+from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType, MultipartSubtypeEnum
 from pydantic import EmailStr
+from src.support.domain.entities.support_report import SupportReport
+
+logger = logging.getLogger(__name__)
 
 conf = ConnectionConfig(
     MAIL_USERNAME=os.getenv("MAIL_USERNAME", ""),
@@ -137,5 +141,120 @@ async def send_company_invitation_email(
     )
 
     message = MessageSchema(subject=subject, recipients=[email], body=html_content, subtype=MessageType.html)
+    fm = FastMail(conf)
+    await fm.send_message(message)
+
+
+async def send_email_verification_email(
+    email: EmailStr,
+    *,
+    first_name: str = "",
+    token: str,
+) -> None:
+    """Envia correo con enlace de un solo uso (24 h) para confirmar el alta publica."""
+    frontend_url = os.getenv("FRONTEND_URL", "https://clases.vesotel.com").rstrip("/")
+    verify_link = f"{frontend_url}/verify-email?token={token}"
+    safe_name = html.escape(first_name.strip()) if first_name and first_name.strip() else ""
+    greeting = f"Hola {safe_name}," if safe_name else "Hola,"
+    safe_link = html.escape(verify_link, quote=True)
+    html_content = get_html_template(
+        "Confirma tu correo",
+        f"""
+        <p>{greeting}</p>
+        <p>Gracias por registrarte en <strong>Vesotel</strong>.</p>
+        <p>Pulsa el siguiente boton para confirmar tu correo electronico y activar tu acceso:</p>
+        <div style="text-align: center; margin-top: 25px; margin-bottom: 25px;">
+            <a href="{safe_link}" class="button" style="color: white; padding: 12px 24px; background-color: #D32F2F; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Confirmar correo</a>
+        </div>
+        <p>O copia y pega este enlace de un solo uso en tu navegador:</p>
+        <p style="word-break: break-all; font-size: 0.9em; color: #666;"><a href="{safe_link}">{safe_link}</a></p>
+        <p>Este enlace caduca en 24 horas.</p>
+        """,
+    )
+
+    message = MessageSchema(
+        subject="Confirma tu correo en Vesotel",
+        recipients=[email],
+        body=html_content,
+        subtype=MessageType.html,
+    )
+    fm = FastMail(conf)
+    await fm.send_message(message)
+
+
+def _esc(value) -> str:
+    """Escapa cualquier valor para HTML; None se muestra vacio."""
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+async def send_work_log_notification_email(recipient: str, title: str, body: str, url: str) -> None:
+    """Email de respaldo de un aviso de turno (issue #97): titulo, texto y enlace a la ruta relativa del aviso.
+
+    El texto es el de la plantilla de la empresa; se escapa en el HTML y no contiene importes ni datos del turno.
+    """
+    frontend_url = os.getenv("FRONTEND_URL", "https://clases.vesotel.com")
+    link = f"{frontend_url}{url}"
+    html_content = get_html_template(
+        _esc(title),
+        f"""
+        <p>{_esc(body)}</p>
+        <div style="text-align: center; margin-top: 25px; margin-bottom: 25px;">
+            <a href="{_esc(link)}" style="color: white; padding: 12px 24px; background-color: #D32F2F; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Ver turnos</a>
+        </div>
+        """,
+    )
+    # Sin saltos de linea: el titulo del aviso no puede inyectar cabeceras de correo.
+    subject = " ".join(title.split())[:120]
+    message = MessageSchema(subject=subject, recipients=[recipient], body=html_content, subtype=MessageType.html)
+    await FastMail(conf).send_message(message)
+
+
+async def send_support_report_email(report: SupportReport, reporter_email: str) -> None:
+    """Envia a SUPPORT_EMAIL el reporte de soporte (issue #59). Sin SUPPORT_EMAIL solo registra y no falla.
+
+    Todo el texto del usuario (asunto, descripcion, URL, navegador y detalle tecnico) se escapa en el HTML.
+    """
+    recipient = os.getenv("SUPPORT_EMAIL", "").strip()
+    if not recipient:
+        logger.warning("SUPPORT_EMAIL no configurado: el reporte de soporte %s no se envia", report.id)
+        return
+    kind = "Error" if report.type == "error" else "Reporte manual"
+    # Sin saltos de linea: el asunto del usuario no puede inyectar cabeceras de correo.
+    subject_text = " ".join((report.subject or "sin asunto").split())
+    detail = report.technical_detail or {}
+    detail_rows = "".join(f"<tr><td>{_esc(key)}</td><td>{_esc(value)}</td></tr>" for key, value in detail.items())
+    detail_html = f"<p><strong>Detalle tecnico:</strong></p><table>{detail_rows}</table>" if detail else ""
+    html_content = get_html_template(
+        "Reporte de soporte",
+        f"""
+        <p><strong>Tipo:</strong> {_esc(report.type)}</p>
+        <p><strong>Reportado por:</strong> {_esc(reporter_email)}</p>
+        <p><strong>Empresa:</strong> {_esc(report.company_id)}</p>
+        <p><strong>URL:</strong> {_esc(report.url)}</p>
+        <p><strong>Navegador:</strong> {_esc(report.user_agent)}</p>
+        <p><strong>Asunto:</strong> {_esc(report.subject)}</p>
+        <p><strong>Descripcion:</strong></p>
+        <p style="white-space: pre-wrap;">{_esc(report.description)}</p>
+        {detail_html}
+        """,
+    )
+    text_lines = [
+        f"Tipo: {report.type}",
+        f"Reportado por: {reporter_email}",
+        f"Empresa: {report.company_id or '-'}",
+        f"URL: {report.url or '-'}",
+        f"Navegador: {report.user_agent or '-'}",
+        f"Asunto: {report.subject or '-'}",
+        f"Descripcion:\n{report.description or '-'}",
+        *[f"{key}: {value}" for key, value in detail.items()],
+    ]
+    message = MessageSchema(
+        subject=f"[Soporte] {kind}: {subject_text}",
+        recipients=[recipient],
+        body=html_content,
+        alternative_body="\n".join(text_lines),
+        subtype=MessageType.html,
+        multipart_subtype=MultipartSubtypeEnum.alternative,
+    )
     fm = FastMail(conf)
     await fm.send_message(message)

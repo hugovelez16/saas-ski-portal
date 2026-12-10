@@ -1,12 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
-const { loginMock, devLoginMock, verify2FAMock, pushMock } = vi.hoisted(() => ({
+const { loginMock, devLoginMock, verify2FAMock, pushMock, resendVerificationMock, googleSignInUrlMock } = vi.hoisted(() => ({
   loginMock: vi.fn(),
   devLoginMock: vi.fn(),
   verify2FAMock: vi.fn(),
   pushMock: vi.fn(),
+  resendVerificationMock: vi.fn(),
+  googleSignInUrlMock: vi.fn(),
 }));
 
 vi.mock("@/context/AuthContext", () => ({
@@ -15,6 +17,11 @@ vi.mock("@/context/AuthContext", () => ({
     devLogin: devLoginMock,
     verify2FA: verify2FAMock,
   }),
+}));
+
+vi.mock("@/lib/api/v2/auth", () => ({
+  resendVerificationV2: resendVerificationMock,
+  googleSignInUrl: googleSignInUrlMock,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,6 +37,7 @@ vi.mock("next/image", () => ({
 
 import LoginPage from "@/app/(auth)/login/page";
 
+// R-ACC-80: inicio de sesion con cuenta verificada, sin verificar o con Google
 describe("LoginPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,6 +57,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
 
     await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith("/api/v2/auth/dev-status");
       expect(
         screen.getByText("Tu cuenta ha sido suspendida. Contacta con soporte")
       ).toBeInTheDocument();
@@ -68,6 +77,132 @@ describe("LoginPage", () => {
       expect(
         screen.getByText("Credenciales inválidas, código incorrecto o error de conexión")
       ).toBeInTheDocument();
+    });
+  });
+
+  // R-AUTH-LOG-01: enlace de registro
+  it("muestra el enlace Crear cuenta que lleva a /register", () => {
+    render(<LoginPage />);
+
+    expect(screen.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
+  });
+
+  // R-AUTH-LOG-02 / R-ACC-83: 403 por correo no verificado ofrece reenviar el correo de verificacion
+  it("ante 403 por correo no verificado muestra aviso y reenvia el correo de verificacion", async () => {
+    const email = "pendiente@vesotel.com";
+    loginMock.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { detail: "Debes verificar tu correo electronico antes de iniciar sesion" },
+      },
+    });
+    resendVerificationMock.mockResolvedValueOnce({ message: "ok" });
+
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: crypto.randomUUID() } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+
+    expect(await screen.findByText("Tu cuenta aún no está verificada")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar correo de verificación" }));
+
+    await waitFor(() => {
+      expect(resendVerificationMock).toHaveBeenCalledWith(email);
+    });
+    expect(await screen.findByText(/Si el correo/)).toBeInTheDocument();
+  });
+
+  // R-AUTH-LOG-02: un 403 con otro detalle sigue siendo cuenta suspendida
+  it("ante 403 con otro detalle muestra el mensaje de cuenta suspendida", async () => {
+    loginMock.mockRejectedValueOnce({
+      response: { status: 403, data: { detail: "Cuenta desactivada" } },
+    });
+
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "suspendido@vesotel.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: crypto.randomUUID() } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+
+    expect(await screen.findByText("Tu cuenta ha sido suspendida. Contacta con soporte")).toBeInTheDocument();
+    expect(screen.queryByText("Tu cuenta aún no está verificada")).not.toBeInTheDocument();
+  });
+
+  // R-AUTH-GOO-01: boton de acceso con Google presente
+  it("muestra el boton Continuar con Google", () => {
+    render(<LoginPage />);
+
+    expect(screen.getByRole("button", { name: "Continuar con Google" })).toBeInTheDocument();
+  });
+
+  // Issue #320: el boton de Google muestra la G a la izquierda del texto (icono decorativo)
+  it("el boton Continuar con Google contiene el icono de Google", () => {
+    render(<LoginPage />);
+
+    const boton = screen.getByRole("button", { name: "Continuar con Google" });
+    expect(within(boton).getByTestId("google-icon")).toBeInTheDocument();
+  });
+
+  // Issue #352: mostrar u ocultar la contrasena en el formulario de login
+  it("permite mostrar y ocultar la contrasena sin enviar el formulario", () => {
+    const secret = crypto.randomUUID();
+    render(<LoginPage />);
+
+    const passwordInput = screen.getByLabelText("Password");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    fireEvent.change(passwordInput, { target: { value: secret } });
+
+    const showButton = screen.getByRole("button", { name: "Mostrar contraseña" });
+    expect(showButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(showButton);
+
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(passwordInput).toHaveValue(secret);
+    expect(loginMock).not.toHaveBeenCalled();
+
+    const hideButton = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(hideButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(hideButton);
+
+    expect(passwordInput).toHaveAttribute("type", "password");
+    expect(passwordInput).toHaveValue(secret);
+    expect(screen.getByRole("button", { name: "Mostrar contraseña" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  describe("parametros de retorno de Google", () => {
+    const originalUrl = window.location.pathname + window.location.search;
+
+    afterEach(() => {
+      window.history.pushState({}, "", originalUrl);
+    });
+
+    // R-AUTH-GOO-02 / R-ACC-96: cuenta de Google no verificada
+    it("con google_error=account_unverified muestra cuenta no verificada", async () => {
+      window.history.pushState({}, "", "/login?google_error=account_unverified");
+
+      render(<LoginPage />);
+
+      expect(await screen.findByText("Tu cuenta aún no está verificada")).toBeInTheDocument();
+    });
+
+    // R-AUTH-GOO-03 / R-ACC-96: cuenta de Google suspendida
+    it("con google_error=suspended muestra el mensaje de cuenta suspendida", async () => {
+      window.history.pushState({}, "", "/login?google_error=suspended");
+
+      render(<LoginPage />);
+
+      expect(await screen.findByText("Tu cuenta ha sido suspendida. Contacta con soporte")).toBeInTheDocument();
+    });
+
+    // R-AUTH-GOO-04 / R-ACC-96: 2FA tras login con Google pide el codigo directamente
+    it("con google_2fa=1 muestra directamente el paso de codigo de 6 digitos", async () => {
+      window.history.pushState({}, "", "/login?google_2fa=1");
+
+      render(<LoginPage />);
+
+      expect(await screen.findByText("Código de Verificación")).toBeInTheDocument();
     });
   });
 });

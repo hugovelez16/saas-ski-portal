@@ -9,16 +9,21 @@ de estado para que el fallo sea siempre por la razon correcta y no por un assert
 No se mockea la logica: se usan el TestClient (`client`), la sesion `db` y las fabricas de tests/factories.py.
 """
 
+import asyncio
 import copy
 import re
 import uuid
 from datetime import date, time
 from types import SimpleNamespace
 
-import crud
 import models
 import pytest
-import schemas
+from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
+from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
+from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.work_log.application.use_cases.create_work_log import CreateWorkLogUseCase
+from src.work_log.infrastructure.dashboard_cache import RedisDashboardCache
+from src.work_log.infrastructure.work_log_repository import SqlAlchemyWorkLogRepository
 
 from tests.factories import as_user, make_company, make_member, make_token, make_user, make_work_log
 
@@ -54,7 +59,7 @@ FULL_KEYS = {
     "updated_at",
 }
 # Datos de la membresia del usuario objetivo que anade la vista completa de /v2/users/{id}/companies.
-MEMBERSHIP_KEYS = {"role", "is_active_member", "rates_config"}
+MEMBERSHIP_KEYS = {"role", "is_active_member", "rates_config", "is_gross"}
 REDUCED_KEYS = {
     "id",
     "name",
@@ -62,6 +67,7 @@ REDUCED_KEYS = {
     "role",
     "is_active_member",
     "rates_config",
+    "is_gross",
     "worklog_definitions",
     "tax_config",
 }
@@ -72,6 +78,7 @@ MEMBER_KEYS = {
     "is_active",
     "sort_order",
     "rates_config",
+    "is_gross",
     "settings",
     "joined_at",
     "user",
@@ -768,6 +775,8 @@ def test_get_company_gets_reduced_view_for_non_acting_pa(client, world, actor, r
     assert body["tax_config"] == TAX_CONFIG
     assert "settings" not in body
     assert "platform_settings" not in body
+    # R-TAR-05: is_gross del miembro (factory = True); null cuando el PA no tiene membresia
+    assert body["is_gross"] is (None if actor.startswith("pa") else True)
 
 
 @pytest.mark.parametrize("actor", ["manager", "worker"])
@@ -1037,6 +1046,7 @@ def test_me_companies_requires_authentication(client, world):
 
 
 def test_user_companies_pa_acting_returns_all_including_inactive(client, db, world):
+    """R-ACC-59: el PA ve todas las empresas de otro usuario."""
     inactive = make_company(db, name="Membresia desactivada")
     make_member(db, world.worker, inactive, is_active=False)
     as_user(client, world.pa, world.company)
@@ -1055,10 +1065,10 @@ def test_user_companies_pa_acting_returns_all_including_inactive(client, db, wor
 
 def test_user_companies_pa_full_view_carries_target_membership_not_actor_membership(client, db, world):
     """role y rates_config son los del usuario objetivo en cada empresa, no los del PA ni de otra empresa."""
-    rates = {"particular": {"base_rate": 33.5, "is_gross": False, "tax_overrides": {}}}
+    rates = {"particular": {"base_rate": 33.5, "tax_overrides": {}}}
     target = make_user(db)
-    make_member(db, target, world.company, role="manager", rates_config=rates)
-    make_member(db, target, world.other, role="worker", rates_config={})
+    make_member(db, target, world.company, role="manager", rates_config=rates, is_gross=True)
+    make_member(db, target, world.other, role="worker", rates_config={}, is_gross=False)
     as_user(client, world.pa, world.company)
 
     resp = client.get(f"/v2/users/{target.id}/companies")
@@ -1070,6 +1080,9 @@ def test_user_companies_pa_full_view_carries_target_membership_not_actor_members
     assert by_id[str(world.company.id)]["rates_config"] == rates
     assert by_id[str(world.other.id)]["role"] == "worker"
     assert by_id[str(world.other.id)]["rates_config"] == {}
+    # R-TAR-05: is_gross del miembro objetivo en cada empresa
+    assert by_id[str(world.company.id)]["is_gross"] is True
+    assert by_id[str(world.other.id)]["is_gross"] is False
 
 
 def test_user_companies_pa_inactive_member_is_reflected(client, db, world):
@@ -1086,9 +1099,9 @@ def test_user_companies_pa_inactive_member_is_reflected(client, db, world):
 
 def test_user_companies_manager_reduced_view_keeps_membership_and_hides_management_fields(client, db, world):
     """Vista reducida: misma forma que v1 (role, is_active_member y rates_config del objetivo; nada mas de gestion)."""
-    rates = {"particular": {"base_rate": 18.0, "is_gross": True, "tax_overrides": {}}}
+    rates = {"particular": {"base_rate": 18.0, "tax_overrides": {}}}
     target = make_user(db)
-    make_member(db, target, world.company, role="worker", rates_config=rates)
+    make_member(db, target, world.company, role="worker", rates_config=rates, is_gross=True)
     as_user(client, world.manager, world.company)
 
     resp = client.get(f"/v2/users/{target.id}/companies")
@@ -1099,10 +1112,11 @@ def test_user_companies_manager_reduced_view_keeps_membership_and_hides_manageme
     _assert_reduced(body, role="worker")
     assert body["is_active_member"] is True
     assert body["rates_config"] == rates
+    assert body["is_gross"] is True  # R-TAR-05
 
 
 def test_user_companies_manager_only_reveals_token_company(client, db, world):
-    """El manager de A y B con token de A solo ve la empresa del token, aunque el usuario pertenezca a B."""
+    """R-ACC-60: el manager de A y B con token de A solo ve la empresa del token, aunque el usuario pertenezca a B."""
     make_member(db, world.manager, world.other, role="manager")
     make_member(db, world.worker, world.other, role="worker")
     as_user(client, world.manager, world.company)
@@ -1141,6 +1155,7 @@ def test_user_companies_manager_without_token_company_is_forbidden(client, world
     ],
 )
 def test_user_companies_forbidden_for_worker_and_pa_view_as(client, world, actor):
+    """R-ACC-59: el worker recibe 403 al pedir las empresas de otro usuario."""
     _act(client, world, actor)
 
     resp = client.get(f"/v2/users/{world.worker.id}/companies")
@@ -1415,18 +1430,29 @@ def test_saved_work_log_does_not_change_when_company_taxes_are_edited(client, db
         role="worker",
         rates_config={"particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}},
     )
-    work_log = crud.create_work_log(
-        db,
-        schemas.WorkLogCreate(
-            type="particular",
-            start_date=date(2026, 1, 10),
-            end_date=date(2026, 1, 10),
-            start_time=time(9, 0),
-            end_time=time(11, 0),
-            user_id=worker.id,
-            company_id=company.id,
-        ),
+    use_case = CreateWorkLogUseCase(
+        work_log_repo=SqlAlchemyWorkLogRepository(db),
+        company_repo=SqlAlchemyCompanyRepository(db),
+        member_repo=SqlAlchemyCompanyMemberRepository(db),
+        user_repo=SqlAlchemyUserRepository(db),
+        cache=RedisDashboardCache(),
     )
+    work_log = asyncio.run(
+        use_case.execute(
+            data={
+                "type": "particular",
+                "start_date": date(2026, 1, 10),
+                "end_date": date(2026, 1, 10),
+                "start_time": time(9, 0),
+                "end_time": time(11, 0),
+                "duration": None,
+                "extra_data": {},
+                "description": None,
+                "user_id": worker.id,
+                "company_id": company.id,
+            }
+        )
+    ).log
     work_log_id = work_log.id
     net_before = float(work_log.net_amount)
     snapshot_before = copy.deepcopy(work_log.calculation_snapshot)
@@ -1600,7 +1626,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # Worker no puede crear nuevos turnos ni en lote con el tipo desactivado
     as_user(client, world.worker, world.company)
     create_resp = client.post(
-        "/work-logs",
+        "/v2/work-logs",
         json={
             "company_id": str(cid),
             "user_id": str(world.worker.id),
@@ -1617,7 +1643,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # Tampoco un manager puede crear turnos en lote con el tipo desactivado
     as_user(client, world.manager, world.company)
     bulk_resp = client.post(
-        "/work-logs/bulk",
+        "/v2/work-logs/bulk",
         json={
             "company_id": str(cid),
             "user_ids": [str(world.worker.id)],
@@ -1634,7 +1660,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
     # El turno existente sigue pudiendo editarse sin cambiar de tipo
     as_user(client, world.worker, world.company)
     edit_existing = client.put(
-        f"/work-logs/{existing.id}",
+        f"/v2/work-logs/{existing.id}",
         json={"description": "Actualizado tras desactivar tipo"},
     )
     assert edit_existing.status_code == 200, edit_existing.text
@@ -1653,7 +1679,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
 
     as_user(client, world.worker, world.company)
     retry = client.post(
-        "/work-logs",
+        "/v2/work-logs",
         json={
             "company_id": str(cid),
             "user_id": str(world.worker.id),
@@ -1664,7 +1690,7 @@ def test_deactivated_shift_type_blocks_new_shifts_but_keeps_existing_and_allows_
             "end_time": "11:00:00",
         },
     )
-    assert retry.status_code == 200, retry.text
+    assert retry.status_code == 201, retry.text
 
 
 def test_delete_shift_type_blocked_with_work_logs_and_cleans_rates_when_unused(client, db, world):

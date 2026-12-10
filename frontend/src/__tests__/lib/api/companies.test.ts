@@ -19,8 +19,6 @@ import {
     getCompanyRates,
     getCompanyMembers,
     updateCompanyMembersOrder,
-    getCompanyDashboardSummary,
-    getDailyReport
 } from '@/lib/api/companies';
 import type { CompanyResponse } from '@/lib/types';
 
@@ -391,6 +389,27 @@ describe('Companies API Client', () => {
         expect(result.ratesConfig).toEqual(ratesConfig);
     });
 
+    // R-EMP-45: is_gross viaja a nivel de miembro, fuera de rates_config.
+    it('updateMemberRates should send is_gross next to rates_config when provided', async () => {
+        const ratesConfig = { particular: { base_rate: 10, tax_overrides: {} } };
+        (mockedApi.put as any).mockResolvedValue({ data: { ...memberV2, is_gross: true } });
+
+        const result = await updateMemberRates('c-1', 'u-1', ratesConfig, true);
+        expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/members/u-1/rates', {
+            rates_config: ratesConfig,
+            is_gross: true,
+        });
+        expect(result.isGross).toBe(true);
+    });
+
+    it('updateMemberRates should omit is_gross when the argument is not passed', async () => {
+        (mockedApi.put as any).mockResolvedValue({ data: memberV2 });
+
+        await updateMemberRates('c-1', 'u-1', { particular: { base_rate: 10 } });
+        const sentBody = (mockedApi.put as any).mock.calls[0][1];
+        expect(sentBody).not.toHaveProperty('is_gross');
+    });
+
     it('updateMemberSettings should PUT /v2/companies/:id/members/:userId/settings with { settings }', async () => {
         const settings = { allow_tutorial: false };
         (mockedApi.put as any).mockResolvedValue({ data: { ...memberV2, settings } });
@@ -449,74 +468,4 @@ describe('Companies API Client', () => {
         expect(result).toEqual({ message: 'ok' });
     });
 
-    it('getCompanyDashboardSummary should GET /companies/:id/dashboard-summary with dates', async () => {
-        (mockedApi.get as any).mockResolvedValue({
-            data: {
-                periodMetrics: { totalHours: 10, totalNet: 200, totalGross: 250, uniqueDays: 2, totalLogs: 5, activeMembersCount: 2 },
-                todayMetrics: { todayHours: 4, todayLogsCount: 2, todayActiveMembersCount: 1, activeMembers: [] },
-                typeBreakdown: [],
-                weekdayBreakdown: [],
-                timeSeries: [],
-                workersSummary: []
-            }
-        });
-
-        const result = await getCompanyDashboardSummary('c-1', {
-            startDate: '2026-09-01',
-            endDate: '2026-09-30'
-        });
-
-        expect(mockedApi.get).toHaveBeenCalledWith('/companies/c-1/dashboard-summary', {
-            params: {
-                start_date: '2026-09-01',
-                end_date: '2026-09-30'
-            }
-        });
-        expect(result.periodMetrics.totalHours).toBe(10);
-    });
-
-    it('getDailyReport should GET /companies/:id/daily-report with date param', async () => {
-        const body = {
-            companyId: 'c-1',
-            date: '2026-10-25',
-            members: [],
-            workTypes: {},
-            logs: []
-        };
-        (mockedApi.get as any).mockResolvedValue({ data: body });
-
-        const result = await getDailyReport('c-1', '2026-10-25');
-        expect(mockedApi.get).toHaveBeenCalledWith('/companies/c-1/daily-report', {
-            params: { date: '2026-10-25' }
-        });
-        expect(result).toEqual(body);
-    });
-
-    it('getDailyReport should keep amount keys absent for worker responses', async () => {
-        const workerLog = {
-            id: 'l-1',
-            userId: 'u-1',
-            type: 'particular',
-            startDate: '2026-10-25',
-            endDate: '2026-10-25',
-            startTime: '09:00',
-            endTime: '13:00',
-            duration: 4,
-            description: null
-        };
-        (mockedApi.get as any).mockResolvedValue({
-            data: {
-                companyId: 'c-1',
-                date: '2026-10-25',
-                members: [{ userId: 'u-1', firstName: 'Ana', lastName: 'Lopez', role: 'worker', isActive: true, sortOrder: 0 }],
-                workTypes: { particular: { label: 'Particular', unit: 'hours' } },
-                logs: [workerLog]
-            }
-        });
-
-        const result = await getDailyReport('c-1', '2026-10-25');
-        expect(result.logs[0]).toEqual(workerLog);
-        expect('netAmount' in result.logs[0]).toBe(false);
-        expect('grossAmount' in result.logs[0]).toBe(false);
-    });
 });

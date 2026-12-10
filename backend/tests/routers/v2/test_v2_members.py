@@ -35,10 +35,10 @@ ORDER_MESSAGE = "Order updated successfully"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 
-OLD_RATES = {"particular": {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}}
-NEW_RATES = {"particular": {"base_rate": 25.0, "is_gross": True, "tax_overrides": {}}}
-NEGATIVE_RATES = {"particular": {"base_rate": -5.0, "is_gross": True, "tax_overrides": {}}}
-UNDEFINED_TYPE_RATES = {"guardia": {"base_rate": 10.0, "is_gross": True, "tax_overrides": {}}}
+OLD_RATES = {"particular": {"base_rate": 20.0, "tax_overrides": {}}}
+NEW_RATES = {"particular": {"base_rate": 25.0, "tax_overrides": {}}}
+NEGATIVE_RATES = {"particular": {"base_rate": -5.0, "tax_overrides": {}}}
+UNDEFINED_TYPE_RATES = {"guardia": {"base_rate": 10.0, "tax_overrides": {}}}
 UI_SETTINGS = {"ui_preferences": {"theme": "dark"}}
 
 # Contrato MemberOut de v2 (PR-18 tabla de endpoints) y del usuario anidado.
@@ -49,6 +49,7 @@ MEMBER_KEYS = {
     "is_active",
     "sort_order",
     "rates_config",
+    "is_gross",
     "settings",
     "joined_at",
     "updated_at",
@@ -392,16 +393,51 @@ def test_add_member_rejects_platform_admin_with_4xx(client, db):
     assert db.query(models.CompanyMember).filter_by(user_id=s.pa.id).count() == 0
 
 
-def test_crud_join_company_rejects_platform_admin_with_422(db):
-    """R-ACC-26: crud.join_company tambien rechaza a un PA con PolicyError 422."""
-    import crud
-    from access_policy import PolicyError
+async def test_add_member_use_case_rejects_platform_admin_with_validation_error(db):
+    """R-ACC-26: AddMemberUseCase rechaza a un PA con ValidationDomainException."""
+    from routers.v2 import deps as v2_deps
+    from src.shared.domain.domain_exceptions import ValidationDomainException
 
     s = _scenario(db)
-    with pytest.raises(PolicyError) as exc_info:
-        crud.join_company(db, str(s.pa.id), str(s.company.id))
-    assert exc_info.value.status_code == 422
+    use_case = v2_deps.get_add_member_use_case(db)
+    with pytest.raises(ValidationDomainException):
+        await use_case.execute(actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.pa.email)
     assert db.query(models.CompanyMember).filter_by(user_id=s.pa.id).count() == 0
+
+
+@pytest.mark.parametrize(
+    "settings, expected",
+    [({"default_is_gross": True}, True), ({"default_is_gross": False}, False), ({}, False), ({"default_is_gross": 1}, False)],
+)
+async def test_add_member_use_case_takes_is_gross_from_company_default(db, settings, expected):
+    """R-TAR-06: AddMemberUseCase crea el miembro con is_gross = (default_is_gross is True)."""
+    from routers.v2 import deps as v2_deps
+
+    s = _scenario(db)
+    s.company.settings = settings
+    db.commit()
+
+    result = await v2_deps.get_add_member_use_case(db).execute(
+        actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.outsider.email
+    )
+
+    assert result.detail.member.is_gross is expected
+
+
+async def test_add_member_use_case_existing_member_keeps_is_gross(db):
+    """R-TAR-06: AddMemberUseCase sobre un miembro existente no cambia su is_gross."""
+    from routers.v2 import deps as v2_deps
+
+    s = _scenario(db)
+    s.company.settings = {"default_is_gross": True}
+    make_member(db, s.outsider, s.company, role="worker", is_gross=False)
+    db.commit()
+
+    result = await v2_deps.get_add_member_use_case(db).execute(
+        actor_id=str(s.pa.id), company_id=str(s.company.id), email=s.outsider.email
+    )
+
+    assert result.detail.member.is_gross is False
 
 
 # --- status: PUT .../members/{user_id}/status con cuerpo {is_active} ---
@@ -744,9 +780,234 @@ def test_rates_change_emits_event_with_old_and_new_config(client, db):
     assert resp.status_code == 200, resp.text
     rows = _audit_rows(db, "member.rates_changed")
     assert len(rows) == 1
-    assert rows[0].old_value == OLD_RATES
-    assert rows[0].new_value == NEW_RATES
+    # R-AUD-20: el evento recoge tarifas e is_gross (sin is_gross en el cuerpo se conserva el actual)
+    assert rows[0].old_value == {"rates_config": OLD_RATES, "is_gross": True}
+    assert rows[0].new_value == {"rates_config": NEW_RATES, "is_gross": True}
     _assert_trace(rows[0], manager, company, worker)
+
+
+def _put_rates(client, company, member, body):
+    return client.put(f"{BASE}/{company.id}/members/{member.id}/rates", json=body)
+
+
+def _rates_scenario(db, *, is_gross=False, rates=OLD_RATES, company_kwargs=None):
+    company = make_company(db, **(company_kwargs or {}))
+    manager = make_user(db)
+    make_member(db, manager, company, role="manager")
+    worker = make_user(db)
+    make_member(db, worker, company, role="worker", rates_config=rates, is_gross=is_gross)
+    return company, manager, worker
+
+
+@pytest.mark.parametrize("initial, sent", [(False, True), (True, False)])
+def test_rates_put_updates_member_is_gross_and_returns_it(client, db, initial, sent):
+    # R-TAR-05: is_gross se edita a nivel de miembro junto a las tarifas
+    company, manager, worker = _rates_scenario(db, is_gross=initial)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": NEW_RATES, "is_gross": sent})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["is_gross"] is sent
+    membership = _membership(db, worker, company)
+    assert membership.is_gross is sent
+    assert membership.rates_config == NEW_RATES
+
+
+@pytest.mark.parametrize("initial", [False, True])
+def test_rates_put_without_is_gross_keeps_current_value(client, db, initial):
+    # R-TAR-05: is_gross omitido = se conserva
+    company, manager, worker = _rates_scenario(db, is_gross=initial)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": NEW_RATES})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["is_gross"] is initial
+    assert _membership(db, worker, company).is_gross is initial
+
+
+def test_rates_put_only_is_gross_change_emits_single_event_with_old_and_new(client, db):
+    # R-AUD-20: un unico member.rates_changed con rates_config e is_gross antes/despues
+    company, manager, worker = _rates_scenario(db, is_gross=False)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code == 200, resp.text
+    rows = _audit_rows(db, "member.rates_changed")
+    assert len(rows) == 1
+    assert rows[0].old_value == {"rates_config": OLD_RATES, "is_gross": False}
+    assert rows[0].new_value == {"rates_config": OLD_RATES, "is_gross": True}
+    _assert_trace(rows[0], manager, company, worker)
+
+
+def test_rates_put_rates_and_is_gross_change_emit_a_single_event(client, db):
+    # R-AUD-20
+    company, manager, worker = _rates_scenario(db, is_gross=False)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": NEW_RATES, "is_gross": True})
+
+    assert resp.status_code == 200, resp.text
+    rows = _audit_rows(db, "member.rates_changed")
+    assert len(rows) == 1
+    assert rows[0].old_value == {"rates_config": OLD_RATES, "is_gross": False}
+    assert rows[0].new_value == {"rates_config": NEW_RATES, "is_gross": True}
+
+
+def test_rates_put_entry_with_is_gross_key_returns_422_and_keeps_member(client, db):
+    # R-TAR-05: RateEntry ya no admite is_gross
+    company, manager, worker = _rates_scenario(db, is_gross=False)
+    as_user(client, manager, company)
+    entry_with_flag = {"particular": {"base_rate": 25.0, "is_gross": True, "tax_overrides": {}}}
+
+    resp = _put_rates(client, company, worker, {"rates_config": entry_with_flag})
+
+    assert resp.status_code == 422, resp.text
+    membership = _membership(db, worker, company)
+    assert membership.rates_config == OLD_RATES
+    assert membership.is_gross is False
+    assert _audit_rows(db, "member.rates_changed") == []
+
+
+@pytest.mark.parametrize("value", ["si", "true-ish", [1], {"a": 1}])
+def test_rates_put_non_boolean_is_gross_returns_422(client, db, value):
+    company, manager, worker = _rates_scenario(db, is_gross=False)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": NEW_RATES, "is_gross": value})
+
+    assert resp.status_code == 422, resp.text
+    assert _membership(db, worker, company).is_gross is False
+
+
+def test_rates_put_is_gross_is_denied_to_worker_in_managed_company(client, db):
+    # Misma politica de acceso que las tarifas: el worker no edita en empresa gestionada (403)
+    company, _, worker = _rates_scenario(db, is_gross=False, company_kwargs={"is_managed": True})
+    as_user(client, worker, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code == 403, resp.text
+    assert _membership(db, worker, company).is_gross is False
+
+
+def test_rates_put_is_gross_allowed_to_worker_in_autonomous_company(client, db):
+    company, _, worker = _rates_scenario(db, is_gross=False, company_kwargs={"is_managed": False})
+    as_user(client, worker, company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code == 200, resp.text
+    assert _membership(db, worker, company).is_gross is True
+
+
+def test_rates_put_cannot_change_is_gross_of_member_in_foreign_company(client, db):
+    # Aislamiento entre empresas: un manager de otra empresa no toca is_gross (404/403)
+    company, _, worker = _rates_scenario(db, is_gross=False)
+    other_company = make_company(db)
+    other_manager = make_user(db)
+    make_member(db, other_manager, other_company, role="manager")
+    as_user(client, other_manager, other_company)
+
+    resp = _put_rates(client, company, worker, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code in (403, 404), resp.text
+    assert _membership(db, worker, company).is_gross is False
+
+
+def test_rates_put_is_gross_requires_authentication(client, db):
+    company, _, worker = _rates_scenario(db)
+    client.cookies.clear()
+
+    resp = _put_rates(client, company, worker, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code == 401, resp.text
+
+
+def test_rates_put_is_gross_on_non_member_returns_404(client, db):
+    company, manager, _ = _rates_scenario(db)
+    stranger = make_user(db)
+    as_user(client, manager, company)
+
+    resp = _put_rates(client, company, stranger, {"rates_config": OLD_RATES, "is_gross": True})
+
+    assert resp.status_code == 404, resp.text
+
+
+def test_members_list_and_rates_list_return_is_gross_per_member(client, db):
+    # R-TAR-05: is_gross a nivel de miembro en GET members y GET rates
+    company, manager, worker = _rates_scenario(db, is_gross=True)
+    as_user(client, manager, company)
+
+    for url in (_members_url(company), f"{BASE}/{company.id}/rates"):
+        resp = client.get(url)
+        assert resp.status_code == 200, resp.text
+        by_user = {item["user_id"]: item for item in resp.json()}
+        assert by_user[str(worker.id)]["is_gross"] is True
+        assert by_user[str(manager.id)]["is_gross"] is True  # factory
+    # Ninguna entrada de rates_config lleva is_gross
+    for item in resp.json():
+        for entry in item["rates_config"].values():
+            assert "is_gross" not in entry
+
+
+def test_new_member_via_add_defaults_is_gross_from_company_setting(client, db):
+    # R-TAR-06: alta con default_is_gross True de la empresa -> miembro bruto
+    s = _scenario(db)
+    s.company.settings = {"default_is_gross": True}
+    db.commit()
+    as_user(client, s.pa, s.company)
+
+    resp = client.post(_members_url(s.company), json={"email": s.outsider.email})
+
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["is_gross"] is True
+    assert _membership(db, s.outsider, s.company).is_gross is True
+
+
+@pytest.mark.parametrize("settings", [{}, {"default_is_gross": False}, {"default_is_gross": "true"}])
+def test_new_member_via_add_is_net_unless_default_is_gross_is_true(client, db, settings):
+    # R-TAR-06: solo `is True` activa el modo bruto
+    s = _scenario(db)
+    s.company.settings = settings
+    db.commit()
+    as_user(client, s.pa, s.company)
+
+    resp = client.post(_members_url(s.company), json={"email": s.outsider.email})
+
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["is_gross"] is False
+    assert _membership(db, s.outsider, s.company).is_gross is False
+
+
+def test_changing_default_is_gross_later_does_not_touch_existing_members(client, db):
+    # R-TAR-06: el default solo aplica a altas nuevas
+    company, manager, worker = _rates_scenario(db, is_gross=False)
+    as_user(client, manager, company)
+
+    resp = client.put(f"{BASE}/{company.id}/settings", json={"settings": {"default_is_gross": True}})
+
+    assert resp.status_code == 200, resp.text
+    assert _membership(db, worker, company).is_gross is False
+    assert _membership(db, manager, company).is_gross is True  # factory, intacto
+
+
+def test_reactivating_member_via_add_keeps_its_is_gross(client, db):
+    # R-TAR-06: reactivar no cambia is_gross aunque el default de la empresa sea otro
+    s = _scenario(db)
+    s.company.settings = {"default_is_gross": True}
+    former = make_user(db)
+    make_member(db, former, s.company, role="worker", is_active=False, is_gross=False)
+    db.commit()
+    as_user(client, s.pa, s.company)
+
+    resp = client.post(_members_url(s.company), json={"email": former.email})
+
+    assert resp.status_code == 200, resp.text
+    assert _membership(db, former, s.company).is_active is True
+    assert _membership(db, former, s.company).is_gross is False
 
 
 def test_rates_negative_base_rate_returns_422(client, db):
@@ -948,7 +1209,7 @@ def _other_member(db, company, role="worker"):
     return other
 
 
-RATE_BASE = {"base_rate": 20.0, "is_gross": True, "tax_overrides": {}}
+RATE_BASE = {"base_rate": 20.0, "tax_overrides": {}}
 
 RATE_VALUE_OUTSIDE_CONTRACT = [
     pytest.param("base_rate", -1, id="base_rate_negativo"),
@@ -1108,7 +1369,7 @@ def test_rates_reject_effective_tax_sum_over_one_with_422(client, db):
     # 0.6 (empresa) + 0.5 (propio) = 1.1 > 1 -> 422
     resp = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 20, "is_gross": True, "tax_overrides": {"Mutua": 0.5}}}},
+        json={"rates_config": {"particular": {"base_rate": 20, "tax_overrides": {"Mutua": 0.5}}}},
     )
 
     assert resp.status_code == 422, resp.text
@@ -1124,7 +1385,7 @@ def test_rates_managed_company_rejects_unknown_tax_override_with_422(client, db)
 
     resp = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 20, "is_gross": True, "tax_overrides": {"Mutua": 0.05}}}},
+        json={"rates_config": {"particular": {"base_rate": 20, "tax_overrides": {"Mutua": 0.05}}}},
     )
 
     assert resp.status_code == 422, resp.text
@@ -1141,7 +1402,7 @@ def test_rates_autonomous_allows_custom_tax_and_managed_transition_conserves_it(
     as_user(client, worker, company)
     create_resp = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 20, "is_gross": True, "tax_overrides": {"Mutua": 0.05}}}},
+        json={"rates_config": {"particular": {"base_rate": 20, "tax_overrides": {"Mutua": 0.05}}}},
     )
     assert create_resp.status_code == 200, create_resp.text
 
@@ -1153,7 +1414,7 @@ def test_rates_autonomous_allows_custom_tax_and_managed_transition_conserves_it(
     as_user(client, worker, company)
     worker_edit = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 25, "is_gross": True, "tax_overrides": {"Mutua": 0.05}}}},
+        json={"rates_config": {"particular": {"base_rate": 25, "tax_overrides": {"Mutua": 0.05}}}},
     )
     assert worker_edit.status_code == 403, worker_edit.text
 
@@ -1161,7 +1422,7 @@ def test_rates_autonomous_allows_custom_tax_and_managed_transition_conserves_it(
     as_user(client, manager, company)
     keep_resp = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 25, "is_gross": True, "tax_overrides": {"Mutua": 0.05}}}},
+        json={"rates_config": {"particular": {"base_rate": 25, "tax_overrides": {"Mutua": 0.05}}}},
     )
     assert keep_resp.status_code == 200, keep_resp.text
     assert _membership(db, worker, company).rates_config["particular"]["tax_overrides"] == {"Mutua": 0.05}
@@ -1169,14 +1430,14 @@ def test_rates_autonomous_allows_custom_tax_and_managed_transition_conserves_it(
     # Intentar modificar el porcentaje del impuesto propio en empresa gestionada falla con 422
     edit_custom = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 25, "is_gross": True, "tax_overrides": {"Mutua": 0.08}}}},
+        json={"rates_config": {"particular": {"base_rate": 25, "tax_overrides": {"Mutua": 0.08}}}},
     )
     assert edit_custom.status_code == 422, edit_custom.text
 
     # El manager si puede retirarlo (omitiendolo)
     remove_custom = client.put(
         f"{BASE}/{company.id}/members/{worker.id}/rates",
-        json={"rates_config": {"particular": {"base_rate": 25, "is_gross": True, "tax_overrides": {}}}},
+        json={"rates_config": {"particular": {"base_rate": 25, "tax_overrides": {}}}},
     )
     assert remove_custom.status_code == 200, remove_custom.text
     assert _membership(db, worker, company).rates_config["particular"]["tax_overrides"] == {}
@@ -1404,10 +1665,9 @@ def test_2fa_pending_token_rejected_on_company_endpoints(client, db, method, pat
     assert resp.json().get("detail") == "2FA Verification Required"
 
 
-def test_plan_limits_block_add_member_reactivate_role_promotion_and_join_company(client, db):
-    """R-MOD-22: superar max_monitors o max_managers bloquea alta, reactivacion, promocion y join_company."""
-    import crud
-    from access_policy import PolicyError
+def test_plan_limits_block_add_member_reactivate_role_promotion_and_user_create(client, db):
+    """R-MOD-22: superar max_monitors o max_managers bloquea alta, reactivacion, promocion y alta de usuario con empresa."""
+    from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 
     company = make_company(
         db,
@@ -1442,27 +1702,28 @@ def test_plan_limits_block_add_member_reactivate_role_promotion_and_join_company
     )
     assert promo_resp.status_code == 409, promo_resp.text
 
-    # 4. crud.join_company y POST /v2/admin/users con company_id bloqueados (409)
-    with pytest.raises(PolicyError) as exc_info:
-        crud.join_company(db, str(outsider.id), str(company.id))
-    assert exc_info.value.status_code == 409
-
+    # 4. POST /v2/admin/users con company_id bloqueado (409) sin crear el usuario
     user_create_resp = client.post(
         "/v2/admin/users",
         json={
             "email": "nuevo.monitor@sierra.es",
-            "firstName": "Nuevo",
-            "lastName": "Monitor",
-            "companyId": str(company.id),
-            "sendEmail": False,
+            "first_name": "Nuevo",
+            "last_name": "Monitor",
+            "company_id": str(company.id),
+            "send_email": False,
         },
     )
     assert user_create_resp.status_code == 409, user_create_resp.text
-    assert crud.get_user_by_email(db, "nuevo.monitor@sierra.es") is None
+    assert SqlAlchemyUserRepository(db).get_orm_by_email("nuevo.monitor@sierra.es") is None
 
 
 def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
-    """R-MOD-22: asignar plan pista_verde aplica sus topes (10 monitores, 1 responsable) en altas e invitaciones."""
+    """R-MOD-22: asignar plan pista_verde aplica sus topes (10 monitores, 1 responsable) en altas e invitaciones.
+
+    #280 (cambio de semantica): Verde ya no bloquea en duro al superar los incluidos; responde 409 con
+    `plan_limit` y solo da de alta con `confirm_over_limit=true` (el sobrecoste se audita). La promocion a
+    responsable sin confirmar tambien responde 409, pero de confirmacion (no es un bloqueo duro).
+    """
     company = make_company(db, settings={"_platform": {"plan": "pista_verde"}})
     pa = make_user(db, role="admin")
     manager = make_user(db)
@@ -1476,8 +1737,15 @@ def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
 
     add_worker_resp = client.post(f"/v2/admin/companies/{company.id}/members", json={"email": candidate.email})
     assert add_worker_resp.status_code == 409, add_worker_resp.text
+    assert add_worker_resp.json()["plan_limit"]["code"] == "plan_limit_confirmation_required"
 
-    # Promover un worker existente a manager falla porque pista_verde solo incluye 1 responsable
+    confirmed_resp = client.post(
+        f"/v2/admin/companies/{company.id}/members",
+        json={"email": candidate.email, "confirm_over_limit": True},
+    )
+    assert confirmed_resp.status_code == 201, confirmed_resp.text
+
+    # Promover un worker a manager pide confirmacion porque pista_verde solo incluye 1 responsable
     existing_worker = (
         db.query(models.CompanyMember)
         .filter_by(company_id=company.id, role=models.CompanyRole.worker, is_active=True)
@@ -1488,3 +1756,4 @@ def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
         json={"role": "manager"},
     )
     assert promo_resp.status_code == 409, promo_resp.text
+    assert promo_resp.json()["plan_limit"]["code"] == "plan_limit_confirmation_required"

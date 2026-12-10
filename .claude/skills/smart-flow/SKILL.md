@@ -1,7 +1,6 @@
 ---
 name: smart-flow
 description: "Orquesta el ciclo completo de entrega en Git: audita y propone commits atomicos (smart-commit), sube los cambios de forma segura (smart-push) y redacta y abre el Pull Request (smart-pr), solicitando confirmacion paso a paso o en bloque."
-disable-model-invocation: true
 ---
 
 # Skill: Smart Flow - Orquestador Integral de Entrega Git

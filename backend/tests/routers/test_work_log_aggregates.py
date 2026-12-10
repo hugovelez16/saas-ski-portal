@@ -1,5 +1,5 @@
 """
-Agregados de turnos (PR-07): GET /work-logs/summary y cabecera X-Total-Count de GET /work-logs.
+Agregados de turnos (PR-07): GET /v2/work-logs/summary y cabecera X-Total-Count de GET /v2/work-logs.
 
 Tests de contrato de PR-07.0.
 El caso de worker con modulo worker_daily_report queda fuera (decision pendiente).
@@ -130,7 +130,7 @@ def _summary_params(company_id=None, user_id=None, start_date=RANGE_START, end_d
 
 
 def _get_summary(client, **kwargs):
-    return client.get("/work-logs/summary", params=_summary_params(**kwargs))
+    return client.get("/v2/work-logs/summary", params=_summary_params(**kwargs))
 
 
 def _sum_rows(rows):
@@ -164,15 +164,15 @@ def test_summary_totals_match_direct_sql_on_2500_logs(client, db, big):
     ).filter(models.WorkLog.company_id == big.company.id).one()
 
     totals = body["totals"]
-    assert totals["logsCount"] == TOTAL_LOGS
-    assert totals["logsCount"] == sql_count
-    assert totals["totalHours"] == pytest.approx(float(sql_hours))
-    assert totals["totalNet"] == pytest.approx(float(sql_net))
-    assert totals["totalGross"] == pytest.approx(float(sql_gross))
-    assert totals["uniqueDays"] == DAYS
-    assert totals["activeUsers"] == 4
-    assert body["startDate"] == RANGE_START
-    assert body["endDate"] == RANGE_END
+    assert totals["logs_count"] == TOTAL_LOGS
+    assert totals["logs_count"] == sql_count
+    assert totals["total_hours"] == pytest.approx(float(sql_hours))
+    assert totals["total_net"] == pytest.approx(float(sql_net))
+    assert totals["total_gross"] == pytest.approx(float(sql_gross))
+    assert totals["unique_days"] == DAYS
+    assert totals["active_users"] == 4
+    assert body["start_date"] == RANGE_START
+    assert body["end_date"] == RANGE_END
 
 
 def test_summary_breakdowns_sum_to_totals_on_2500_logs(client, db, big):
@@ -184,37 +184,37 @@ def test_summary_breakdowns_sum_to_totals_on_2500_logs(client, db, big):
     totals = body["totals"]
 
     # byType
-    assert {t["type"] for t in body["byType"]} == set(TYPES)
-    assert sum(t["logsCount"] for t in body["byType"]) == totals["logsCount"]
-    assert sum(t["hours"] for t in body["byType"]) == pytest.approx(totals["totalHours"])
-    assert sum(t["net"] for t in body["byType"]) == pytest.approx(totals["totalNet"])
-    assert sum(t["gross"] for t in body["byType"]) == pytest.approx(totals["totalGross"])
-    for item in body["byType"]:
+    assert {t["type"] for t in body["by_type"]} == set(TYPES)
+    assert sum(t["logs_count"] for t in body["by_type"]) == totals["logs_count"]
+    assert sum(t["hours"] for t in body["by_type"]) == pytest.approx(totals["total_hours"])
+    assert sum(t["net"] for t in body["by_type"]) == pytest.approx(totals["total_net"])
+    assert sum(t["gross"] for t in body["by_type"]) == pytest.approx(totals["total_gross"])
+    for item in body["by_type"]:
         type_rows = [r for r in big.rows if r["type"] == item["type"]]
-        assert item["logsCount"] == len(type_rows)
+        assert item["logs_count"] == len(type_rows)
         assert item["hours"] == pytest.approx(_sum_rows(type_rows)["hours"])
 
     # byDay
-    assert len(body["byDay"]) == DAYS
-    assert sum(d["logsCount"] for d in body["byDay"]) == totals["logsCount"]
-    assert sum(d["hours"] for d in body["byDay"]) == pytest.approx(totals["totalHours"])
-    assert sum(d["net"] for d in body["byDay"]) == pytest.approx(totals["totalNet"])
-    assert sum(d["gross"] for d in body["byDay"]) == pytest.approx(totals["totalGross"])
-    for item in body["byDay"]:
+    assert len(body["by_day"]) == DAYS
+    assert sum(d["logs_count"] for d in body["by_day"]) == totals["logs_count"]
+    assert sum(d["hours"] for d in body["by_day"]) == pytest.approx(totals["total_hours"])
+    assert sum(d["net"] for d in body["by_day"]) == pytest.approx(totals["total_net"])
+    assert sum(d["gross"] for d in body["by_day"]) == pytest.approx(totals["total_gross"])
+    for item in body["by_day"]:
         day = date.fromisoformat(item["date"])
         day_rows = [r for r in big.rows if r["day"] == day]
-        assert item["logsCount"] == len(day_rows)
+        assert item["logs_count"] == len(day_rows)
 
     # byUser
-    assert {u["userId"] for u in body["byUser"]} == {str(u.id) for u in big.users}
-    assert sum(u["logsCount"] for u in body["byUser"]) == totals["logsCount"]
-    assert sum(u["hours"] for u in body["byUser"]) == pytest.approx(totals["totalHours"])
-    assert sum(u["net"] for u in body["byUser"]) == pytest.approx(totals["totalNet"])
-    assert sum(u["gross"] for u in body["byUser"]) == pytest.approx(totals["totalGross"])
-    for item in body["byUser"]:
-        user_rows = [r for r in big.rows if r["user_id"] == item["userId"]]
-        assert item["logsCount"] == len(user_rows)
-        assert item["uniqueDays"] == len({r["day"] for r in user_rows})
+    assert {u["user_id"] for u in body["by_user"]} == {str(u.id) for u in big.users}
+    assert sum(u["logs_count"] for u in body["by_user"]) == totals["logs_count"]
+    assert sum(u["hours"] for u in body["by_user"]) == pytest.approx(totals["total_hours"])
+    assert sum(u["net"] for u in body["by_user"]) == pytest.approx(totals["total_net"])
+    assert sum(u["gross"] for u in body["by_user"]) == pytest.approx(totals["total_gross"])
+    for item in body["by_user"]:
+        user_rows = [r for r in big.rows if r["user_id"] == item["user_id"]]
+        assert item["logs_count"] == len(user_rows)
+        assert item["unique_days"] == len({r["day"] for r in user_rows})
 
 
 # --- 2. Listado con X-Total-Count ---
@@ -224,18 +224,18 @@ def test_work_logs_list_reports_total_independent_of_page(client, db, big):
     as_user(client, big.manager, big.company, claims=MANAGER_CLAIMS)
     company_id = str(big.company.id)
 
-    first = client.get("/work-logs", params={"company_id": company_id, "limit": 100, "skip": 0})
+    first = client.get("/v2/work-logs", params={"company_id": company_id, "limit": 100, "skip": 0})
     assert first.status_code == 200, first.text
     assert "x-total-count" in first.headers, "Falta la cabecera X-Total-Count"
     assert first.headers["x-total-count"] == str(TOTAL_LOGS)
     assert len(first.json()) == 100
 
-    last_page = client.get("/work-logs", params={"company_id": company_id, "limit": 100, "skip": 2400})
+    last_page = client.get("/v2/work-logs", params={"company_id": company_id, "limit": 100, "skip": 2400})
     assert last_page.status_code == 200, last_page.text
     assert len(last_page.json()) == 100
     assert last_page.headers["x-total-count"] == str(TOTAL_LOGS)
 
-    beyond = client.get("/work-logs", params={"company_id": company_id, "limit": 100, "skip": 2500})
+    beyond = client.get("/v2/work-logs", params={"company_id": company_id, "limit": 100, "skip": 2500})
     assert beyond.status_code == 200, beyond.text
     assert beyond.json() == []
     assert beyond.headers["x-total-count"] == str(TOTAL_LOGS)
@@ -246,7 +246,7 @@ def test_work_logs_total_count_reflects_user_and_range_filters(client, db, big):
     company_id = str(big.company.id)
     worker = big.workers[0]
 
-    by_user = client.get("/work-logs", params={"company_id": company_id, "user_id": str(worker.id), "limit": 5})
+    by_user = client.get("/v2/work-logs", params={"company_id": company_id, "user_id": str(worker.id), "limit": 5})
     assert by_user.status_code == 200, by_user.text
     expected_user = len([r for r in big.rows if r["user_id"] == str(worker.id)])
     assert by_user.headers["x-total-count"] == str(expected_user)
@@ -254,7 +254,7 @@ def test_work_logs_total_count_reflects_user_and_range_filters(client, db, big):
 
     range_end = BASE_DAY + timedelta(days=9)
     by_range = client.get(
-        "/work-logs",
+        "/v2/work-logs",
         params={
             "company_id": company_id,
             "start_date": BASE_DAY.isoformat(),
@@ -283,14 +283,14 @@ def test_manager_sees_full_by_user_and_can_filter_by_user(client, db, big):
     worker = big.workers[0]
 
     body = _get_summary(client, company_id=big.company.id).json()
-    assert len(body["byUser"]) == 4
+    assert len(body["by_user"]) == 4
 
     filtered = _get_summary(client, company_id=big.company.id, user_id=worker.id)
     assert filtered.status_code == 200, filtered.text
     filtered_body = filtered.json()
     expected = len([r for r in big.rows if r["user_id"] == str(worker.id)])
-    assert filtered_body["totals"]["logsCount"] == expected
-    assert [u["userId"] for u in filtered_body["byUser"]] == [str(worker.id)]
+    assert filtered_body["totals"]["logs_count"] == expected
+    assert [u["user_id"] for u in filtered_body["by_user"]] == [str(worker.id)]
 
 
 def test_worker_only_receives_own_data(client, db, small):
@@ -300,9 +300,9 @@ def test_worker_only_receives_own_data(client, db, small):
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert [u["userId"] for u in body["byUser"]] == [str(small.worker_a.id)]
-    assert body["totals"]["logsCount"] == 2
-    assert body["totals"]["totalHours"] == pytest.approx(4.0)
+    assert [u["user_id"] for u in body["by_user"]] == [str(small.worker_a.id)]
+    assert body["totals"]["logs_count"] == 2
+    assert body["totals"]["total_hours"] == pytest.approx(4.0)
 
 
 def test_worker_own_user_id_is_allowed(client, db, small):
@@ -311,7 +311,7 @@ def test_worker_own_user_id_is_allowed(client, db, small):
     resp = _get_summary(client, company_id=small.company.id, user_id=small.worker_a.id)
 
     assert resp.status_code == 200, resp.text
-    assert [u["userId"] for u in resp.json()["byUser"]] == [str(small.worker_a.id)]
+    assert [u["user_id"] for u in resp.json()["by_user"]] == [str(small.worker_a.id)]
 
 
 def test_worker_foreign_user_id_is_forbidden(client, db, small):
@@ -348,7 +348,7 @@ def test_suspended_company_blocks_manager_and_allows_platform_admin(client, db, 
     as_user(client, pa, small.company, claims=PA_CLAIMS)
     allowed = _get_summary(client, company_id=small.company.id)
     assert allowed.status_code == 200, allowed.text
-    assert allowed.json()["totals"]["logsCount"] == 4
+    assert allowed.json()["totals"]["logs_count"] == 4
 
 
 def test_platform_admin_in_view_as_worker_is_treated_as_worker(client, db, small):
@@ -359,8 +359,8 @@ def test_platform_admin_in_view_as_worker_is_treated_as_worker(client, db, small
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert all(u["userId"] == str(pa.id) for u in body["byUser"])
-    assert body["totals"]["logsCount"] == 0
+    assert all(u["user_id"] == str(pa.id) for u in body["by_user"])
+    assert body["totals"]["logs_count"] == 0
 
     foreign = _get_summary(client, company_id=small.company.id, user_id=small.worker_a.id)
     assert foreign.status_code == 403, foreign.text
@@ -373,7 +373,7 @@ def test_platform_admin_without_view_as_sees_whole_company(client, db, small):
     resp = _get_summary(client, company_id=small.company.id)
 
     assert resp.status_code == 200, resp.text
-    users = {u["userId"] for u in resp.json()["byUser"]}
+    users = {u["user_id"] for u in resp.json()["by_user"]}
     assert users == {str(small.manager.id), str(small.worker_a.id), str(small.worker_b.id)}
 
 
@@ -395,13 +395,13 @@ def test_without_company_or_user_returns_own_logs_of_active_companies(client, db
     _add_log(db, worker_c, suspended, day=date(2026, 3, 6), duration=5.0)
     as_user(client, worker_c, None, claims=WORKER_CLAIMS)
 
-    resp = client.get("/work-logs/summary", params=_summary_params())
+    resp = client.get("/v2/work-logs/summary", params=_summary_params())
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["totals"]["logsCount"] == 1
-    assert body["totals"]["totalHours"] == pytest.approx(2.0)
-    assert [u["userId"] for u in body["byUser"]] == [str(worker_c.id)]
+    assert body["totals"]["logs_count"] == 1
+    assert body["totals"]["total_hours"] == pytest.approx(2.0)
+    assert [u["user_id"] for u in body["by_user"]] == [str(worker_c.id)]
 
 
 # --- 4. Validacion ---
@@ -429,7 +429,7 @@ def test_without_company_or_user_returns_own_logs_of_active_companies(client, db
 def test_summary_rejects_invalid_dates(client, db, small, dates):
     as_user(client, small.manager, small.company, claims=MANAGER_CLAIMS)
 
-    resp = client.get("/work-logs/summary", params={"company_id": str(small.company.id), **dates})
+    resp = client.get("/v2/work-logs/summary", params={"company_id": str(small.company.id), **dates})
 
     assert resp.status_code == 422, resp.text
 
@@ -452,15 +452,15 @@ def test_summary_empty_range_returns_zero_totals(client, db, small):
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["totals"]["logsCount"] == 0
-    assert body["totals"]["totalHours"] == 0
-    assert body["totals"]["totalNet"] == 0
-    assert body["totals"]["totalGross"] == 0
-    assert body["totals"]["uniqueDays"] == 0
-    assert body["totals"]["activeUsers"] == 0
-    assert body["byType"] == []
-    assert body["byDay"] == []
-    assert body["byUser"] == []
+    assert body["totals"]["logs_count"] == 0
+    assert body["totals"]["total_hours"] == 0
+    assert body["totals"]["total_net"] == 0
+    assert body["totals"]["total_gross"] == 0
+    assert body["totals"]["unique_days"] == 0
+    assert body["totals"]["active_users"] == 0
+    assert body["by_type"] == []
+    assert body["by_day"] == []
+    assert body["by_user"] == []
 
 
 # --- 5. Cache Redis ---
@@ -493,21 +493,21 @@ def test_creating_work_log_invalidates_summary_cache(client, db, small, fake_red
 
     body = {
         "type": "particular",
-        "startDate": "2026-03-05",
-        "endDate": "2026-03-05",
-        "startTime": "09:00:00",
-        "endTime": "11:00:00",
-        "netAmount": 40.0,
-        "userId": str(small.worker_a.id),
-        "companyId": str(small.company.id),
+        "start_date": "2026-03-05",
+        "end_date": "2026-03-05",
+        "start_time": "09:00:00",
+        "end_time": "11:00:00",
+        "net_amount": 40.0,
+        "user_id": str(small.worker_a.id),
+        "company_id": str(small.company.id),
     }
-    created = client.post("/work-logs", json=body)
-    assert created.status_code == 200, created.text
+    created = client.post("/v2/work-logs", json=body)
+    assert created.status_code == 201, created.text
 
     assert _summary_cache_keys(fake_redis, small.company.id) == []
     after = _get_summary(client, company_id=small.company.id)
     assert after.status_code == 200, after.text
-    assert after.json()["totals"]["logsCount"] == first.json()["totals"]["logsCount"] + 1
+    assert after.json()["totals"]["logs_count"] == first.json()["totals"]["logs_count"] + 1
 
 
 def test_summary_works_when_redis_is_down(client, db, small, fake_redis):
@@ -517,7 +517,7 @@ def test_summary_works_when_redis_is_down(client, db, small, fake_redis):
     resp = _get_summary(client, company_id=small.company.id)
 
     assert resp.status_code == 200, resp.text
-    assert resp.json()["totals"]["logsCount"] == 4
+    assert resp.json()["totals"]["logs_count"] == 4
 
 
 # --- 6. Regresion: dashboard-summary existente ---
@@ -528,20 +528,20 @@ def test_existing_dashboard_summary_still_works(client, db, small):
     start, end = RANGE_START, RANGE_END
 
     resp = client.get(
-        f"/companies/{small.company.id}/dashboard-summary",
+        f"/v2/companies/{small.company.id}/dashboard-summary",
         params={"start_date": start, "end_date": end},
     )
 
     assert resp.status_code == 200, resp.text
     summary = resp.json()
-    assert "todayMetrics" in summary
-    assert "workersSummary" in summary
+    assert "today_metrics" in summary
+    assert "workers_summary" in summary
     # small: 2 + 2 + 3 + 1 horas en el rango
-    assert summary["periodMetrics"]["totalHours"] == pytest.approx(8.0)
+    assert summary["period_metrics"]["total_hours"] == pytest.approx(8.0)
 
 
 def test_work_log_summary_groups_net_by_worker_and_effective_tax_set(client, db):
-    """R-TAR-30 / R-TUR-25: GET /work-logs/summary agrupa por trabajador e impuestos efectivos."""
+    """R-TAR-30 / R-TUR-25: GET /v2/work-logs/summary agrupa por trabajador e impuestos efectivos."""
     company = make_company(db, tax_config={"IRPF": 0.15})
     manager = make_user(db)
     worker = make_user(db)
@@ -591,5 +591,5 @@ def test_work_log_summary_groups_net_by_worker_and_effective_tax_set(client, db)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     # 8.59 (particular agrupado) + 30.00 (tutorial neto sin deduccion) = 38.59
-    assert body["totals"]["totalNet"] == 38.59
-    assert body["byUser"][0]["net"] == 38.59
+    assert body["totals"]["total_net"] == 38.59
+    assert body["by_user"][0]["net"] == 38.59

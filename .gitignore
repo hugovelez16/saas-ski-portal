@@ -22,6 +22,9 @@ build/
 dist/
 .npm
 patch-commit
+frontend/e2e/screenshots/
+frontend/e2e/.results/
+frontend/playwright-report/
 
 # Environment / Secrets
 .env
@@ -67,6 +70,9 @@ scratch/
 
 # Llaves locales generadas dinámicamente
 backend/keys/
+
+# Documentos del asistente: copia generada por scripts/empaquetar_conocimiento.sh (y punto de montaje en dev)
+backend/knowledge/
 
 # Antigravity / IA
 .superpowers/

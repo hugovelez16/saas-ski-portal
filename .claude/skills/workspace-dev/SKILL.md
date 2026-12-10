@@ -1,7 +1,6 @@
 ---
 name: workspace-dev
 description: Prepara y levanta el entorno de desarrollo de un worktree aislado (Docker Compose, puertos y .env propios, migraciones, sembrado y tests) tanto si el worktree lo creo Orca como si se creo a mano desde terminal. Usar cuando el usuario pida levantar el entorno dev, iniciar un workspace o preparar un worktree para ejecutar la aplicacion y los tests.
-disable-model-invocation: true
 ---
 
 # Skill: Workspace Dev

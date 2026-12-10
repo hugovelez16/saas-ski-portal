@@ -63,7 +63,7 @@ export function RecalculateConfirmDialog({
                         </div>
                         <div>
                             <p className="text-xs font-medium text-muted-foreground">Nuevo importe</p>
-                            <p className="text-base font-semibold text-indigo-600 dark:text-indigo-400">
+                            <p className="text-base font-semibold text-slate-900">
                                 {formatCurrency(preview.newNetAmount)} neto
                             </p>
                             <p className="text-xs text-muted-foreground">
@@ -91,7 +91,7 @@ export function RecalculateConfirmDialog({
                                     <p className="text-xs font-medium text-muted-foreground">
                                         Nuevo total del grupo
                                     </p>
-                                    <p className="font-semibold text-indigo-600 dark:text-indigo-400">
+                                    <p className="font-semibold text-slate-900">
                                         {formatCurrency(preview.newGroupNetAmount)} neto
                                     </p>
                                     {preview.newGroupGrossAmount != null && (
