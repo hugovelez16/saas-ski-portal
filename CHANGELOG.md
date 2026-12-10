@@ -89,6 +89,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Mapa de pantallas del asistente: la seccion "Perfil (ruta /profile)" se acorta a 800 caracteres o menos sin perder rutas ni bloques, y el test `test_secciones_con_ruta_caben_en_800_caracteres` vuelve a pasar (#385).
 - Selector de tarifa neta o bruta sin interruptor ambiguo: el componente compartido RateModeField muestra el estado actual como texto fijo ("Tarifa neta (sin deduccion)" o "Tarifa bruta (se descuentan los impuestos)") y debajo el boton de accion ("Cambiar a tarifa bruta" o "Cambiar a tarifa neta") en /profile, el dialogo de edicion de tarifas de usuario y las fichas de usuario de admin y manager, sin cambios en el payload isGross (#355)
 - Alta de turnos: si la empresa activa no tiene ningun tipo de turno activo, el boton "+" del movil y las acciones de creacion del dashboard desaparecen, y los formularios de alta (`WorkLogForm`, `UserCreateWorkLogDialog`, `ManagerAddWorkLogDialog`) muestran "Tu empresa aun no tiene tipos de turno" y no permiten enviar, en vez de asumir horas y enviar `type: "particular"` (HTTP 400). Con al menos un tipo activo no cambia nada (#338)
 - Perfil en movil (`/profile`): la lista de dispositivos suscritos a notificaciones ya no ensancha la pagina con un `userAgent` largo; el contenedor de tarjetas pasa a `grid-cols-1`, la fila lleva `min-w-0` y el boton de eliminar mantiene 44 px (`min-h-11 min-w-11 shrink-0`), sin cambios en escritorio (#368)
