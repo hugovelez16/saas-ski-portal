@@ -97,7 +97,7 @@ interface FilaInterruptorProps {
 function FilaInterruptor({ id, etiqueta, descripcion, checked, disabled, onCheckedChange }: FilaInterruptorProps) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <div className="space-y-0.5">
+      <div className="min-w-0 space-y-0.5">
         <Label htmlFor={id} className="text-sm font-medium">
           {etiqueta}
         </Label>
@@ -238,13 +238,13 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
         />
       </div>
 
-      <fieldset className="space-y-3 border-t border-slate-200 pt-4">
+      <fieldset className="min-w-0 space-y-3 border-t border-slate-200 pt-4">
         <legend className="text-sm font-medium text-slate-900">Horas de silencio</legend>
         <p className="text-sm text-slate-500">
           Durante este tramo no se envían avisos. Los pendientes llegan al terminar el silencio.
         </p>
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="push-silencio-inicio">Inicio de silencio</Label>
             <Input
               id="push-silencio-inicio"
@@ -253,7 +253,7 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
               onChange={(evento) => cambiar("inicio", evento.target.value)}
             />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="push-silencio-fin">Fin de silencio</Label>
             <Input
               id="push-silencio-fin"
@@ -262,7 +262,7 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
               onChange={(evento) => cambiar("fin", evento.target.value)}
             />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="push-silencio-zona">Zona horaria</Label>
             <select
               id="push-silencio-zona"

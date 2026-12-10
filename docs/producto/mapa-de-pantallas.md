@@ -30,7 +30,10 @@ Menu "Informes Personales" (en movil dentro de "Más"). Solo aparece si la empre
 
 ### Perfil (ruta /profile)
 
-Enlace al nombre del usuario en el menu lateral y entrada "Perfil" de "Más" en movil. Datos personales, contrasena, verificacion en dos pasos y "Tarifas de la Empresa" (importe por tipo de turno). En empresa gestionada las tarifas las fija la empresa y no se pueden editar; en autonoma el trabajador las edita.
+Enlace al nombre del usuario en el menu lateral y entrada "Perfil" de "Más" en movil. Se organiza en dos bloques:
+
+- "Mi cuenta" (afecta a todas tus empresas): datos personales ("User Information"), cambio de contrasena ("Change Password"), verificacion en dos pasos ("Two-Factor Authentication") y "Notificaciones" (permiso del navegador y lista de dispositivos suscritos de la cuenta).
+- "En <nombre de la empresa activa>" (solo esta empresa; cambia al cambiar de empresa y no se muestra si no hay empresa activa): "Preferencias de avisos" (tipos de aviso y horas de silencio para esa empresa), "Calendario de turnos" (enlace iCal privado de esa empresa) y "Tarifas de la Empresa" (importe por tipo de turno). En empresa gestionada las tarifas las fija la empresa y no se pueden editar; en autonoma el trabajador las edita.
 
 ## Gestor (manager)
 
