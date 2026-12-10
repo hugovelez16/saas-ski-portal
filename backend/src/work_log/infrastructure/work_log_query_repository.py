@@ -66,6 +66,8 @@ class SqlAlchemyWorkLogQueryRepository(WorkLogQueryPort):
             by_day=aggregates.query_by_day(self.db, f),
             by_user=aggregates.query_by_user(self.db, f),
             net_items=aggregates.query_net_items(self.db, f),
+            unit_items=aggregates.query_unit_items(self.db, f),
+            definitions=await self.company_work_types(f.company_id) if f.company_id else {},
         )
 
     async def billing_summary(self, company_id: str, start_date: date, end_date: date) -> list[BillingSummaryRow]:
