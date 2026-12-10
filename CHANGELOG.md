@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Tipo de Cambio SemVer
+
+- **MAJOR**: primera version estable (1.0.0). Incluye notificaciones push, reportes de soporte, acceso con Google, asistente y 11 migraciones, sin cambios incompatibles de la API.
+
 ### Anadido
 
 - Listado de reportes de soporte para el administrador de plataforma en `/admin/support-reports` y endpoints `GET /api/v2/admin/support-reports`, `GET /api/v2/admin/support-reports/{id}` y `PATCH /api/v2/admin/support-reports/{id}` (paginado, filtros por estado y tipo, panel de detalle, cambio de estado entre `nuevo` y `resuelto` con auditoria `support_report.status_changed` y entrada en el menu de administracion) (#359)
