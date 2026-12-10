@@ -32,9 +32,9 @@ const tabClass = (active: boolean) =>
 
 export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
     const pathname = usePathname();
-    const { canCreateWorkLog } = usePermissions();
+    const { canCreateWorkLog, hasActiveWorkLogTypes } = usePermissions();
     const { keyboardOpen } = useVisualViewport();
-    const showCreate = Boolean(createHref) && canCreateWorkLog;
+    const showCreate = Boolean(createHref) && canCreateWorkLog && hasActiveWorkLogTypes;
 
     const renderItem = (item: BottomNavItem) => {
         const active = isActivePath(pathname, item.href);

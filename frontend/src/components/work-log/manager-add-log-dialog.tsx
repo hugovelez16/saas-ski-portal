@@ -18,6 +18,7 @@ import { PlusCircle, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { WorkLog, WorkLogCreate, WorkLogBulkCreate, WorkLogRecalculatePreview } from "@/lib/types";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
+import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
 import { createWorkLog, createWorkLogBulk, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,7 +59,7 @@ export function ManagerAddWorkLogDialog({
     const setOpen = isControlled ? setExternalOpen! : setInternalOpen;
 
     const [isLoading, setIsLoading] = useState(false);
-    const [logType, setLogType] = useState<string>('particular');
+    const [logType, setLogType] = useState<string>('');
     const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -117,7 +118,7 @@ export function ManagerAddWorkLogDialog({
             if (!isControlled) { // If controlled, parent might handle reset, but safe to do here.
                 setFormData({ companyId: companyId, hasCoordination: false, hasNight: false, arrivesPrior: false });
                 setSelectedUserIds([]);
-                setLogType('particular');
+                setLogType('');
                 setSearchQuery('');
             }
         }
@@ -131,9 +132,17 @@ export function ManagerAddWorkLogDialog({
         worklogDefinitions: worklogDefinitions || {}
     }], [companyId, companyName, worklogDefinitions]);
 
+    // Issue #338: en creacion no se da de alta si la empresa no tiene tipos de turno activos
+    const blockCreate = !initialData?.id && !hasActiveWorklogTypes(worklogDefinitions);
+
     const buildSharedData = (): any | null => {
         if (selectedUserIds.length === 0) {
             toast({ title: "Error", description: "Por favor, selecciona al menos un usuario.", variant: "destructive" });
+            return null;
+        }
+
+        if (blockCreate) {
+            toast({ title: "Error", description: "Tu empresa aún no tiene tipos de turno activos.", variant: "destructive" });
             return null;
         }
 
@@ -435,7 +444,7 @@ export function ManagerAddWorkLogDialog({
                     <DialogClose asChild>
                         <Button variant="ghost">Cancelar</Button>
                     </DialogClose>
-                    <Button type="submit" disabled={isLoading || isPreviewLoading} onClick={handleSubmit}>
+                    <Button type="submit" disabled={isLoading || isPreviewLoading || blockCreate} onClick={handleSubmit}>
                         {(isLoading || isPreviewLoading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Guardar
                     </Button>
