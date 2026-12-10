@@ -209,3 +209,133 @@ describe('WorkLogCalendarInner en movil (#303)', () => {
         expect(fcRoot?.style.height).toBe('100%');
     });
 });
+
+describe('WorkLogCalendarInner en movil sin vista horaria y etiquetas (#340)', () => {
+    beforeEach(() => {
+        mockedUseMobileLayout.mockReturnValue(true);
+    });
+
+    afterEach(() => {
+        cleanup();
+        mockedUseMobileLayout.mockReset();
+    });
+
+    it('cuando views es [dayGridMonth, listWeek], oculta el boton Dia y Semana renderiza listWeek', () => {
+        const { container } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                views={['dayGridMonth', 'listWeek']}
+            />,
+        );
+
+        expect(screen.getByRole('button', { name: 'Hoy' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Mes' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Semana' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Día' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+        expect(container.querySelector('.fc-listWeek-view')).not.toBeNull();
+    });
+
+    it('si estaba en timeGridDay y views pasa a [dayGridMonth, listWeek], vuelve a dayGridMonth y oculta Dia', () => {
+        const { container, rerender } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                views={['dayGridMonth', 'timeGridWeek', 'timeGridDay', 'listWeek']}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Día' }));
+        expect(container.querySelector('.fc-timeGridDay-view')).not.toBeNull();
+
+        rerender(
+            <WorkLogCalendarInner
+                events={[]}
+                views={['dayGridMonth', 'listWeek']}
+            />,
+        );
+
+        expect(container.querySelector('.fc-dayGridMonth-view')).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Día' })).toBeNull();
+    });
+
+    it('en listWeek muestra typeLabel una sola vez sin descripcion y junto a description cuando existe', async () => {
+        const todayStr = localDateStr(new Date());
+        const logSinDesc: CalendarLog = {
+            ...makeLog(todayStr, ''),
+            type: 'curso_semanal',
+            startTime: null,
+            endTime: null,
+            description: null,
+        };
+        const logConDesc: CalendarLog = {
+            ...makeLog(todayStr, 'Grupo A'),
+            type: 'curso_semanal',
+            startTime: null,
+            endTime: null,
+        };
+
+        const { rerender } = render(
+            <WorkLogCalendarInner
+                events={[workLogToEvent(logSinDesc, { typeLabel: 'Curso semanal' })]}
+                initialView="listWeek"
+                views={['dayGridMonth', 'listWeek']}
+            />,
+        );
+
+        expect(await screen.findByText('Curso semanal')).toBeInTheDocument();
+        expect(screen.queryByText('curso_semanal')).toBeNull();
+
+        rerender(
+            <WorkLogCalendarInner
+                events={[workLogToEvent(logConDesc, { typeLabel: 'Curso semanal' })]}
+                initialView="listWeek"
+                views={['dayGridMonth', 'listWeek']}
+            />,
+        );
+
+        expect(await screen.findByText('Grupo A')).toBeInTheDocument();
+        expect(screen.getByText('Curso semanal')).toBeInTheDocument();
+        expect(screen.queryByText('curso_semanal')).toBeNull();
+    });
+
+    it('en escritorio en listWeek conserva log.type aunque el evento incluya typeLabel', async () => {
+        mockedUseMobileLayout.mockReturnValue(false);
+        const todayStr = localDateStr(new Date());
+        const logSinDesc: CalendarLog = {
+            ...makeLog(todayStr, ''),
+            type: 'curso_semanal',
+            startTime: null,
+            endTime: null,
+            description: null,
+        };
+        const logConDesc: CalendarLog = {
+            ...makeLog(todayStr, 'Grupo A'),
+            type: 'curso_semanal',
+            startTime: null,
+            endTime: null,
+        };
+
+        const { container, rerender } = render(
+            <WorkLogCalendarInner
+                events={[workLogToEvent(logSinDesc, { typeLabel: 'Curso semanal' })]}
+                initialView="listWeek"
+                mobile={false}
+            />,
+        );
+
+        expect(await screen.findByText('Curso semanal')).toBeInTheDocument();
+        expect(container.querySelector('.work-log-event-type')?.textContent).toBe('curso_semanal');
+
+        rerender(
+            <WorkLogCalendarInner
+                events={[workLogToEvent(logConDesc, { typeLabel: 'Curso semanal' })]}
+                initialView="listWeek"
+                mobile={false}
+            />,
+        );
+
+        expect(await screen.findByText('Grupo A')).toBeInTheDocument();
+        expect(container.querySelector('.work-log-event-type')?.textContent).toBe('curso_semanal');
+    });
+});

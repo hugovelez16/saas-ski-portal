@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { WorkLog } from '@/lib/types';
+import type { WorkLog, WorkLogSummary } from '@/lib/types';
 import {
     getWorkLogStatus,
     getTodayLogs,
     getRecentLogs,
     getManagedStats,
-    getAutonomousStats,
+    getSummaryStats,
 } from '@/lib/work-log-status';
 
 // Issue #302: logica pura de estado y agregados de turnos para el dashboard movil del worker.
@@ -155,76 +155,91 @@ describe('getManagedStats', () => {
     });
 });
 
-describe('getAutonomousStats', () => {
-    // Issue #317, identidad visual: agregados del mes de selectedDate, sin estados de cobro.
-    // Importe de un turno = Number(netAmount ?? grossAmount ?? amount) || 0.
-    // monthAmount = suma de importes de TODOS los turnos del mes (sin distinguir estado).
-    // activeDays = dias distintos (startDate.slice(0,10)) con al menos un turno en el mes.
-    const logs = [
-        // done (fin 2026-12-07 11:00), netAmount 40
-        makeLog({ startDate: '2026-12-07', startTime: '09:00', endTime: '11:00', durationHours: 2, netAmount: 40 }),
-        // done, sin netAmount: usa grossAmount 30
-        makeLog({ startDate: '2026-12-08', startTime: '09:00', endTime: '10:00', durationHours: 1, netAmount: undefined as unknown as number, grossAmount: 30 }),
-        // live (9 dic 10:00-13:00), netAmount 25
-        makeLog({ startDate: '2026-12-09', startTime: '10:00', endTime: '13:00', durationHours: 3, netAmount: 25 }),
-        // next (9 dic 13:00-14:00), sin netAmount ni grossAmount: usa amount 15
-        makeLog({
-            startDate: '2026-12-09',
-            startTime: '13:00',
-            endTime: '14:00',
-            durationHours: 1,
-            netAmount: undefined as unknown as number,
-            grossAmount: undefined as unknown as number,
-            amount: 15,
-        }),
-        // fuera del mes seleccionado (noviembre): no cuenta en nada
-        makeLog({ startDate: '2026-11-25', startTime: '09:00', endTime: '11:00', durationHours: 2, netAmount: 99 }),
-    ];
+describe('getSummaryStats', () => {
+    // Issue #339: el dashboard movil del worker toma los agregados del mes del resumen del servidor
+    // (GET /work-logs/summary), no de sumar workLogs en cliente.
+    // Mapeo: monthHours=totals.totalHours, monthDays=totals.totalDays, fixedCount=totals.fixedCount,
+    // shiftCount=totals.logsCount, monthNet=totals.totalNet, monthGross=totals.totalGross,
+    // activeDays=totals.uniqueDays.
 
-    it('suma horas y cuenta turnos del mes de selectedDate', () => {
-        const stats = getAutonomousStats(logs, NOW, SELECTED);
-        expect(stats.monthHours).toBe(7); // 2 + 1 + 3 + 1
-        expect(stats.shiftCount).toBe(4);
+    // Resumen completo: 4 turnos, 7 horas, 3 dias distintos, 2 turnos fijos, neto 110 y bruto 130.
+    const fullSummary: WorkLogSummary = {
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        totals: {
+            logsCount: 4,
+            totalHours: 7,
+            totalDays: 3,
+            fixedCount: 2,
+            totalNet: 110,
+            totalGross: 130,
+            uniqueDays: 3,
+            activeUsers: 1,
+        },
+        byType: [
+            { type: 'particular', unit: 'hours', logsCount: 3, hours: 7, net: 100, gross: 120 },
+            { type: 'fijo', unit: 'fixed', logsCount: 1, hours: 0, net: 10, gross: 10 },
+        ],
+        byDay: [],
+        byUser: [],
+    };
+
+    it('devuelve las metricas del mes a partir de totals del resumen', () => {
+        // Issue #339: cada campo sale de su equivalente en totals
+        expect(getSummaryStats(fullSummary)).toEqual({
+            monthHours: 7,
+            monthDays: 3,
+            fixedCount: 2,
+            shiftCount: 4,
+            monthNet: 110,
+            monthGross: 130,
+            activeDays: 3,
+        });
     });
 
-    it('monthAmount suma el importe neto de todos los turnos del mes sin distinguir estado', () => {
-        // Issue #317: 40 (done, netAmount) + 30 (done, grossAmount) + 25 (live) + 15 (next, amount); noviembre queda fuera
-        expect(getAutonomousStats(logs, NOW, SELECTED).monthAmount).toBe(110);
-    });
-
-    it('activeDays cuenta los dias distintos con turnos del mes', () => {
-        // Issue #317: 7, 8 y 9 de diciembre (el 9 tiene dos turnos); noviembre queda fuera
-        expect(getAutonomousStats(logs, NOW, SELECTED).activeDays).toBe(3);
-    });
-
-    it('activeDays cuenta un dia una sola vez aunque tenga dos turnos, y excluye los de otro mes', () => {
-        // Issue #317: dos turnos el 7 dic cuentan 1 dia; el turno de noviembre no cuenta
-        const sameDay = [
-            makeLog({ startDate: '2026-12-07', startTime: '09:00', endTime: '10:00', netAmount: 20 }),
-            makeLog({ startDate: '2026-12-07', startTime: '11:00', endTime: '12:00', netAmount: 15 }),
-            makeLog({ startDate: '2026-11-30', startTime: '09:00', endTime: '10:00', netAmount: 99 }),
-        ];
-        const stats = getAutonomousStats(sameDay, NOW, SELECTED);
-        expect(stats.activeDays).toBe(1);
-        expect(stats.shiftCount).toBe(2);
-        expect(stats.monthAmount).toBe(35);
-    });
-
-    it('usa netAmount aunque sea 0 (?? no ||) y convierte importes no numericos a 0', () => {
-        const edge = [
-            makeLog({ startDate: '2026-12-07', startTime: '09:00', endTime: '10:00', netAmount: 0, grossAmount: 50 }),
-            makeLog({ startDate: '2026-12-07', startTime: '11:00', endTime: '12:00', netAmount: NaN, grossAmount: 20 }),
-        ];
-        // netAmount 0 es un valor definido: el importe es 0, no 50. NaN -> 0 (|| 0).
-        expect(getAutonomousStats(edge, NOW, SELECTED).monthAmount).toBe(0);
-    });
-
-    it('devuelve ceros si no hay turnos en el mes', () => {
-        expect(getAutonomousStats([], NOW, SELECTED)).toEqual({
+    it('con summary undefined devuelve todas las metricas a 0', () => {
+        // Issue #339: sin resumen (carga pendiente o error) no hay cifras que mostrar
+        expect(getSummaryStats(undefined)).toEqual({
             monthHours: 0,
+            monthDays: 0,
+            fixedCount: 0,
             shiftCount: 0,
-            monthAmount: 0,
+            monthNet: 0,
+            monthGross: 0,
             activeDays: 0,
         });
+    });
+
+    it('no suma horas, dias ni fijos entre si: cada metrica sale de su propio campo', () => {
+        // Issue #339: horas, dias trabajados y turnos fijos tienen unidades distintas y no se mezclan
+        const mixed: WorkLogSummary = {
+            ...fullSummary,
+            totals: {
+                ...fullSummary.totals,
+                logsCount: 5,
+                totalHours: 5,
+                totalDays: 2,
+                fixedCount: 3,
+                uniqueDays: 4,
+            },
+        };
+        const stats = getSummaryStats(mixed);
+        expect(stats.monthHours).toBe(5);
+        expect(stats.monthDays).toBe(2);
+        expect(stats.fixedCount).toBe(3);
+        expect(stats.shiftCount).toBe(5);
+        expect(stats.activeDays).toBe(4);
+    });
+
+    it('no recalcula desde byType: solo usa totals', () => {
+        // Issue #339: el resultado sale de totals aunque byType traiga otros valores
+        const inconsistentByType: WorkLogSummary = {
+            ...fullSummary,
+            byType: [{ type: 'particular', unit: 'hours', logsCount: 99, hours: 999, net: 999, gross: 999 }],
+        };
+        const stats = getSummaryStats(inconsistentByType);
+        expect(stats.monthHours).toBe(7);
+        expect(stats.shiftCount).toBe(4);
+        expect(stats.monthNet).toBe(110);
     });
 });

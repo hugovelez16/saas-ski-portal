@@ -5,14 +5,14 @@ import { useAuth } from "@/context/AuthContext"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { format, subMonths, addMonths } from "date-fns"
+import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 import { es } from "date-fns/locale"
 import api from "@/lib/api"
 import { getCompany } from "@/lib/api/companies"
 import { getUserRates } from "@/lib/api/settings"
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions"
 import { WorkLog } from "@/lib/types"
-import { getWorkLogs } from "@/lib/api/v2/work-log-queries"
+import { getWorkLogs, getWorkLogSummary } from "@/lib/api/v2/work-log-queries"
 import { deleteWorkLog } from "@/lib/api/v2/work-logs"
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog"
 import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet"
@@ -53,6 +53,20 @@ export default function DashboardPage() {
     enabled: !!user,
   });
 
+  // Issue #339: totales del mes calculados por el servidor (vista movil)
+  const monthStartDate = format(startOfMonth(selectedDate), "yyyy-MM-dd");
+  const monthEndDate = format(endOfMonth(selectedDate), "yyyy-MM-dd");
+  const { data: monthSummary } = useQuery({
+    queryKey: ["workLogSummary", user?.activeCompanyId, monthStartDate, monthEndDate],
+    queryFn: () =>
+      getWorkLogSummary({
+        companyId: user?.activeCompanyId ?? undefined,
+        startDate: monthStartDate,
+        endDate: monthEndDate,
+      }),
+    enabled: !!user,
+  });
+
   const { data: activeCompany } = useQuery({
     queryKey: ["company", user?.activeCompanyId],
     queryFn: () => getCompany(user!.activeCompanyId!),
@@ -88,6 +102,7 @@ export default function DashboardPage() {
     try {
       await deleteWorkLog(log.id)
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
       setIsSheetOpen(false)
     } catch (error) {
       console.error("Error deleting log", error)
@@ -105,6 +120,7 @@ export default function DashboardPage() {
               user={user}
               onLogUpdate={() => {
                 queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+                queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
               }}
             />
           )}
@@ -150,6 +166,7 @@ export default function DashboardPage() {
           onNavigate={setActiveTab}
           selectedDate={selectedDate}
           onViewLog={handleViewLog}
+          summary={monthSummary}
         />
       ) : (
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-4">
@@ -167,6 +184,7 @@ export default function DashboardPage() {
             onNavigate={setActiveTab}
             selectedDate={selectedDate}
             onViewLog={handleViewLog}
+            summary={monthSummary}
           />
         </TabsContent>
 
@@ -192,6 +210,7 @@ export default function DashboardPage() {
           applyToGroup={applyToGroup}
           onLogUpdate={() => {
             queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+            queryClient.invalidateQueries({ queryKey: ["workLogSummary"] })
             setIsEditOpen(false)
           }}
         >

@@ -3,6 +3,8 @@
 
 interface WorklogDefinition {
     is_active?: boolean;
+    unit?: string;
+    label?: string;
     [key: string]: unknown;
 }
 
@@ -30,4 +32,10 @@ export function getActiveWorklogDefinitions(
 /** true si la empresa tiene al menos un tipo de turno activo. */
 export function hasActiveWorklogTypes(defs: WorklogDefinitionMap | null | undefined): boolean {
     return Object.keys(getActiveWorklogDefinitions(defs)).length > 0;
+}
+
+/** true si la empresa tiene al menos un tipo de turno activo con unidad `hours`. */
+export function hasActiveHoursWorklogType(defs: WorklogDefinitionMap | null | undefined): boolean {
+    const active = getActiveWorklogDefinitions(defs);
+    return Object.values(active).some((def) => def?.unit === "hours");
 }

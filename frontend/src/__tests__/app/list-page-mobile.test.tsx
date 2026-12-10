@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ListPage from '@/app/(app)/list/page';
 import api from '@/lib/api';
@@ -16,6 +16,10 @@ const ids = vi.hoisted(() => ({
 
 const authState = vi.hoisted(() => ({
     current: { user: null as any, loading: false },
+}));
+
+const filterBarProps = vi.hoisted(() => ({
+    current: null as null | { onFilterChange: (filters: Record<string, any>) => void },
 }));
 
 vi.mock('@/hooks/use-mobile-layout', () => ({
@@ -62,6 +66,13 @@ vi.mock('@/components/work-log/user-dialog', () => ({
 
 vi.mock('@/components/work-log/export-dialog', () => ({
     ExportLogsDialog: () => null,
+}));
+
+vi.mock('@/components/ui/filter-bar', () => ({
+    FilterBar: (props: { onFilterChange: (filters: Record<string, any>) => void }) => {
+        filterBarProps.current = props;
+        return <div data-testid="mock-filter-bar" />;
+    },
 }));
 
 const mockedUseMobileLayout = vi.mocked(useMobileLayout);
@@ -141,6 +152,7 @@ const makeWrapper = () => {
 
 describe('ListPage en movil (#303)', () => {
     beforeEach(() => {
+        filterBarProps.current = null;
         mockedUseMobileLayout.mockReturnValue(true);
         authState.current = {
             user: {
@@ -273,5 +285,439 @@ describe('ListPage en movil (#303)', () => {
 
         expect(await screen.findByRole('table')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Add Work Log/i })).toBeInTheDocument();
+    });
+});
+
+describe('ListPage en movil: solape de fechas (R-TUR-23), tipos inactivos y cambio de empresa (#340)', () => {
+    beforeEach(() => {
+        filterBarProps.current = null;
+        mockedUseMobileLayout.mockReturnValue(true);
+        authState.current = {
+            user: {
+                id: ids.user,
+                activeCompanyId: ids.company,
+                activeRole: 'worker',
+                isPlatformAdmin: false,
+                role: 'user',
+            },
+            loading: false,
+        };
+        mockedUsePermissions.mockReturnValue({
+            isPlatformAdmin: false,
+            isReadOnlyView: false,
+            role: 'worker',
+            isManaged: false,
+            canCreateWorkLog: true,
+            hasActiveWorkLogTypes: true,
+            canEditWorkLog: () => true,
+            canManageMembers: false,
+            canInviteMembers: false,
+            canToggleMemberStatus: () => false,
+            canEditCompany: false,
+            canEditRates: () => false,
+        });
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('R-TUR-23: filtra por solape de fechas incluyendo turnos days que cruzan o tocan el rango, excluyendo contiguos/fuera y fixed sin horas', async () => {
+        mockedGetCompany.mockResolvedValue({
+            ...makeCompany(false),
+            worklogDefinitions: {
+                curso_dias: { label: 'Curso por dias', unit: 'days', is_active: true },
+                guardia_fija: { label: 'Guardia fija', unit: 'fixed', is_active: true },
+            },
+        } as Company);
+
+        const logs = [
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'curso_dias',
+                start_date: '2026-12-01',
+                end_date: '2026-12-10',
+                start_time: null,
+                end_time: null,
+                duration: 10,
+                description: 'Cruza rango completo',
+                net_amount: 500,
+                gross_amount: 500,
+                extra_data: { datos: {}, opciones: {} },
+            },
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'curso_dias',
+                start_date: '2026-12-01',
+                end_date: '2026-12-04',
+                start_time: null,
+                end_time: null,
+                duration: 4,
+                description: 'Toca limite izquierdo',
+                net_amount: 200,
+                gross_amount: 200,
+                extra_data: { datos: {}, opciones: {} },
+            },
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'curso_dias',
+                start_date: '2026-12-06',
+                end_date: '2026-12-10',
+                start_time: null,
+                end_time: null,
+                duration: 5,
+                description: 'Toca limite derecho',
+                net_amount: 250,
+                gross_amount: 250,
+                extra_data: { datos: {}, opciones: {} },
+            },
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'guardia_fija',
+                start_date: '2026-12-05',
+                end_date: '2026-12-05',
+                start_time: null,
+                end_time: null,
+                duration: 1,
+                description: 'Fijo dentro',
+                net_amount: 90,
+                gross_amount: 90,
+                extra_data: { datos: {}, opciones: {} },
+            },
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'curso_dias',
+                start_date: '2026-12-01',
+                end_date: '2026-12-03',
+                start_time: null,
+                end_time: null,
+                duration: 3,
+                description: 'Termina antes',
+                net_amount: 150,
+                gross_amount: 150,
+                extra_data: { datos: {}, opciones: {} },
+            },
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'curso_dias',
+                start_date: '2026-12-07',
+                end_date: '2026-12-10',
+                start_time: null,
+                end_time: null,
+                duration: 4,
+                description: 'Empieza despues',
+                net_amount: 200,
+                gross_amount: 200,
+                extra_data: { datos: {}, opciones: {} },
+            },
+        ];
+
+        mockedGet.mockResolvedValue({
+            data: logs,
+            headers: { 'x-total-count': String(logs.length) },
+        } as any);
+
+        render(<ListPage />);
+
+        await screen.findByRole('button', { name: /Cruza rango completo/ });
+
+        fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-04' } });
+        fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-06' } });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: /Termina antes/ })).toBeNull();
+        });
+        expect(screen.getByRole('button', { name: /Cruza rango completo/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Toca limite izquierdo/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Toca limite derecho/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Fijo dentro/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Empieza despues/ })).toBeNull();
+
+        // Solo Desde = 2026-12-05 (sin Hasta)
+        fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-05' } });
+        fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '' } });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: /Toca limite izquierdo/ })).toBeNull();
+        });
+        expect(screen.getByRole('button', { name: /Cruza rango completo/ })).toBeInTheDocument();
+
+        // Solo Hasta = 2026-12-05 (sin Desde)
+        fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-05' } });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: /Toca limite derecho/ })).toBeNull();
+        });
+        expect(screen.getByRole('button', { name: /Cruza rango completo/ })).toBeInTheDocument();
+    });
+
+    it('oculta chips de tipos inactivos sin turnos y mantiene los inactivos con turnos historicos', async () => {
+        mockedGetCompany.mockResolvedValue({
+            ...makeCompany(false),
+            worklogDefinitions: {
+                curso_dias: { label: 'Curso por dias', unit: 'days', is_active: true },
+                clase_antigua: { label: 'Clase antigua', unit: 'hours', is_active: false },
+                guardia_antigua: { label: 'Guardia antigua', unit: 'fixed', is_active: false },
+            },
+        } as Company);
+
+        const logs = [
+            {
+                id: crypto.randomUUID(),
+                user_id: ids.user,
+                company_id: ids.company,
+                type: 'guardia_antigua',
+                start_date: '2026-12-05',
+                end_date: '2026-12-05',
+                start_time: null,
+                end_time: null,
+                duration: 1,
+                description: 'Turno historico',
+                net_amount: 80,
+                gross_amount: 80,
+                extra_data: { datos: {}, opciones: {} },
+            },
+        ];
+
+        mockedGet.mockResolvedValue({
+            data: logs,
+            headers: { 'x-total-count': String(logs.length) },
+        } as any);
+
+        render(<ListPage />);
+
+        await screen.findByRole('button', { name: /Turno historico/ });
+
+        expect(screen.getByRole('button', { name: 'Curso por dias' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Guardia antigua' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Clase antigua' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Guardia antigua' }));
+        expect(screen.getByRole('button', { name: /Turno historico/ })).toBeInTheDocument();
+    });
+
+    it('al cambiar de empresa resetea filtros moviles y no mezcla turnos ni chips', async () => {
+        const companyAId = crypto.randomUUID();
+        const companyBId = crypto.randomUUID();
+
+        mockedGetCompany.mockImplementation(async (id: string) =>
+            ({
+                ...makeCompany(false),
+                id,
+                name: id === companyAId ? 'Escuela A' : 'Escuela B',
+                worklogDefinitions:
+                    id === companyAId
+                        ? { clase_a: { label: 'Clase A', unit: 'hours', is_active: true } }
+                        : { curso_b: { label: 'Curso B', unit: 'days', is_active: true } },
+            }) as Company,
+        );
+
+        mockedGet.mockImplementation(async (_url, config?: any) => {
+            const cid = config?.params?.company_id;
+            if (cid === companyBId) {
+                return {
+                    data: [
+                        {
+                            id: crypto.randomUUID(),
+                            user_id: ids.user,
+                            company_id: companyBId,
+                            type: 'curso_b',
+                            start_date: '2026-12-08',
+                            end_date: '2026-12-10',
+                            start_time: null,
+                            end_time: null,
+                            duration: 3,
+                            description: 'Turno B',
+                            net_amount: 300,
+                            gross_amount: 300,
+                            extra_data: { datos: {}, opciones: {} },
+                        },
+                    ],
+                    headers: { 'x-total-count': '1' },
+                } as any;
+            }
+            return {
+                data: [
+                    {
+                        id: crypto.randomUUID(),
+                        user_id: ids.user,
+                        company_id: companyAId,
+                        type: 'clase_a',
+                        start_date: '2026-12-05',
+                        end_date: '2026-12-05',
+                        start_time: '09:00:00',
+                        end_time: '11:00:00',
+                        duration: 2,
+                        description: 'Turno A',
+                        net_amount: 70,
+                        gross_amount: 70,
+                        extra_data: { datos: {}, opciones: {} },
+                    },
+                ],
+                headers: { 'x-total-count': '1' },
+            } as any;
+        });
+
+        authState.current = {
+            ...authState.current,
+            user: { ...authState.current.user, activeCompanyId: companyAId },
+        };
+
+        const { rerender } = render(<ListPage />);
+
+        await screen.findByRole('button', { name: /Turno A/ });
+        fireEvent.click(screen.getByRole('button', { name: 'Clase A' }));
+        expect(screen.getByRole('button', { name: 'Clase A' })).toHaveAttribute('aria-pressed', 'true');
+
+        authState.current = {
+            ...authState.current,
+            user: { ...authState.current.user, activeCompanyId: companyBId },
+        };
+        rerender(<ListPage />);
+
+        expect(await screen.findByRole('button', { name: /Turno B/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Turno A/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Clase A' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Curso B' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('en escritorio conserva el filtro por fecha de inicio y no ejecuta el reseteo movil al cambiar de empresa', async () => {
+        mockedUseMobileLayout.mockReturnValue(false);
+
+        const companyAId = crypto.randomUUID();
+        const companyBId = crypto.randomUUID();
+
+        mockedGetCompany.mockImplementation(async (id: string) =>
+            ({
+                ...makeCompany(false),
+                id,
+                worklogDefinitions: {
+                    curso_dias: { label: 'Curso por dias', unit: 'days', is_active: true },
+                },
+            }) as Company,
+        );
+
+        mockedGet.mockImplementation(async (_url, config?: any) => {
+            const cid = config?.params?.company_id;
+            if (cid === companyBId) {
+                return {
+                    data: [
+                        {
+                            id: crypto.randomUUID(),
+                            user_id: ids.user,
+                            company_id: companyBId,
+                            type: 'curso_dias',
+                            start_date: '2026-12-08',
+                            end_date: '2026-12-08',
+                            start_time: null,
+                            end_time: null,
+                            duration: 1,
+                            description: 'Mantener B',
+                            net_amount: 100,
+                            gross_amount: 100,
+                            extra_data: { datos: {}, opciones: {} },
+                        },
+                        {
+                            id: crypto.randomUUID(),
+                            user_id: ids.user,
+                            company_id: companyBId,
+                            type: 'curso_dias',
+                            start_date: '2026-12-09',
+                            end_date: '2026-12-09',
+                            start_time: null,
+                            end_time: null,
+                            duration: 1,
+                            description: 'Descartar B',
+                            net_amount: 100,
+                            gross_amount: 100,
+                            extra_data: { datos: {}, opciones: {} },
+                        },
+                    ],
+                    headers: { 'x-total-count': '2' },
+                } as any;
+            }
+            return {
+                data: [
+                    {
+                        id: crypto.randomUUID(),
+                        user_id: ids.user,
+                        company_id: companyAId,
+                        type: 'curso_dias',
+                        start_date: '2026-12-01',
+                        end_date: '2026-12-10',
+                        start_time: null,
+                        end_time: null,
+                        duration: 10,
+                        description: 'Cruza rango escritorio',
+                        net_amount: 500,
+                        gross_amount: 500,
+                        extra_data: { datos: {}, opciones: {} },
+                    },
+                    {
+                        id: crypto.randomUUID(),
+                        user_id: ids.user,
+                        company_id: companyAId,
+                        type: 'curso_dias',
+                        start_date: '2026-12-05',
+                        end_date: '2026-12-05',
+                        start_time: null,
+                        end_time: null,
+                        duration: 1,
+                        description: 'Dentro escritorio',
+                        net_amount: 100,
+                        gross_amount: 100,
+                        extra_data: { datos: {}, opciones: {} },
+                    },
+                ],
+                headers: { 'x-total-count': '2' },
+            } as any;
+        });
+
+        authState.current = {
+            ...authState.current,
+            user: { ...authState.current.user, activeCompanyId: companyAId },
+        };
+
+        const { rerender } = render(<ListPage />, { wrapper: makeWrapper() });
+
+        expect(await screen.findByText('Cruza rango escritorio')).toBeInTheDocument();
+        expect(screen.getByText('Dentro escritorio')).toBeInTheDocument();
+
+        act(() => {
+            filterBarProps.current?.onFilterChange({
+                date: { from: new Date(2026, 11, 4), to: new Date(2026, 11, 6) },
+            });
+        });
+
+        expect(screen.getByText('Dentro escritorio')).toBeInTheDocument();
+        expect(screen.queryByText('Cruza rango escritorio')).toBeNull();
+
+        act(() => {
+            filterBarProps.current?.onFilterChange({ search: 'Mantener' });
+        });
+
+        authState.current = {
+            ...authState.current,
+            user: { ...authState.current.user, activeCompanyId: companyBId },
+        };
+        rerender(<ListPage />);
+
+        expect(await screen.findByText('Mantener B')).toBeInTheDocument();
+        expect(screen.queryByText('Descartar B')).toBeNull();
     });
 });

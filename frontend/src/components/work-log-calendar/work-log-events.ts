@@ -23,6 +23,8 @@ export interface WorkLogEventOptions {
   color?: WorkLogEventColor;
   /** Nombre corto del monitor; se guarda en extendedProps.monitorName para la lista (#336). */
   monitorName?: string;
+  /** Etiqueta visible del tipo de turno (worklog_definitions[type].label); respaldo cuando falta description. */
+  typeLabel?: string;
 }
 
 const TIME_RE = /^(\d{2}):(\d{2})(?::\d{2})?$/;
@@ -74,12 +76,22 @@ export function workLogToEvent(log: CalendarLog, opts: WorkLogEventOptions = {})
   const lastDay = dayOf(log.endDate) ?? startDay;
   const startTime = parseTime(log.startTime);
   const endTime = parseTime(log.endTime);
+  const typeLabel = opts.typeLabel?.trim() || undefined;
+  const description = log.description?.trim() || undefined;
+
+  const extendedProps: Record<string, unknown> = { log };
+  if (opts.monitorName !== undefined) {
+    extendedProps.monitorName = opts.monitorName;
+  }
+  if (typeLabel !== undefined) {
+    extendedProps.typeLabel = typeLabel;
+  }
 
   const event: EventInput = {
     id: log.id,
-    title: opts.title || log.description || log.type,
+    title: opts.title || description || typeLabel || log.type,
     classNames: [`fc-event-${color}`],
-    extendedProps: opts.monitorName !== undefined ? { log, monitorName: opts.monitorName } : { log },
+    extendedProps,
     allDay: startTime === null,
   };
 
