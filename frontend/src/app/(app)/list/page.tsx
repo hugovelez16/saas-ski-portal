@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format, parseISO } from 'date-fns';
 import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { WorkLogCard } from "@/components/work-log/work-log-card";
 import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet";
@@ -31,6 +31,7 @@ import { ExportLogsDialog } from "@/components/work-log/export-dialog";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { getActiveWorklogDefinitions } from "@/lib/worklog-definitions";
 
 
 import { useSearchParams } from "next/navigation";
@@ -101,6 +102,21 @@ export default function ListPage() {
   const [mobileType, setMobileType] = useState<string | null>(null);
   const [mobileDateFrom, setMobileDateFrom] = useState("");
   const [mobileDateTo, setMobileDateTo] = useState("");
+  const prevCompanyIdRef = useRef<string | null>(currentCompanyId);
+
+  useEffect(() => {
+    if (prevCompanyIdRef.current !== currentCompanyId) {
+      prevCompanyIdRef.current = currentCompanyId;
+      if (!isMobile) return;
+      setMobileType(null);
+      setMobileDateFrom("");
+      setMobileDateTo("");
+      setFilters({});
+      setSelectedLog(null);
+      setWorkLogs([]);
+      setCompanies([]);
+    }
+  }, [currentCompanyId, isMobile]);
 
   const handleMobileTypeSelect = (typeValue: string | null) => {
     setMobileType(typeValue);
@@ -156,7 +172,21 @@ export default function ListPage() {
     }
     if (filters.date) {
       const { from, to } = filters.date || {};
-      if (from || to) {
+      if (isMobile) {
+        const fromKey = from && !Number.isNaN(from.getTime()) ? format(from, "yyyy-MM-dd") : null;
+        const toKey = to && !Number.isNaN(to.getTime()) ? format(to, "yyyy-MM-dd") : null;
+        if (fromKey || toKey) {
+          result = result.filter(log => {
+            const logStart = (log.startDate || log.date || "").slice(0, 10);
+            if (!logStart) return false;
+            const rawEnd = (log.endDate || logStart).slice(0, 10);
+            const logEnd = rawEnd >= logStart ? rawEnd : logStart;
+            if (fromKey && logEnd < fromKey) return false;
+            if (toKey && logStart > toKey) return false;
+            return true;
+          });
+        }
+      } else if (from || to) {
         result = result.filter(log => {
           const dateStr = log.startDate || log.date;
           if (!dateStr) return false;
@@ -232,7 +262,7 @@ export default function ListPage() {
     }
 
     return result;
-  }, [workLogs, filters, sortConfig]);
+  }, [workLogs, filters, sortConfig, isMobile]);
 
   const activeCompanyId = currentCompanyId || user?.activeCompanyId;
   const activeCompany = useMemo(() => {
@@ -244,12 +274,15 @@ export default function ListPage() {
   const mobileTypeOptions = useMemo(() => {
     const map = new Map<string, string>();
     const defs = activeCompany?.worklogDefinitions ?? {};
-    Object.entries(defs).forEach(([key, def]: [string, any]) => {
-      map.set(key, def?.label || key);
+    Object.entries(getActiveWorklogDefinitions(defs)).forEach(([key, def]: [string, any]) => {
+      const label = typeof def?.label === "string" && def.label.trim() ? def.label.trim() : key;
+      map.set(key, label);
     });
     workLogs.forEach((log) => {
       if (log.type && !map.has(log.type)) {
-        map.set(log.type, defs[log.type]?.label || log.type);
+        const rawLabel = defs[log.type]?.label;
+        const label = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim() : log.type;
+        map.set(log.type, label);
       }
     });
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));

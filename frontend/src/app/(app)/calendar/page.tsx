@@ -29,6 +29,19 @@ import { useAuth } from "@/context/AuthContext";
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { hasActiveHoursWorklogType } from "@/lib/worklog-definitions";
+
+const MOBILE_VIEWS_WITH_HOURS: WorkLogCalendarView[] = [
+  "dayGridMonth",
+  "timeGridWeek",
+  "timeGridDay",
+  "listWeek",
+];
+
+const MOBILE_VIEWS_WITHOUT_HOURS: WorkLogCalendarView[] = [
+  "dayGridMonth",
+  "listWeek",
+];
 
 export default function CalendarPage() {
   const router = useRouter();
@@ -61,8 +74,10 @@ export default function CalendarPage() {
 
   // Fetch work logs
   const { data: workLogs = [], refetch: refetchWorkLogs } = useQuery({
-    queryFn: () => getWorkLogs(),
-    queryKey: ["workLogs"],
+    queryFn: () =>
+      getWorkLogs(user?.activeCompanyId ? { companyId: user.activeCompanyId } : undefined),
+    queryKey: ["workLogs", user?.activeCompanyId],
+    enabled: Boolean(user?.activeCompanyId),
   });
 
   // Fetch user rates
@@ -71,9 +86,29 @@ export default function CalendarPage() {
     queryKey: ["userRates"],
   });
 
+  const hasActiveHours = useMemo(
+    () => hasActiveHoursWorklogType(activeCompany?.worklogDefinitions),
+    [activeCompany],
+  );
+  const mobileViews = hasActiveHours ? MOBILE_VIEWS_WITH_HOURS : MOBILE_VIEWS_WITHOUT_HOURS;
+
+  useEffect(() => {
+    if (activeCompany !== null && !hasActiveHours && mobileView === "timeGridDay") {
+      setMobileView("dayGridMonth");
+    }
+  }, [activeCompany, hasActiveHours, mobileView]);
+
   const events = useMemo(
-    () => workLogs.map((log: any) => workLogToEvent(log as CalendarLog)),
-    [workLogs],
+    () =>
+      workLogs.map((log: WorkLog) => {
+        if (!isMobile) {
+          return workLogToEvent(log as unknown as CalendarLog);
+        }
+        const rawLabel = activeCompany?.worklogDefinitions?.[log.type]?.label;
+        const typeLabel = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim() : undefined;
+        return workLogToEvent(log as unknown as CalendarLog, { typeLabel });
+      }),
+    [workLogs, activeCompany, isMobile],
   );
 
   const selectedDayKey = format(selectedDay, "yyyy-MM-dd");
@@ -144,7 +179,7 @@ export default function CalendarPage() {
           <WorkLogCalendar
             events={events}
             initialView="dayGridMonth"
-            views={["dayGridMonth", "timeGridWeek", "timeGridDay", "listWeek"]}
+            views={mobileViews}
             mobile
             selectedDate={selectedDayKey}
             onDaySelect={setSelectedDay}

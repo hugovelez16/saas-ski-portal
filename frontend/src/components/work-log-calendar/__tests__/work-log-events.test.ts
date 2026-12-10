@@ -262,3 +262,74 @@ describe('workLogToEvent: eventos solapados el mismo dia (#336)', () => {
         expect(eventB.allDay).toBe(true);
     });
 });
+
+describe('workLogToEvent: etiqueta de tipo typeLabel (#340)', () => {
+    it.each([
+        ['null', null],
+        ['cadena vacia', ''],
+        ['espacios', '   '],
+    ])('sin description (%s), usa opts.typeLabel en title y extendedProps.typeLabel', (_label, description) => {
+        const event = workLogToEvent(
+            baseLog({ type: 'curso_semanal', description }),
+            { typeLabel: 'Curso semanal' },
+        );
+        expect(event.title).toBe('Curso semanal');
+        expect(event.extendedProps?.typeLabel).toBe('Curso semanal');
+    });
+
+    it('con description y typeLabel, prioriza description en title y conserva extendedProps.typeLabel', () => {
+        const event = workLogToEvent(
+            baseLog({ type: 'curso_semanal', description: 'Grupo infantil' }),
+            { typeLabel: 'Curso semanal' },
+        );
+        expect(event.title).toBe('Grupo infantil');
+        expect(event.extendedProps?.typeLabel).toBe('Curso semanal');
+    });
+
+    it('opts.title sigue teniendo prioridad sobre description y typeLabel', () => {
+        const event = workLogToEvent(
+            baseLog({ type: 'curso_semanal', description: 'Grupo infantil' }),
+            { title: 'Titulo forzado', typeLabel: 'Curso semanal' },
+        );
+        expect(event.title).toBe('Titulo forzado');
+    });
+
+    it('con typeLabel vacio o ausente y sin description, mantiene respaldo a log.type', () => {
+        expect(workLogToEvent(baseLog({ type: 'curso_semanal', description: null })).title).toBe('curso_semanal');
+        expect(
+            workLogToEvent(baseLog({ type: 'curso_semanal', description: null }), { typeLabel: '   ' }).title,
+        ).toBe('curso_semanal');
+    });
+
+    it('funciona con turno days multidia y turno fixed sin descripcion', () => {
+        const daysEvent = workLogToEvent(
+            baseLog({
+                type: 'curso_semanal',
+                date: null,
+                startDate: '2026-12-01',
+                endDate: '2026-12-05',
+                description: null,
+            }),
+            { typeLabel: 'Curso semanal' },
+        );
+        expect(daysEvent.allDay).toBe(true);
+        expect(daysEvent.start).toBe('2026-12-01');
+        expect(daysEvent.end).toBe('2026-12-06');
+        expect(daysEvent.title).toBe('Curso semanal');
+
+        const fixedEvent = workLogToEvent(
+            baseLog({
+                type: 'guardia_fija',
+                date: null,
+                startDate: '2026-12-08',
+                endDate: '2026-12-08',
+                description: '',
+            }),
+            { typeLabel: 'Guardia fija' },
+        );
+        expect(fixedEvent.allDay).toBe(true);
+        expect(fixedEvent.start).toBe('2026-12-08');
+        expect(fixedEvent.end).toBeUndefined();
+        expect(fixedEvent.title).toBe('Guardia fija');
+    });
+});

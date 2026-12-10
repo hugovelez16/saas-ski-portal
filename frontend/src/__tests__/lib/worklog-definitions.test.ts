@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     getActiveWorklogDefinitions,
     hasActiveWorklogTypes,
+    hasActiveHoursWorklogType,
 } from '@/lib/worklog-definitions';
 
 // Issue #338: una empresa sin tipos de turno activos no debe ofrecer alta de turnos.
@@ -97,5 +98,44 @@ describe('hasActiveWorklogTypes (#338)', () => {
     // R-EMP-41: mezcla con al menos un activo
     it('devuelve true con una mezcla que contiene al menos un activo', () => {
         expect(hasActiveWorklogTypes({ antiguo: inactiveHours, clase: hours } as any)).toBe(true);
+    });
+});
+
+describe('hasActiveHoursWorklogType (#340)', () => {
+    it.each([
+        ['undefined', undefined],
+        ['null', null],
+        ['objeto vacio', {}],
+    ])('devuelve false cuando las definiciones son %s', (_label, defs) => {
+        expect(hasActiveHoursWorklogType(defs as any)).toBe(false);
+    });
+
+    it('devuelve true cuando hay un tipo hours activo o sin is_active', () => {
+        expect(hasActiveHoursWorklogType({ clase: hours } as any)).toBe(true);
+        expect(
+            hasActiveHoursWorklogType({
+                clase: { label: 'Clase', unit: 'hours', options: [] },
+            } as any),
+        ).toBe(true);
+    });
+
+    it('devuelve false cuando solo hay tipos days activos', () => {
+        expect(hasActiveHoursWorklogType({ viaje: days } as any)).toBe(false);
+    });
+
+    it('devuelve false cuando solo hay tipos fixed activos', () => {
+        expect(hasActiveHoursWorklogType({ jornada: fixed } as any)).toBe(false);
+    });
+
+    it('devuelve true en mezcla de hours activo con days y fixed', () => {
+        expect(
+            hasActiveHoursWorklogType({ clase: hours, viaje: days, jornada: fixed } as any),
+        ).toBe(true);
+    });
+
+    it('devuelve false cuando el tipo hours esta inactivo y solo days esta activo', () => {
+        expect(
+            hasActiveHoursWorklogType({ antiguo: inactiveHours, viaje: days } as any),
+        ).toBe(false);
     });
 });

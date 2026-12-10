@@ -127,7 +127,10 @@ const makeWrapper = () => {
     return Wrapper;
 };
 
-const makeCompany = (isManaged: boolean): Company =>
+const makeCompany = (
+    isManaged: boolean,
+    over: Partial<Company> = {},
+): Company =>
     ({
         id: ids.company,
         name: 'Escuela Nieve',
@@ -138,6 +141,7 @@ const makeCompany = (isManaged: boolean): Company =>
         },
         createdAt: '',
         updatedAt: '',
+        ...over,
     }) as unknown as Company;
 
 const makeLog = (dateStr: string, description: string, over: Partial<WorkLog> = {}): WorkLog =>
@@ -255,5 +259,229 @@ describe('CalendarPage en movil (#303)', () => {
 
         fireEvent.click(screen.getByTestId('click-first-event'));
         expect(await screen.findByText('Detalle del turno')).toBeInTheDocument();
+    });
+});
+
+describe('CalendarPage en movil: unidades, etiquetas y cambio de empresa (#340)', () => {
+    beforeEach(() => {
+        calendarProps.current = null;
+        mockedUseMobileLayout.mockReturnValue(true);
+        authState.user = {
+            id: ids.user,
+            email: 'worker@example.com',
+            role: 'user',
+            isPlatformAdmin: false,
+            activeCompanyId: ids.company,
+            activeRole: 'worker',
+        };
+        mockedGetCompany.mockResolvedValue(makeCompany(false));
+        mockedGetWorkLogs.mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('solo hours: incluye timeGridDay en views movil', async () => {
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    particular: { label: 'Clase particular', unit: 'hours', is_active: true },
+                },
+            }),
+        );
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.views).toContain('timeGridDay');
+        });
+    });
+
+    it('solo days: oculta timeGridDay y usa la etiqueta de worklogDefinitions cuando falta description', async () => {
+        const todayStr = localDateStr(new Date());
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    curso_semanal: { label: 'Curso semanal', unit: 'days', is_active: true },
+                },
+            }),
+        );
+        mockedGetWorkLogs.mockResolvedValue([
+            makeLog(todayStr, '', {
+                type: 'curso_semanal',
+                startTime: null,
+                endTime: null,
+                description: null as any,
+            }),
+        ]);
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.views).toEqual(['dayGridMonth', 'listWeek']);
+            expect(calendarProps.current?.events).toHaveLength(1);
+        });
+        expect(calendarProps.current?.events[0].title).toBe('Curso semanal');
+    });
+
+    it('solo fixed: oculta timeGridDay y usa la etiqueta de worklogDefinitions cuando falta description', async () => {
+        const todayStr = localDateStr(new Date());
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    guardia_fija: { label: 'Guardia fija', unit: 'fixed', is_active: true },
+                },
+            }),
+        );
+        mockedGetWorkLogs.mockResolvedValue([
+            makeLog(todayStr, '', {
+                type: 'guardia_fija',
+                startTime: null,
+                endTime: null,
+                description: '',
+            }),
+        ]);
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.views).toEqual(['dayGridMonth', 'listWeek']);
+            expect(calendarProps.current?.events).toHaveLength(1);
+        });
+        expect(calendarProps.current?.events[0].title).toBe('Guardia fija');
+    });
+
+    it('mezcla (hours activo + days + fixed): incluye timeGridDay', async () => {
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    particular: { label: 'Clase particular', unit: 'hours', is_active: true },
+                    curso_semanal: { label: 'Curso semanal', unit: 'days', is_active: true },
+                    guardia_fija: { label: 'Guardia fija', unit: 'fixed', is_active: true },
+                },
+            }),
+        );
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.views).toContain('timeGridDay');
+        });
+    });
+
+    it('hours inactivo + days activo: oculta timeGridDay', async () => {
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    antigua: { label: 'Clase antigua', unit: 'hours', is_active: false },
+                    curso_semanal: { label: 'Curso semanal', unit: 'days', is_active: true },
+                },
+            }),
+        );
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.views).toEqual(['dayGridMonth', 'listWeek']);
+        });
+    });
+
+    it('cambio de empresa con QueryClient compartido separa queryKey, recarga turnos y vuelve a dayGridMonth', async () => {
+        const companyAId = crypto.randomUUID();
+        const companyBId = crypto.randomUUID();
+        const todayStr = localDateStr(new Date());
+
+        const companyA = makeCompany(false, {
+            id: companyAId,
+            name: 'Escuela A',
+            worklogDefinitions: {
+                clase_a: { label: 'Clase A', unit: 'hours', is_active: true },
+            },
+        });
+        const companyB = makeCompany(false, {
+            id: companyBId,
+            name: 'Escuela B',
+            worklogDefinitions: {
+                curso_b: { label: 'Curso B', unit: 'days', is_active: true },
+            },
+        });
+
+        const logA = makeLog(todayStr, 'Turno empresa A', { companyId: companyAId, type: 'clase_a' });
+        const logB = makeLog(todayStr, 'Turno empresa B', {
+            companyId: companyBId,
+            type: 'curso_b',
+            startTime: null,
+            endTime: null,
+        });
+
+        mockedGetCompany.mockImplementation(async (id: string) =>
+            id === companyAId ? companyA : companyB,
+        );
+        mockedGetWorkLogs.mockImplementation(async (params?: { companyId?: string }) =>
+            params?.companyId === companyBId ? [logB] : [logA],
+        );
+
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        function SharedWrapper({ children }: { children: React.ReactNode }) {
+            return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+        }
+
+        authState.user = { ...authState.user, activeCompanyId: companyAId };
+        const { rerender } = render(<CalendarPage />, { wrapper: SharedWrapper });
+
+        expect(await screen.findByRole('button', { name: /Turno empresa A/ })).toBeInTheDocument();
+        expect(calendarProps.current?.views).toContain('timeGridDay');
+
+        fireEvent.click(screen.getByTestId('switch-to-day'));
+        expect(screen.queryByRole('region', { name: 'Turnos del día' })).toBeNull();
+
+        authState.user = { ...authState.user, activeCompanyId: companyBId };
+        rerender(<CalendarPage />);
+
+        expect(await screen.findByRole('button', { name: /Turno empresa B/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Turno empresa A/ })).toBeNull();
+        expect(screen.getByRole('region', { name: 'Turnos del día' })).toBeInTheDocument();
+        expect(calendarProps.current?.views).toEqual(['dayGridMonth', 'listWeek']);
+
+        expect(mockedGetWorkLogs).toHaveBeenCalledWith({ companyId: companyBId });
+        expect(client.getQueryData(['workLogs', companyAId])).toEqual([logA]);
+        expect(client.getQueryData(['workLogs', companyBId])).toEqual([logB]);
+    });
+
+    it('en escritorio mantiene las 4 vistas y no pasa typeLabel aunque la empresa sea solo days', async () => {
+        mockedUseMobileLayout.mockReturnValue(false);
+        const todayStr = localDateStr(new Date());
+        mockedGetCompany.mockResolvedValue(
+            makeCompany(false, {
+                worklogDefinitions: {
+                    curso_semanal: { label: 'Curso semanal', unit: 'days', is_active: true },
+                },
+            }),
+        );
+        mockedGetWorkLogs.mockResolvedValue([
+            makeLog(todayStr, '', {
+                type: 'curso_semanal',
+                startTime: null,
+                endTime: null,
+                description: null as any,
+            }),
+        ]);
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => {
+            expect(calendarProps.current?.events).toHaveLength(1);
+        });
+        expect(calendarProps.current?.mobile).toBeFalsy();
+        expect(calendarProps.current?.views).toEqual([
+            'dayGridMonth',
+            'timeGridWeek',
+            'timeGridDay',
+            'listWeek',
+        ]);
+        expect(calendarProps.current?.events[0].title).toBe('curso_semanal');
+        expect(calendarProps.current?.events[0].extendedProps?.typeLabel).toBeUndefined();
     });
 });
