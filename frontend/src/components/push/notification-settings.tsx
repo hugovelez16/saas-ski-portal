@@ -25,10 +25,13 @@ import {
   type NotificationTemplate,
 } from "@/lib/api/v2/notification-settings";
 
-// Configuracion de notificaciones de turnos por empresa (issue #97). Solo la ve el manager; el backend lo vuelve a comprobar.
+// Configuracion de notificaciones de turnos por empresa (issue #97). Solo la ven manager y PA actuando; el backend lo vuelve a comprobar.
 
 const QUERY_KEY = "notification-settings";
 const VARIABLES_PERMITIDAS = "{empresa}, {tipo}, {fecha_inicio}, {fecha_fin}";
+const MENSAJE_MODULO_AUSENTE =
+  "Esta empresa no tiene activo el módulo de notificaciones push. Activa este módulo para configurar y enviar avisos de turno.";
+
 
 const ETIQUETAS_KIND: Record<NotificationKind, string> = {
   work_log_assigned: "Turno asignado",
@@ -159,12 +162,26 @@ function FormularioNotificaciones({ companyId, inicial }: FormularioProps) {
   );
 }
 
+interface NotificationSettingsProps {
+  companyId: string;
+  moduleActive?: boolean;
+  moduleLoading?: boolean;
+}
+
 /** Configuracion de avisos de turno de una empresa: modo, correo de respaldo y plantillas por tipo de aviso. */
-export function NotificationSettings({ companyId }: { companyId: string }) {
+export function NotificationSettings({
+  companyId,
+  moduleActive = true,
+  moduleLoading = false,
+}: NotificationSettingsProps) {
   const { data, isLoading, error } = useQuery({
     queryKey: [QUERY_KEY, companyId],
     queryFn: () => getNotificationSettings(companyId),
+    enabled: moduleActive && !moduleLoading,
   });
+
+  const cargando = moduleLoading || (moduleActive && isLoading);
+  const moduloAusente = !moduleLoading && !moduleActive;
 
   return (
     <Card>
@@ -175,13 +192,19 @@ export function NotificationSettings({ companyId }: { companyId: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {isLoading && (
+        {cargando && (
           <div className="flex justify-center py-6">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         )}
 
-        {!isLoading && error && (
+        {!cargando && moduloAusente && (
+          <Alert>
+            <AlertDescription>{MENSAJE_MODULO_AUSENTE}</AlertDescription>
+          </Alert>
+        )}
+
+        {!cargando && !moduloAusente && error && (
           <Alert variant="destructive">
             <AlertDescription>
               {describeLoadError(error, "No se pudo cargar la configuración de notificaciones.")}
@@ -189,8 +212,8 @@ export function NotificationSettings({ companyId }: { companyId: string }) {
           </Alert>
         )}
 
-        {data && (
-          <FormularioNotificaciones key={data.updated_at ?? "inicial"} companyId={companyId} inicial={data} />
+        {!cargando && !moduloAusente && data && (
+          <FormularioNotificaciones key={`${companyId}-${data.updated_at ?? "inicial"}`} companyId={companyId} inicial={data} />
         )}
       </CardContent>
     </Card>
