@@ -8,6 +8,7 @@ import { Loader2, MailCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { googleSignInUrl, registerV2 } from "@/lib/api/v2/auth"
 import { LegalFooter } from "@/components/legal-footer"
@@ -171,9 +172,8 @@ function RegisterForm() {
           <label htmlFor="password" className="text-sm font-medium leading-none">
             Contraseña
           </label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             placeholder={`Entre ${MIN_PASSWORD_LENGTH} y ${MAX_PASSWORD_LENGTH} caracteres`}
             value={password}
