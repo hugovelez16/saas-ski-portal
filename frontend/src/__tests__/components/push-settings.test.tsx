@@ -236,6 +236,30 @@ describe("PushSettings", () => {
     expect(pushApi.deletePushSubscription).toHaveBeenCalledTimes(1);
   });
 
+  it("un userAgent largo sin espacios se trunca, la fila admite encogerse y el boton conserva 44 px", async () => {
+    // Issue #368: a 390 px un userAgent sin espacios no debe ensanchar la pagina; el texto se
+    // trunca, el <li> puede encogerse (min-w-0) y el boton de borrar no se comprime (shrink-0, 44 px)
+    const userAgentLargo = "A".repeat(200);
+    pushApi.listPushSubscriptions.mockResolvedValue([
+      { id: crypto.randomUUID(), userAgent: userAgentLargo, createdAt: "2026-12-01T10:00:00" },
+    ]);
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+    const texto = await screen.findByText(userAgentLargo);
+    expect(texto).toHaveClass("truncate");
+
+    const fila = texto.closest("li");
+    expect(fila).not.toBeNull();
+    expect(fila).toHaveClass("min-w-0");
+
+    const boton = screen.getByRole("button", { name: "Eliminar dispositivo" });
+    expect(boton).toHaveClass("shrink-0", "min-h-11", "min-w-11");
+  });
+
   it("sin contexto seguro muestra el aviso HTTPS y no consulta serviceWorker.ready", async () => {
     // Issue #318: sin HTTPS no hay service worker; no se ofrece Activar ni se espera ready
     const { readySpy } = setBrowser({ permission: "default", secure: false });

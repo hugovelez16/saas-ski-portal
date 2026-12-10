@@ -303,7 +303,7 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* User Info Section */}
         <Card>
           <CardHeader>
