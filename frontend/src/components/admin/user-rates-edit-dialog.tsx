@@ -27,7 +27,7 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { RateModeField } from "@/components/rate-mode-field";
 import { useToast } from "@/hooks/use-toast";
 import { updateMemberRates } from "@/lib/api/companies";
 import { CompanyMember, Company } from "@/lib/types";
@@ -202,7 +202,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
 
                             {/* TAXES SECTION */}
                             <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-5">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="flex items-center gap-2">
                                         <Database className="h-4 w-4 text-indigo-600" />
                                         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">Configuración Fiscal</h3>
@@ -211,15 +211,11 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                         control={form.control}
                                         name="isGross"
                                         render={({ field }) => (
-                                            <FormItem className="flex flex-row items-center gap-3 space-y-0 bg-white dark:bg-slate-950 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm">
-                                                <FormLabel className="text-xs font-semibold cursor-pointer">{field.value ? "Tarifa bruta (se descuentan los impuestos)" : "Tarifa neta (sin deduccion)"}</FormLabel>
-                                                <FormControl>
-                                                    <Switch
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                        className="data-[state=checked]:bg-indigo-600"
-                                                    />
-                                                </FormControl>
+                                            <FormItem className="min-w-0 space-y-0">
+                                                <RateModeField
+                                                    isGross={field.value}
+                                                    onChange={field.onChange}
+                                                />
                                             </FormItem>
                                         )}
                                     />
