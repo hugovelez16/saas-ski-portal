@@ -47,6 +47,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { RateModeField } from "@/components/rate-mode-field";
+import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
 
 const numericSchema = z.preprocess(
     (val) => (val === "" || val === undefined || val === null ? 0 : val),
@@ -85,6 +86,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             taxOverrides: {}
         }
     });
+    const { isDirty } = form.formState;
 
     useEffect(() => {
         const definitions = JSON.parse(worklogDefinitionsStr);
@@ -98,10 +100,10 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         for (const key of shiftKeys) {
             const shiftData = rates[key];
             if (shiftData && typeof shiftData === 'object') {
-                initialRates[key] = shiftData.base_rate || 0;
+                initialRates[key] = Number(shiftData.base_rate) || 0;
                 if (!foundTaxes) {
                     if (shiftData.tax_overrides) {
-                        taxOverrides = { ...shiftData.tax_overrides };
+                        taxOverrides = compactTaxOverrides(shiftData.tax_overrides);
                         foundTaxes = true;
                     }
                 }
@@ -122,7 +124,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
 
     const mutation = useMutation({
-        mutationFn: async (data: { isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean }) => {
+        mutationFn: async (data: { isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean; savedFormValues: MemberConfigValues }) => {
             if (canToggleStatus && data.isActive !== undefined && data.isActive !== (company.isActiveMember ?? true)) {
                 await updateMemberStatus(company.id, user.id, data.isActive ? "active" : "inactive", data.confirmOverLimit ? { confirmOverLimit: true } : undefined);
             }
@@ -139,8 +141,9 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 },
             });
         },
-        onSuccess: () => {
+        onSuccess: (_data, variables) => {
             setPendingLimit(null);
+            form.reset(variables.savedFormValues);
             toast({ title: "Configuración actualizada" });
             onUpdate();
         },    });
@@ -155,19 +158,30 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             return;
         }
         const newRatesConfig: Record<string, any> = {};
+        const normalizedRates: Record<string, number> = {};
+        const normalizedTaxOverrides = compactTaxOverrides(values.taxOverrides);
         const shiftKeys = Object.keys(worklogDefinitions);
 
         for (const key of shiftKeys) {
+            const baseRate = Number(values.rates[key]) || 0;
+            normalizedRates[key] = baseRate;
             newRatesConfig[key] = {
-                base_rate: Number(values.rates[key]) || 0,
-                tax_overrides: compactTaxOverrides(values.taxOverrides)
+                base_rate: baseRate,
+                tax_overrides: normalizedTaxOverrides
             };
         }
 
         mutation.mutate({
             isActive: values.isActive,
             ratesConfig: newRatesConfig,
-            isGross: values.isGross
+            isGross: values.isGross,
+            savedFormValues: {
+                role: values.role,
+                isActive: values.isActive,
+                isGross: values.isGross,
+                rates: normalizedRates,
+                taxOverrides: normalizedTaxOverrides,
+            },
         });
     }
 
@@ -255,7 +269,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                                                 step="0.01" 
                                                                 {...field} 
                                                                 value={field.value ?? ""} 
-                                                                onChange={field.onChange}
+                                                                onChange={(e) => field.onChange(parseRateInputValue(e.target.value))}
                                                                 className="pl-7 h-9" 
                                                             />
                                                         </div>
@@ -299,7 +313,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                                 <TaxOverridesFields
                                                     companyTaxConfig={company.taxConfig || {}}
                                                     value={field.value || {}}
-                                                    onChange={field.onChange}
+                                                    onChange={(next) => field.onChange(normalizeTaxOverridesChange(next, company.taxConfig))}
                                                     isManaged={Boolean(company.isManaged)}
                                                 />
                                                 <FormMessage />
@@ -311,7 +325,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         </div>
 
                         <div className="flex justify-end pt-2">
-                            <Button type="submit" disabled={mutation.isPending} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
+                            <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
                                 {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
                                 Actualizar Configuración en {company.name}
                             </Button>

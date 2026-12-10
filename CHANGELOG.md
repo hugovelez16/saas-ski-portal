@@ -67,6 +67,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Boton de guardar tarifas deshabilitado cuando no hay cambios sin guardar (`formState.isDirty`) y restablecido tras guardar con exito en `/profile` ("Guardar Tarifas"), `UserRatesEditDialog` ("Guardar Cambios") y las fichas de usuario de administrador y manager ("Actualizar Configuración"), normalizando inputs numericos y overrides vacios de empresa para que revertir manualmente un campo vuelva a deshabilitarlo (#357).
 - Menu movil "Mas", perfil, tutorial y boton de ayuda: la hoja "Mas" agrupa las entradas con encabezados y separadores en Secciones, Cuenta (Perfil, Cambiar contexto), Ayuda (Ayuda que abre el tutorial, Asistente hacia `/help`, Soporte, Informacion legal) y Sesion (Cerrar sesion con estilo propio), todas con icono y altura tactil minima de 44 px; la pantalla de perfil deja de mostrar "Logout" en modo movil (se mantiene en escritorio); el tutorial con `useMobileLayout` sustituye las referencias al menu lateral por pasos anclados a la barra inferior y al menu "Mas"; y el boton flotante de ayuda se oculta mientras haya un dialogo u hoja Radix abierta (#327).
 - Tests: la contrasena por defecto de `make_user` y las contrasenas de los tests se generan al ejecutar en lugar de ser literales (#262).
 - Backend: se retira `crud.py` y los esquemas legacy; todo el backend de negocio vive en capas y en la API v2 (sin cambio de comportamiento) (#235).

@@ -45,6 +45,7 @@ import { updateMe, changePassword } from "@/lib/api/users";
 import { useAuth } from "@/context/AuthContext";
 import { Company, CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
+import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
 
 // User Info Form
 const userFormSchema = z.object({
@@ -123,6 +124,7 @@ export default function ProfilePage() {
       taxOverrides: {},
     }
   });
+  const { isDirty: isRateFormDirty } = rateForm.formState;
 
   const passwordForm = useForm({
     resolver: zodResolver(passwordSchema),
@@ -160,10 +162,10 @@ export default function ProfilePage() {
       for (const key of shiftKeys) {
          const shiftData = ratesConfig[key] as any;
          if (shiftData && typeof shiftData === 'object') {
-             shiftRates[key] = shiftData.base_rate || 0;
+             shiftRates[key] = Number(shiftData.base_rate) || 0;
              if (!foundTaxes) {
                  if (shiftData.tax_overrides) {
-                     taxOverrides = { ...shiftData.tax_overrides };
+                     taxOverrides = compactTaxOverrides(shiftData.tax_overrides);
                      foundTaxes = true;
                  }
              }
@@ -216,11 +218,18 @@ export default function ProfilePage() {
 
 
   const rateMutation = useMutation({
-    mutationFn: (payload: any) => {
-      const { companyId, ...data } = payload;
+    mutationFn: (payload: {
+      companyId: string;
+      ratesConfig: Record<string, any>;
+      isGross: boolean;
+      existingSettings?: unknown;
+      savedFormValues: RateFormValues;
+    }) => {
+      const { companyId, savedFormValues: _savedFormValues, ...data } = payload;
       return updateUserRates(companyId, user!.id, data);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      rateForm.reset(variables.savedFormValues);
       toast({ title: "Tarifas actualizadas correctamente" });
       queryClient.invalidateQueries({ queryKey: ["rates", activeCompanyId] });
       queryClient.invalidateQueries({ queryKey: ["myCompanies"] });
@@ -262,12 +271,16 @@ export default function ProfilePage() {
     const existingRatesConfig = member?.ratesConfig ? { ...member.ratesConfig } : {};
 
     const ratesConfig: Record<string, any> = { ...existingRatesConfig };
+    const normalizedRates: Record<string, number> = {};
+    const normalizedTaxOverrides = compactTaxOverrides(data.taxOverrides ?? {});
     const shiftKeys = Object.keys(worklogDefinitions || {});
     
     for (const key of shiftKeys) {
+        const baseRate = Number(data.rates[key]) || 0;
+        normalizedRates[key] = baseRate;
         ratesConfig[key] = {
-            base_rate: data.rates[key] || 0,
-            tax_overrides: compactTaxOverrides(data.taxOverrides ?? {})
+            base_rate: baseRate,
+            tax_overrides: normalizedTaxOverrides
         };
     }
 
@@ -275,7 +288,12 @@ export default function ProfilePage() {
       companyId: activeCompanyId,
       ratesConfig,
       isGross: data.isGross,
-      existingSettings: member?.settings
+      existingSettings: member?.settings,
+      savedFormValues: {
+        rates: normalizedRates,
+        isGross: data.isGross,
+        taxOverrides: normalizedTaxOverrides,
+      },
     };
 
     rateMutation.mutate(payload);
@@ -555,7 +573,7 @@ export default function ProfilePage() {
                                       disabled={!canEditRates}
                                       {...field} 
                                       value={field.value ?? ""} 
-                                      onChange={e => field.onChange(e.target.value === "" ? undefined : parseFloat(e.target.value))} 
+                                      onChange={e => field.onChange(parseRateInputValue(e.target.value, undefined))} 
                                     />
                                   </FormControl>
                                   {def.unit === "days" ? (
@@ -607,7 +625,7 @@ export default function ProfilePage() {
                                   <TaxOverridesFields
                                     companyTaxConfig={currentCompany?.taxConfig || {}}
                                     value={field.value || {}}
-                                    onChange={field.onChange}
+                                    onChange={(next) => field.onChange(normalizeTaxOverridesChange(next, currentCompany?.taxConfig))}
                                     disabled={!canEditRates}
                                     isManaged={isCompanyManaged}
                                     allowAddCustom={!isCompanyManaged && canEditRates}
@@ -622,7 +640,7 @@ export default function ProfilePage() {
                       </fieldset>
 
                       {canEditRates && (
-                        <Button className="min-h-11" disabled={rateMutation.isPending} type="submit">
+                        <Button className="min-h-11" disabled={rateMutation.isPending || !isRateFormDirty} type="submit">
                           {rateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Guardar Tarifas
                         </Button>

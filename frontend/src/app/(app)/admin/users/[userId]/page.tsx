@@ -49,6 +49,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { RateModeField } from "@/components/rate-mode-field";
+import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
 
 const LOGS_PAGE_SIZE = 50;
 
@@ -71,8 +72,12 @@ type MemberConfigValues = z.infer<typeof memberConfigSchema>;
 
 function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, company: any, onUpdate: () => void }) {
     const { toast } = useToast();
-    const worklogDefinitions = company.worklogDefinitions || {};
-    const ratesConfig = company.ratesConfig || {};
+    const worklogDefinitionsStr = JSON.stringify(company.worklogDefinitions || {});
+    const ratesConfigStr = JSON.stringify(company.ratesConfig || {});
+
+    const worklogDefinitions = useMemo(() => {
+        return company.worklogDefinitions || {};
+    }, [worklogDefinitionsStr]);
 
     const form = useForm<MemberConfigValues>({
         resolver: zodResolver(memberConfigSchema),
@@ -84,21 +89,24 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             taxOverrides: {}
         }
     });
+    const { isDirty } = form.formState;
 
     useEffect(() => {
-        const shiftKeys = Object.keys(worklogDefinitions);
+        const definitions = JSON.parse(worklogDefinitionsStr);
+        const rates = JSON.parse(ratesConfigStr);
+        const shiftKeys = Object.keys(definitions);
         const initialRates: Record<string, number> = {};
         const isGross = company.isGross === true;
         let taxOverrides: Record<string, number | null> = {};
 
         let foundTaxes = false;
         for (const key of shiftKeys) {
-            const shiftData = ratesConfig[key];
+            const shiftData = rates[key];
             if (shiftData && typeof shiftData === 'object') {
-                initialRates[key] = shiftData.base_rate || 0;
+                initialRates[key] = Number(shiftData.base_rate) || 0;
                 if (!foundTaxes) {
                     if (shiftData.tax_overrides) {
-                        taxOverrides = { ...shiftData.tax_overrides };
+                        taxOverrides = compactTaxOverrides(shiftData.tax_overrides);
                         foundTaxes = true;
                     }
                 }
@@ -114,12 +122,12 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             rates: initialRates,
             taxOverrides
         });
-    }, [company, worklogDefinitions, ratesConfig, form]);
+    }, [company.id, company.role, company.isActiveMember, company.isGross, worklogDefinitionsStr, ratesConfigStr, form]);
 
     const [pendingLimit, setPendingLimit] = useState<{ limit: PlanLimitInfo; message: string; retry: () => void } | null>(null);
 
     const mutation = useMutation({
-        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean }) => {
+        mutationFn: async (data: { role?: string; isActive?: boolean; ratesConfig: Record<string, any>; isGross: boolean; confirmOverLimit?: boolean; savedFormValues: MemberConfigValues }) => {
             if (data.role && data.role !== company.role) {
                 const role = data.role as MemberRole;
                 await (data.confirmOverLimit
@@ -142,8 +150,9 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 },
             });
         },
-        onSuccess: () => {
+        onSuccess: (_data, variables) => {
             setPendingLimit(null);
+            form.reset(variables.savedFormValues);
             toast({ title: "Configuración actualizada" });
             onUpdate();
         },    });
@@ -158,12 +167,16 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             return;
         }
         const newRatesConfig: Record<string, any> = {};
+        const normalizedRates: Record<string, number> = {};
+        const normalizedTaxOverrides = compactTaxOverrides(values.taxOverrides);
         const shiftKeys = Object.keys(worklogDefinitions);
 
         for (const key of shiftKeys) {
+            const baseRate = Number(values.rates[key]) || 0;
+            normalizedRates[key] = baseRate;
             newRatesConfig[key] = {
-                base_rate: Number(values.rates[key]) || 0,
-                tax_overrides: compactTaxOverrides(values.taxOverrides)
+                base_rate: baseRate,
+                tax_overrides: normalizedTaxOverrides
             };
         }
 
@@ -171,7 +184,14 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             role: values.role,
             isActive: values.isActive,
             ratesConfig: newRatesConfig,
-            isGross: values.isGross
+            isGross: values.isGross,
+            savedFormValues: {
+                role: values.role,
+                isActive: values.isActive,
+                isGross: values.isGross,
+                rates: normalizedRates,
+                taxOverrides: normalizedTaxOverrides,
+            },
         });
     }
 
@@ -271,7 +291,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                                                 step="0.01" 
                                                                 {...field} 
                                                                 value={field.value ?? ""} 
-                                                                onChange={field.onChange}
+                                                                onChange={(e) => field.onChange(parseRateInputValue(e.target.value))}
                                                                 className="pl-7 h-9" 
                                                             />
                                                         </div>
@@ -315,7 +335,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                                 <TaxOverridesFields
                                                     companyTaxConfig={company.taxConfig || {}}
                                                     value={field.value || {}}
-                                                    onChange={field.onChange}
+                                                    onChange={(next) => field.onChange(normalizeTaxOverridesChange(next, company.taxConfig))}
                                                     isManaged={Boolean(company.isManaged)}
                                                 />
                                                 <FormMessage />
@@ -327,7 +347,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         </div>
 
                         <div className="flex justify-end pt-2">
-                            <Button type="submit" disabled={mutation.isPending} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
+                            <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
                                 {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
                                 Actualizar Configuración en {company.name}
                             </Button>
