@@ -19,6 +19,8 @@ class SummaryRows:
     by_day: [(start_date, count, hours, net_sql, gross)]
     by_user: [(user_id, first_name, last_name, email, count, hours, net_sql, gross, unique_days)]
     net_items: [(user_id, type, start_date, gross_amount, net_amount, calculation_snapshot)]
+    unit_items: [(type, start_date, end_date, duration)] de cada turno; alimenta los totales por unidad (#339)
+    definitions: worklog_definitions de la empresa ({} si no hay empresa); la unidad de cada tipo sale de aqui (#339)
     """
 
     totals: tuple
@@ -26,6 +28,8 @@ class SummaryRows:
     by_day: list[tuple] = field(default_factory=list)
     by_user: list[tuple] = field(default_factory=list)
     net_items: list[tuple] = field(default_factory=list)
+    unit_items: list[tuple] = field(default_factory=list)
+    definitions: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
