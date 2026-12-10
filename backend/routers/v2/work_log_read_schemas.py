@@ -17,8 +17,12 @@ from routers.v2.work_log_schemas import WorkLogOut
 
 
 class WorkLogTotalsOut(V2Model):
+    """Totales del resumen. total_hours solo suma turnos de unidad hours; total_days, los de unidad days (#339)."""
+
     logs_count: int
     total_hours: float
+    total_days: float = 0
+    fixed_count: int = 0
     total_net: float
     total_gross: float
     unique_days: int
@@ -31,6 +35,7 @@ class WorkLogTypeTotalsOut(V2Model):
     hours: float
     net: float
     gross: float
+    unit: str = "hours"
 
 
 class WorkLogDayTotalsOut(V2Model):

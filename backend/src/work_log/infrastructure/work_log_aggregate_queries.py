@@ -97,3 +97,15 @@ def query_net_items(db: Session, f: WorkLogFilter) -> list[tuple]:
         logs.calculation_snapshot,
     ).select_from(logs)
     return [tuple(row) for row in apply_work_log_filter(db, query, f).all()]
+
+
+def query_unit_items(db: Session, f: WorkLogFilter) -> list[tuple]:
+    """(type, start_date, end_date, duration) de cada turno del filtro (#339, totales por unidad)."""
+    logs = models.WorkLog
+    query = db.query(
+        logs.type,
+        logs.start_date,
+        logs.end_date,
+        logs.duration,
+    ).select_from(logs)
+    return [tuple(row) for row in apply_work_log_filter(db, query, f).all()]
