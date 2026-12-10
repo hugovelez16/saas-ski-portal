@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Tipo de Cambio SemVer
+
+- **MAJOR**: primera version estable (1.0.0). Incluye notificaciones push, reportes de soporte, acceso con Google, asistente y 11 migraciones. Incluye cambios incompatibles de API: se retiran las rutas v1 `/api/token`, `/api/verify-2fa`, `/api/users`, `/api/modules...`, `/api/auth/switch-scope`, `/api/admin/impersonate` y `/audit-logs` (sustituidas por `/api/v2/...`), y los campos de `/v2/admin/audit-logs` pasan a `snake_case`.
+
 ### Anadido
 
 - Listado de reportes de soporte para el administrador de plataforma en `/admin/support-reports` y endpoints `GET /api/v2/admin/support-reports`, `GET /api/v2/admin/support-reports/{id}` y `PATCH /api/v2/admin/support-reports/{id}` (paginado, filtros por estado y tipo, panel de detalle, cambio de estado entre `nuevo` y `resuelto` con auditoria `support_report.status_changed` y entrada en el menu de administracion) (#359)
