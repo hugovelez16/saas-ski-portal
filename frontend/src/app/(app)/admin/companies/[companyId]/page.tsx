@@ -23,8 +23,10 @@ import { useToast } from "@/hooks/use-toast";
 import { AddMemberDialog } from "@/components/admin/add-member-dialog";
 import { CompanyConfigurationTab } from "@/components/admin/company-configuration-tab";
 import { CompanyInvitationsSection } from "@/components/company/company-invitations-section";
+import { NotificationSettings } from "@/components/push/notification-settings";
 import { useAuth } from "@/context/AuthContext";
-import { CompanyMember } from "@/lib/types";
+import { getSubscriptions } from "@/lib/api/v2/modules";
+import { CompanyMember, ModuleSubscription } from "@/lib/types";
 import { DataTable } from "@/components/ui/data-table";
 import { ColumnDef } from "@tanstack/react-table";
 import { UserRatesEditDialog } from "@/components/admin/user-rates-edit-dialog";
@@ -273,8 +275,9 @@ export default function CompanyDetailsPage() {
                 </TabsContent>
 
                 {/* CONFIGURATION TAB */}
-                <TabsContent value="settings" className="pt-4">
+                <TabsContent value="settings" className="pt-4 space-y-6">
                     <CompanyConfigurationTab key={company.id} company={company} />
+                    {!isReadOnlyView && <CompanyNotificationSettingsSection companyId={company.id} />}
                 </TabsContent>
             </Tabs>
             <PlanLimitWarning
@@ -289,6 +292,36 @@ export default function CompanyDetailsPage() {
 }
 
 const COMPANY_NAME_MAX_LENGTH = 120;
+const PUSH_MODULE_CODE = "push_notifications";
+
+function hasLivePushModule(subscriptions: ModuleSubscription[]): boolean {
+    const now = Date.now();
+    return subscriptions.some((sub) => {
+        if (sub.module?.codeName !== PUSH_MODULE_CODE) return false;
+        if (sub.module.isActive === false) return false;
+        if (sub.status !== "active" && sub.status !== "trial") return false;
+        if (!sub.expiresAt) return true;
+        const expiresMs = Date.parse(sub.expiresAt);
+        return !Number.isNaN(expiresMs) && expiresMs > now;
+    });
+}
+
+function CompanyNotificationSettingsSection({ companyId }: { companyId: string }) {
+    const { data: subscriptions, isLoading } = useQuery({
+        queryKey: ["subscriptions", companyId],
+        queryFn: () => getSubscriptions({ companyId }),
+    });
+
+    const moduleActive = subscriptions ? hasLivePushModule(subscriptions) : true;
+
+    return (
+        <NotificationSettings
+            companyId={companyId}
+            moduleActive={moduleActive}
+            moduleLoading={isLoading}
+        />
+    );
+}
 
 function CompanyNameHeading({ companyId, name, canEdit }: { companyId: string, name: string, canEdit: boolean }) {
     const { toast } = useToast();
