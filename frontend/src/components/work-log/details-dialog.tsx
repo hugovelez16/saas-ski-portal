@@ -100,6 +100,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
             notifyWorkLogWarnings(toast, updated);
             setRecalcPreview(null);
             queryClient.invalidateQueries({ queryKey: ["workLogs"] });
+            queryClient.invalidateQueries({ queryKey: ["workLogSummary"] });
             queryClient.invalidateQueries({ queryKey: ["companyWorkLogs"] });
             queryClient.invalidateQueries({ queryKey: ["daily-report"] });
             queryClient.invalidateQueries({ queryKey: ["work-logs"] });

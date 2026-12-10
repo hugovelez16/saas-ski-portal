@@ -33,8 +33,10 @@ vi.mock('@/lib/api/settings', () => ({
     getUserRates: vi.fn().mockResolvedValue([]),
 }));
 
+// Issue #339: la pagina tambien pide el resumen del mes (getWorkLogSummary).
 vi.mock('@/lib/api/v2/work-log-queries', () => ({
     getWorkLogs: vi.fn().mockResolvedValue([]),
+    getWorkLogSummary: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock('@/lib/api/v2/work-logs', () => ({

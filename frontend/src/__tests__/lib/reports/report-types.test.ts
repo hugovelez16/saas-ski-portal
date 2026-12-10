@@ -18,11 +18,11 @@ const defs = {
 const summary: WorkLogSummary = {
     startDate: '2026-01-01',
     endDate: '2026-01-31',
-    totals: { logsCount: 4, totalHours: 12, totalNet: 400, totalGross: 450, uniqueDays: 3, activeUsers: 1 },
+    totals: { logsCount: 4, totalHours: 12, totalNet: 400, totalGross: 450, uniqueDays: 3, activeUsers: 1, totalDays: 0, fixedCount: 0 },
     byType: [
-        { type: 'particular', logsCount: 2, hours: 8, net: 200, gross: 220 },
-        { type: 'campamento', logsCount: 1, hours: 4, net: 150, gross: 170 },
-        { type: 'tutorial', logsCount: 1, hours: 0, net: 50, gross: 60 },
+        { type: 'particular', unit: 'hours', logsCount: 2, hours: 8, net: 200, gross: 220 },
+        { type: 'campamento', unit: 'days', logsCount: 1, hours: 4, net: 150, gross: 170 },
+        { type: 'tutorial', unit: 'hours', logsCount: 1, hours: 0, net: 50, gross: 60 },
     ],
     byDay: [
         { date: '2026-01-05', logsCount: 2, hours: 8, net: 200, gross: 220 },
@@ -73,7 +73,7 @@ describe('report-types', () => {
         it('formats hours, days and fixed blocks', () => {
             const [hoursBlock, daysBlock] = buildTypeBlocks(summary.byType, defs);
             const fixedBlock = buildTypeBlocks(
-                [{ type: 'evento', logsCount: 3, hours: 0, net: 90, gross: 100 }],
+                [{ type: 'evento', unit: 'fixed', logsCount: 3, hours: 0, net: 90, gross: 100 }],
                 defs
             )[0];
 
@@ -115,7 +115,7 @@ describe('report-types', () => {
                 ...context,
                 summary: {
                     ...summary,
-                    byType: [{ type: 'evento', logsCount: 3, hours: 0, net: 90, gross: 100 }],
+                    byType: [{ type: 'evento', unit: 'fixed', logsCount: 3, hours: 0, net: 90, gross: 100 }],
                 },
             });
 

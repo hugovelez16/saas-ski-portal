@@ -34,8 +34,9 @@ const rowsOf = (from: number, count: number) =>
 const snakeSummary = {
     start_date: '2026-01-01',
     end_date: '2026-01-31',
-    totals: { logs_count: 2, total_hours: 4, total_net: 80, total_gross: 100, unique_days: 1, active_users: 1 },
-    by_type: [{ type: 'particular', logs_count: 2, hours: 4, net: 80, gross: 100 }],
+    // Issue #339: totales de dias trabajados y turnos fijos; desglose por tipo con unidad
+    totals: { logs_count: 2, total_hours: 4, total_days: 1, fixed_count: 0, total_net: 80, total_gross: 100, unique_days: 1, active_users: 1 },
+    by_type: [{ type: 'particular', unit: 'hours', logs_count: 2, hours: 4, net: 80, gross: 100 }],
     by_day: [{ date: '2026-01-05', logs_count: 2, hours: 4, net: 80, gross: 100 }],
     by_user: [{ user_id: 'u-1', first_name: 'Ana', last_name: 'Lopez', email: 'ana@example.com', logs_count: 2, hours: 4, net: 80, gross: 100, unique_days: 1 }],
 };
@@ -43,8 +44,8 @@ const snakeSummary = {
 const camelSummary = {
     startDate: '2026-01-01',
     endDate: '2026-01-31',
-    totals: { logsCount: 2, totalHours: 4, totalNet: 80, totalGross: 100, uniqueDays: 1, activeUsers: 1 },
-    byType: [{ type: 'particular', logsCount: 2, hours: 4, net: 80, gross: 100 }],
+    totals: { logsCount: 2, totalHours: 4, totalDays: 1, fixedCount: 0, totalNet: 80, totalGross: 100, uniqueDays: 1, activeUsers: 1 },
+    byType: [{ type: 'particular', unit: 'hours', logsCount: 2, hours: 4, net: 80, gross: 100 }],
     byDay: [{ date: '2026-01-05', logsCount: 2, hours: 4, net: 80, gross: 100 }],
     byUser: [{ userId: 'u-1', firstName: 'Ana', lastName: 'Lopez', email: 'ana@example.com', logsCount: 2, hours: 4, net: 80, gross: 100, uniqueDays: 1 }],
 };

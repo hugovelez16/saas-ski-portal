@@ -8,6 +8,8 @@ import type { WorkLogV2 } from "./types";
 export interface WorkLogTotalsV2 {
     logs_count: number;
     total_hours: number;
+    total_days: number;
+    fixed_count: number;
     total_net: number;
     total_gross: number;
     unique_days: number;
@@ -16,6 +18,7 @@ export interface WorkLogTotalsV2 {
 
 export interface WorkLogTypeTotalsV2 {
     type: string;
+    unit: string;
     logs_count: number;
     hours: number;
     net: number;
