@@ -6,11 +6,14 @@ notificarlos por correo al equipo de soporte (issue #59).
 
 Estructura:
 
-- `domain/entities/support_report.py`: `SupportReport` (dataclass, ids en texto).
-- `domain/ports/support_report_repository_port.py`: `SupportReportRepositoryPort` (`add`).
+- `domain/entities/support_report.py`: `SupportReport`, `SupportReportView` (dataclass, ids en texto).
+- `domain/ports/support_report_repository_port.py`: `SupportReportRepositoryPort` (`add`, `list_reports`, `get_by_id`, `update_status`).
 - `domain/ports/support_notifier_port.py`: `SupportNotifierPort` (`notify`).
 - `domain/ports/support_rate_limiter_port.py`: `SupportRateLimiterPort` (`allow`).
 - `application/use_cases/create_support_report.py`: `CreateSupportReportUseCase`.
+- `application/use_cases/list_support_reports.py`: `ListSupportReportsUseCase` (issue #359).
+- `application/use_cases/get_support_report.py`: `GetSupportReportUseCase` (issue #359).
+- `application/use_cases/update_support_report_status.py`: `UpdateSupportReportStatusUseCase` (issue #359).
 - `infrastructure/support_report_repository.py`: `SqlAlchemySupportReportRepository`.
 - `infrastructure/email_support_notifier.py`: `EmailSupportNotifier` (delega en
   `backend/email_utils.py:send_support_report_email`).
