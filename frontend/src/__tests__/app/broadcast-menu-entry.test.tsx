@@ -25,6 +25,7 @@ vi.mock('@/hooks/useModules', () => ({
 
 vi.mock('@tanstack/react-query', () => ({
     useQuery: vi.fn(),
+    useQueryClient: vi.fn(() => ({ invalidateQueries: vi.fn() })),
 }));
 
 vi.mock('@/components/auth/scope-selection-dialog', () => ({

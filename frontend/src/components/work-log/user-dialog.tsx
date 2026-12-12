@@ -353,7 +353,7 @@ export function UserCreateWorkLogDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+            <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{logToEdit ? "Edit Work Log" : "Add Work Log"}</DialogTitle>
                     <DialogDescription>
