@@ -109,7 +109,15 @@ export function resolveCalendarView<T extends string>(
     return fallback;
   }
 
-  const candidate = mobile && savedView === "timeGridWeek" ? "listWeek" : savedView;
+  let candidate = mobile && savedView === "timeGridWeek" ? "listWeek" : savedView;
+  // Migracion (#431): la lista semanal se sustituye por la mensual cuando solo esta permitida esta.
+  if (
+    candidate === "listWeek" &&
+    !effectiveAllowed.includes("listWeek" as T) &&
+    effectiveAllowed.includes("listMonth" as T)
+  ) {
+    candidate = "listMonth";
+  }
   if (effectiveAllowed.includes(candidate as T)) {
     return candidate as T;
   }

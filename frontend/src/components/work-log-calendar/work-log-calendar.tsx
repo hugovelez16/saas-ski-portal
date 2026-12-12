@@ -28,7 +28,7 @@ import { CalendarHoursSelector } from "./calendar-hours-selector";
 import type { CalendarLog } from "./work-log-events";
 import "./work-log-calendar.css";
 
-export type WorkLogCalendarView = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek";
+export type WorkLogCalendarView = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek" | "listMonth";
 
 export interface WorkLogCalendarProps {
   events: EventInput[];
@@ -61,6 +61,8 @@ export interface WorkLogCalendarProps {
   showDatePicker?: boolean;
   /** Muestra el selector de rango horario en vistas de rejilla horaria. Por defecto true. */
   showHoursSelector?: boolean;
+  /** Muestra los botones de cambio de vista en la cabecera de FullCalendar. Con false se ocultan (movil y escritorio). Por defecto true. */
+  showViewButtons?: boolean;
 }
 
 const DEFAULT_VIEWS: WorkLogCalendarView[] = ["dayGridMonth", "timeGridWeek", "timeGridDay", "listWeek"];
@@ -88,6 +90,9 @@ const MOBILE_CALENDAR_VIEWS = {
   },
   listWeek: {
     titleFormat: { day: "numeric" as const, month: "short" as const, year: "numeric" as const },
+  },
+  listMonth: {
+    titleFormat: { month: "long" as const, year: "numeric" as const },
   },
   timeGridDay: {
     titleFormat: { day: "numeric" as const, month: "short" as const, year: "numeric" as const },
@@ -173,7 +178,7 @@ function resolveMobileViews(views: WorkLogCalendarView[]): WorkLogCalendarView[]
 type LogAmounts = { netAmount?: number | null; grossAmount?: number | null };
 
 function renderEventContent(arg: EventContentArg, showAmounts: boolean, isMobile: boolean) {
-  if (arg.view.type === "listWeek") {
+  if (arg.view.type === "listWeek" || arg.view.type === "listMonth") {
     const log = arg.event.extendedProps.log as (CalendarLog & LogAmounts) | undefined;
     const monitorName = arg.event.extendedProps.monitorName as string | undefined;
     const amount = log?.netAmount ?? log?.grossAmount;
@@ -235,6 +240,7 @@ export function WorkLogCalendarInner({
   persistenceKey,
   showDatePicker = true,
   showHoursSelector = true,
+  showViewButtons = true,
 }: WorkLogCalendarProps) {
   const hookMobile = useMobileLayout();
   const isMobile = mobile ?? hookMobile;
@@ -367,7 +373,9 @@ export function WorkLogCalendarInner({
   };
 
   const toolbarCenter = showDatePicker ? "" : "title";
-  const headerToolbar = isMobile
+  const headerToolbar = !showViewButtons
+    ? { left: "prev,next today", center: toolbarCenter, right: "" }
+    : isMobile
     ? {
         left: "prev,next",
         center: toolbarCenter,
@@ -376,7 +384,10 @@ export function WorkLogCalendarInner({
     : { left: "prev,next today", center: toolbarCenter, right: views.join(",") };
 
   const calendarHeight =
-    compactMonth || (isMobile && Boolean(onDaySelect) && activeView === "listWeek") ? "auto" : "100%";
+    compactMonth ||
+    (isMobile && Boolean(onDaySelect) && (activeView === "listWeek" || activeView === "listMonth"))
+      ? "auto"
+      : "100%";
 
   const showHoursControls =
     showHoursSelector &&
