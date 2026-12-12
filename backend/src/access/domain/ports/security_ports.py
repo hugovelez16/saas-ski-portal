@@ -22,6 +22,10 @@ class UserMailerPort(ABC):
     async def send_password_reset(self, email: str) -> None:
         pass
 
+    @abstractmethod
+    async def send_password_setup(self, email: str) -> None:
+        pass
+
 
 class TwoFactorFailureStorePort(ABC):
     @abstractmethod

@@ -22,6 +22,9 @@ class EmailUserMailer(UserMailerPort):
     async def send_password_reset(self, email: str) -> None:
         await email_utils.send_password_reset_email(email, auth.create_reset_token(email))
 
+    async def send_password_setup(self, email: str) -> None:
+        await email_utils.send_password_setup_email(email, auth.create_reset_token(email))
+
 
 class RedisTwoFactorFailureStore(TwoFactorFailureStorePort):
     def clear(self, user_id: str) -> None:

@@ -10,12 +10,14 @@ from audit import AuditAction
 from src.access.application.use_cases.user.change_my_password import ChangeMyPasswordUseCase
 from src.access.application.use_cases.user.create_user import CreateUserUseCase
 from src.access.application.use_cases.user.get_user import GetUserUseCase
+from src.access.application.use_cases.user.request_first_password_setup import RequestFirstPasswordSetupUseCase
 from src.access.application.use_cases.user.reset_user_password import ResetUserPasswordUseCase
 from src.access.application.use_cases.user.reset_user_two_factor import ResetUserTwoFactorUseCase
 from src.access.application.use_cases.user.set_user_status import SetUserStatusUseCase
 from src.access.application.use_cases.user.update_my_profile import UpdateMyProfileUseCase
 from src.access.application.use_cases.user.update_user import UpdateUserUseCase
 from src.access.domain.entities.user import User, UserRole
+from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.security_ports import PasswordHasherPort, TwoFactorFailureStorePort, UserMailerPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.audit.domain.ports.audit_port import AuditLogPort
@@ -24,6 +26,7 @@ from src.shared.domain.domain_exceptions import (
     ConflictException,
     EmailDeliveryException,
     EntityNotFoundException,
+    RateLimitExceededException,
     UnauthorizedDomainActionException,
     ValidationDomainException,
 )
@@ -102,6 +105,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         last_name,
         hashed_password,
         must_change_password,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ):
@@ -114,6 +118,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
             first_name=first_name or "",
             last_name=last_name or "",
             must_change_password=must_change_password,
+            has_password=has_password,
             email_verified_at=datetime.now(UTC) if verified else None,
         )
         self.users[user.id] = user
@@ -140,6 +145,9 @@ class _InMemoryUserRepo(UserRepositoryPort):
     async def set_password(self, user_id, hashed_password, *, must_change_password, keep_refresh_token_hash=None):
         self.hashes[user_id] = hashed_password
         self.password_flags[user_id] = must_change_password
+        if user_id in self.users:
+            self.users[user_id].must_change_password = must_change_password
+            self.users[user_id].has_password = True
         self.set_password_calls.append(
             {
                 "user_id": user_id,
@@ -218,6 +226,7 @@ class _FakeMailer(UserMailerPort):
     def __init__(self, fail: bool = False, journal: _Journal | None = None):
         self.welcome: list[str] = []
         self.resets: list[str] = []
+        self.setups: list[str] = []
         self.fail = fail
         self.journal = journal or _Journal()
 
@@ -231,6 +240,22 @@ class _FakeMailer(UserMailerPort):
         if self.fail:
             raise RuntimeError("smtp down")
         self.resets.append(email)
+
+    async def send_password_setup(self, email: str) -> None:
+        if self.fail:
+            raise RuntimeError("smtp down")
+        self.setups.append(email)
+
+
+class _FakeRateLimiter(RateLimiterPort):
+    def __init__(self, *, error: Exception | None = None):
+        self.hits: list[tuple[str, int, int]] = []
+        self.error = error
+
+    def hit(self, key: str, *, limit: int, window_seconds: int) -> None:
+        self.hits.append((key, limit, window_seconds))
+        if self.error is not None:
+            raise self.error
 
 
 class _FakeFailureStore(TwoFactorFailureStorePort):
@@ -830,3 +855,102 @@ async def test_change_my_password_wrong_current_does_not_call_set_password():
         )
 
     assert repo.set_password_calls == []
+
+
+async def test_change_my_password_rejects_empty_current_when_has_password():
+    current = secrets.token_urlsafe(12)
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-1", has_password=True), password_hash=f"h({current})")
+
+    with pytest.raises(BadRequestException, match="Incorrect current password"):
+        await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+            user_id="u-1", current_password="", new_password=NEW_PASSWORD
+        )
+
+    assert repo.set_password_calls == []
+
+
+async def test_change_my_password_rejects_user_without_password():
+    current = secrets.token_urlsafe(12)
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-google", has_password=False), password_hash=f"h({current})")
+
+    with pytest.raises(BadRequestException, match="Confirm by email"):
+        await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+            user_id="u-google", current_password="", new_password=NEW_PASSWORD
+        )
+
+    with pytest.raises(BadRequestException, match="Confirm by email"):
+        await ChangeMyPasswordUseCase(repo, _FakeHasher()).execute(
+            user_id="u-google", current_password=current, new_password=NEW_PASSWORD
+        )
+
+    assert repo.set_password_calls == []
+
+
+# --- RequestFirstPasswordSetup ---
+
+
+async def test_request_first_password_setup_sends_email_and_enforces_rate_limit():
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-google", email="Google@Test.com", has_password=False))
+    mailer = _FakeMailer()
+    limiter = _FakeRateLimiter()
+
+    await RequestFirstPasswordSetupUseCase(repo, mailer, limiter).execute(user_id="u-google")
+
+    assert mailer.setups == ["Google@Test.com"]
+    assert len(limiter.hits) == 1
+    key, limit, window = limiter.hits[0]
+    assert key.startswith("abuse:password_setup:email:")
+    assert "google@test.com" not in key.lower()
+    assert limit == 3 and window == 3600
+
+
+async def test_request_first_password_setup_rejects_when_user_already_has_password():
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-1", has_password=True))
+    mailer = _FakeMailer()
+    limiter = _FakeRateLimiter()
+
+    with pytest.raises(BadRequestException, match="already has a password"):
+        await RequestFirstPasswordSetupUseCase(repo, mailer, limiter).execute(user_id="u-1")
+
+    assert mailer.setups == []
+    assert limiter.hits == []
+
+
+async def test_request_first_password_setup_unknown_user_raises_not_found():
+    repo = _InMemoryUserRepo()
+    mailer = _FakeMailer()
+    limiter = _FakeRateLimiter()
+
+    with pytest.raises(EntityNotFoundException):
+        await RequestFirstPasswordSetupUseCase(repo, mailer, limiter).execute(user_id="missing")
+
+    assert mailer.setups == []
+
+
+async def test_request_first_password_setup_rate_limit_blocks_without_sending():
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-google", has_password=False))
+    mailer = _FakeMailer()
+    limiter = _FakeRateLimiter(error=RateLimitExceededException("limit", retry_after=120))
+
+    with pytest.raises(RateLimitExceededException):
+        await RequestFirstPasswordSetupUseCase(repo, mailer, limiter).execute(user_id="u-google")
+
+    assert mailer.setups == []
+
+
+async def test_request_first_password_setup_mailer_error_logs_only_user_id(caplog):
+    repo = _InMemoryUserRepo()
+    repo.seed(_user("u-google", email="secreto@test.com", has_password=False))
+    mailer = _FakeMailer(fail=True)
+    limiter = _FakeRateLimiter()
+
+    with caplog.at_level(logging.WARNING), pytest.raises(EmailDeliveryException, match="Failed to send email."):
+        await RequestFirstPasswordSetupUseCase(repo, mailer, limiter).execute(user_id="u-google")
+
+    assert "u-google" in caplog.text
+    assert "secreto@test.com" not in caplog.text

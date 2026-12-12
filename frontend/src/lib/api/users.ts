@@ -59,6 +59,10 @@ export const changePassword = async (data: any): Promise<void> => {
     await v2.changePassword(pick(data, ["current_password", "new_password"]) as v2.ChangePasswordV2);
 };
 
+export const requestPasswordSetupEmail = async (): Promise<{ message: string }> => {
+    return v2.requestPasswordSetupEmail();
+};
+
 export const resetPasswordEmail = async (userId: string) => {
     return v2.resetPasswordEmail(userId);
 };

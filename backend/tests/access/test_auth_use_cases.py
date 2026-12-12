@@ -109,6 +109,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         last_name,
         hashed_password,
         must_change_password,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ):
@@ -117,6 +118,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
             email=email,
             first_name=first_name or "",
             last_name=last_name or "",
+            has_password=has_password,
             email_verified_at=datetime.now(UTC) if verified else None,
         )
         return self.seed(user, password_hash=hashed_password)
@@ -133,6 +135,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         self.must_change[user_id] = must_change_password
         if user_id in self.users:
             self.users[user_id].must_change_password = must_change_password
+            self.users[user_id].has_password = True
 
     async def disable_two_factor(self, user_id: str) -> None:
         await self.clear_two_factor(user_id)
@@ -416,6 +419,11 @@ class _FakeMailer(UserMailerPort):
         pass
 
     async def send_password_reset(self, email: str) -> None:
+        if self.fail:
+            raise RuntimeError("smtp down")
+        self.sent.append(email)
+
+    async def send_password_setup(self, email: str) -> None:
         if self.fail:
             raise RuntimeError("smtp down")
         self.sent.append(email)
@@ -899,3 +907,19 @@ async def test_dev_login_and_status():
 
     tokens = await DevLoginUseCase(_FakeDevAuth(dev_mode=True, admin_user=dev_admin), issue).execute(ip_address="127.0.0.1")
     assert tokens.requires_2fa is False and tokens.refresh_token is not None
+
+
+async def test_confirm_reset_marks_has_password_true_for_google_user():
+    users = _InMemoryUserRepo()
+    user = users.seed(User(id="u-google", email="google@vesotel.com", has_password=False), password_hash="random")
+    reset_tokens = _FakeResetTokens()
+    token = reset_tokens.create_token(user.email)
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    await uc.execute(token=token, new_password=NEW_PASSWORD)
+
+    assert users.hashes["u-google"] == f"h:{NEW_PASSWORD}"
+    assert user.has_password is True
+    assert user.must_change_password is False
+    assert reset_tokens.consumed == [token]
+    assert reset_tokens.verify_token(token) is None

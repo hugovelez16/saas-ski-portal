@@ -69,6 +69,7 @@ class User(Base):
 
     # Auth & Security
     must_change_password = Column(Boolean, nullable=False, default=False, server_default="false")
+    has_password = Column(Boolean, nullable=False, default=True, server_default="true")
 
     # TOTP 2FA Evolution
     is_2fa_enabled = Column(Boolean, nullable=False, default=False, server_default="false")

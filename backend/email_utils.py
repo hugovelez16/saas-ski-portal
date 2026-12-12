@@ -111,6 +111,37 @@ async def send_password_reset_email(email: EmailStr, token: str):
     await fm.send_message(message)
 
 
+async def send_password_setup_email(email: EmailStr, token: str):
+    """Envia correo con enlace de un solo uso (30 min) para crear la primera contrasena (#401)."""
+    frontend_url = os.getenv("FRONTEND_URL", "https://clases.vesotel.com").rstrip("/")
+    setup_link = f"{frontend_url}/reset-password?token={token}"
+    safe_link = html.escape(setup_link, quote=True)
+    html_content = get_html_template(
+        "Crea tu contrasena",
+        f"""
+        <p>Hola,</p>
+        <p>Has solicitado crear una contrasena propia para entrar con tu correo en <strong>Vesotel</strong>.</p>
+        <p>Pulsa el siguiente boton para elegir tu contrasena:</p>
+        <div style="text-align: center; margin-top: 25px; margin-bottom: 25px;">
+            <a href="{safe_link}" class="button" style="color: white; padding: 12px 24px; background-color: #D32F2F; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Crear contrasena</a>
+        </div>
+        <p>O copia y pega este enlace de un solo uso en tu navegador:</p>
+        <p style="word-break: break-all; font-size: 0.9em; color: #666;"><a href="{safe_link}">{safe_link}</a></p>
+        <p>Este enlace es de un solo uso y caduca en 30 minutos.</p>
+        <p>Si no lo has solicitado, puedes ignorar este correo.</p>
+        """,
+    )
+
+    message = MessageSchema(
+        subject="Crea tu contrasena en Vesotel",
+        recipients=[email],
+        body=html_content,
+        subtype=MessageType.html,
+    )
+    fm = FastMail(conf)
+    await fm.send_message(message)
+
+
 async def send_company_invitation_email(
     email: EmailStr,
     *,

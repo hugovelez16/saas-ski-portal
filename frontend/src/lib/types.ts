@@ -11,6 +11,7 @@ export interface UserProfile {
     isActiveWorker?: boolean;
     isManager?: boolean;
     mustChangePassword?: boolean;
+    hasPassword?: boolean;
     is2faEnabled?: boolean;
     isImpersonated?: boolean;
     isPlatformAdmin?: boolean;

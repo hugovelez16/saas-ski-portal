@@ -643,3 +643,28 @@ def test_registered_user_accepting_invitation_from_other_company_has_two_worker_
     assert school.id in company_ids
     own_companies = db.query(models.Company).filter(models.Company.id.in_(company_ids), models.Company.is_managed.is_(False)).all()
     assert len(own_companies) == 1
+
+
+def test_google_sign_in_sets_has_password_false_for_new_user_and_keeps_true_for_existing(client, db, google):
+    """#401: el alta con Google marca has_password=false; enlazar cuenta existente con clave la conserva en true."""
+    new_email = _rand_email("google_nuevo")
+    sub_new = f"sub-{secrets.token_hex(8)}"
+    google.identity = _identity(new_email, subject=sub_new)
+    resp_start = _start(client)
+    state = _state_from_location(resp_start)
+    resp_cb = _callback(client, state=state, state_cookie=state)
+    assert resp_cb.status_code in (302, 307), resp_cb.text
+    created = db.query(models.User).filter(models.User.email == new_email).one()
+    assert created.has_password is False
+
+    existing_email = _rand_email("existente")
+    existing = make_user(db, email=existing_email, password=f"Aa1-{secrets.token_urlsafe(12)}", has_password=True)
+    sub_existing = f"sub-{secrets.token_hex(8)}"
+    google.identity = _identity(existing_email, subject=sub_existing)
+    resp_start_2 = _start(client)
+    state_2 = _state_from_location(resp_start_2)
+    resp_cb_2 = _callback(client, state=state_2, state_cookie=state_2)
+    assert resp_cb_2.status_code in (302, 307), resp_cb_2.text
+    db.refresh(existing)
+    assert existing.has_password is True
+    assert existing.google_sub == sub_existing

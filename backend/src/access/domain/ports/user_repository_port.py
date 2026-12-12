@@ -52,6 +52,7 @@ class UserRepositoryPort(ABC):
         last_name: Optional[str],
         hashed_password: str,
         must_change_password: bool,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ) -> User:
@@ -78,7 +79,7 @@ class UserRepositoryPort(ABC):
         must_change_password: bool,
         keep_refresh_token_hash: Optional[str] = None,
     ) -> None:
-        """Cambia el hash y must_change_password y revoca sesiones activas (salvo la indicada) en una sola transaccion."""
+        """Cambia el hash, must_change_password y has_password=True, y revoca sesiones activas (salvo la indicada) en una sola transaccion."""
 
     @abstractmethod
     async def disable_two_factor(self, user_id: str) -> None:

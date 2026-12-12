@@ -102,7 +102,7 @@ def test_la_migracion_es_el_unico_head_de_alembic():
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["6a1d0c9e3b52"]  # #99: head actual tras push_preferences
+    assert script.get_heads() == ["7b2e4f1a8c31"]  # #401: head actual tras users_has_password
 
 
 # --- Upgrade y downgrade (PostgreSQL) ---

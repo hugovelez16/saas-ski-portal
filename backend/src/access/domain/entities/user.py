@@ -22,6 +22,7 @@ class User:
     is_active: bool = True
     role: UserRole = UserRole.USER
     must_change_password: bool = False
+    has_password: bool = True
     is_2fa_enabled: bool = False
     has_otp_secret: bool = False
     email_verified_at: Optional[datetime] = None

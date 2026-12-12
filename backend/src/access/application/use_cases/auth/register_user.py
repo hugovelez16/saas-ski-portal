@@ -55,6 +55,7 @@ async def create_autonomous_account(
     first_name: str,
     last_name: str,
     hashed_password: str,
+    has_password: bool = True,
     verified: bool,
     source: str,
 ) -> Optional[tuple[User, Company]]:
@@ -70,6 +71,7 @@ async def create_autonomous_account(
             last_name=last_name,
             hashed_password=hashed_password,
             must_change_password=False,
+            has_password=has_password,
             verified=verified,
             commit=False,
         )
