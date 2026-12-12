@@ -6,6 +6,7 @@ Lista cerrada: `dominio/*.md` (solo hijos directos), `glosario.md`, `planes-y-pr
 asistente. El resto del contenido se devuelve por seccion de encabezado (## o ###).
 """
 
+import math
 import os
 import re
 import unicodedata
@@ -23,6 +24,9 @@ ESTADO_RETIRADA = "retirada"
 ESTADO_ABIERTO = "abierto"
 MIN_LETRAS_PALABRA = 4
 MIN_ESPACIO_TRUNCADO = 8
+RAIZ_LETRAS = 4
+TOPE_APARICIONES = 2
+PUNTOS_TITULO = 2
 STOPWORDS = frozenset(
     "para como pero esta este estos estas esto eso esa ese sobre entre desde hasta cuando donde "
     "porque tambien todo toda todos todas otro otra otros otras tiene tengo puede pueden hacer algo "
@@ -68,6 +72,7 @@ class _Fragmento:
 
     texto: str
     busqueda: str
+    titulo: str = ""
     es_regla: bool = False
     objetivo: bool = False
     menciona_manager: bool = False
@@ -96,9 +101,10 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
         if not palabras:
             return []
         fragmentos = self._cargar()
+        pesos = _pesos(palabras, fragmentos)
         puntuados = []
         for orden, fragmento in enumerate(fragmentos):
-            puntuacion = sum(fragmento.busqueda.count(palabra) for palabra in palabras)
+            puntuacion = _puntuar(fragmento, palabras, pesos)
             if puntuacion > 0:
                 puntuados.append((-puntuacion, orden, fragmento))
         puntuados.sort(key=lambda item: (item[0], item[1]))
@@ -152,6 +158,38 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
         return [ruta for ruta in candidatos if not ruta.is_symlink() or ruta.resolve() in reales_regulares]
 
 
+def _raiz(palabra: str) -> str:
+    """Raiz aproximada para que "invito" encuentre "invitaciones" y "suspendo" encuentre "suspension"."""
+    return palabra[:RAIZ_LETRAS] if len(palabra) > RAIZ_LETRAS else palabra
+
+
+def _puntuar(fragmento: _Fragmento, palabras: list[str], pesos: dict[str, float]) -> float:
+    """Apariciones de cada palabra (con tope) por su peso, y un extra si esta en el titulo de la seccion.
+
+    Sin tope ni peso, las tablas largas del glosario y los casos limite ganaban a las secciones cortas del
+    mapa (#429). El peso baja para las palabras que aparecen en muchos fragmentos ("turno", "empresa").
+    """
+    puntos = 0.0
+    for palabra in palabras:
+        raiz = _raiz(palabra)
+        apariciones = fragmento.busqueda.count(raiz)
+        if apariciones:
+            extra = PUNTOS_TITULO if raiz in fragmento.titulo else 0
+            puntos += (min(apariciones, TOPE_APARICIONES) + extra) * pesos[palabra]
+    return puntos
+
+
+def _pesos(palabras: list[str], fragmentos: list[_Fragmento]) -> dict[str, float]:
+    """Peso tipo IDF: log(1 + total / fragmentos que contienen la palabra)."""
+    total = len(fragmentos)
+    pesos = {}
+    for palabra in palabras:
+        raiz = _raiz(palabra)
+        con_palabra = sum(1 for fragmento in fragmentos if raiz in fragmento.busqueda)
+        pesos[palabra] = math.log(1 + total / con_palabra) if con_palabra else 0.0
+    return pesos
+
+
 def _palabras_utiles(pregunta: str) -> list[str]:
     """Palabras de al menos 4 letras, sin tildes ni stopwords, sin repetir."""
     vistas: list[str] = []
@@ -190,7 +228,7 @@ def _parsear(contenido: str) -> list[_Fragmento]:
         cuerpo = " ".join(texto_seccion)
         if cuerpo:
             base = f"{titulo}: {cuerpo}" if titulo else cuerpo
-            fragmentos.append(_fragmento_texto(base))
+            fragmentos.append(_fragmento_texto(base, titulo))
         texto_seccion.clear()
 
     for linea in contenido.splitlines():
@@ -233,8 +271,8 @@ def _fragmento_regla(celdas: list[str]) -> _Fragmento:
     )
 
 
-def _fragmento_texto(texto: str) -> _Fragmento:
-    return _Fragmento(texto=texto, busqueda=_normalizar(texto))
+def _fragmento_texto(texto: str, titulo: str = "") -> _Fragmento:
+    return _Fragmento(texto=texto, busqueda=_normalizar(texto), titulo=_normalizar(titulo))
 
 
 def build_knowledge_source(env: Mapping[str, str] | None = None) -> KnowledgeSourcePort:

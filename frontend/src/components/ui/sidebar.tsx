@@ -21,7 +21,8 @@ import {
     Ghost,
     Building2,
     Scale,
-    LifeBuoy
+    LifeBuoy,
+    Sparkles
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -384,6 +385,19 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 </div>
                             </>
                         )}
+                    </Link>
+
+                    <Link
+                        href="/help"
+                        aria-label="Asistente"
+                        title="Asistente"
+                        className={cn(
+                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <Sparkles size={18} className="flex-shrink-0" />
+                        {expanded && <span>Asistente</span>}
                     </Link>
 
                     <button
