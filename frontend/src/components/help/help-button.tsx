@@ -120,24 +120,26 @@ export function HelpButton() {
                             </ul>
                         </>
                     )}
-                    {!isHelpPath && (
-                        <Button asChild variant="default">
-                            <Link href="/help" onClick={() => setOpenedPath(null)}>
-                                Preguntar al asistente
-                            </Link>
+                    <div className="flex flex-col gap-3 pt-4">
+                        {!isHelpPath && (
+                            <Button asChild variant="default">
+                                <Link href="/help" onClick={() => setOpenedPath(null)}>
+                                    Preguntar al asistente
+                                </Link>
+                            </Button>
+                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setOpenedPath(null)
+                                // Tras cerrar el Sheet, Radix devuelve el foco al disparador; se abre el tutorial despues.
+                                setTimeout(start, 0)
+                            }}
+                        >
+                            Ver tutorial
                         </Button>
-                    )}
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                            setOpenedPath(null)
-                            // Tras cerrar el Sheet, Radix devuelve el foco al disparador; se abre el tutorial despues.
-                            setTimeout(start, 0)
-                        }}
-                    >
-                        Ver tutorial
-                    </Button>
+                    </div>
                 </SheetContent>
             </Sheet>
         </>

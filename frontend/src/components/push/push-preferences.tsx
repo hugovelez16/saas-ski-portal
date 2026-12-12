@@ -199,6 +199,12 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
     void guardar({ ...entradaDesde(prefs), pushEnabled: false });
   };
 
+  const quitarSilencio = () => {
+    setBorrador((previo) => (previo ? { ...previo, inicio: "", fin: "" } : previo));
+    setError(null);
+    setMensaje(null);
+  };
+
   if (!prefs || !borrador) {
     return (
       <p
@@ -278,6 +284,19 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
             </select>
           </div>
         </div>
+        {prefs.quietHours && (
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={quitarSilencio}
+              disabled={guardando}
+              className="min-h-11"
+            >
+              Quitar horas de silencio
+            </Button>
+          </div>
+        )}
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">

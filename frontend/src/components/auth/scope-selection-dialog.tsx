@@ -35,6 +35,9 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
         : allCompanies.filter((company: { isActive?: boolean }) => company.isActive !== false);
 
     const handleSelect = async (companyId: string | null, viewAs?: 'manager' | 'worker') => {
+        if (!isPlatformAdmin && companyId !== null && companyId === user?.activeCompanyId) {
+            return;
+        }
         await switchScope(companyId, viewAs);
         onOpenChange(false);
     };
@@ -159,9 +162,19 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                                 )}
                                             </Button>
                                         </div>
+                                    ) : isCurrentCompany ? (
+                                        <Button
+                                            variant="default"
+                                            size="sm"
+                                            className="w-full"
+                                            disabled
+                                        >
+                                            <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                                            Empresa activa
+                                        </Button>
                                     ) : (
                                         <Button
-                                            variant={isCurrentCompany ? "default" : "outline"}
+                                            variant="outline"
                                             size="sm"
                                             className="w-full"
                                             onClick={() => handleSelect(company.id)}
