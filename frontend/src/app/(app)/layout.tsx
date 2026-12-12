@@ -68,23 +68,42 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const [createWorkLogOpen, setCreateWorkLogOpen] = useState(false);
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
     const mobileMainRef = useRef<HTMLElement | null>(null);
+    const wasKeyboardOpenRef = useRef(false);
     const isHelpPage = pathname === "/help" || pathname.startsWith("/help/");
 
     useEffect(() => {
-        if (isMobileLayout && keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
+        const wasOpen = wasKeyboardOpenRef.current;
+        wasKeyboardOpenRef.current = keyboardOpen;
+        if (!isMobileLayout || typeof window.scrollTo !== "function") return;
+        if ((keyboardOpen || wasOpen) && (offsetTop > 0 || window.scrollY > 0)) {
             window.scrollTo(0, 0);
         }
     }, [isMobileLayout, keyboardOpen, offsetTop]);
 
     useEffect(() => {
-        if (isMobileLayout && keyboardOpen) {
+        if (!isMobileLayout || !isHelpPage) return;
+        const html = document.documentElement;
+        const body = document.body;
+        const prevHtmlOverflow = html.style.overflow;
+        const prevBodyOverflow = body.style.overflow;
+        html.style.overflow = "hidden";
+        body.style.overflow = "hidden";
+        return () => {
+            html.style.overflow = prevHtmlOverflow;
+            body.style.overflow = prevBodyOverflow;
+        };
+    }, [isMobileLayout, isHelpPage]);
+
+    useEffect(() => {
+        if (isMobileLayout && !isHelpPage && keyboardOpen) {
             scrollFocusedFieldIntoView(mobileMainRef.current);
         }
-    }, [isMobileLayout, keyboardOpen, viewportHeight]);
+    }, [isMobileLayout, isHelpPage, keyboardOpen, viewportHeight]);
 
     const handleMobileFocusCapture = useCallback((event: React.FocusEvent<HTMLElement>) => {
+        if (isHelpPage) return;
         scrollFocusedFieldIntoView(mobileMainRef.current, event.target);
-    }, []);
+    }, [isHelpPage]);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -379,9 +398,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 <SidebarProvider>
                     <div
                         data-mobile-shell="true"
-                        className="fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50"
+                        className={cn(
+                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50",
+                            isHelpPage && "overscroll-none",
+                        )}
                         style={
-                            viewportHeight !== null
+                            viewportHeight !== null && (!isHelpPage || keyboardOpen)
                                 ? { height: `${viewportHeight}px`, top: `${offsetTop}px` }
                                 : undefined
                         }
