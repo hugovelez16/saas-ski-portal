@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Avisos al equipo (`/manager/notifications`): en modo suplantacion (`isReadOnlyView`) se muestra "En modo suplantación (solo lectura) no se pueden enviar avisos." en lugar del mensaje de rol de manager; el bloqueo del envio y el mensaje para usuarios sin rol de manager ni administrador de plataforma no cambian (#341)
 - Preferencias de avisos push (`/profile`): con horas de silencio guardadas se muestra el boton "Quitar horas de silencio" junto a los campos de silencio (area tactil minima de 44 px) para vaciar inicio y fin y guardar `quietHours: null`; sin horas guardadas el boton no aparece y se mantiene la validacion actual (#384)
 - Panel de ayuda (`HelpButton`): los botones "Preguntar al asistente" y "Ver tutorial" se agrupan en un contenedor vertical con separacion entre si y respecto al texto superior (`flex flex-col gap-3 pt-4`), tanto en la hoja movil como en el panel lateral de escritorio y en `/help` (#369)
 - Selector de contexto (`ScopeSelectionDialog`): para usuarios que no son administradores de plataforma, la tarjeta de la empresa activa muestra el boton deshabilitado "Empresa activa" con un check en lugar de "Entrar" y pulsarla no llama a `switchScope` ni recarga la pantalla; las demas empresas mantienen "Entrar" y la vista de administrador de plataforma no cambia (#354)
