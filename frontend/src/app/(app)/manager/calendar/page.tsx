@@ -26,8 +26,16 @@ import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { getCompaniesDetailed, getMyCompanies } from "@/lib/api/companies";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import {
+    CALENDAR_PAGE_KEYS,
+    getCalendarViewPreference,
+    setCalendarViewPreference,
+} from "@/lib/calendar-preferences";
 import { mapMemberToLegacyRate } from "@/lib/utils/rates";
 import { Calendar as CalendarIcon, Users, Building2, Loader2 } from "lucide-react";
+
+type ManagerCalendarView = "day" | "timeGridWeek" | "dayGridMonth" | "listWeek";
+const MANAGER_VIEWS: readonly ManagerCalendarView[] = ["day", "timeGridWeek", "dayGridMonth", "listWeek"];
 
 export default function ManagerCalendarPage() {
     const queryClient = useQueryClient();
@@ -39,7 +47,14 @@ export default function ManagerCalendarPage() {
     const { canCreateWorkLog, role } = usePermissions();
     const wantsNew = searchParams?.get("nuevo") === "1";
 
-    const [activeView, setActiveView] = useState<"day" | "timeGridWeek" | "dayGridMonth" | "listWeek">("day");
+    const [activeView, setActiveView] = useState<ManagerCalendarView>(() =>
+        getCalendarViewPreference(CALENDAR_PAGE_KEYS.manager, MANAGER_VIEWS, "day"),
+    );
+
+    const handleSelectView = (view: ManagerCalendarView) => {
+        setActiveView(view);
+        setCalendarViewPreference(CALENDAR_PAGE_KEYS.manager, view);
+    };
     const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
     const [selectedLogs, setSelectedLogs] = useState<any[]>([]);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -264,7 +279,7 @@ export default function ManagerCalendarPage() {
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => setActiveView(view.id)}
+                                onClick={() => handleSelectView(view.id)}
                                 aria-pressed={activeView === view.id}
                                 className={cn(
                                     "h-8 px-3 text-xs font-medium",

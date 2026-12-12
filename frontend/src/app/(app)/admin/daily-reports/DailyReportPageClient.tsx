@@ -14,6 +14,7 @@ import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-d
 import { WorkLogCalendar, colorForMember, workLogToEvent } from "@/components/work-log-calendar";
 import type { CalendarLog } from "@/components/work-log-calendar";
 import { useToast } from "@/hooks/use-toast";
+import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
 import type { DailyReportLog, DailyReportWorkType, WorkLog } from "@/lib/types";
 
 type CreateLogState = { open: boolean; data?: Partial<WorkLog> };
@@ -170,6 +171,7 @@ export default function DailyReportPageClient() {
                         events={events}
                         initialView="timeGridDay"
                         views={VIEWS}
+                        persistenceKey={CALENDAR_PAGE_KEYS.adminDailyReports}
                         onEventClick={handleEventClick}
                         onDateClick={handleDateClick}
                         onRangeChange={handleRangeChange}

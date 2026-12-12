@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { WorkLogCalendar, colorForMember, workLogToEvent } from "@/components/work-log-calendar";
+import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
 
 interface DailyReportViewProps {
     companyId: string;
@@ -64,6 +65,7 @@ export function DailyReportView({ companyId }: DailyReportViewProps) {
                 events={events}
                 initialView="timeGridDay"
                 views={VIEWS}
+                persistenceKey={CALENDAR_PAGE_KEYS.adminDailyReportView}
                 onRangeChange={handleRangeChange}
             />
         </div>

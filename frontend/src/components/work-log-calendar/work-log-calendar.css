@@ -5,9 +5,20 @@
  */
 
 .work-log-calendar {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.work-log-calendar-controls {
+  flex-shrink: 0;
+}
+
+.work-log-calendar-body {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .work-log-calendar .fc {

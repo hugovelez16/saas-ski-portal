@@ -5,7 +5,14 @@ import { addDays, format, startOfDay, subDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  getCalendarHoursPreference,
+  setCalendarHoursPreference,
+  type CalendarHoursRange,
+} from "@/lib/calendar-preferences";
 import { cn, formatCurrency } from "@/lib/utils";
+import { CalendarDatePicker } from "./calendar-date-picker";
+import { CalendarHoursSelector } from "./calendar-hours-selector";
 import { colorForMember } from "./monitor-colors";
 import type { WorkLogEventColor } from "./work-log-events";
 import { canSeeAmounts, type CalendarViewer } from "./work-log-visibility";
@@ -235,8 +242,8 @@ export function DayTimeline({
   viewer,
   selectedMemberId = "all",
   orderedMemberIds,
-  startHour = 6,
-  endHour = 22,
+  startHour,
+  endHour,
   now,
   onDateChange,
   onEventClick,
@@ -244,6 +251,14 @@ export function DayTimeline({
   className,
 }: DayTimelineProps) {
   const [liveNow, setLiveNow] = useState<Date>(() => now ?? new Date());
+  const [hoursRange, setHoursRange] = useState<CalendarHoursRange>(() => getCalendarHoursPreference());
+  const effectiveStartHour = startHour ?? hoursRange.start;
+  const effectiveEndHour = endHour ?? hoursRange.end;
+
+  const handleHoursChange = (next: CalendarHoursRange) => {
+    setHoursRange(next);
+    setCalendarHoursPreference(next);
+  };
 
   useEffect(() => {
     if (now) return;
@@ -258,11 +273,11 @@ export function DayTimeline({
 
   const hours = useMemo(() => {
     const list: number[] = [];
-    for (let h = startHour; h < endHour; h += 1) {
+    for (let h = effectiveStartHour; h < effectiveEndHour; h += 1) {
       list.push(h);
     }
     return list;
-  }, [startHour, endHour]);
+  }, [effectiveStartHour, effectiveEndHour]);
 
   const resolvedOrderedIds = useMemo(
     () => orderedMemberIds ?? members.map((m) => m.id).sort(),
@@ -318,11 +333,11 @@ export function DayTimeline({
   const nowLeftPct = useMemo(() => {
     if (!isToday) return null;
     const nowMin = effectiveNow.getHours() * 60 + effectiveNow.getMinutes();
-    const windowStart = startHour * 60;
-    const windowEnd = endHour * 60;
+    const windowStart = effectiveStartHour * 60;
+    const windowEnd = effectiveEndHour * 60;
     if (nowMin < windowStart || nowMin > windowEnd || windowEnd <= windowStart) return null;
     return ((nowMin - windowStart) / (windowEnd - windowStart)) * 100;
-  }, [isToday, effectiveNow, startHour, endHour]);
+  }, [isToday, effectiveNow, effectiveStartHour, effectiveEndHour]);
 
   const gridMinWidth = MONITOR_COL_WIDTH + hours.length * HOUR_COL_MIN_WIDTH;
   const formattedDayTitle = capitalize(format(date, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es }));
@@ -359,8 +374,20 @@ export function DayTimeline({
               Hoy
             </Button>
           </div>
-          <h2 className="text-base font-semibold text-slate-900 sm:text-lg">{formattedDayTitle}</h2>
-          <div className="hidden w-24 sm:block" aria-hidden="true" />
+          <CalendarDatePicker
+            date={date}
+            label={formattedDayTitle}
+            onSelectDate={(selected) => onDateChange(startOfDay(selected))}
+          />
+          {startHour === undefined && endHour === undefined ? (
+            <CalendarHoursSelector
+              startHour={effectiveStartHour}
+              endHour={effectiveEndHour}
+              onChange={handleHoursChange}
+            />
+          ) : (
+            <div className="hidden w-24 sm:block" aria-hidden="true" />
+          )}
         </div>
       )}
 
@@ -417,7 +444,7 @@ export function DayTimeline({
 
                 const positionedBars = timedEntries
                   .map((entry) => {
-                    const geometry = computeBarGeometry(entry.startMin, entry.endMin, startHour, endHour);
+                    const geometry = computeBarGeometry(entry.startMin, entry.endMin, effectiveStartHour, effectiveEndHour);
                     return geometry ? { ...entry, ...geometry } : null;
                   })
                   .filter((item): item is NonNullable<typeof item> => item !== null);
