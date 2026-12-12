@@ -18,6 +18,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | `actor_user_id` | UUID | No | Quien ejecuta la accion: PA, manager o worker (R-AUD-03) |
 | `company_id` | UUID | No | Empresa afectada; vacio si la accion no es de una empresa |
 | `target_user_id` | UUID | No | Usuario sobre el que recae la accion |
+| `target_email` | texto | No | Derivado al consultar a partir de `target_user_id` (no se almacena en `audit_logs`); vacio si no hay objetivo o el usuario ya no existe |
 | `old_value` | JSONB | No | Valor anterior |
 | `new_value` | JSONB | No | Valor nuevo |
 | `reason` | texto | No | Motivo, maximo 500 caracteres (R-AUD-02) |

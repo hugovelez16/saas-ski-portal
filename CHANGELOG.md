@@ -31,6 +31,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Prompt del asistente de ayuda (`SYSTEM_PROMPT_BASE` en `backend/src/assistant/domain/prompt.py`): anade reglas obligatorias para responder en texto plano sin markdown (sin asteriscos, almohadillas, guiones de lista, tablas ni bloques de codigo), de forma breve y concreta con pantalla y boton exactos y pidiendo un dato en una sola frase ante preguntas ambiguas, manteniendo las reglas existentes (#367)
 ### Cambiado
 
+- Listado de auditoria del administrador de plataforma (`GET /api/v2/admin/audit-logs` y `/admin/audit-logs`): resuelve y devuelve `target_email` junto a `actor_email` en una unica consulta por pagina y muestra el correo del usuario objetivo en la tabla (con el UUID como alternativa si el usuario ya no existe y `-` sin objetivo) (#403)
 - Feed iCal de turnos (`GET /api/v2/calendar-feed/{token}.ics`): `SUMMARY` de cada evento usa la etiqueta legible del tipo de turno (`worklog_definitions`) de la empresa del token en lugar del codigo interno, manteniendo el codigo como alternativa si falta la definicion o la etiqueta y conservando `DESCRIPTION` (#375).
 ### Corregido
 

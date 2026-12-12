@@ -51,11 +51,16 @@ class SqlAlchemyAuditQuery(AuditQueryPort):
             .all()
         )
 
-        actor_ids = {row.actor_user_id for row in rows if row.actor_user_id is not None}
+        user_ids = {
+            uid
+            for row in rows
+            for uid in (row.actor_user_id, row.target_user_id)
+            if uid is not None
+        }
         emails: dict = {}
-        if actor_ids:
+        if user_ids:
             emails = dict(
-                self.db.query(models.User.id, models.User.email).filter(models.User.id.in_(actor_ids)).all()
+                self.db.query(models.User.id, models.User.email).filter(models.User.id.in_(user_ids)).all()
             )
 
         items = [
@@ -67,6 +72,7 @@ class SqlAlchemyAuditQuery(AuditQueryPort):
                 actor_email=emails.get(row.actor_user_id) if row.actor_user_id is not None else None,
                 company_id=row.company_id,
                 target_user_id=row.target_user_id,
+                target_email=emails.get(row.target_user_id) if row.target_user_id is not None else None,
                 old_value=row.old_value,
                 new_value=row.new_value,
                 reason=row.reason,

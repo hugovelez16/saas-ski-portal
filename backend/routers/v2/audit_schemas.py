@@ -17,6 +17,7 @@ class AuditLogItemOut(V2Model):
     actor_email: str | None = None
     company_id: UUID | None = None
     target_user_id: UUID | None = None
+    target_email: str | None = None
     old_value: dict[str, Any] | None = None
     new_value: dict[str, Any] | None = None
     reason: str | None = None
