@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CALENDAR_PAGE_KEYS, CALENDAR_VIEW_KEY_PREFIX } from '@/lib/calendar-preferences';
 import CalendarPage from '@/app/(app)/calendar/page';
 import { MobileCreateWorkLogDialog } from '@/components/mobile/mobile-create-work-log-dialog';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
@@ -188,6 +189,7 @@ const makeLog = (dateStr: string, description: string, over: Partial<WorkLog> = 
 
 describe('CalendarPage en movil (#303)', () => {
     beforeEach(() => {
+        localStorage.clear();
         calendarProps.current = null;
         mockedUseMobileLayout.mockReturnValue(true);
         authState.user = {
@@ -286,6 +288,7 @@ describe('CalendarPage en movil (#303)', () => {
 
 describe('CalendarPage en movil: unidades, etiquetas y cambio de empresa (#340)', () => {
     beforeEach(() => {
+        localStorage.clear();
         calendarProps.current = null;
         mockedUseMobileLayout.mockReturnValue(true);
         authState.user = {
@@ -570,5 +573,43 @@ describe('CalendarPage y alta de turno movil (#360)', () => {
         fireEvent.click(addButton);
 
         await waitFor(() => expect(userDialogProps.current?.open).toBe(true));
+    });
+});
+
+describe('CalendarPage: vista recordada (#362)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        calendarProps.current = null;
+        mockedUseMobileLayout.mockReturnValue(true);
+        authState.user = {
+            id: ids.user,
+            email: 'worker@example.com',
+            role: 'user',
+            isPlatformAdmin: false,
+            activeCompanyId: ids.company,
+            activeRole: 'worker',
+        };
+        mockedGetCompany.mockResolvedValue(makeCompany(false));
+        mockedGetWorkLogs.mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('en movil convierte timeGridWeek guardada en listWeek y hace fallback a dayGridMonth ante vista no permitida', async () => {
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.worker}`, 'timeGridWeek');
+        const { unmount } = render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('listWeek'));
+        expect(calendarProps.current?.persistenceKey).toBe(CALENDAR_PAGE_KEYS.worker);
+        expect(screen.queryByRole('region', { name: 'Turnos del día' })).toBeNull();
+        unmount();
+
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.worker}`, 'vistaInvalida');
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('dayGridMonth'));
     });
 });
