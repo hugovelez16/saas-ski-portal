@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import LandingPage from "@/app/page";
 
@@ -27,18 +27,16 @@ const FORBIDDEN_PATTERNS: RegExp[] = [
     /bonific/i,
     /adelantad/i,
     /\d\s?%/,
-    /gratis/i,
+    /demo/i,
     /Sierra/i,
     /bot[oó]n(es)? de gesti/i,
 ];
 
 const REQUIRED_TEXTS: string[] = [
-    "Pide una demo de 20 min",
+    "Crear cuenta gratis",
     "Ver planes",
     "Informes a medida: bajo consulta.",
     "Recomiéndaselo a tu escuela",
-    "Enviar por WhatsApp",
-    "Enviar por correo",
     "Apúntame a la lista de espera",
     "Escríbeme sin compromiso",
     "La ve en cuanto entra en la app",
@@ -106,29 +104,63 @@ describe("LandingPage", () => {
         expect(text.indexOf("¿Te suena?")).toBeLessThan(text.indexOf("Hoy, a mano"));
     });
 
-    it("la cabecera es sticky y tiene el enlace Acceder a /login", () => {
+    it("la cabecera, el hero y el cierre tienen CTA 'Crear cuenta gratis' (/register) y 'Acceder' (/login)", () => {
         const { container } = renderPage();
         const header = container.querySelector("header");
         expect(header).not.toBeNull();
         expect(header!.className).toContain("sticky");
-        const acceder = Array.from(header!.querySelectorAll("a")).find(
-            (a) => a.textContent?.trim() === "Acceder",
-        );
-        expect(acceder, "enlace Acceder ausente en la cabecera").toBeDefined();
-        expect(acceder!.getAttribute("href")).toBe("/login");
+
+        const hero = container.querySelector<HTMLElement>("main > section");
+        const closing = container.querySelector<HTMLElement>("main > section:last-of-type");
+        expect(hero).not.toBeNull();
+        expect(closing).not.toBeNull();
+
+        for (const section of [header!, hero!, closing!]) {
+            const registerLink = within(section).getByRole("link", { name: "Crear cuenta gratis" });
+            const loginLink = within(section).getByRole("link", { name: "Acceder" });
+            expect(registerLink).toHaveAttribute("href", "/register");
+            expect(loginLink).toHaveAttribute("href", "/login");
+        }
+
+        const registerLinks = screen.getAllByRole("link", { name: "Crear cuenta gratis" });
+        expect(registerLinks).toHaveLength(3);
+        for (const link of registerLinks) {
+            expect(link).toHaveAttribute("href", "/register");
+        }
+
+        const loginLinks = screen.getAllByRole("link", { name: "Acceder" });
+        expect(loginLinks.length).toBeGreaterThanOrEqual(3);
+        for (const link of loginLinks) {
+            expect(link).toHaveAttribute("href", "/login");
+        }
     });
 
-    it('tiene el enlace "Pide una demo" apuntando a #contacto', () => {
-        renderPage();
-        const demo = screen.getAllByRole("link", { name: /Pide una demo/ });
-        expect(demo.some((a) => a.getAttribute("href") === "#contacto")).toBe(true);
-    });
-
-    it("existen las anclas #contacto, #precios, #preguntas y #funciones", () => {
+    it("no hay menciones a 'Pide una demo' ni enlaces a #contacto, y mantiene contacto por correo", () => {
         const { container } = renderPage();
-        for (const id of ["contacto", "precios", "preguntas", "funciones"]) {
+        expect(container.querySelectorAll('a[href="#contacto"]')).toHaveLength(0);
+        expect(screen.queryAllByRole("link", { name: /Pide una demo/i })).toHaveLength(0);
+
+        const modules = container.querySelector("#modulos");
+        expect(modules).not.toBeNull();
+        expect(within(modules as HTMLElement).getByRole("link", { name: "cuéntanoslo" })).toHaveAttribute(
+            "href",
+            "mailto:hugo@vesotel.com",
+        );
+
+        const closing = container.querySelector("main > section:last-of-type");
+        expect(closing).not.toBeNull();
+        expect(within(closing as HTMLElement).getByRole("link", { name: "hugo@vesotel.com" })).toHaveAttribute(
+            "href",
+            "mailto:hugo@vesotel.com",
+        );
+    });
+
+    it("existen las anclas #precios, #preguntas y #funciones y no existe #contacto", () => {
+        const { container } = renderPage();
+        for (const id of ["precios", "preguntas", "funciones"]) {
             expect(container.querySelector(`#${id}`), `ancla #${id} ausente`).not.toBeNull();
         }
+        expect(container.querySelector("#contacto")).toBeNull();
     });
 
     it("nombra los planes como pistas: Pista Verde, Pista Azul, Pista Roja y Pista Negra", () => {
@@ -138,9 +170,12 @@ describe("LandingPage", () => {
         }
     });
 
-    it('hay al menos 3 enlaces "Quiero este plan"', () => {
+    it('hay al menos 3 enlaces "Quiero este plan" apuntando a /register', () => {
         renderPage();
         const links = screen.getAllByRole("link", { name: /Quiero este plan/ });
         expect(links.length).toBeGreaterThanOrEqual(3);
+        for (const link of links) {
+            expect(link).toHaveAttribute("href", "/register");
+        }
     });
 });
