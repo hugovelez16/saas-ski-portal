@@ -25,6 +25,8 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Corregido
 
 - Panel de ayuda (`HelpButton`): los botones "Preguntar al asistente" y "Ver tutorial" se agrupan en un contenedor vertical con separacion entre si y respecto al texto superior (`flex flex-col gap-3 pt-4`), tanto en la hoja movil como en el panel lateral de escritorio y en `/help` (#369)
+- Selector de contexto (`ScopeSelectionDialog`): para usuarios que no son administradores de plataforma, la tarjeta de la empresa activa muestra el boton deshabilitado "Empresa activa" con un check en lugar de "Entrar" y pulsarla no llama a `switchScope` ni recarga la pantalla; las demas empresas mantienen "Entrar" y la vista de administrador de plataforma no cambia (#354)
+- Frontend: se fija `legacy-peer-deps=true` en `frontend/.npmrc` (por los conflictos de `peerDependencies` de `react-day-picker@8.10.1` y `vaul@0.9.9` con React 19.2.0) y se retira la bandera `--legacy-peer-deps` de `frontend/Dockerfile` (copiando `.npmrc` en la etapa `deps`) y `.github/workflows/ci.yml` para que `npm ci` funcione sin banderas en CI, Docker y desarrollo local (#398)
 
 ## [1.0.0] - 2026-12-10
 
