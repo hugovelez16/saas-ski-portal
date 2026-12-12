@@ -8,7 +8,7 @@ Reglas de token, sesion, [empresa activa](../glosario.md), roles,
 [suplantacion](../glosario.md) y que ve cada rol. "Ver como" se retira
 (2026-11-22, P4 de [revision-base.md](../producto/revision-base.md)).
 
-Las reglas R-ACC-64 a R-ACC-79 y los cambios de R-ACC-27, R-ACC-44 a 49 y
+Las reglas R-ACC-64 a R-ACC-79 (R-ACC-79 retirada el 2026-12-11, #397) y los cambios de R-ACC-27, R-ACC-44 a 49 y
 R-ACC-53 vienen de las decisiones de la revision de base (#114, 2026-11-22).
 Describen el comportamiento objetivo: el codigo aun no las cumple.
 Sustituye a las secciones 2.2, 3 y 9 de
@@ -37,7 +37,7 @@ Claims del access token (JWT RS256).
 |---|---|---|---|---|
 | R-ACC-01 | El access token se firma con RS256 y caduca a los 30 min | Cerrado | 3.1 | `backend/auth.py:create_access_token` |
 | R-ACC-02 | El access token no lleva `role` ni `is_admin`; solo los claims de la tabla Campos | Cerrado | 3.1, O7 | `backend/auth.py:generate_user_tokens` |
-| R-ACC-03 | El rol de plataforma y el de empresa se leen de BD en cada peticion; si el token trae `role` o `is_admin`, se ignoran | Cerrado | 3.1, O7 | `backend/auth.py:_attach_context` |
+| R-ACC-03 | El rol de plataforma se lee de BD en cada peticion y el de empresa desde BD con cache Redis de 60 s (R-ACC-21); si el token trae `role` o `is_admin`, se ignoran | Cerrado | 3.1, O7, #397 | `backend/auth.py:_attach_context`, `backend/routers/deps.py:load_company_facts` |
 | R-ACC-04 | El frontend obtiene rol de plataforma, empresa activa y rol activo de `GET /api/v2/me` (el "ver como" se retira, P4) | Cerrado | 3.1 | `backend/routers/v2/me.py:read_me`, `backend/src/access/application/use_cases/user/get_my_profile.py:GetMyProfileUseCase`, `backend/src/membership/application/use_cases/get_user_membership_flags.py:GetUserMembershipFlagsUseCase` |
 | R-ACC-05 | El token se lee de la cookie HttpOnly `access_token` o, si falta, de la cabecera `Authorization: Bearer` | Cerrado | FRD 2.1 (eliminado, ver historial de git), Repaso 2026-11-25 | `backend/auth.py:get_token_from_request` |
 | R-ACC-06 | El `scope` no es un plan ni un permiso de empresa: el usuario gratuito tiene su empresa autonoma y sus turnos propios, sin modulos de pago; los modulos se contratan despues como suscripcion de su empresa (`module_subscriptions`). El cobro a particulares (B2C) queda aplazado (O16) | Cerrado | 3.1, O16, Repaso 2026-11-25 | objetivo (no hay cuenta gratuita) |
@@ -66,12 +66,12 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-18 | Quien no es PA y no tiene membresia activa en la empresa recibe 403 | Cerrado | 3.2 n.5 | `backend/access_policy.py:authorize_company`, `backend/src/membership/infrastructure/company_member_repository.py:SqlAlchemyCompanyMemberRepository` |
 | R-ACC-19 | Quien no es PA y opera sobre una empresa suspendida recibe 403 | Cerrado | 3.2 n.4, 4.5 | `backend/access_policy.py:authorize_company` |
 | R-ACC-20 | La membresia se comprueba antes que la suspension: un no miembro recibe el mismo 403 tanto si la empresa esta suspendida como si no | Cerrado | 9 (P-5) | `backend/access_policy.py:authorize_company` |
-| R-ACC-21 | **Retirada (P11, 2026-11-22), sustituida por R-ACC-79.** El rol sale de la membresia en BD con cache Redis de 60 s; si Redis falla o no tiene el dato, se lee de BD y la peticion sigue | Retirada | 3.2 n.6, P11 | `backend/routers/deps.py:load_company_facts` (`SqlAlchemyCompanyMemberRepository`), `backend/access_cache.py` (hasta que se quite la cache) |
-| R-ACC-22 | **Retirada (P11, 2026-11-22), sustituida por R-ACC-79.** Cambiar rol o estado de una membresia, o `is_active` de una empresa, invalida su cache de acceso al momento | Retirada | 3.2, P11 | `SqlAlchemyCompanyMemberRepository.save` (`backend/src/membership/infrastructure/company_member_repository.py`) y `SqlAlchemyCompanyRepository.save` (`company_repository.py`, mismo directorio) |
+| R-ACC-21 | Los hechos de acceso usuario x empresa (`company_active`, `is_managed`, `membership_active`, `membership_role`) se guardan en Redis con TTL de 60 s (clave `access:<user>:<company>`) antes de consultar BD para evitar una consulta por peticion; si Redis falla o no tiene el dato, se lee de BD y la peticion sigue. No se cachean empresas inexistentes | Cerrado | 3.2 n.6, #397 | `backend/routers/deps.py:load_company_facts` (`SqlAlchemyCompanyMemberRepository`), `backend/access_cache.py` |
+| R-ACC-22 | Cambiar o borrar una empresa o una membresia (rol o estado) invalida su cache de acceso en Redis al momento (`invalidate_company` o `invalidate_membership`), para que el cambio surta efecto en la siguiente peticion | Cerrado | 3.2, #397 | `backend/src/membership/infrastructure/company_member_repository.py:SqlAlchemyCompanyMemberRepository` (`save`, `delete`) y `backend/src/company/infrastructure/company_repository.py:SqlAlchemyCompanyRepository` (`save`, `delete`), `backend/access_cache.py` |
 | R-ACC-23 | Si el rol no alcanza el minimo del endpoint, responde 403 | Cerrado | 3.2 n.7 | `backend/access_policy.py:authorize_company` |
 | R-ACC-24 | En un endpoint de pago sin el modulo suscrito por la empresa responde 403; el PA actuando pasa. Solo hay suscripciones de empresa (P10) | Cerrado | 3.2 n.8, P10 | `backend/routers/deps.py:require_module`, `backend/routers/deps.py:authorize`; hoy cuenta tambien el modulo del usuario: objetivo |
 | R-ACC-25 | La API de administracion del PA vive separada bajo `/api/v2/admin/...`, con la comprobacion de PA una sola vez en la entrada del router; las rutas normales no tienen excepciones de PA ni repiten `if not is_platform_admin`. Se aplica contexto a contexto junto con la migracion a v2 | Cerrado | P2, Repaso 2026-11-25 (D1) | `backend/routers/v2/admin/` (`dependencies=[Depends(deps.require_platform_admin)]` en cada router, p. ej. `audit_logs.py`); objetivo en el resto (hoy `access_policy.py` y 4 handlers repiten la comprobacion de PA) |
-| R-ACC-79 | El rol y el estado de la membresia se leen de BD en cada peticion, sin cache; un cambio de rol o de estado surte efecto en la siguiente peticion. Sustituye a R-ACC-21 y R-ACC-22 | Cerrado | P11 | objetivo (hoy hay cache Redis de 60 s) |
+| R-ACC-79 | **Retirada (2026-12-11, #397); siguen vigentes R-ACC-21 y R-ACC-22.** Proponia leer rol y estado de la membresia de BD en cada peticion sin cache (P11); descartada/aplazada por decision del responsable | Retirada | P11, #397 | no aplica (P11 descartada/aplazada; sigue activa la cache en `backend/access_cache.py`) |
 
 ### Roles
 
@@ -208,7 +208,7 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | Manager intenta cambiar el rol de una membresia | 403 | R-ACC-64 |
 | Worker de empresa gestionada intenta editar su tarifa | 403 | R-ACC-70 |
 | Worker de empresa autonoma edita su tarifa | 2xx | R-ACC-71 |
-| Membresia degradada a worker | Efecto en la siguiente peticion (se lee de BD, sin cache) | R-ACC-79 |
+| Membresia degradada a worker | Efecto en la siguiente peticion (se invalida su cache de acceso en Redis) | R-ACC-22 |
 | Unico PA activo se desactiva | 403 (a si mismo) | R-ACC-31 |
 | Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |
 | PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
@@ -231,6 +231,6 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 ## Relacion con otras entidades
 
 - Empresa (`R-EMP`): suspension e `is_managed` alimentan las comprobaciones de R-ACC-19 y las de escritura.
-- Membresia (`R-MEM`): rol y `is_active` deciden R-ACC-18, R-ACC-23 y R-ACC-79.
+- Membresia (`R-MEM`): rol y `is_active` deciden R-ACC-18, R-ACC-21, R-ACC-22 y R-ACC-23.
 - Modulo (`R-MOD`): `require_module` aplica R-ACC-24.
 - Auditoria (`R-AUD`): R-ACC-53 escribe en `audit_logs`.
