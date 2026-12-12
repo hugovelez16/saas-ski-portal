@@ -324,4 +324,30 @@ describe('BottomNav con teclado virtual (#337)', () => {
         expect(nav).not.toHaveClass('hidden', 'pointer-events-none');
         expect(nav).not.toHaveAttribute('aria-hidden');
     });
+
+    it('en PWA iOS se oculta aunque innerHeight se encoja junto con visualViewport', () => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+        vv.height = 844;
+        renderNav();
+
+        act(() => {
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 480 });
+            vv.height = 480;
+            vv.emit('resize');
+        });
+
+        const nav = document.querySelector('nav[aria-label="Navegación principal"]');
+        expect(nav).toHaveClass('hidden', 'pointer-events-none');
+        expect(nav).toHaveAttribute('aria-hidden', 'true');
+        expect(nav).toHaveAttribute('data-keyboard-open', 'true');
+
+        act(() => {
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+            vv.height = 844;
+            vv.emit('resize');
+        });
+
+        expect(nav).not.toHaveClass('hidden', 'pointer-events-none');
+        expect(nav).not.toHaveAttribute('aria-hidden');
+    });
 });

@@ -9,6 +9,7 @@ type ViewportListener = (event?: unknown) => void;
 
 interface FakeVisualViewport {
     height: number;
+    width?: number;
     offsetTop: number;
     addEventListener: ReturnType<typeof vi.fn>;
     removeEventListener: ReturnType<typeof vi.fn>;
@@ -16,10 +17,11 @@ interface FakeVisualViewport {
     emit: (type: 'resize' | 'scroll') => void;
 }
 
-const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualViewport => {
+const createFakeVisualViewport = (height: number, offsetTop = 0, width = 390): FakeVisualViewport => {
     const listeners = new Map<string, Set<ViewportListener>>();
     const vv: FakeVisualViewport = {
         height,
+        width,
         offsetTop,
         addEventListener: vi.fn((type: string, listener: ViewportListener) => {
             if (!listeners.has(type)) listeners.set(type, new Set());
@@ -150,5 +152,78 @@ describe('useVisualViewport (#326)', () => {
 
         expect(vv.removeEventListener).toHaveBeenCalledWith('resize', expect.any(Function));
         expect(vv.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function));
+    });
+});
+
+describe('useVisualViewport en PWA iOS (#366)', () => {
+    const originalInnerWidth = window.innerWidth;
+    let vv: FakeVisualViewport;
+
+    beforeEach(() => {
+        setInnerHeight(844);
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
+        vv = createFakeVisualViewport(844, 0, 390);
+        installVisualViewport(vv);
+    });
+
+    afterEach(() => {
+        installVisualViewport(originalVisualViewport);
+        setInnerHeight(originalInnerHeight);
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth });
+        vi.restoreAllMocks();
+    });
+
+    it('detecta keyboardOpen cuando window.innerHeight y vv.height se encogen juntos', () => {
+        const { result } = renderHook(() => useVisualViewport());
+        expect(result.current.keyboardOpen).toBe(false);
+
+        act(() => {
+            setInnerHeight(480);
+            vv.height = 480;
+            vv.emit('resize');
+        });
+
+        expect(result.current.height).toBe(480);
+        expect(result.current.keyboardOpen).toBe(true);
+
+        act(() => {
+            setInnerHeight(844);
+            vv.height = 844;
+            vv.emit('resize');
+        });
+
+        expect(result.current.height).toBe(844);
+        expect(result.current.keyboardOpen).toBe(false);
+    });
+
+    it('reacciona a window.resize y limpia el listener al desmontar', () => {
+        const removeWindowListenerSpy = vi.spyOn(window, 'removeEventListener');
+        const { result, unmount } = renderHook(() => useVisualViewport());
+
+        act(() => {
+            setInnerHeight(480);
+            vv.height = 480;
+            window.dispatchEvent(new Event('resize'));
+        });
+
+        expect(result.current.keyboardOpen).toBe(true);
+
+        unmount();
+        expect(removeWindowListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function));
+    });
+
+    it('reinicia la altura de referencia al cambiar el ancho sin marcar teclado abierto', () => {
+        const { result } = renderHook(() => useVisualViewport());
+
+        act(() => {
+            Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 });
+            vv.width = 844;
+            setInnerHeight(390);
+            vv.height = 390;
+            vv.emit('resize');
+        });
+
+        expect(result.current.height).toBe(390);
+        expect(result.current.keyboardOpen).toBe(false);
     });
 });
