@@ -34,6 +34,7 @@ vi.mock('@/hooks/useModules', () => ({
 // Mock React Query
 vi.mock('@tanstack/react-query', () => ({
     useQuery: vi.fn(),
+    useQueryClient: vi.fn(() => ({ invalidateQueries: vi.fn() })),
 }));
 
 // Mock ScopeSelectionDialog and Button to isolate Sidebar testing

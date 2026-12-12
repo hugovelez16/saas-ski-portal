@@ -377,3 +377,71 @@ describe('isEditableField y scrollFocusedFieldIntoView (#337)', () => {
         expect(outsideScroll).not.toHaveBeenCalled();
     });
 });
+
+describe('DialogContent animacion centrada (#360)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+
+    beforeEach(() => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
+        vv = createFakeVisualViewport(800, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+    });
+
+    afterEach(() => {
+        cleanup();
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: originalInnerHeight,
+        });
+    });
+
+    it('animation="centered" usa fundido y zoom sin slide-in-from-left y mantiene el manejo del teclado virtual', () => {
+        render(
+            <Dialog open onOpenChange={vi.fn()}>
+                <DialogContent animation="centered">
+                    <DialogHeader>
+                        <DialogTitle>Alta centrada</DialogTitle>
+                    </DialogHeader>
+                    <input aria-label="Campo centrado" />
+                </DialogContent>
+            </Dialog>,
+        );
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.className).not.toContain('slide-in-from-left');
+        expect(dialog.className).not.toContain('slide-out-to-left');
+        expect(dialog).toHaveClass('data-[state=open]:zoom-in-95', 'data-[state=open]:fade-in-0', 'overscroll-contain');
+
+        act(() => {
+            vv.height = 450;
+            vv.offsetTop = 20;
+            vv.emit('resize');
+        });
+
+        expect(dialog.style.maxHeight).toBe('418px');
+        expect(dialog.style.top).toBe('245px');
+    });
+
+    it('animation por defecto conserva la animacion estandar para el resto de dialogos', () => {
+        render(
+            <Dialog open onOpenChange={vi.fn()}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Dialogo estandar</DialogTitle>
+                    </DialogHeader>
+                </DialogContent>
+            </Dialog>,
+        );
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.className).toContain('slide-in-from-left-1/2');
+    });
+});

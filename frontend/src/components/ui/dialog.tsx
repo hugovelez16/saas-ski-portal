@@ -30,10 +30,22 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+const DIALOG_ANIMATION_CLASSES = {
+  default:
+    "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
+  centered:
+    "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+} as const
+
+interface DialogContentProps
+  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+  animation?: keyof typeof DIALOG_ANIMATION_CLASSES
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, style, onFocusCapture, ...props }, ref) => {
+  DialogContentProps
+>(({ className, children, style, onFocusCapture, animation = "default", ...props }, ref) => {
   // Con el teclado virtual abierto (#326) el dialogo se centra en el viewport visual.
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const { keyboardOpen, height: viewportHeight, offsetTop } = useVisualViewport()
@@ -76,7 +88,8 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={setRefs}
         className={cn(
-          "fixed left-[50%] top-[50%] z-[100] grid w-[90vw] sm:max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain",
+          "fixed left-[50%] top-[50%] z-[100] grid w-[90vw] sm:max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 rounded-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain",
+          DIALOG_ANIMATION_CLASSES[animation],
           className
         )}
         style={{ ...viewportStyle, ...style }}

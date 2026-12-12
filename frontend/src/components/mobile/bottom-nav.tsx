@@ -16,7 +16,7 @@ export interface BottomNavItem {
 
 interface BottomNavProps {
     items: BottomNavItem[];
-    createHref?: string;
+    onCreate?: () => void;
     onOpenMore: () => void;
     moreActive?: boolean;
 }
@@ -30,11 +30,11 @@ const tabClass = (active: boolean) =>
         active ? 'bg-slate-100 text-slate-900' : 'text-slate-500',
     ].join(' ');
 
-export function BottomNav({ items, createHref, onOpenMore, moreActive = false }: BottomNavProps) {
+export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: BottomNavProps) {
     const pathname = usePathname();
     const { canCreateWorkLog, hasActiveWorkLogTypes } = usePermissions();
     const { keyboardOpen } = useVisualViewport();
-    const showCreate = Boolean(createHref) && canCreateWorkLog && hasActiveWorkLogTypes;
+    const showCreate = Boolean(onCreate) && canCreateWorkLog && hasActiveWorkLogTypes;
 
     const renderItem = (item: BottomNavItem) => {
         const active = isActivePath(pathname, item.href);
@@ -68,13 +68,14 @@ export function BottomNav({ items, createHref, onOpenMore, moreActive = false }:
 
                 {showCreate && (
                     <div className="flex flex-1 justify-center">
-                        <Link
-                            href={createHref as string}
+                        <button
+                            type="button"
+                            onClick={onCreate}
                             aria-label="Añadir registro"
                             className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md"
                         >
                             <Plus className="h-6 w-6" aria-hidden="true" />
-                        </Link>
+                        </button>
                     </div>
                 )}
 

@@ -10,9 +10,15 @@ import { useMobileLayout } from '@/hooks/use-mobile-layout';
 
 // Issue #301: shell movil (barra inferior y cabecera compacta) frente al shell de escritorio.
 
+const navMocks = vi.hoisted(() => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    invalidateQueries: vi.fn(),
+}));
+
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(() => '/dashboard'),
-    useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })),
+    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace })),
     useSearchParams: vi.fn(() => ({ get: vi.fn(() => null) })),
 }));
 
@@ -29,11 +35,34 @@ vi.mock('@/hooks/use-mobile-layout', () => ({
 }));
 
 vi.mock('@/hooks/use-permissions', () => ({
-    usePermissions: vi.fn(() => ({ canCreateWorkLog: true })),
+    usePermissions: vi.fn(() => ({ canCreateWorkLog: true, hasActiveWorkLogTypes: true })),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
     useQuery: vi.fn(),
+    useQueryClient: vi.fn(() => ({ invalidateQueries: navMocks.invalidateQueries })),
+}));
+
+vi.mock('@/components/work-log/user-dialog', () => ({
+    UserCreateWorkLogDialog: ({ open, onLogUpdate }: { open?: boolean; onLogUpdate?: () => void }) =>
+        open ? (
+            <div data-testid="worker-create-dialog">
+                <button type="button" data-testid="worker-create-save" onClick={() => onLogUpdate?.()}>
+                    Guardar worker
+                </button>
+            </div>
+        ) : null,
+}));
+
+vi.mock('@/components/work-log/manager-add-log-dialog', () => ({
+    ManagerAddWorkLogDialog: ({ open, onSuccess }: { open?: boolean; onSuccess?: () => void }) =>
+        open ? (
+            <div data-testid="manager-create-dialog">
+                <button type="button" data-testid="manager-create-save" onClick={() => onSuccess?.()}>
+                    Guardar manager
+                </button>
+            </div>
+        ) : null,
 }));
 
 vi.mock('@/components/auth/scope-selection-dialog', () => ({
@@ -367,5 +396,97 @@ describe('Shell movil con teclado virtual (#337)', () => {
         const helpRoot = helpMain?.parentElement;
         expect(helpRoot).toHaveClass('h-dvh', 'overflow-hidden');
         expect(document.querySelector('[data-tutorial="content"]')).toHaveClass('flex', 'min-h-0', 'flex-col');
+    });
+});
+
+describe('Shell movil: boton "+" sin navegar (#360)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    });
+
+    it('en worker desde /dashboard el "+" abre el dialogo encima sin navegar e invalida workLogs al guardar', () => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div data-testid="page-bg">Inicio</div>
+            </AppLayout>,
+        );
+
+        expect(screen.queryByTestId('worker-create-dialog')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Añadir registro' }));
+
+        expect(screen.getByTestId('worker-create-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('page-bg')).toBeInTheDocument();
+        expect(navMocks.push).not.toHaveBeenCalled();
+        expect(navMocks.replace).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('worker-create-save'));
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogs'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogSummary'] });
+    });
+
+    it('en manager desde /manager/dashboard el "+" abre el dialogo encima sin navegar e invalida queries al guardar', () => {
+        vi.mocked(usePathname).mockReturnValue('/manager/dashboard');
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u2',
+                email: 'manager@example.test',
+                role: 'user',
+                firstName: 'Luis',
+                isPlatformAdmin: false,
+                activeRole: 'manager',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div data-testid="manager-bg">Dashboard</div>
+            </AppLayout>,
+        );
+
+        expect(screen.queryByTestId('manager-create-dialog')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Añadir registro' }));
+
+        expect(screen.getByTestId('manager-create-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('manager-bg')).toBeInTheDocument();
+        expect(navMocks.push).not.toHaveBeenCalled();
+        expect(navMocks.replace).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('manager-create-save'));
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogs'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogsToday'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companyDashboardSummary'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companyWorkLogs'] });
     });
 });
