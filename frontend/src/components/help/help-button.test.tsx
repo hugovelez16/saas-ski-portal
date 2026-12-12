@@ -2,10 +2,11 @@
 // asistente de ayuda en /help, salvo cuando ya estamos en /help.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { HelpButton } from "@/components/help/help-button";
 
 let mockPathname = "/dashboard";
+let mockMobileLayout = false;
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
@@ -28,7 +29,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/hooks/use-mobile-layout", () => ({
-  useMobileLayout: () => false,
+  useMobileLayout: () => mockMobileLayout,
 }));
 
 const OPEN_BUTTON = { name: "Ayuda de esta página" };
@@ -37,6 +38,7 @@ const ASK_LINK = { name: "Preguntar al asistente" };
 describe("HelpButton: enlace al asistente de ayuda (#310)", () => {
   beforeEach(() => {
     mockPathname = "/dashboard";
+    mockMobileLayout = false;
   });
 
   // Seccion #310: el panel contiene el enlace al asistente y el boton de tutorial
@@ -177,5 +179,105 @@ describe("HelpButton: separacion de botones en el panel de ayuda (#369)", () => 
     expect(container?.children).toHaveLength(1);
     expect(container).toContainElement(tutorialButton);
     expect(screen.queryByRole("link", ASK_LINK)).toBeNull();
+  });
+});
+
+type ViewportListener = (event?: unknown) => void;
+
+interface FakeVisualViewport {
+  height: number;
+  offsetTop: number;
+  addEventListener: ReturnType<typeof vi.fn>;
+  removeEventListener: ReturnType<typeof vi.fn>;
+  emit: (type: "resize" | "scroll") => void;
+}
+
+const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualViewport => {
+  const listeners = new Map<string, Set<ViewportListener>>();
+  return {
+    height,
+    offsetTop,
+    addEventListener: vi.fn((type: string, listener: ViewportListener) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: ViewportListener) => {
+      listeners.get(type)?.delete(listener);
+    }),
+    emit: (type) => {
+      listeners.get(type)?.forEach((listener) => listener({ type }));
+    },
+  };
+};
+
+// Issue #366: con el teclado abierto en movil el boton flotante se oculta para no solaparse.
+describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
+  const HELP_BUTTON_SELECTOR = '[data-tutorial="help-button"]';
+  const originalVisualViewport = window.visualViewport;
+  const originalInnerHeight = window.innerHeight;
+  let vv: FakeVisualViewport;
+
+  beforeEach(() => {
+    mockPathname = "/help";
+    mockMobileLayout = true;
+    Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
+    vv = createFakeVisualViewport(844, 0);
+    Object.defineProperty(window, "visualViewport", { configurable: true, writable: true, value: vv });
+  });
+
+  afterEach(() => {
+    mockMobileLayout = false;
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      writable: true,
+      value: originalVisualViewport,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: originalInnerHeight,
+    });
+  });
+
+  it("en movil y /help se oculta con el teclado abierto (incluido PWA iOS) y vuelve al cerrarse", () => {
+    render(<HelpButton />);
+    const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
+    expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
+
+    act(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 480 });
+      vv.height = 480;
+      vv.emit("resize");
+    });
+
+    expect(button).toHaveAttribute("aria-hidden", "true");
+    expect(button).toHaveAttribute("tabindex", "-1");
+    expect(button).toHaveClass("invisible", "pointer-events-none");
+    expect(screen.queryByRole("button", OPEN_BUTTON)).toBeNull();
+
+    act(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
+      vv.height = 844;
+      vv.emit("resize");
+    });
+
+    expect(button).not.toHaveAttribute("aria-hidden", "true");
+    expect(button).not.toHaveClass("invisible");
+    expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
+  });
+
+  it("en escritorio no se oculta cuando se reduce visualViewport", () => {
+    mockMobileLayout = false;
+    render(<HelpButton />);
+    const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
+
+    act(() => {
+      vv.height = 480;
+      vv.emit("resize");
+    });
+
+    expect(button).not.toHaveAttribute("aria-hidden", "true");
+    expect(button).not.toHaveClass("invisible");
+    expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
   });
 });

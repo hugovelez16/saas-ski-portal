@@ -50,14 +50,7 @@ export function AssistantChat() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const logRef = useRef<HTMLDivElement>(null);
-    const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
-
-    // Con el teclado abierto, la pagina no debe desplazarse: la cabecera y la barra se quedan fijas.
-    useEffect(() => {
-        if (keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
-            window.scrollTo(0, 0);
-        }
-    }, [keyboardOpen, offsetTop]);
+    const { height: viewportHeight, keyboardOpen } = useVisualViewport();
 
     // Auto-scroll al final del historial al llegar mensajes o al abrirse el teclado.
     useEffect(() => {

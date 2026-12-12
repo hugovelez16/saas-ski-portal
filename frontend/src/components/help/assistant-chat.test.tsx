@@ -337,18 +337,15 @@ describe("AssistantChat con teclado virtual (#337)", () => {
   const originalVisualViewport = window.visualViewport;
   const originalInnerHeight = window.innerHeight;
   let vv: FakeVisualViewport;
-  let scrollToSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 800 });
     vv = createFakeVisualViewport(800, 0);
     Object.defineProperty(window, "visualViewport", { configurable: true, writable: true, value: vv });
-    scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    scrollToSpy.mockRestore();
     Object.defineProperty(window, "visualViewport", {
       configurable: true,
       writable: true,
@@ -377,8 +374,8 @@ describe("AssistantChat con teclado virtual (#337)", () => {
     expect(form).toHaveClass("shrink-0");
   });
 
-  it("al abrirse el teclado evita scroll de ventana y lleva el historial al final", () => {
-    render(<AssistantChat />);
+  it("al abrirse el teclado marca data-keyboard-open y lleva el historial al final", () => {
+    const { container } = render(<AssistantChat />);
 
     const log = screen.getByRole("log");
     const logScrollTo = vi.fn();
@@ -390,7 +387,41 @@ describe("AssistantChat con teclado virtual (#337)", () => {
       vv.emit("resize");
     });
 
-    expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    expect(container.firstElementChild).toHaveAttribute("data-keyboard-open", "true");
     expect(logScrollTo).toHaveBeenCalled();
+  });
+
+  it("en PWA iOS detecta el teclado, mantiene el form como ultimo hijo shrink-0 y limpia al cerrar (#366)", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
+    vv.height = 844;
+    const { container } = render(<AssistantChat />);
+    const root = container.firstElementChild as HTMLElement;
+
+    const log = screen.getByRole("log");
+    const logScrollTo = vi.fn();
+    log.scrollTo = logScrollTo;
+
+    act(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 480 });
+      vv.height = 480;
+      vv.emit("resize");
+    });
+
+    expect(root).toHaveAttribute("data-keyboard-open", "true");
+    expect(logScrollTo).toHaveBeenCalled();
+
+    const form = getInput().closest("form") as HTMLElement;
+    expect(root.lastElementChild).toBe(form);
+    expect(form).toHaveClass("shrink-0");
+    expect(form.className).not.toContain("fixed");
+    expect(form.className).not.toContain("sticky");
+
+    act(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
+      vv.height = 844;
+      vv.emit("resize");
+    });
+
+    expect(root).not.toHaveAttribute("data-keyboard-open");
   });
 });

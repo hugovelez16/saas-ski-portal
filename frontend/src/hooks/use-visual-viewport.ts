@@ -20,6 +20,10 @@ const INITIAL_STATE: VisualViewportState = {
     keyboardOpen: false,
 };
 
+function getViewportWidth(vv: VisualViewport): number {
+    return typeof vv.width === "number" && vv.width > 0 ? vv.width : window.innerWidth;
+}
+
 /**
  * Sigue window.visualViewport (teclado virtual en movil). Sin visualViewport
  * devuelve los valores iniciales y no suscribe nada.
@@ -31,20 +35,45 @@ export function useVisualViewport(): VisualViewportState {
         const vv = window.visualViewport;
         if (!vv) return;
 
+        let baselineHeight = Math.max(window.innerHeight, vv.height);
+        let lastWidth = getViewportWidth(vv);
+
         const update = () => {
-            setState({
-                height: vv.height,
-                offsetTop: vv.offsetTop,
-                keyboardOpen: window.innerHeight - vv.height > KEYBOARD_THRESHOLD_PX,
-            });
+            const currentWidth = getViewportWidth(vv);
+            const currentMax = Math.max(window.innerHeight, vv.height);
+
+            if (currentWidth !== lastWidth) {
+                lastWidth = currentWidth;
+                baselineHeight = currentMax;
+            } else if (currentMax > baselineHeight) {
+                baselineHeight = currentMax;
+            }
+
+            const nextHeight = vv.height;
+            const nextOffsetTop = vv.offsetTop;
+            const nextKeyboardOpen = baselineHeight - nextHeight > KEYBOARD_THRESHOLD_PX;
+
+            setState((prev) =>
+                prev.height === nextHeight &&
+                prev.offsetTop === nextOffsetTop &&
+                prev.keyboardOpen === nextKeyboardOpen
+                    ? prev
+                    : {
+                          height: nextHeight,
+                          offsetTop: nextOffsetTop,
+                          keyboardOpen: nextKeyboardOpen,
+                      },
+            );
         };
 
         update();
         vv.addEventListener("resize", update);
         vv.addEventListener("scroll", update);
+        window.addEventListener("resize", update);
         return () => {
             vv.removeEventListener("resize", update);
             vv.removeEventListener("scroll", update);
+            window.removeEventListener("resize", update);
         };
     }, []);
 
