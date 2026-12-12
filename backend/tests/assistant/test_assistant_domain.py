@@ -97,6 +97,32 @@ def test_prompt_base_ignora_instrucciones_de_la_pregunta():
     assert "instruccion" in texto
 
 
+# Spec #367 (prompt): el prompt del sistema exige texto plano sin markdown para los tres roles
+@pytest.mark.parametrize("role", list(AssistantRole))
+def test_prompt_de_sistema_exige_texto_plano_sin_markdown(role):
+    texto = _sin_tildes(build_system_prompt(role))
+
+    assert "texto plano" in texto
+    assert "sin markdown" in texto
+    assert "asteriscos" in texto
+    assert "almohadillas" in texto
+    assert "guiones de lista" in texto
+    assert "tablas" in texto
+    assert "bloques de codigo" in texto
+
+
+# Spec #367 (prompt): el prompt del sistema exige respuesta breve y concreta para los tres roles
+@pytest.mark.parametrize("role", list(AssistantRole))
+def test_prompt_de_sistema_exige_respuesta_breve_y_concreta(role):
+    texto = _sin_tildes(build_system_prompt(role))
+
+    assert "breve" in texto
+    assert "concreto" in texto
+    assert "pantalla" in texto
+    assert "boton" in texto
+    assert "ambigua" in texto
+
+
 # Spec #251 (prompt): el prompt del sistema empieza por la base y anade el rol del usuario
 @pytest.mark.parametrize(
     ("role", "descripcion"),
