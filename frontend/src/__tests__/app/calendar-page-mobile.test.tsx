@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CalendarPage from '@/app/(app)/calendar/page';
+import { MobileCreateWorkLogDialog } from '@/components/mobile/mobile-create-work-log-dialog';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
 import { getCompany } from '@/lib/api/companies';
 import { getWorkLogs } from '@/lib/api/v2/work-log-queries';
@@ -33,6 +34,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/api/companies', () => ({
     getCompany: vi.fn(),
+    getCompaniesDetailed: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/lib/api/v2/work-log-queries', () => ({
@@ -47,8 +49,28 @@ vi.mock('@/lib/api/settings', () => ({
     getUserRates: vi.fn().mockResolvedValue([]),
 }));
 
+const userDialogProps = vi.hoisted(() => ({ current: null as any }));
+
 vi.mock('@/components/work-log/user-dialog', () => ({
-    UserCreateWorkLogDialog: () => null,
+    UserCreateWorkLogDialog: (props: any) => {
+        userDialogProps.current = props;
+        if (!props.open) return null;
+        return (
+            <div data-testid="mock-user-create-dialog">
+                <button
+                    type="button"
+                    data-testid="trigger-log-update"
+                    onClick={() => props.onLogUpdate?.()}
+                >
+                    Guardar mock
+                </button>
+            </div>
+        );
+    },
+}));
+
+vi.mock('@/components/work-log/manager-add-log-dialog', () => ({
+    ManagerAddWorkLogDialog: () => null,
 }));
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
@@ -483,5 +505,70 @@ describe('CalendarPage en movil: unidades, etiquetas y cambio de empresa (#340)'
         ]);
         expect(calendarProps.current?.events[0].title).toBe('curso_semanal');
         expect(calendarProps.current?.events[0].extendedProps?.typeLabel).toBeUndefined();
+    });
+});
+
+describe('CalendarPage y alta de turno movil (#360)', () => {
+    beforeEach(() => {
+        userDialogProps.current = null;
+        calendarProps.current = null;
+        mockedUseMobileLayout.mockReturnValue(true);
+        authState.user = {
+            id: ids.user,
+            email: 'worker@example.com',
+            role: 'user',
+            isPlatformAdmin: false,
+            activeCompanyId: ids.company,
+            activeRole: 'worker',
+        };
+        mockedGetCompany.mockResolvedValue(makeCompany(false));
+        mockedGetWorkLogs.mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('tras crear el turno desde MobileCreateWorkLogDialog invalida ["workLogs"] y recarga la vista visible', async () => {
+        const todayStr = localDateStr(new Date());
+        const createdLog = makeLog(todayStr, 'Turno recien creado');
+        mockedGetWorkLogs
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([createdLog]);
+
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
+
+        render(
+            <QueryClientProvider client={client}>
+                <CalendarPage />
+                <MobileCreateWorkLogDialog
+                    open={true}
+                    onOpenChange={vi.fn()}
+                    activeRole="worker"
+                    user={authState.user}
+                />
+            </QueryClientProvider>,
+        );
+
+        await waitFor(() => expect(mockedGetWorkLogs).toHaveBeenCalledTimes(1));
+        expect(screen.getByText('No hay turnos este día.')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('trigger-log-update'));
+
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['workLogs'] });
+        expect(await screen.findByRole('button', { name: /Turno recien creado/ })).toBeInTheDocument();
+    });
+
+    it('en escritorio el boton "Añadir registro" sigue abriendo UserCreateWorkLogDialog', async () => {
+        mockedUseMobileLayout.mockReturnValue(false);
+
+        render(<CalendarPage />, { wrapper: makeWrapper() });
+
+        const addButton = await screen.findByRole('button', { name: 'Añadir registro' });
+        fireEvent.click(addButton);
+
+        await waitFor(() => expect(userDialogProps.current?.open).toBe(true));
     });
 });

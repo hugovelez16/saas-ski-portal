@@ -18,6 +18,7 @@ import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
+import { MobileCreateWorkLogDialog } from "@/components/mobile/mobile-create-work-log-dialog";
 import { MobileHeader } from "@/components/mobile/mobile-header";
 import { MoreSheet } from "@/components/mobile/more-sheet";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
@@ -64,6 +65,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const isMobileLayout = useMobileLayout();
     const [moreOpen, setMoreOpen] = useState(false);
+    const [createWorkLogOpen, setCreateWorkLogOpen] = useState(false);
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
     const mobileMainRef = useRef<HTMLElement | null>(null);
     const isHelpPage = pathname === "/help" || pathname.startsWith("/help/");
@@ -263,21 +265,21 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
     // Shell movil (issue #301): items de la barra inferior y de la hoja "Mas" segun rol.
     let mobileBarItems: BottomNavItem[] = [];
-    let createHref: string | undefined;
+    let canShowMobileCreate = false;
     if (activeRole === 'worker') {
         mobileBarItems = [
             { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
             { href: "/calendar", label: "Calendario", icon: Calendar },
             { href: "/list", label: "Turnos", icon: CalendarDays },
         ];
-        createHref = "/calendar?nuevo=1";
+        canShowMobileCreate = true;
     } else if (activeRole === 'manager') {
         mobileBarItems = [
             { href: "/manager/dashboard", label: "Inicio", icon: LayoutDashboard },
             { href: "/manager/calendar", label: "Calendario", icon: Calendar },
             { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
         ];
-        createHref = "/manager/calendar?nuevo=1";
+        canShowMobileCreate = true;
     } else if (isPlatformAdmin) {
         mobileBarItems = [
             { href: "/admin/companies", label: "Empresas", icon: Building2 },
@@ -416,11 +418,19 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         </main>
                         <BottomNav
                             items={mobileBarItems}
-                            createHref={createHref}
+                            onCreate={canShowMobileCreate ? () => setCreateWorkLogOpen(true) : undefined}
                             onOpenMore={() => setMoreOpen(true)}
                             moreActive={moreOpen}
                         />
                         <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} items={moreItems} />
+                        {canShowMobileCreate && (
+                            <MobileCreateWorkLogDialog
+                                open={createWorkLogOpen}
+                                onOpenChange={setCreateWorkLogOpen}
+                                activeRole={activeRole === 'manager' ? 'manager' : 'worker'}
+                                user={user}
+                            />
+                        )}
                         <HelpButton />
                     </div>
                 </SidebarProvider>

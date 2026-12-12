@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const {
@@ -59,6 +59,7 @@ function buildItem(overrides: Record<string, unknown> = {}) {
         actorEmail: "admin@vesotel.com",
         companyId: "c-1",
         targetUserId: null,
+        targetEmail: null,
         oldValue: { isActive: true },
         newValue: { isActive: false },
         reason: "Impago",
@@ -160,5 +161,34 @@ describe("AuditLogsPage (admin/audit-logs)", () => {
             })
         );
         await waitFor(() => expect(getAuditLogs).toHaveBeenCalledTimes(2));
+    });
+
+    it("muestra el correo del usuario objetivo, '-' sin objetivo y UUID si no se resolvio el correo", async () => {
+        const deletedUuid = "00000000-0000-0000-0000-000000000099";
+        getAuditLogs.mockResolvedValue({
+            total: 3,
+            items: [
+                buildItem({ id: "log-email", targetUserId: "u-target-1", targetEmail: "monitor@example.com" }),
+                buildItem({ id: "log-none", targetUserId: null, targetEmail: null }),
+                buildItem({ id: "log-deleted", targetUserId: deletedUuid, targetEmail: null }),
+            ],
+        });
+
+        const { container } = renderPage();
+
+        await screen.findByText("monitor@example.com");
+        const rows = container.querySelectorAll("tbody tr");
+        expect(rows).toHaveLength(3);
+
+        const emailCell = within(rows[0] as HTMLElement).getAllByRole("cell")[4];
+        expect(emailCell).toHaveTextContent("monitor@example.com");
+        expect(emailCell).not.toHaveClass("font-mono");
+        expect(screen.queryByText("u-target-1")).not.toBeInTheDocument();
+
+        const emptyCell = within(rows[1] as HTMLElement).getAllByRole("cell")[4];
+        expect(emptyCell).toHaveTextContent("-");
+
+        const deletedCell = within(rows[2] as HTMLElement).getAllByRole("cell")[4];
+        expect(deletedCell).toHaveTextContent(deletedUuid);
     });
 });

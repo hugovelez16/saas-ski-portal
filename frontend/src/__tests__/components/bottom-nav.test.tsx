@@ -33,10 +33,11 @@ const items = [
 
 const renderNav = (overrides: Partial<React.ComponentProps<typeof BottomNav>> = {}) => {
     const onOpenMore = vi.fn();
+    const onCreate = vi.fn();
     const utils = render(
-        <BottomNav items={items} createHref="/work-logs/new" onOpenMore={onOpenMore} {...overrides} />,
+        <BottomNav items={items} onCreate={onCreate} onOpenMore={onOpenMore} {...overrides} />,
     );
-    return { ...utils, onOpenMore };
+    return { ...utils, onOpenMore, onCreate };
 };
 
 // Etiqueta accesible de cada elemento interactivo, en orden de aparicion en el DOM.
@@ -51,22 +52,26 @@ describe('BottomNav (#301)', () => {
         setPermissions(true);
     });
 
-    it('muestra el boton "+" cuando hay createHref y permiso de crear parte', () => {
-        // #301: el alta de registro es accion primaria del shell movil
+    it('muestra el boton "+" cuando hay onCreate y permiso de crear parte, sin navegar', () => {
+        // #301, #360: el alta de registro es accion primaria del shell movil sin cambio de ruta
         setPermissions(true);
-        renderNav();
+        const { onCreate } = renderNav();
 
-        const addLink = screen.getByRole('link', { name: 'Añadir registro' });
-        expect(addLink).toBeInTheDocument();
-        expect(addLink).toHaveAttribute('href', '/work-logs/new');
+        const addButton = screen.getByRole('button', { name: 'Añadir registro' });
+        expect(addButton).toBeInTheDocument();
+        expect(addButton).not.toHaveAttribute('href');
+        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+
+        fireEvent.click(addButton);
+        expect(onCreate).toHaveBeenCalledTimes(1);
     });
 
     it('oculta el boton "+" si el usuario no tiene permiso canCreateWorkLog', () => {
-        // #301: sin permiso de alta no se ofrece la accion, aunque haya createHref
+        // #301: sin permiso de alta no se ofrece la accion, aunque haya onCreate
         setPermissions(false);
         renderNav();
 
-        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Añadir registro' })).not.toBeInTheDocument();
     });
 
     it('oculta el boton "+" si la empresa no tiene tipos de turno activos, aunque haya permiso', () => {
@@ -74,17 +79,17 @@ describe('BottomNav (#301)', () => {
         setPermissions(true, false);
         renderNav();
 
-        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Añadir registro' })).not.toBeInTheDocument();
         const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
         expect(interactiveLabels(nav)).toEqual(['Inicio', 'Calendario', 'Partes', 'Usuarios', 'Más']);
     });
 
-    it('oculta el boton "+" si no se pasa createHref, aunque haya permiso', () => {
-        // #301: sin destino de alta no hay accion que mostrar
+    it('oculta el boton "+" si no se pasa onCreate, aunque haya permiso', () => {
+        // #301: sin accion de alta no hay boton que mostrar
         setPermissions(true);
-        renderNav({ createHref: undefined });
+        renderNav({ onCreate: undefined });
 
-        expect(screen.queryByRole('link', { name: 'Añadir registro' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Añadir registro' })).not.toBeInTheDocument();
     });
 
     it('marca como activa la pestana cuyo href coincide exactamente con la ruta', () => {
@@ -172,8 +177,8 @@ describe('BottomNav (#301)', () => {
         const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
         const tabs = within(nav)
             .getAllByRole('link')
-            .filter((el) => el.getAttribute('aria-label') !== 'Añadir registro')
-            .concat(within(nav).getAllByRole('button'));
+            .concat(within(nav).getAllByRole('button'))
+            .filter((el) => el.getAttribute('aria-label') !== 'Añadir registro');
 
         expect(tabs.length).toBeGreaterThan(0);
         tabs.forEach((el) => expect(el).toHaveClass('min-h-16'));
@@ -195,9 +200,9 @@ describe('BottomNav (#301)', () => {
         setPermissions(true);
         renderNav();
 
-        const addLink = screen.getByRole('link', { name: 'Añadir registro' });
-        expect(addLink).toHaveClass('bg-slate-900', 'text-slate-50', 'h-14', 'w-14');
-        expect(addLink).not.toHaveClass('bg-indigo-700');
+        const addButton = screen.getByRole('button', { name: 'Añadir registro' });
+        expect(addButton).toHaveClass('bg-slate-900', 'text-slate-50', 'h-14', 'w-14');
+        expect(addButton).not.toHaveClass('bg-indigo-700');
     });
 
     it('ninguna clase del nav contiene indigo', () => {

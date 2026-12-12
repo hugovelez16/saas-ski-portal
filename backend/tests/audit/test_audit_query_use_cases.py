@@ -6,11 +6,13 @@ Fase roja: los modulos src.audit.application y src.audit.infrastructure.audit_qu
 aun no existen, por lo que la coleccion falla por import.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta, timezone
 
 import audit
 import models
 import pytest
+from sqlalchemy import event
 from src.audit.application.use_cases.list_audit_actions import ListAuditActionsUseCase
 from src.audit.application.use_cases.list_audit_logs import ListAuditLogsUseCase
 from src.audit.application.use_cases.preview_audit_purge import PreviewAuditPurgeUseCase
@@ -132,6 +134,65 @@ async def test_actor_email_comes_only_from_the_actor(db):
     assert by_id[with_actor.id].actor_email != target.email
     assert by_id[without_actor.id].actor_user_id is None
     assert by_id[without_actor.id].actor_email is None
+
+
+async def test_target_email_resolves_existing_user_and_is_none_when_missing_or_deleted(db):
+    actor = make_user(db, role="admin")
+    target = make_user(db)
+    deleted_target_id = uuid.uuid4()
+
+    with_target = _log(db, actor=actor, target=target, minutes=0)
+    without_target = _log(db, actor=actor, target=None, minutes=5)
+    deleted_target_row = models.AuditLog(
+        action="user.status_changed",
+        actor_user_id=actor.id,
+        target_user_id=deleted_target_id,
+        created_at=BASE + timedelta(minutes=10),
+        extra_data={},
+    )
+    db.add(deleted_target_row)
+    db.commit()
+
+    total, items = await _list(db)
+
+    by_id = {item.id: item for item in items}
+    assert total == 3
+    assert by_id[with_target.id].target_user_id == target.id
+    assert by_id[with_target.id].target_email == target.email
+    assert by_id[with_target.id].actor_email == actor.email
+    assert by_id[without_target.id].target_user_id is None
+    assert by_id[without_target.id].target_email is None
+    assert by_id[deleted_target_row.id].target_user_id == deleted_target_id
+    assert by_id[deleted_target_row.id].target_email is None
+
+
+async def test_list_logs_resolves_actor_and_target_emails_in_single_query(db):
+    actors = [make_user(db, role="admin") for _ in range(3)]
+    targets = [make_user(db) for _ in range(3)]
+    rows = [_log(db, actor=actors[i], target=targets[i], minutes=i) for i in range(3)]
+
+    engine = db.get_bind().engine
+    statements: list[str] = []
+
+    def _record_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _record_sql)
+    try:
+        total, items = await _list(db)
+    finally:
+        event.remove(engine, "before_cursor_execute", _record_sql)
+
+    assert total == 3
+    by_id = {item.id: item for item in items}
+    for i, row in enumerate(rows):
+        assert by_id[row.id].actor_email == actors[i].email
+        assert by_id[row.id].target_email == targets[i].email
+
+    select_stmts = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
+    user_queries = [s for s in select_stmts if "users" in s.lower()]
+    assert len(user_queries) == 1
+    assert len(select_stmts) == 3
 
 
 # --- Rango de fechas y zona horaria ---
