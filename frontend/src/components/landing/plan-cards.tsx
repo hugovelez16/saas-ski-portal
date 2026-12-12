@@ -1,5 +1,4 @@
-"use client";
-
+import Link from "next/link";
 import { Check } from "lucide-react";
 import {
     DEFAULT_ACTIVE_MONTHS,
@@ -10,7 +9,6 @@ import {
     type Plan,
     type PlanId,
 } from "@/lib/landing-pricing";
-import { announcePlan } from "@/lib/landing-contact";
 
 const FEATURES: Record<PlanId, (plan: Plan) => string[]> = {
     basico: (plan) => [
@@ -86,9 +84,8 @@ export function PlanCards() {
                             ))}
                         </ul>
 
-                        <a
-                            href="#contacto"
-                            onClick={() => announcePlan(plan.id)}
+                        <Link
+                            href="/register"
                             aria-label={`Quiero este plan: ${plan.name}`}
                             className={`mt-auto min-h-11 inline-flex items-center justify-center rounded-[10px] px-5 py-3 font-semibold ${
                                 plan.recommended
@@ -97,7 +94,7 @@ export function PlanCards() {
                             }`}
                         >
                             Quiero este plan
-                        </a>
+                        </Link>
                     </article>
                 ))}
             </div>

@@ -31,6 +31,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Prompt del asistente de ayuda (`SYSTEM_PROMPT_BASE` en `backend/src/assistant/domain/prompt.py`): anade reglas obligatorias para responder en texto plano sin markdown (sin asteriscos, almohadillas, guiones de lista, tablas ni bloques de codigo), de forma breve y concreta con pantalla y boton exactos y pidiendo un dato en una sola frase ante preguntas ambiguas, manteniendo las reglas existentes (#367)
 ### Cambiado
 
+- Landing publica (`/`): se eliminan las referencias a "Pide una demo", el formulario de contacto (`contact-form.tsx` y su test) y la seccion `#contacto`, sustituyendolos por los CTA "Crear cuenta gratis" (`/register`) y "Acceder" (`/login`) en cabecera, hero y cierre, manteniendo un canal de contacto por correo (`mailto:hugo@vesotel.com`) en modulos, cierre y la calculadora de precios para mas de 50 monitores, con enlaces de planes a `/register` y textos de pasos/FAQ actualizados al alta autonoma (#400)
 - Feed iCal de turnos (`GET /api/v2/calendar-feed/{token}.ics`): `SUMMARY` de cada evento usa la etiqueta legible del tipo de turno (`worklog_definitions`) de la empresa del token en lugar del codigo interno, manteniendo el codigo como alternativa si falta la definicion o la etiqueta y conservando `DESCRIPTION` (#375).
 ### Corregido
 

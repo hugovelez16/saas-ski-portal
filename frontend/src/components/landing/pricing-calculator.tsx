@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
     DEFAULT_ACTIVE_MONTHS,
     EXTRAS,
@@ -14,7 +15,7 @@ import {
     quote,
     type PlanId,
 } from "@/lib/landing-pricing";
-import { announcePlan } from "@/lib/landing-contact";
+import { CUSTOM_PLAN_MESSAGE, CUSTOM_PLAN_SUBJECT, buildMailtoUrl } from "@/lib/landing-contact";
 
 const MAX_EXTRA_MANAGERS = 20;
 
@@ -244,13 +245,21 @@ export function PricingCalculator() {
                 </dl>
             )}
 
-            <a
-                href="#contacto"
-                onClick={() => announcePlan(overLimit ? "no-se" : planId)}
-                className="min-h-11 inline-flex items-center justify-center rounded-[10px] bg-white px-5 py-3.5 text-center font-semibold text-slate-900 hover:bg-slate-100"
-            >
-                Quiero este plan
-            </a>
+            {overLimit ? (
+                <a
+                    href={buildMailtoUrl(CUSTOM_PLAN_SUBJECT, CUSTOM_PLAN_MESSAGE)}
+                    className="min-h-11 inline-flex items-center justify-center rounded-[10px] bg-white px-5 py-3.5 text-center font-semibold text-slate-900 hover:bg-slate-100"
+                >
+                    Consultar por correo
+                </a>
+            ) : (
+                <Link
+                    href="/register"
+                    className="min-h-11 inline-flex items-center justify-center rounded-[10px] bg-white px-5 py-3.5 text-center font-semibold text-slate-900 hover:bg-slate-100"
+                >
+                    Quiero este plan
+                </Link>
+            )}
             <p className="text-xs text-slate-400">
                 Importes sin IVA. Precios de la temporada 2026-2027. Sin permanencia. Con mantenimiento en los meses inactivos no
                 hay acceso, pero conservas todos tus datos y la siguiente temporada no pagas nueva puesta en marcha.
