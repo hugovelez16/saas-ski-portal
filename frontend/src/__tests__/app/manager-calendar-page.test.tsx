@@ -135,7 +135,7 @@ describe('Calendario del manager', () => {
         fireEvent.click(weekBtn);
 
         await waitFor(() => expect(calendarProps.current?.initialView).toBe('timeGridWeek'));
-        expect(calendarProps.current.views).toEqual(['timeGridWeek', 'dayGridMonth', 'listWeek']);
+        expect(calendarProps.current.views).toEqual(['timeGridWeek', 'dayGridMonth', 'listMonth']);
         expect(calendarProps.current.views).not.toContain('timeGridDay');
 
         calendarProps.current.onRangeChange({
@@ -182,6 +182,34 @@ describe('Calendario del manager', () => {
             startTime: '10:00',
             endTime: '11:00',
         });
+    });
+
+    // #431 criterio 4: el boton Lista pasa a la vista mensual de lista y se guarda la preferencia
+    it('#431: al pulsar Lista abre listMonth, guarda listMonth y oculta los botones de vista de FullCalendar', async () => {
+        render(<ManagerCalendarPage />, { wrapper });
+
+        const listBtn = await screen.findByRole('button', { name: 'Lista' });
+        fireEvent.click(listBtn);
+
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('listMonth'));
+        expect(calendarProps.current.views).toEqual(['timeGridWeek', 'dayGridMonth', 'listMonth']);
+        expect(calendarProps.current.showViewButtons).toBe(false);
+        expect(
+            localStorage.getItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.manager}`),
+        ).toBe('listMonth');
+
+        // #431 criterio 4: la clase del calendario no oculta chunks de la cabecera (los botones ya no existen)
+        expect(String(calendarProps.current.className ?? '')).not.toContain('fc-toolbar-chunk');
+    });
+
+    // #431 criterio 4: un valor guardado listWeek (anterior al cambio) abre listMonth sin romper la pagina
+    it('#431: con listWeek guardado en localStorage abre WorkLogCalendar con initialView listMonth', async () => {
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.manager}`, 'listWeek');
+
+        render(<ManagerCalendarPage />, { wrapper });
+
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('listMonth'));
+        expect(calendarProps.current.views).not.toContain('listWeek');
     });
 
     it('recuerda la ultima vista elegida en localStorage y hace fallback a day si el valor es invalido (#362)', async () => {
