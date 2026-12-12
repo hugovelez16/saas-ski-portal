@@ -141,3 +141,41 @@ describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => 
     expect(screen.queryByRole("button", OPEN_BUTTON)).toBeNull();
   });
 });
+
+// Issue #369: los botones del panel de ayuda se agrupan en un contenedor
+// vertical separado del texto superior y con espacio entre si.
+describe("HelpButton: separacion de botones en el panel de ayuda (#369)", () => {
+  beforeEach(() => {
+    mockPathname = "/dashboard";
+  });
+
+  it("los botones 'Preguntar al asistente' y 'Ver tutorial' comparten un contenedor con clases de separacion", async () => {
+    render(<HelpButton />);
+
+    fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
+
+    const askLink = await screen.findByRole("link", ASK_LINK);
+    const tutorialButton = screen.getByRole("button", { name: "Ver tutorial" });
+    const container = tutorialButton.parentElement;
+
+    expect(container).not.toBeNull();
+    expect(askLink.parentElement).toBe(container);
+    expect(container).toHaveClass("flex", "flex-col", "gap-3", "pt-4");
+  });
+
+  it("en /help el contenedor de botones solo contiene 'Ver tutorial' y conserva la separacion", async () => {
+    mockPathname = "/help";
+    render(<HelpButton />);
+
+    fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
+
+    const tutorialButton = await screen.findByRole("button", { name: "Ver tutorial" });
+    const container = tutorialButton.parentElement;
+
+    expect(container).not.toBeNull();
+    expect(container).toHaveClass("flex", "flex-col", "gap-3", "pt-4");
+    expect(container?.children).toHaveLength(1);
+    expect(container).toContainElement(tutorialButton);
+    expect(screen.queryByRole("link", ASK_LINK)).toBeNull();
+  });
+});

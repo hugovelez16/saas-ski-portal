@@ -25,6 +25,19 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - Presentacion del proyecto y documentacion de producto y arranque local: nuevo `README.md` sin emojis orientado a producto (`https://clases.vesotel.com`, cuenta gratuita con Google o correo y arranque local), `docs/producto/resumen-producto.md`, `docs/producto/dossier-producto.md` (inventario verificado por bloques y seccion de estado y limites), `docs/operaciones/probar-en-local.md` (guia con prompt copiable para agentes de IA), traslado actualizado del pipeline CI/CD y tunel SSH a `docs/operaciones/despliegue.md`, indexacion en `docs/README.md` y cambio de correos de monitores en `backend/scripts/seed_demo_data.py` y `docs/operaciones/datos-de-prueba.md` de `@vesotel.com` a `@example.com` (#399)
+### Corregido
+
+- Prompt del asistente de ayuda (`SYSTEM_PROMPT_BASE` en `backend/src/assistant/domain/prompt.py`): anade reglas obligatorias para responder en texto plano sin markdown (sin asteriscos, almohadillas, guiones de lista, tablas ni bloques de codigo), de forma breve y concreta con pantalla y boton exactos y pidiendo un dato en una sola frase ante preguntas ambiguas, manteniendo las reglas existentes (#367)
+### Cambiado
+
+- Feed iCal de turnos (`GET /api/v2/calendar-feed/{token}.ics`): `SUMMARY` de cada evento usa la etiqueta legible del tipo de turno (`worklog_definitions`) de la empresa del token en lugar del codigo interno, manteniendo el codigo como alternativa si falta la definicion o la etiqueta y conservando `DESCRIPTION` (#375).
+### Corregido
+
+- Avisos al equipo (`/manager/notifications`): en modo suplantacion (`isReadOnlyView`) se muestra "En modo suplantación (solo lectura) no se pueden enviar avisos." en lugar del mensaje de rol de manager; el bloqueo del envio y el mensaje para usuarios sin rol de manager ni administrador de plataforma no cambian (#341)
+- Preferencias de avisos push (`/profile`): con horas de silencio guardadas se muestra el boton "Quitar horas de silencio" junto a los campos de silencio (area tactil minima de 44 px) para vaciar inicio y fin y guardar `quietHours: null`; sin horas guardadas el boton no aparece y se mantiene la validacion actual (#384)
+- Panel de ayuda (`HelpButton`): los botones "Preguntar al asistente" y "Ver tutorial" se agrupan en un contenedor vertical con separacion entre si y respecto al texto superior (`flex flex-col gap-3 pt-4`), tanto en la hoja movil como en el panel lateral de escritorio y en `/help` (#369)
+- Selector de contexto (`ScopeSelectionDialog`): para usuarios que no son administradores de plataforma, la tarjeta de la empresa activa muestra el boton deshabilitado "Empresa activa" con un check en lugar de "Entrar" y pulsarla no llama a `switchScope` ni recarga la pantalla; las demas empresas mantienen "Entrar" y la vista de administrador de plataforma no cambia (#354)
+- Frontend: se fija `legacy-peer-deps=true` en `frontend/.npmrc` (por los conflictos de `peerDependencies` de `react-day-picker@8.10.1` y `vaul@0.9.9` con React 19.2.0) y se retira la bandera `--legacy-peer-deps` de `frontend/Dockerfile` (copiando `.npmrc` en la etapa `deps`) y `.github/workflows/ci.yml` para que `npm ci` funcione sin banderas en CI, Docker y desarrollo local (#398)
 
 ## [1.0.0] - 2026-12-10
 
