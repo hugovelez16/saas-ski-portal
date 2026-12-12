@@ -54,6 +54,52 @@ Aplica a toda version con migracion Alembic que altere o borre columnas o pueda 
    - Con `downgrade` completo: ejecuta `docker compose -f docker-compose.prod.yml run --rm migrate python3 -m alembic downgrade -1` con la imagen NUEVA y despues cambia `IMAGE_TAG` a la version anterior.
    - Con `downgrade` incompleto (perdida de datos): para `backend` y `frontend`, restaura el backup del paso 1 (`backups.md`), cambia `IMAGE_TAG` a la version anterior y redespliega. Los ficheros de `${BACKUP_DIR}/repairs/` permiten recuperacion parcial si procede.
 
+## Pipeline CI/CD
+
+Los workflows de GitHub Actions viven en `.github/workflows/`:
+
+- **Validacion en PR (`ci.yml`)**: se ejecuta en pull requests hacia `develop` y `main` (o bajo `workflow_dispatch`). Un trabajo previo (`changes`, con `dorny/paths-filter`) detecta que partes cambian para omitir trabajos sin cambios (salvo ejecucion manual) y reutiliza marcas en cache para codigo ya validado:
+  - `backend-qa`: Python 3.12, `ruff check backend/`, `alembic upgrade head` y `pytest` (en paralelo y despues en serie los tests con DDL) frente a PostgreSQL 16 y Redis 7.
+  - `frontend-qa`: Node 20, `node --test tests/hooks/*.test.mjs`, `npm run lint`, `npx tsc --noEmit`, `npm test` y `npm run build`.
+- **Despliegue de desarrollo (`deploy-dev.yml`)**: al fusionar en `develop`, empaqueta la documentacion del asistente (`./scripts/empaquetar_conocimiento.sh`), compila y publica en GHCR las imagenes `backend`, `frontend` y `gateway` con los tags `dev-vX.Y.Z-dev.N` y `dev-latest`, dispara el webhook firmado de despliegue de desarrollo en Komodo y crea el tag git `vX.Y.Z-dev.N`.
+- **Publicacion de produccion (`deploy-prod.yml`)**: al fusionar en `main`, empaqueta la documentacion del asistente, compila y publica en GHCR las imagenes con los tags `vX.Y.Z` y `latest` y crea el tag git `vX.Y.Z`. No despliega automaticamente: el despliegue se hace cambiando `IMAGE_TAG` en el stack de produccion de Komodo, donde el servicio `migrate` realiza un backup previo (`pg_dump -Fc`) y aplica `alembic upgrade head` antes de arrancar `backend`.
+
+```mermaid
+sequenceDiagram
+    participant Dev as Desarrollador
+    participant GH as GitHub Actions
+    participant GHCR as GHCR
+    participant Komodo as Komodo
+    participant Migrate as Servicio migrate
+    participant Stack as Servicios prod
+
+    Dev->>GH: Merge a main
+    GH->>GH: Empaqueta docs del asistente
+    GH->>GHCR: Publica imagenes vX.Y.Z y latest
+    GH->>GH: Crea tag git vX.Y.Z
+    Dev->>Komodo: Fija IMAGE_TAG=vX.Y.Z y pulsa Deploy
+    Komodo->>GHCR: Descarga imagenes vX.Y.Z
+    Komodo->>Migrate: Ejecuta backup previo y alembic upgrade head
+    Migrate-->>Stack: Completa con exito y arranca backend, frontend y gateway
+```
+
+## Acceso publico y tunel SSH
+
+En produccion la aplicacion se sirve en `https://clases.vesotel.com` sin exponer directamente los puertos internos del servidor privado a Internet:
+
+```mermaid
+graph LR
+    User["Usuarios (Internet)"] -->|"HTTPS clases.vesotel.com"| VPS["VPS publico (Nginx + TLS)"]
+    VPS <-->|"Tunel SSH reverso"| NPM["Nginx Proxy Manager (LXC Proxmox)"]
+    NPM -->|"Red privada"| Gateway["Gateway Nginx (stack Compose)"]
+    Gateway -->|"/api/"| Backend["Backend FastAPI"]
+    Gateway -->|"/"| Frontend["Frontend Next.js"]
+```
+
+1. **VPS publico (Nginx)**: termina TLS con Let's Encrypt para `clases.vesotel.com`, anade la IP del cliente a `X-Forwarded-For` y reenvia el trafico hacia el tunel SSH reverso.
+2. **Tunel SSH reverso y Nginx Proxy Manager**: conecta el VPS con un LXC de Proxmox en la red privada, que conserva `X-Forwarded-For` y reenvia al puerto publicado del contenedor `gateway`.
+3. **Gateway Nginx del stack**: obtiene la IP real del cliente descartando los saltos definidos en `TRUSTED_PROXIES`, aplica los limites de tasa (`limit_req`) y enruta `/api/` al backend y `/` al frontend. El detalle de cabeceras, zonas y verificacion esta en [gateway-ip-real.md](gateway-ip-real.md).
+
 ## Ver las versiones publicadas
 
 - Tags git: `git ls-remote --tags origin 'refs/tags/v*'` o la lista de tags del repositorio en GitHub. Los de produccion son `vX.Y.Z`; los de dev, `vX.Y.Z-dev.N`.
