@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Presentacion del proyecto y documentacion de producto y arranque local: nuevo `README.md` sin emojis orientado a producto (`https://clases.vesotel.com`, cuenta gratuita con Google o correo y arranque local), `docs/producto/resumen-producto.md`, `docs/producto/dossier-producto.md` (inventario verificado por bloques y seccion de estado y limites), `docs/operaciones/probar-en-local.md` (guia con prompt copiable para agentes de IA), traslado actualizado del pipeline CI/CD y tunel SSH a `docs/operaciones/despliegue.md`, indexacion en `docs/README.md` y cambio de correos de monitores en `backend/scripts/seed_demo_data.py` y `docs/operaciones/datos-de-prueba.md` de `@vesotel.com` a `@example.com` (#399)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
