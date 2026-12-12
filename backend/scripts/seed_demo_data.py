@@ -80,18 +80,18 @@ class DemoSeedSummary:
 
 
 DEMO_MONITORS: tuple[DemoMonitorSpec, ...] = (
-    DemoMonitorSpec("elena.martin.demo@vesotel.com", "Elena", "Martin", True),
-    DemoMonitorSpec("carlos.ruiz.demo@vesotel.com", "Carlos", "Ruiz", False),
-    DemoMonitorSpec("lucia.fernandez.demo@vesotel.com", "Lucia", "Fernandez", True),
-    DemoMonitorSpec("javier.lopez.demo@vesotel.com", "Javier", "Lopez", False),
-    DemoMonitorSpec("sofia.gomez.demo@vesotel.com", "Sofia", "Gomez", True),
-    DemoMonitorSpec("miguel.sanchez.demo@vesotel.com", "Miguel", "Sanchez", False),
-    DemoMonitorSpec("paula.diaz.demo@vesotel.com", "Paula", "Diaz", True),
-    DemoMonitorSpec("david.moreno.demo@vesotel.com", "David", "Moreno", False),
-    DemoMonitorSpec("alba.alvarez.demo@vesotel.com", "Alba", "Alvarez", True),
-    DemoMonitorSpec("pablo.romero.demo@vesotel.com", "Pablo", "Romero", False),
-    DemoMonitorSpec("marta.navarro.demo@vesotel.com", "Marta", "Navarro", True),
-    DemoMonitorSpec("diego.torres.demo@vesotel.com", "Diego", "Torres", False),
+    DemoMonitorSpec("elena.martin.demo@example.com", "Elena", "Martin", True),
+    DemoMonitorSpec("carlos.ruiz.demo@example.com", "Carlos", "Ruiz", False),
+    DemoMonitorSpec("lucia.fernandez.demo@example.com", "Lucia", "Fernandez", True),
+    DemoMonitorSpec("javier.lopez.demo@example.com", "Javier", "Lopez", False),
+    DemoMonitorSpec("sofia.gomez.demo@example.com", "Sofia", "Gomez", True),
+    DemoMonitorSpec("miguel.sanchez.demo@example.com", "Miguel", "Sanchez", False),
+    DemoMonitorSpec("paula.diaz.demo@example.com", "Paula", "Diaz", True),
+    DemoMonitorSpec("david.moreno.demo@example.com", "David", "Moreno", False),
+    DemoMonitorSpec("alba.alvarez.demo@example.com", "Alba", "Alvarez", True),
+    DemoMonitorSpec("pablo.romero.demo@example.com", "Pablo", "Romero", False),
+    DemoMonitorSpec("marta.navarro.demo@example.com", "Marta", "Navarro", True),
+    DemoMonitorSpec("diego.torres.demo@example.com", "Diego", "Torres", False),
 )
 
 
