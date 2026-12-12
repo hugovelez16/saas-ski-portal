@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Auditoria documentada del acceso del administrador de plataforma a datos personales y su encaje legal (RGPD y LSSI) en `docs/legal/acceso-administrador-plataforma.md`, actualizacion de `docs/legal/README.md` y propuesta de reglas R-ACC-101 a R-ACC-103 en `docs/dominio/acceso.md` (#406)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer

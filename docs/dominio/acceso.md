@@ -132,6 +132,7 @@ usuarios demo (R-ACC-69).
 | R-ACC-67 | Cada suplantacion queda auditada: inicio y fin se registran en `audit_logs` con el PA y el usuario suplantado. El fin se registra una sola vez por token: tras auditarlo, el access y el refresh de suplantacion pasan a la lista negra (como minimo la vida del refresh, aunque ya hayan caducado); si al pedir `stop-impersonation` o `logout` alguno ya esta en la lista negra, no se vuelve a auditar (#237). `logout` durante una suplantacion tambien audita el fin con la misma regla. Un token de suplantacion con iat anterior a la vida del refresh no sirve para `stop-impersonation` ni se audita (#242) | Cerrado | P4, #237, #242 | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/access/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase`, `backend/src/access/application/use_cases/auth/logout.py:LogoutUseCase` |
 | R-ACC-68 | Durante una suplantacion el frontend muestra un banner visible con el usuario suplantado y la salida | Cerrado | P4 | `frontend/src/components/view-as-banner.tsx:ViewAsBanner` |
 | R-ACC-69 | No existe marca de "empresa de prueba". El alta inicial crea una empresa normal llamada "Demo" con un manager y un worker demo, con correos de un dominio propio (el validador rechaza `.invalid`, `.test` y `.local`) y sin correo de bienvenida; el PA los usa para ver lo que ve cada rol | Cerrado | P4, Repaso 2026-11-25 (D4, ronda 2 1.2) | objetivo |
+| R-ACC-103 | Iniciar una suplantacion (`POST /api/v2/admin/impersonate/{user_id}`) exige un motivo no vacio (`reason`, maximo 500 caracteres) que se registra en el evento `impersonation.started` de `audit_logs` junto con la caducidad prevista; sin motivo responde 422. Complementa R-ACC-67 y ADR-0012 | Confirmar | #406 | objetivo (hoy el endpoint no recibe motivo) |
 
 ### Que ve cada rol
 
@@ -149,6 +150,8 @@ usuarios demo (R-ACC-69).
 | R-ACC-63 | Los 403 no devuelven datos internos (`is_manager`, ids de usuario); el `detail` es un texto claro | Cerrado | 9 | `backend/access_policy.py` (`MSG_*`) |
 | R-ACC-78 | Se separan las paginas del parte diario: `/daily-report` es la del modulo `worker_daily_report` (el worker ve descripcion, horas y tipo de los turnos ajenos, sin importes y sin abrir el detalle, R-ACC-62); el manager tiene su calendario (`/manager/calendar` o similar) con vista de dia por defecto que hace de parte diario | Cerrado | S8, Repaso 2026-11-25 (D8, ronda 2 1.4) | objetivo; ver R-ACC-62 |
 | R-ACC-81 | El selector de empresas (`GET /v2/me/companies`) devuelve solo `id` de empresa, `name` y `role` del usuario, sacados de sus membresias activas; ningun otro dato sale de una empresa que no es la activa | Cerrado | Repaso 2026-11-25 (D9, ronda 2 1.5) | objetivo (hoy `read_my_companies` devuelve `CompanyReduced` completo) |
+| R-ACC-101 | El PA no crea, edita, recalcula ni borra turnos de una empresa, ni edita tarifas de miembros ni envia difusiones push en rutas operativas (`/api/v2/work-logs...`, `/api/v2/companies/{id}/members/{uid}/rates`, `/api/v2/companies/{id}/notifications/broadcast`): responde 403 | Confirmar | #406 | objetivo (hoy `access_policy.py:authorize_company` concede bypass al PA) |
+| R-ACC-102 | El PA no lee directamente turnos, resumenes, informes, facturacion, dashboard ni partes diarios de una empresa (`/api/v2/work-logs...`, `/api/v2/companies/{id}/dashboard-summary`, `/api/v2/companies/{id}/daily-report`); para soporte operativo utiliza solo la suplantacion de solo lectura auditada (R-ACC-66 a R-ACC-68). Si se confirma, revisa R-ACC-58 y R-ACC-62 | Confirmar | #406 | objetivo (hoy el PA tiene lectura directa sin auditoria) |
 
 ### Modo de empresa y ajustes
 
@@ -221,6 +224,9 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | Login con usuario activo sin verificar (`email_verified_at` nulo) | 403 con mensaje propio de verificacion, sin cookies | R-ACC-83 |
 | Reuso, caducidad (>24 h) o inexistencia de token en `verify-email` | 400 con el mismo mensaje generico sin distinguir | R-ACC-85 |
 | Reenvio en `resend-verification` para cuenta pendiente | 202 uniforme; invalida el token anterior y emite uno nuevo | R-ACC-86 |
+| PA crea o edita un turno, edita tarifa de miembro o envia difusion push en ruta operativa | 403 | R-ACC-101 |
+| PA lee directamente turnos, resumen, informe, facturacion, dashboard o parte diario sin suplantacion | 403 | R-ACC-102 |
+| PA inicia suplantacion sin `reason` valido o vacio | 422 | R-ACC-103 |
 
 ## Relacion con otras entidades
 
