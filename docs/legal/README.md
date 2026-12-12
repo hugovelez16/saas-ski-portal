@@ -5,6 +5,7 @@
 ## Documentos
 
 - [Plantilla de contrato de encargado del tratamiento (art. 28 RGPD)](contrato-encargado-tratamiento.md)
+- [Auditoría del acceso del administrador de plataforma y encaje legal (RGPD, LSSI)](acceso-administrador-plataforma.md)
 
 Páginas públicas de la aplicación (sin sesión), en `frontend/src/app/(legal)/`:
 
@@ -34,6 +35,9 @@ grep -rn PENDIENTE_DE_RELLENAR docs/legal
 
 ## Puntos a validar por el asesor
 
-1. **Analítica y grabación de sesiones con PostHog.** PostHog está integrado en el frontend y se activa solo si `NEXT_PUBLIC_POSTHOG_KEY` tiene valor. Usa persistencia en memoria, sin instalar cookies ni utilizar `localStorage`; identifica al usuario por su id interno y graba sesiones con textos y campos enmascarados, salvo en el flujo de restablecimiento de contraseña. Hay que validar si el tratamiento requiere consentimiento previo y si la base jurídica de interés legítimo es suficiente.
-2. **Almacenamiento local técnico.** La aplicación utiliza `localStorage` para `device_token`, `lastCompanyId`, `calendar_hours_preference`, `dataTable-visibility-*` y `admin_companies_view_mode`. El asesor debe validar su finalidad, necesidad, duración y el tratamiento aplicable a cada elemento.
-3. **Aceptación de términos durante el alta.** Es una tarea futura: la aplicación no implementa actualmente una aceptación de términos en el alta.
+1. **Analítica y grabación de sesiones con PostHog.** PostHog está integrado en el frontend (`frontend/src/components/providers.tsx`, `AuthContext.tsx`) y se activa solo si `NEXT_PUBLIC_POSTHOG_KEY` tiene valor. Usa persistencia en memoria, sin instalar cookies ni utilizar `localStorage`; identifica al usuario por su `id` interno, rol y `company_id`, y graba sesiones con textos y campos enmascarados, salvo en `/reset-password` y `/verify-email` (no excluye hoy `/invitations/accept` ni la suplantación). Hay que validar si el tratamiento requiere consentimiento previo bajo ePrivacy/LSSI y si el interés legítimo basta para grabar sesiones de trabajadores B2B.
+2. **Almacenamiento local técnico y cookies.** La aplicación utiliza `localStorage` para `lastCompanyId`, `dataTable-visibility-*`, `admin_companies_view_mode`, `dashboardPeriod:*`, `push_subscription_id`, `tutorial-seen:*`, `install-guide-seen:*` y `push-invitation-seen:*` (`calendar_hours_preference` ya no existe en código y `device_token` es solo una lectura residual). Además, el código emite cuatro cookies técnicas no listadas aún en `/cookies`: `admin_access_token`, `admin_refresh_token`, `google_oauth_state` y `google_oauth_next`. El asesor debe validar finalidad, necesidad y exención de consentimiento de cada elemento.
+3. **Aceptación de términos durante el alta.** El formulario `/register` exige en cliente una casilla de aceptación para el alta por correo, pero no la envía al backend ni la persiste en base de datos, y el botón «Continuar con Google» ni las invitaciones pasan por ella. Falta persistir versión y fecha de aceptación en todos los flujos de alta.
+4. **Acceso del administrador de plataforma y suplantación.** Validar el alcance propuesto en [acceso-administrador-plataforma.md](acceso-administrador-plataforma.md): eliminación del bypass operativo (`R-ACC-101`, `R-ACC-102`), suplantación de solo lectura de 10 minutos con motivo obligatorio (`R-ACC-103`) y transparencia hacia las escuelas y usuarios suplantados.
+5. **Modalidad B2C (alta pública gratuita) frente a B2B (escuelas).** Validar el encaje de Vesotel S.L. como responsable del tratamiento en cuentas individuales gratuitas y el tratamiento de datos de terceros introducidos en texto libre.
+6. **Proveedores, transferencias internacionales y gobierno.** Validar contrato/DPA y transferencia internacional con Anthropic (`ClaudeCliAssistant` en el asistente IA), Google OAuth, SMTP y Web Push, así como los plazos de retención, el Registro de Actividades de Tratamiento (RAT), la necesidad de DPO y la posible EIPD.
