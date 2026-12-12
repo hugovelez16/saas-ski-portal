@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Evaluacion de la creacion de empresa autonoma inicial para usuarios existentes en `docs/producto/evaluacion-empresa-autonoma-usuarios-existentes.md` (consulta SQL de solo lectura preparada para produccion sin datos personales, comparativa de opciones, analisis de auditoria/limites/selector, propuesta de redaccion para `R-EMP-15` y borradores de cierre/implementacion) e indexacion en `docs/README.md` (#404)
 - Analisis y matriz de notificaciones push y correo para el administrador de plataforma en `docs/producto/notificaciones-administrador.md` (10 eventos v1, payloads sin datos sensibles, umbrales antirruido, cierre de preguntas abiertas y 6 issues propuestas en 4 fases) e indexacion en `docs/README.md` (#402)
 - Analisis de capacidades y limites del trabajador y plan de contenidos en video (TikTok, Reels, YouTube y bloque para escuelas) con guia de produccion en `docs/producto/contenido-video.md`, enlazado desde `docs/README.md` (#365)
 - Auditoria documentada del acceso del administrador de plataforma a datos personales y su encaje legal (RGPD y LSSI) en `docs/legal/acceso-administrador-plataforma.md`, actualizacion de `docs/legal/README.md` y propuesta de reglas R-ACC-101 a R-ACC-103 en `docs/dominio/acceso.md` (#406)
