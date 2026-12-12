@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Panel de ayuda (`HelpButton`): los botones "Preguntar al asistente" y "Ver tutorial" se agrupan en un contenedor vertical con separacion entre si y respecto al texto superior (`flex flex-col gap-3 pt-4`), tanto en la hoja movil como en el panel lateral de escritorio y en `/help` (#369)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
