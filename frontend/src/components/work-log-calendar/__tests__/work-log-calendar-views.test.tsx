@@ -167,6 +167,159 @@ describe('WorkLogCalendarInner: vista diaria (#336)', () => {
     });
 });
 
+describe('WorkLogCalendarInner: botones de vista (#431)', () => {
+    // #431 criterio 1: showViewButtons=false elimina los botones de vista de la cabecera (escritorio)
+    it('con showViewButtons=false no incluye ningun boton de vista en la cabecera de escritorio', () => {
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="timeGridWeek"
+                mobile={false}
+                showViewButtons={false}
+            />,
+        );
+
+        const headerToolbar = lastCalendarProps().headerToolbar as { left?: string; right?: string };
+        expect(headerToolbar.left).toBe('prev,next today');
+        expect(headerToolbar.right).toBe('');
+        expect(screen.queryByRole('button', { name: 'Mes' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Semana' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Lista' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Día' })).toBeNull();
+    });
+
+    // #431 criterio 1: con showViewButtons=false tambien en movil la cabecera no lleva vistas
+    it('con showViewButtons=false no incluye vistas en la cabecera movil', () => {
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="listWeek"
+                mobile={true}
+                showViewButtons={false}
+            />,
+        );
+
+        const headerToolbar = lastCalendarProps().headerToolbar as { left?: string; right?: string };
+        expect(headerToolbar.left).toBe('prev,next today');
+        expect(headerToolbar.right).toBe('');
+    });
+
+    // #431 criterio 1: por defecto (sin prop) los botones de vista siguen visibles
+    it('sin showViewButtons muestra los botones de vista en la cabecera de escritorio', () => {
+        render(<WorkLogCalendarInner events={[]} initialView="timeGridWeek" mobile={false} />);
+
+        const headerToolbar = lastCalendarProps().headerToolbar as { right?: string };
+        expect(headerToolbar.right).toContain('dayGridMonth');
+        expect(screen.getByRole('button', { name: 'Mes' })).toBeInTheDocument();
+    });
+});
+
+describe('WorkLogCalendarInner: vista lista mensual (#431)', () => {
+    // #431 criterio 2: initialView="listMonth" renderiza la vista de lista mensual de FullCalendar
+    it('renderiza .fc-listMonth-view cuando initialView es listMonth', () => {
+        const { container } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="listMonth"
+                views={['dayGridMonth', 'timeGridWeek', 'listMonth']}
+                mobile={false}
+            />,
+        );
+
+        expect(container.querySelector('.fc-listMonth-view')).not.toBeNull();
+    });
+
+    // #431 criterio 2: las filas de listMonth muestran monitor y tipo como listWeek
+    it('muestra el nombre del monitor y el tipo en cada fila de listMonth', () => {
+        const event = workLogToEvent(
+            makeLog('log-m', { type: 'Turno', description: 'Clase de esqui' }),
+            { monitorName: 'Ana G.' },
+        );
+
+        render(
+            <WorkLogCalendarInner
+                events={[event]}
+                initialView="listMonth"
+                views={['dayGridMonth', 'timeGridWeek', 'listMonth']}
+                mobile={false}
+            />,
+        );
+
+        expect(screen.getByText('Ana G.')).toBeInTheDocument();
+        expect(screen.getByText('Turno')).toBeInTheDocument();
+    });
+
+    // #431 criterio 2: con showAmounts listMonth muestra el importe neto formateado como listWeek
+    it('muestra el importe formateado con showAmounts en listMonth', () => {
+        const event = workLogToEvent(
+            makeLog('log-m', { netAmount: 100.5, grossAmount: 121.6 }),
+            { monitorName: 'Ana G.' },
+        );
+
+        render(
+            <WorkLogCalendarInner
+                events={[event]}
+                initialView="listMonth"
+                views={['dayGridMonth', 'timeGridWeek', 'listMonth']}
+                mobile={false}
+                showAmounts
+            />,
+        );
+
+        expect(screen.getByText(formatCurrency(100.5).replace(/\s/g, ' '))).toBeInTheDocument();
+        expect(screen.queryByText(formatCurrency(121.6))).toBeNull();
+    });
+
+    // #431 criterio 2: listMonth muestra eventos de distintas semanas del mes visible (dia 3 y dia 25)
+    it('muestra eventos del dia 3 y del dia 25 del mismo mes en listMonth', () => {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+        const eventDay3 = workLogToEvent(
+            makeLog('log-dia-3', { date: `${ym}-03`, description: 'Jornada dia tres' }),
+            { monitorName: 'Ana G.' },
+        );
+        const eventDay25 = workLogToEvent(
+            makeLog('log-dia-25', { date: `${ym}-25`, description: 'Jornada dia veinticinco' }),
+            { monitorName: 'Luis P.' },
+        );
+
+        render(
+            <WorkLogCalendarInner
+                events={[eventDay3, eventDay25]}
+                initialView="listMonth"
+                views={['dayGridMonth', 'timeGridWeek', 'listMonth']}
+                mobile={false}
+            />,
+        );
+
+        expect(screen.getByText('Jornada dia tres')).toBeInTheDocument();
+        expect(screen.getByText('Jornada dia veinticinco')).toBeInTheDocument();
+    });
+
+    // #431 criterio 2: en listMonth onRangeChange recibe el primer y el ultimo dia del mes visible
+    it('llama a onRangeChange con start el dia 1 y end el ultimo dia del mes en listMonth', () => {
+        const onRangeChange = vi.fn();
+        const now = new Date();
+        const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="listMonth"
+                views={['dayGridMonth', 'timeGridWeek', 'listMonth']}
+                mobile={false}
+                onRangeChange={onRangeChange}
+            />,
+        );
+
+        const lastRange = onRangeChange.mock.calls.at(-1)?.[0] as { start: Date; end: Date };
+        expect(lastRange.start.getDate()).toBe(1);
+        expect(lastRange.start.getMonth()).toBe(now.getMonth());
+        expect(lastRange.end.getDate()).toBe(lastDay);
+        expect(lastRange.end.getMonth()).toBe(now.getMonth());
+    });
+});
+
 describe('WorkLogCalendarInner: vista lista (#336)', () => {
     // #336 criterio 2: cada fila muestra el monitor y el tipo del registro
     it('muestra el nombre del monitor y el tipo en cada fila de la lista', () => {

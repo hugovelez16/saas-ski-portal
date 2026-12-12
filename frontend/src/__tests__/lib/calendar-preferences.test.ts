@@ -89,6 +89,18 @@ describe("calendar-preferences", () => {
         "listWeek",
       );
     });
+
+    // #431 criterio 3: listWeek guardado, listWeek no permitida y listMonth si => listMonth
+    it("#431: si el valor guardado es listWeek y solo esta permitida listMonth, devuelve listMonth", () => {
+      const allowed = ["dayGridMonth", "timeGridWeek", "listMonth"] as const;
+      expect(resolveCalendarView("listWeek", allowed, "dayGridMonth")).toBe("listMonth");
+    });
+
+    // #431 criterio 3: si listWeek y listMonth estan permitidas, listWeek se conserva
+    it("#431: si listWeek y listMonth estan permitidas, conserva listWeek", () => {
+      const allowed = ["dayGridMonth", "listWeek", "listMonth"] as const;
+      expect(resolveCalendarView("listWeek", allowed, "dayGridMonth")).toBe("listWeek");
+    });
   });
 
   describe("resiliencia cuando localStorage lanza", () => {
