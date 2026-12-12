@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- Feed iCal de turnos (`GET /api/v2/calendar-feed/{token}.ics`): `SUMMARY` de cada evento usa la etiqueta legible del tipo de turno (`worklog_definitions`) de la empresa del token en lugar del codigo interno, manteniendo el codigo como alternativa si falta la definicion o la etiqueta y conservando `DESCRIPTION` (#375).
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
