@@ -26,6 +26,7 @@ const wireItem = {
     actor_email: 'admin@vesotel.com',
     company_id: 'c-1',
     target_user_id: null,
+    target_email: null,
     old_value: { is_active: true },
     new_value: { is_active: false },
     reason: 'Impago',
@@ -106,6 +107,7 @@ describe('Audit logs API Client (v2)', () => {
                     actorEmail: 'admin@vesotel.com',
                     companyId: 'c-1',
                     targetUserId: null,
+                    targetEmail: null,
                     oldValue: { is_active: true },
                     newValue: { is_active: false },
                     reason: 'Impago',
@@ -113,6 +115,20 @@ describe('Audit logs API Client (v2)', () => {
                 },
             ],
         });
+    });
+
+    it('getAuditLogs convierte target_email en targetEmail cuando tiene valor', async () => {
+        (mockedApi.get as any).mockResolvedValue({
+            data: {
+                total: 1,
+                items: [{ ...wireItem, target_user_id: 't-1', target_email: 'monitor@example.com' }],
+            },
+        });
+
+        const result = await getAuditLogs();
+
+        expect(result.items[0].targetUserId).toBe('t-1');
+        expect(result.items[0].targetEmail).toBe('monitor@example.com');
     });
 
     it('getAuditActions hace GET /v2/admin/audit-logs/actions y devuelve la lista', async () => {
