@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Selector de contexto (`ScopeSelectionDialog`): para usuarios que no son administradores de plataforma, la tarjeta de la empresa activa muestra el boton deshabilitado "Empresa activa" con un check en lugar de "Entrar" y pulsarla no llama a `switchScope` ni recarga la pantalla; las demas empresas mantienen "Entrar" y la vista de administrador de plataforma no cambia (#354)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
