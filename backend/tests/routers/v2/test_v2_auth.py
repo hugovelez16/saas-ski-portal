@@ -508,6 +508,7 @@ def test_gateway_rate_limit_maps_cover_v2_auth_routes(conf_name):
         "/api/v2/auth/2fa/setup",
         "/api/v2/auth/2fa/activate",
         "/api/v2/auth/2fa/disable",
+        "/api/v2/me/password-setup-email",
         "/api/v2/admin/impersonate/00000000-0000-0000-0000-000000000001",
     ):
         assert any(re.search(pat, uri) for pat in auth_patterns), f"{uri} sin limite en {conf_name}"

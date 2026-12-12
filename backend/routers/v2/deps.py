@@ -14,11 +14,13 @@ from src.access.application.use_cases.user.create_user import CreateUserUseCase
 from src.access.application.use_cases.user.get_my_profile import GetMyProfileUseCase
 from src.access.application.use_cases.user.get_user import GetUserUseCase
 from src.access.application.use_cases.user.list_users import ListUsersUseCase
+from src.access.application.use_cases.user.request_first_password_setup import RequestFirstPasswordSetupUseCase
 from src.access.application.use_cases.user.reset_user_password import ResetUserPasswordUseCase
 from src.access.application.use_cases.user.reset_user_two_factor import ResetUserTwoFactorUseCase
 from src.access.application.use_cases.user.set_user_status import SetUserStatusUseCase
 from src.access.application.use_cases.user.update_my_profile import UpdateMyProfileUseCase
 from src.access.application.use_cases.user.update_user import UpdateUserUseCase
+from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
 from src.access.infrastructure.security.auth_adapters import (
     AuthPasswordHasher,
     EmailUserMailer,
@@ -166,6 +168,14 @@ def get_update_my_profile_use_case(db: Session = Depends(get_db)) -> UpdateMyPro
 
 def get_change_my_password_use_case(db: Session = Depends(get_db)) -> ChangeMyPasswordUseCase:
     return ChangeMyPasswordUseCase(SqlAlchemyUserRepository(db), AuthPasswordHasher())
+
+
+def get_request_first_password_setup_use_case(db: Session = Depends(get_db)) -> RequestFirstPasswordSetupUseCase:
+    return RequestFirstPasswordSetupUseCase(
+        SqlAlchemyUserRepository(db),
+        EmailUserMailer(),
+        RedisRateLimiter(),
+    )
 
 
 # --- Modulos y suscripciones (#229) ---

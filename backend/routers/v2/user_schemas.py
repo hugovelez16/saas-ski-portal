@@ -20,6 +20,7 @@ class UserOut(V2Model):
     is_manager: bool = False
     is_active_worker: bool = False
     must_change_password: bool = False
+    has_password: bool = True
     is_2fa_enabled: bool = False
     is_impersonated: bool = False
     is_platform_admin: bool = False
@@ -66,7 +67,7 @@ class MyProfileUpdateIn(V2Model):
 
 
 class PasswordChangeIn(V2Model):
-    current_password: str
+    current_password: str = ""
     new_password: str
 
 
@@ -81,6 +82,7 @@ def user_out(user: Any, **extra: Any) -> UserOut:
         role=str(role),
         is_active=bool(user.is_active),
         must_change_password=bool(user.must_change_password),
+        has_password=bool(getattr(user, "has_password", True)),
         is_2fa_enabled=bool(user.is_2fa_enabled),
         created_at=user.created_at,
         **extra,

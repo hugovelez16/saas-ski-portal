@@ -88,6 +88,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         last_name,
         hashed_password,
         must_change_password,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ):
@@ -103,6 +104,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
             role=UserRole.USER,
             is_active=True,
             must_change_password=must_change_password,
+            has_password=has_password,
             email_verified_at=datetime.now(UTC) if verified else None,
         )
         return self.seed(user, password_hash=hashed_password)
@@ -640,3 +642,41 @@ async def test_issue_auth_session_blocks_unverified_user_but_allows_pa():
     pa = User(id="pa1", email="pa@vesotel.com", role=UserRole.ADMIN, is_active=True, email_verified_at=None)
     res = await uc.execute(user=pa)
     assert res.refresh_token is not None
+
+
+async def test_create_autonomous_account_sets_has_password_flag():
+    from src.access.application.use_cases.auth.register_user import create_autonomous_account
+
+    users = _InMemoryUserRepo()
+    companies = _InMemoryCompanyRepo()
+    members = _InMemoryMemberRepo()
+    audit = _InMemoryAuditLog()
+
+    created_google = await create_autonomous_account(
+        user_repo=users,
+        company_repo=companies,
+        member_repo=members,
+        audit_log=audit,
+        email="g@vesotel.com",
+        first_name="G",
+        last_name="User",
+        hashed_password=f"hashed:{_pw()}",
+        has_password=False,
+        verified=True,
+        source="google",
+    )
+    created_regular = await create_autonomous_account(
+        user_repo=users,
+        company_repo=companies,
+        member_repo=members,
+        audit_log=audit,
+        email="r@vesotel.com",
+        first_name="R",
+        last_name="User",
+        hashed_password=f"hashed:{_pw()}",
+        verified=False,
+        source="public_register",
+    )
+
+    assert created_google is not None and created_google[0].has_password is False
+    assert created_regular is not None and created_regular[0].has_password is True

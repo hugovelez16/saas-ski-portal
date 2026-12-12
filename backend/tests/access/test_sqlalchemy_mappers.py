@@ -30,3 +30,20 @@ def test_user_mapper_bidirectional():
     assert domain_entity.email == user.email
     assert domain_entity.role == UserRole.ADMIN
     assert domain_entity.full_name == "Carlos Gomez"
+    assert domain_entity.has_password is True
+
+
+def test_user_mapper_preserves_has_password_false():
+    user = User(
+        id="usr-google",
+        email="google@vesotel.com",
+        has_password=False,
+        google_sub="sub-123",
+    )
+
+    orm_model = SqlAlchemyUserMapper.to_orm(user, hashed_password=secrets.token_urlsafe())
+    assert orm_model.has_password is False
+
+    domain_entity = SqlAlchemyUserMapper.to_domain(orm_model)
+    assert domain_entity.has_password is False
+    assert domain_entity.google_sub == "sub-123"

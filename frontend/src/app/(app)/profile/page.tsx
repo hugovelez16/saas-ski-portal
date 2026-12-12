@@ -41,7 +41,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { getUserRates, updateUserRates } from "@/lib/api/settings";
 import { getCompany } from "@/lib/api/companies";
-import { updateMe, changePassword } from "@/lib/api/users";
+import { updateMe, changePassword, requestPasswordSetupEmail } from "@/lib/api/users";
 import { useAuth } from "@/context/AuthContext";
 import { Company, CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
@@ -78,6 +78,8 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
   const isMobileLayout = useMobileLayout();
+  const hasPassword = user?.hasPassword !== false;
+  const [passwordSetupSent, setPasswordSetupSent] = useState(false);
   // Queries
 
 
@@ -143,6 +145,7 @@ export default function ProfilePage() {
         lastName: user.lastName || "",
       });
     }
+    setPasswordSetupSent(false);
   }, [user?.id, userForm]);
 
   // Sync rate form
@@ -212,6 +215,24 @@ export default function ProfilePage() {
         title: "Failed to update password",
         description: error.response?.data?.detail || "Please check your current password",
         variant: "destructive"
+      });
+    },
+  });
+
+  const passwordSetupMutation = useMutation({
+    mutationFn: () => requestPasswordSetupEmail(),
+    onSuccess: () => {
+      setPasswordSetupSent(true);
+      toast({
+        title: "Enlace enviado",
+        description: "Revisa tu correo para crear tu primera contraseña.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "No se pudo enviar el enlace",
+        description: error.response?.data?.detail || "Inténtalo de nuevo más tarde.",
+        variant: "destructive",
       });
     },
   });
@@ -390,65 +411,94 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        {/* Password Change Section */}
+        {/* Password Change / First Password Setup Section */}
         <Card>
           <CardHeader>
-            <CardTitle>Change Password</CardTitle>
-            <CardDescription>Ensure your account is using a long, random password to stay secure.</CardDescription>
+            <CardTitle>{hasPassword ? "Change Password" : "Crear contraseña"}</CardTitle>
+            <CardDescription>
+              {hasPassword
+                ? "Ensure your account is using a long, random password to stay secure."
+                : "Actualmente inicias sesión con Google y no tienes una contraseña propia. Para crear tu primera contraseña de forma segura, te enviaremos un enlace de confirmación a tu correo."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...passwordForm}>
-              <form onSubmit={passwordForm.handleSubmit((data) => passwordMutation.mutate(data))} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <FormField
-                  control={passwordForm.control}
-                  name="current_password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Current Password</FormLabel>
-                      <FormControl>
-                        <Input type="password" placeholder="******" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="hidden md:block"></div> {/* Spacer */}
+            {hasPassword ? (
+              <Form {...passwordForm}>
+                <form onSubmit={passwordForm.handleSubmit((data) => passwordMutation.mutate(data))} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField
+                    control={passwordForm.control}
+                    name="current_password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Current Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="******" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="hidden md:block"></div> {/* Spacer */}
 
-                <FormField
-                  control={passwordForm.control}
-                  name="new_password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>New Password</FormLabel>
-                      <FormControl>
-                        <Input type="password" placeholder="******" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={passwordForm.control}
-                  name="confirm_password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirm New Password</FormLabel>
-                      <FormControl>
-                        <Input type="password" placeholder="******" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={passwordForm.control}
+                    name="new_password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>New Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="******" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={passwordForm.control}
+                    name="confirm_password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirm New Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="******" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <div className="md:col-span-2">
-                  <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
-                    {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Update Password
-                  </Button>
-                </div>
-              </form>
-            </Form>
+                  <div className="md:col-span-2">
+                    <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
+                      {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Update Password
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            ) : (
+              <div className="space-y-4">
+                {user?.email && (
+                  <p className="text-sm text-muted-foreground">
+                    Cuenta: <span className="font-medium text-foreground">{user.email}</span>
+                  </p>
+                )}
+                {passwordSetupSent && (
+                  <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+                    Te hemos enviado un enlace a {user?.email}. Ábrelo para elegir tu contraseña (caduca en 30 minutos).
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={passwordSetupMutation.isPending || Boolean(user?.isReadOnlyView)}
+                  onClick={() => passwordSetupMutation.mutate()}
+                >
+                  {passwordSetupMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {passwordSetupSent ? "Reenviar enlace" : "Enviar enlace para crear contraseña"}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
 

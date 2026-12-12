@@ -51,9 +51,11 @@ def _to_domain_user(current_user: Any) -> DomainUser:
         is_active=bool(current_user.is_active),
         role=role,
         must_change_password=bool(getattr(current_user, "must_change_password", False)),
+        has_password=bool(getattr(current_user, "has_password", True)),
         is_2fa_enabled=bool(current_user.is_2fa_enabled),
         has_otp_secret=bool(getattr(current_user, "otp_secret", None)),
         email_verified_at=getattr(current_user, "email_verified_at", None),
+        google_sub=getattr(current_user, "google_sub", None),
     )
 
 
