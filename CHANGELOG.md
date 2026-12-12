@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Frontend: se fija `legacy-peer-deps=true` en `frontend/.npmrc` (por los conflictos de `peerDependencies` de `react-day-picker@8.10.1` y `vaul@0.9.9` con React 19.2.0) y se retira la bandera `--legacy-peer-deps` de `frontend/Dockerfile` (copiando `.npmrc` en la etapa `deps`) y `.github/workflows/ci.yml` para que `npm ci` funcione sin banderas en CI, Docker y desarrollo local (#398)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
