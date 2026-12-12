@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Prompt del asistente de ayuda (`SYSTEM_PROMPT_BASE` en `backend/src/assistant/domain/prompt.py`): anade reglas obligatorias para responder en texto plano sin markdown (sin asteriscos, almohadillas, guiones de lista, tablas ni bloques de codigo), de forma breve y concreta con pantalla y boton exactos y pidiendo un dato en una sola frase ante preguntas ambiguas, manteniendo las reglas existentes (#367)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
