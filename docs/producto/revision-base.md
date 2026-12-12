@@ -174,7 +174,7 @@ para no romperlo.
 | 1 | **API v1 y v2 a la vez** (`/api/` en `camelCase`, `/api/v2/` en `snake_case`) | Cada endpoint de empresa existe dos veces, con dos clientes en el frontend y pruebas de paridad. 63 rutas en `backend/routers`. Los agentes dudan de cual tocar | Mantener O4, pero cada contexto migrado borra su v1 en la misma serie de PR, con fecha. Ningun endpoint nuevo en v1 (P13) |
 | 2 | **RLS de PostgreSQL** (O1, decidida para despues de O4) | `SET LOCAL app.company_id` en cada transaccion, PA exento, politicas por tabla, migraciones y tests solo en PostgreSQL. Con un unico usuario de BD y el filtro por `company_id` ya probado, protege sobre todo de un fallo de consulta | Aplazar hasta tener la matriz de permisos probada por HTTP y `company_id` NOT NULL. Revisar con mas de 10 escuelas (P12) |
 | 3 | **Dos mecanismos de soporte** ("ver como" y suplantacion) | 91 referencias en codigo, 11 reglas R-ACC (42 y 44 a 53), claims propios, banner, lista de escrituras permitidas, hallazgo #79 | Uno solo: suplantacion de solo lectura de un usuario concreto (P4) |
-| 4 | **Cache Redis de acceso** (60 s con invalidacion) | `access_cache.py`, invalidacion en dos repositorios y en `crud.join_company`, tests de backoff. Un fallo de invalidacion deja permisos viejos 60 s | Quitarla: con decenas de usuarios, leer la membresia por peticion es una consulta por clave primaria (P11) |
+| 4 | **Cache Redis de acceso** (60 s con invalidacion) | `access_cache.py`, invalidacion en dos repositorios y en `crud.join_company`, tests de backoff. Un fallo de invalidacion deja permisos viejos 60 s | Quitarla: con decenas de usuarios, leer la membresia por peticion es una consulta por clave primaria (P11; revisada el 2026-12-11 en #397: se mantiene en uso) |
 | 5 | **Modulos con alcance de usuario** y `target_scope` | Union de suscripciones personales y de empresa en `GET /modules/me` y `require_module`, con su caso de empresa suspendida | Solo empresa en v1; el alcance usuario vuelve con O16 (P10) |
 | 6 | **Modulo `billing` sembrado** sin billing avanzado (O11) | Aparece en el catalogo y en el menu sin funcionalidad de pago detras | Retirarlo del catalogo hasta O11 (P17) |
 | 7 | **Admin de empresa reservado** | Rama en `normalize_member_role`, valor en el enum, texto en glosario y logica | Eliminarlo (P3) |
@@ -378,6 +378,13 @@ El rol se cachea 60 s con invalidacion en cada cambio de membresia o empresa.
 - Notas:
 - **Decision (2026-11-22):** se quita la cache Redis de acceso. Retira en
   objetivo R-ACC-21 y R-ACC-22 (ver `acceso.md`, R-ACC-79).
+- **Revision (2026-12-11, #397):** se descarta/aplaza la retirada por decision
+  del responsable. La cache Redis de acceso (`backend/access_cache.py`, TTL
+  60 s, clave `access:<user>:<company>`) sigue en uso desde
+  `load_company_facts` (`backend/routers/deps.py`) con invalidacion en
+  `company_repository.py` y `company_member_repository.py`; si Redis falla o
+  no tiene dato se lee de BD y no cachea empresas inexistentes. R-ACC-21 y
+  R-ACC-22 siguen vigentes y R-ACC-79 pasa a retirada.
 
 ### P12. RLS de PostgreSQL
 
