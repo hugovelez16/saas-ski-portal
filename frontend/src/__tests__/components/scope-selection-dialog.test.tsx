@@ -27,11 +27,11 @@ vi.mock("@/lib/api/companies", async (importOriginal) => {
 
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 
-const renderDialog = () => {
+const renderDialog = (onOpenChange: (open: boolean) => void = vi.fn()) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ScopeSelectionDialog open onOpenChange={vi.fn()} />
+      <ScopeSelectionDialog open onOpenChange={onOpenChange} />
     </QueryClientProvider>
   );
 };
@@ -78,7 +78,8 @@ describe("ScopeSelectionDialog", () => {
     expect(switchScope.mock.calls[2][1]).toBeUndefined();
   });
 
-  it("muestra un unico boton Entrar a un manager y no ofrece cambio de rol", async () => {
+  it("marca la empresa activa sin Entrar y permite entrar en otra empresa", async () => {
+    const onOpenChange = vi.fn();
     authState.user = {
       id: "u1",
       email: "m@b.c",
@@ -90,20 +91,65 @@ describe("ScopeSelectionDialog", () => {
       activeRole: "manager",
       createdAt: "2026-01-01T00:00:00",
     };
-    getMyCompanies.mockResolvedValue([{ id: "c1", name: "Querkus", role: "manager" }]);
+    getMyCompanies.mockResolvedValue([
+      { id: "c1", name: "Querkus", role: "manager" },
+      { id: "c2", name: "Pista Azul", role: "worker" },
+    ]);
 
-    renderDialog();
+    renderDialog(onOpenChange);
 
     await waitFor(() => expect(screen.getByText("Querkus")).toBeTruthy());
+    expect(screen.getByText("Pista Azul")).toBeTruthy();
 
-    const entrar = screen.getAllByRole("button", { name: "Entrar" });
-    expect(entrar).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Ver como/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Gestionar" })).toBeNull();
     expect(screen.getByText("Tu Rol: manager")).toBeTruthy();
 
+    const activeBtn = screen.getByRole("button", { name: "Empresa activa" });
+    expect(activeBtn).toBeDisabled();
+    expect(activeBtn.querySelector("svg")).not.toBeNull();
+
+    fireEvent.click(activeBtn);
+    expect(switchScope).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    const entrar = screen.getAllByRole("button", { name: "Entrar" });
+    expect(entrar).toHaveLength(1);
+    expect(entrar[0]).not.toBeDisabled();
+
     fireEvent.click(entrar[0]);
-    expect(switchScope).toHaveBeenCalledWith("c1", undefined);
+    expect(switchScope).toHaveBeenCalledTimes(1);
+    expect(switchScope).toHaveBeenCalledWith("c2", undefined);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("muestra Empresa activa deshabilitado para un worker con una sola empresa y no llama a switchScope", async () => {
+    const onOpenChange = vi.fn();
+    authState.user = {
+      id: "u2",
+      email: "w@b.c",
+      role: "user",
+      isManager: false,
+      isPlatformAdmin: false,
+      isActive: true,
+      activeCompanyId: "c1",
+      activeRole: "worker",
+      createdAt: "2026-01-01T00:00:00",
+    };
+    getMyCompanies.mockResolvedValue([{ id: "c1", name: "Autonoma SL", role: "worker" }]);
+
+    renderDialog(onOpenChange);
+
+    await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
+
+    const activeBtn = screen.getByRole("button", { name: "Empresa activa" });
+    expect(activeBtn).toBeDisabled();
+    expect(activeBtn.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Entrar" })).toBeNull();
+
+    fireEvent.click(activeBtn);
+    expect(switchScope).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("no ofrece empresas suspendidas a un manager y muestra el aviso si no queda ninguna", async () => {
