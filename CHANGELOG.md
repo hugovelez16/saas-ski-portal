@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Preferencias de avisos push (`/profile`): con horas de silencio guardadas se muestra el boton "Quitar horas de silencio" junto a los campos de silencio (area tactil minima de 44 px) para vaciar inicio y fin y guardar `quietHours: null`; sin horas guardadas el boton no aparece y se mantiene la validacion actual (#384)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
