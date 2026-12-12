@@ -28,13 +28,19 @@ class _FakeAccess:
 
 
 class _FakeQuery:
-    def __init__(self, items=()):
+    def __init__(self, items=(), definitions=None):
         self.items = list(items)
+        self.definitions = definitions if definitions is not None else {}
         self.calls: list[tuple] = []
+        self.company_work_types_calls: list[str] = []
 
     async def list(self, f, skip, limit):
         self.calls.append((f, skip, limit))
         return list(self.items)
+
+    async def company_work_types(self, company_id: str):
+        self.company_work_types_calls.append(company_id)
+        return self.definitions
 
 
 def _scope() -> CalendarFeedScope:
@@ -83,6 +89,7 @@ async def test_token_con_formato_invalido_devuelve_none_sin_consultar(raw_token)
     assert resultado is None
     assert access.calls == []
     assert query.calls == []
+    assert query.company_work_types_calls == []
 
 
 async def test_token_de_128_caracteres_con_alfabeto_valido_se_consulta():
@@ -117,6 +124,7 @@ async def test_token_sin_fila_o_inactivo_devuelve_none_sin_consultar_turnos():
 
     assert resultado is None
     assert query.calls == []
+    assert query.company_work_types_calls == []
 
 
 # ---------------------------------------------------------------- filtro y rango
@@ -137,6 +145,7 @@ async def test_filtro_usa_usuario_y_empresa_del_alcance_y_rango_de_hoy():
     assert filtro.end_date == date(2027, 12, 8)
     assert skip == 0
     assert limit == CALENDAR_FEED_MAX_EVENTS == 5000
+    assert query.company_work_types_calls == [alcance.company_id]
 
 
 async def test_salida_es_calendario_con_nombre_de_empresa_y_turnos_devueltos():
@@ -148,6 +157,51 @@ async def test_salida_es_calendario_con_nombre_de_empresa_y_turnos_devueltos():
     assert body.startswith("BEGIN:VCALENDAR\r\n")
     assert "X-WR-CALNAME:Turnos - Escuela Norte\r\n" in body
     assert f"UID:{turno.id}@saas-ski-portal\r\n" in body
+
+
+async def test_summary_usa_etiqueta_de_la_empresa_del_token_y_mantiene_descripcion():
+    """R-ACC-98, R-ACC-97, R-ACC-33, #375: SUMMARY usa label de worklog_definitions de la empresa del token y conserva DESCRIPTION."""
+    alcance = _scope()
+    turno = _turno(type="dias_sueltos", description="Clases de iniciacion")
+    query = _FakeQuery(
+        [turno],
+        definitions={"dias_sueltos": {"label": "Dias sueltos", "unit": "days"}},
+    )
+
+    body = await _caso(_FakeAccess(alcance), query).execute(secrets.token_urlsafe(32))
+
+    assert body is not None
+    assert query.company_work_types_calls == [alcance.company_id]
+    lineas = body.split("\r\n")
+    assert "SUMMARY:Dias sueltos" in lineas
+    assert "SUMMARY:dias_sueltos" not in lineas
+    assert "DESCRIPTION:Clases de iniciacion" in lineas
+    assert "X-WR-CALNAME:Turnos - Escuela Norte" in lineas
+    assert f"UID:{turno.id}@saas-ski-portal" in lineas
+
+
+@pytest.mark.parametrize(
+    "definitions",
+    [
+        pytest.param({}, id="sin_definicion"),
+        pytest.param({"dias_sueltos": {"unit": "days"}}, id="sin_clave_label"),
+        pytest.param({"dias_sueltos": {"label": "", "unit": "days"}}, id="label_vacio"),
+        pytest.param({"dias_sueltos": {"label": None, "unit": "days"}}, id="label_none"),
+        pytest.param({"dias_sueltos": "invalido"}, id="definicion_no_dict"),
+        pytest.param(None, id="definitions_none"),
+    ],
+)
+async def test_summary_usa_codigo_si_el_tipo_no_tiene_definicion_ni_etiqueta(definitions):
+    """R-ACC-98, #375: si falta definicion o label valido, SUMMARY usa el codigo y sin descripcion no escribe DESCRIPTION."""
+    turno = _turno(type="dias_sueltos", description=None)
+    query = _FakeQuery([turno], definitions=definitions)
+
+    body = await _caso(_FakeAccess(_scope()), query).execute(secrets.token_urlsafe(32))
+
+    assert body is not None
+    lineas = body.split("\r\n")
+    assert "SUMMARY:dias_sueltos" in lineas
+    assert not any(linea.startswith("DESCRIPTION:") for linea in lineas)
 
 
 # ---------------------------------------------------------------- calendar_feed_range

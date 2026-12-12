@@ -22,6 +22,9 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- Feed iCal de turnos (`GET /api/v2/calendar-feed/{token}.ics`): `SUMMARY` de cada evento usa la etiqueta legible del tipo de turno (`worklog_definitions`) de la empresa del token en lugar del codigo interno, manteniendo el codigo como alternativa si falta la definicion o la etiqueta y conservando `DESCRIPTION` (#375).
 ### Corregido
 
 - Avisos al equipo (`/manager/notifications`): en modo suplantacion (`isReadOnlyView`) se muestra "En modo suplantación (solo lectura) no se pueden enviar avisos." en lugar del mensaje de rol de manager; el bloqueo del envio y el mensaje para usuarios sin rol de manager ni administrador de plataforma no cambian (#341)
