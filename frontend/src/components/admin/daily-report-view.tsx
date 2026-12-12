@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
+import { isForbiddenError } from "@/lib/api";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { WorkLogCalendar, colorForMember, workLogToEvent } from "@/components/work-log-calendar";
 import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
@@ -18,10 +19,12 @@ const VIEWS: Array<"timeGridDay"> = ["timeGridDay"];
 export function DailyReportView({ companyId }: DailyReportViewProps) {
     const [dateKey, setDateKey] = useState<string>(format(new Date(), "yyyy-MM-dd"));
 
-    const { data: report, isLoading } = useQuery({
+    const { data: report, isLoading, isError, error } = useQuery({
         queryKey: ["daily-report", companyId, dateKey],
         queryFn: () => getDailyReport(companyId, dateKey),
         enabled: !!companyId,
+        placeholderData: keepPreviousData,
+        retry: false,
     });
 
     const events = useMemo(() => {
@@ -61,13 +64,23 @@ export function DailyReportView({ companyId }: DailyReportViewProps) {
             {isLoading ? (
                 <div className="flex justify-center p-4"><Loader2 className="animate-spin" /></div>
             ) : null}
-            <WorkLogCalendar
-                events={events}
-                initialView="timeGridDay"
-                views={VIEWS}
-                persistenceKey={CALENDAR_PAGE_KEYS.adminDailyReportView}
-                onRangeChange={handleRangeChange}
-            />
+            {isError ? (
+                <p role="alert" className="text-sm text-destructive">
+                    {isForbiddenError(error)
+                        ? "El módulo Parte diario no está activo para esta empresa"
+                        : "No se pudo cargar el parte diario. Inténtalo de nuevo más tarde."}
+                </p>
+            ) : (
+                <div className="h-[calc(100dvh-15rem)] min-h-[28rem] md:h-[calc(100dvh-14rem)]">
+                    <WorkLogCalendar
+                        events={events}
+                        initialView="timeGridDay"
+                        views={VIEWS}
+                        persistenceKey={CALENDAR_PAGE_KEYS.adminDailyReportView}
+                        onRangeChange={handleRangeChange}
+                    />
+                </div>
+            )}
         </div>
     );
 }
