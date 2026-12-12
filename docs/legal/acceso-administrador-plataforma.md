@@ -195,7 +195,7 @@ Los datos vigentes en `frontend/src/lib/legal-config.ts` son:
   - 2FA obligatorio para cuentas con rol PA.
   - Retirada o anonimizacion de `scripts/sync_db.sh` y retirada de `scripts/sync_to_prod.sh`.
   - Cifrado en reposo de copias de seguridad en NAS y ensayo real del procedimiento de restauracion (`docs/operaciones/backups.md` 4.3).
-  - Eliminacion de la cache Redis de 60 s de membresias (`R-ACC-79`) para revocacion inmediata de permisos.
+  - Eliminacion de la cache Redis de 60 s de membresias (`R-ACC-79`) para revocacion inmediata de permisos (descartada/aplazada el 2026-12-11 en #397; se mantiene la cache con invalidacion inmediata R-ACC-21 y R-ACC-22).
   - Politica de rotacion y retencion de logs de Nginx y contenedores Docker.
 
 ### 8.2. Procedimiento de notificacion de brechas (arts. 33-34 RGPD y clausula 11)

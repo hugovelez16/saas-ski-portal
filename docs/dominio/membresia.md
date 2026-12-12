@@ -13,8 +13,9 @@ Las reglas de acceso se enlazan, no se repiten (`acceso.md`): R-ACC-18 a R-ACC-2
 R-ACC-34 a R-ACC-36 (empresa activa), R-ACC-64 y R-ACC-65 (quien anade y quien
 concede), R-ACC-69 (usuarios demo manager y worker de la empresa Demo), R-ACC-75
 a R-ACC-77 (alta publica B2C: una empresa con el usuario como unico worker, sin
-manager; es un caso de alta de membresia, no un tipo de miembro) y R-ACC-79 (rol
-y estado se leen de BD en cada peticion, sin cache). La "empresa personal" esta
+manager; es un caso de alta de membresia, no un tipo de miembro) y R-ACC-21 y
+R-ACC-22 (cache Redis de 60 s de hechos de acceso con invalidacion al cambiar
+empresa o membresia; R-ACC-79 retirada el 2026-12-11, #397). La "empresa personal" esta
 retirada (P2).
 
 ## Campos
@@ -51,7 +52,7 @@ retirada (P2).
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-MEM-08 | Desactivar una membresia conserva sus turnos y corta el acceso a la empresa en la siguiente peticion (R-ACC-18, R-ACC-79). No hay `default_company_id` que reasignar: el siguiente login cae en el fallback de R-ACC-34 | Cerrado | 5 | `backend/src/membership/application/use_cases/set_member_status.py`, `backend/src/membership/application/use_cases/get_active_membership.py` (`GetActiveMembershipUseCase`); la cache de acceso se quita: objetivo |
+| R-MEM-08 | Desactivar una membresia conserva sus turnos, invalida su cache de acceso en Redis y corta el acceso a la empresa en la siguiente peticion (R-ACC-18, R-ACC-22). No hay `default_company_id` que reasignar: el siguiente login cae en el fallback de R-ACC-34 | Cerrado | 5, #397 | `backend/src/membership/application/use_cases/set_member_status.py`, `backend/src/membership/application/use_cases/get_active_membership.py` (`GetActiveMembershipUseCase`), `backend/src/membership/infrastructure/company_member_repository.py` (`access_cache.invalidate_membership`) |
 | R-MEM-09 | Eliminar una membresia solo es posible si no tiene turnos ni nada asociado, sin cascadas. Si los tiene, queda inactiva y conserva los turnos | Cerrado | 5 | `backend/src/membership/application/use_cases/remove_member.py` (`count_work_logs`; hoy solo comprueba turnos) |
 | R-MEM-10 | Desactivar o eliminar: el PA cualquier membresia; el manager solo las de workers de su empresa activa (403 si el destino es manager) | Cerrado | P6, R-ACC-64 | `backend/routers/v2/members.py:set_member_status`, `backend/routers/v2/members.py:remove_member`, `backend/src/membership/application/use_cases/set_member_status.py:SetMemberStatusUseCase.execute` |
 | R-MEM-11 | Un worker desactivado lo reactivan el manager de su empresa y el PA. Un manager desactivado lo reactiva solo el PA | Cerrado | Decision 2026-11-22 (O8), Repaso 2026-11-25 | `backend/routers/v2/members.py:set_member_status`, `backend/src/membership/application/use_cases/set_member_status.py:SetMemberStatusUseCase.execute` |
@@ -116,7 +117,7 @@ R-ACC-29 (solo el PA cambia el rol) viven en `acceso.md`.
 
 ## Relacion con otras entidades
 
-- Acceso (`R-ACC`): rol y `is_active` deciden R-ACC-18, R-ACC-23 y R-ACC-79.
+- Acceso (`R-ACC`): rol y `is_active` deciden R-ACC-18, R-ACC-21, R-ACC-22 y R-ACC-23.
 - Empresa (`R-EMP`): `default_is_gross` se copia al miembro nuevo (R-EMP-46); borrar la empresa exige que no haya miembros.
 - Turno (`R-TUR`, #68): crear turnos exige membresia activa del usuario del turno.
 - Tarifa (`R-TAR`, #69): el contenido de `rates_config` y quien lo edita.
