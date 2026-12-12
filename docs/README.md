@@ -14,6 +14,7 @@ Las reglas generales estan en [../CLAUDE.md](../CLAUDE.md).
 | [preguntas-abiertas.md](preguntas-abiertas.md) | Decisiones de negocio sin cerrar, con ID `O<n>` | Si una regla esta `Abierto` o vas a decidir algo de negocio |
 | [producto/resumen-producto.md](producto/resumen-producto.md) | Resumen ejecutivo del producto: que es, para quien, capacidades, diferenciales y modelo comercial | Al presentar o evaluar el producto |
 | [producto/dossier-producto.md](producto/dossier-producto.md) | Dossier completo de producto por bloques funcionales, arquitectura, operacion y limites actuales | Al revisar el inventario completo del software |
+| [producto/contenido-video.md](producto/contenido-video.md) | Analisis de capacidades y limites del trabajador, plan de videos (TikTok, Reels y YouTube), bloque para empresas y guia de produccion | Al preparar o grabar videos de producto y marketing |
 | [producto/revision-base.md](producto/revision-base.md) | Propuesta: modelo minimo, matriz de permisos, configuracion por capas, recortes y reglas de estructura para la migracion, con cuestionario | Antes de disenar reglas de dominio, permisos o la migracion hexagonal, mientras siga en estado Propuesta |
 | [producto/cobros.md](producto/cobros.md) | Modelo objetivo de cobro, reparto portal/Odoo, flujo mensual, fases 0-4 y datos conocidos de Odoo | Tareas de planes, limites, cobros o integracion con Odoo |
 | [planes-y-precios.md](planes-y-precios.md) | Planes comerciales y cambio de plan | Tareas de landing, planes o modulos de pago |
