@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Avisos al equipo (`/manager/notifications`): en modo suplantacion (`isReadOnlyView`) se muestra "En modo suplantación (solo lectura) no se pueden enviar avisos." en lugar del mensaje de rol de manager; el bloqueo del envio y el mensaje para usuarios sin rol de manager ni administrador de plataforma no cambian (#341)
+
 ## [1.0.0] - 2026-12-10
 
 ### Tipo de Cambio SemVer
