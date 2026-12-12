@@ -116,7 +116,7 @@ Inventario funcional y tecnico del software en su estado actual (rama `develop`)
 Hechos verificados en el codigo y en los ADRs a fecha de este documento:
 
 - **Autenticacion, aislamiento y permisos**:
-  - `backend/routers/deps.py` mantiene una cache Redis de 60 s (`access_cache.py`) sobre los datos de acceso, pendiente de retirar segun ADR-0003.
+  - `load_company_facts` en `backend/routers/deps.py` mantiene en uso la cache Redis de 60 s (`backend/access_cache.py`, clave `access:<user>:<company>`) antes de consultar BD para evitar una consulta por peticion, con invalidacion en `company_repository.py` y `company_member_repository.py`, lectura directa de BD ante fallo o ausencia y sin cachear empresas inexistentes, por decision del responsable (ADR-0003, #397; P11 descartada/aplazada).
   - El aislamiento multiempresa depende de la capa de aplicacion; la RLS de PostgreSQL esta aplazada (ADR-0004, `O1`) y la columna `work_logs.company_id` sigue siendo `nullable=True` en `backend/models.py` aunque el esquema de entrada exige empresa.
   - La matriz centralizada de permisos (`require(Action.*)`) y la exposicion de acciones permitidas en `/me` estan pendientes de implementar (ADR-0005).
   - La suplantacion de solo lectura convive en codigo con el mecanismo legado `view_as` (ADR-0012).
