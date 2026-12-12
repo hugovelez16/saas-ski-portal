@@ -1,9 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import { CALENDAR_HOURS_KEY } from "@/lib/calendar-preferences";
 import { DayTimeline, type DayTimelineLog, type DayTimelineMember } from "../day-timeline";
 import { colorForMember } from "../monitor-colors";
 import { formatCurrency } from "@/lib/utils";
 import type { CalendarViewer } from "../work-log-visibility";
+
+class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const DAY = new Date(2026, 2, 10); // 2026-03-10 local
 
@@ -36,6 +44,10 @@ const makeLog = (over: Partial<DayTimelineLog> = {}): DayTimelineLog => ({
 });
 
 describe("DayTimeline", () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
     it("muestra una fila por cada miembro activo y excluye inactivos sin turno", () => {
         render(
             <DayTimeline
@@ -467,5 +479,54 @@ describe("DayTimeline", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Hoy" }));
         expect(onDateChange.mock.calls[2][0].getDate()).toBe(15);
+    });
+
+    it("selector de fecha abre calendario en espanol (lunes primero) y llama a onDateChange al elegir dia (#362)", async () => {
+        const onDateChange = vi.fn();
+        render(
+            <DayTimeline
+                date={DAY}
+                members={members}
+                logs={[]}
+                viewer={managerViewer}
+                onDateChange={onDateChange}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole("button", { name: /Seleccionar fecha:/i }));
+        const popover = await screen.findByTestId("calendar-date-picker-popover");
+        const headers = within(popover).getAllByRole("columnheader");
+        expect(headers[0]).toHaveTextContent(/^lu$/i);
+        expect(headers[6]).toHaveTextContent(/^do$/i);
+
+        fireEvent.click(within(popover).getByRole("gridcell", { name: "18" }));
+        expect(onDateChange).toHaveBeenCalledTimes(1);
+        expect(onDateChange.mock.calls[0][0].getDate()).toBe(18);
+    });
+
+    it("usa el rango horario global de localStorage y persiste cambios de Desde y Hasta (#362)", () => {
+        localStorage.setItem(CALENDAR_HOURS_KEY, JSON.stringify({ start: 8, end: 18 }));
+        render(
+            <DayTimeline
+                date={DAY}
+                members={members}
+                logs={[]}
+                viewer={managerViewer}
+                onDateChange={vi.fn()}
+            />,
+        );
+
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-7")).toBeNull();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-8")).toBeInTheDocument();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-17")).toBeInTheDocument();
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-18")).toBeNull();
+
+        fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "9" } });
+        fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "20" } });
+
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-8")).toBeNull();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-9")).toBeInTheDocument();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-19")).toBeInTheDocument();
+        expect(localStorage.getItem(CALENDAR_HOURS_KEY)).toBe(JSON.stringify({ start: 9, end: 20 }));
     });
 });

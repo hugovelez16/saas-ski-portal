@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Selector de fecha emergente (en espanol y empezando en lunes, visible en escritorio y movil), selector de rango horario global (`calendar_hours_preference`) aplicado a `WorkLogCalendar` y `DayTimeline` y recuerdo de la ultima vista por pagina (`calendarView:<pageKey>`) centralizados en `frontend/src/lib/calendar-preferences.ts` con respaldo seguro frente a SSR y `localStorage` corrupto o bloqueado (#362)
 - Evaluacion de la creacion de empresa autonoma inicial para usuarios existentes en `docs/producto/evaluacion-empresa-autonoma-usuarios-existentes.md` (consulta SQL de solo lectura preparada para produccion sin datos personales, comparativa de opciones, analisis de auditoria/limites/selector, propuesta de redaccion para `R-EMP-15` y borradores de cierre/implementacion) e indexacion en `docs/README.md` (#404)
 - Analisis y matriz de notificaciones push y correo para el administrador de plataforma en `docs/producto/notificaciones-administrador.md` (10 eventos v1, payloads sin datos sensibles, umbrales antirruido, cierre de preguntas abiertas y 6 issues propuestas en 4 fases) e indexacion en `docs/README.md` (#402)
 - Analisis de capacidades y limites del trabajador y plan de contenidos en video (TikTok, Reels, YouTube y bloque para escuelas) con guia de produccion en `docs/producto/contenido-video.md`, enlazado desde `docs/README.md` (#365)

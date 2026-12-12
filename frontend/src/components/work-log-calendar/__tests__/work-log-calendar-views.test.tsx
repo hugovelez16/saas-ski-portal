@@ -4,13 +4,23 @@
 // que recibe FullCalendar, interceptadas con un envoltorio que delega en el componente real.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { ComponentType } from 'react';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { WorkLogCalendarInner } from '../work-log-calendar';
 import { workLogToEvent, type CalendarLog } from '../work-log-events';
+import { CALENDAR_HOURS_KEY, CALENDAR_VIEW_KEY_PREFIX } from '@/lib/calendar-preferences';
 import { formatCurrency } from '@/lib/utils';
+
+// jsdom no implementa ResizeObserver, usado por Popover de Radix.
+class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 
 const calendarSpy = vi.hoisted(() => ({
     props: [] as Array<Record<string, unknown>>,
+    instance: null as { getApi: () => { gotoDate: (d: Date) => void } } | null,
 }));
 
 vi.mock('@fullcalendar/react', async (importOriginal) => {
@@ -19,7 +29,15 @@ vi.mock('@fullcalendar/react', async (importOriginal) => {
     const Actual = mod.default as unknown as ComponentType<Record<string, unknown>>;
     const Spy = React.forwardRef<unknown, Record<string, unknown>>((props, ref) => {
         calendarSpy.props.push(props);
-        return React.createElement(Actual, { ...props, ref });
+        const mergedRef = (node: unknown) => {
+            calendarSpy.instance = node as { getApi: () => { gotoDate: (d: Date) => void } } | null;
+            if (typeof ref === 'function') {
+                ref(node);
+            } else if (ref && typeof ref === 'object') {
+                (ref as { current: unknown }).current = node;
+            }
+        };
+        return React.createElement(Actual, { ...props, ref: mergedRef });
     });
     Spy.displayName = 'FullCalendarSpy';
     return { ...mod, default: Spy };
@@ -65,6 +83,8 @@ const optionFor = (view: string, key: string): unknown => {
 
 beforeEach(() => {
     calendarSpy.props.length = 0;
+    calendarSpy.instance = null;
+    localStorage.clear();
 });
 
 afterEach(() => {
@@ -213,5 +233,196 @@ describe('WorkLogCalendarInner: vista lista (#336)', () => {
         expect(screen.getByText('Ana G.')).toBeInTheDocument();
         expect(screen.queryByText(formatCurrency(0))).toBeNull();
         expect(document.body.textContent).not.toContain('€');
+    });
+});
+
+describe('WorkLogCalendarInner: selector de fecha, rango horario y vista recordada (#362)', () => {
+    it('selector de fecha abre calendario en espanol (lunes primero), llama a gotoDate y actualiza onRangeChange', async () => {
+        const onRangeChange = vi.fn();
+        const today = new Date();
+        const targetDay = today.getDate() === 15 ? 16 : 15;
+
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="timeGridDay"
+                mobile={false}
+                onRangeChange={onRangeChange}
+            />,
+        );
+
+        const api = calendarSpy.instance!.getApi();
+        const gotoSpy = vi.spyOn(api, 'gotoDate');
+
+        fireEvent.click(screen.getByRole('button', { name: /Seleccionar fecha:/i }));
+
+        const popover = await screen.findByTestId('calendar-date-picker-popover');
+        const headers = within(popover).getAllByRole('columnheader');
+        expect(headers[0]).toHaveTextContent(/^lu$/i);
+        expect(headers[6]).toHaveTextContent(/^do$/i);
+
+        const dayButton = within(popover).getByRole('gridcell', { name: String(targetDay) });
+        fireEvent.click(dayButton);
+
+        expect(gotoSpy).toHaveBeenCalledTimes(1);
+        const passedDate = gotoSpy.mock.calls[0][0] as Date;
+        expect(passedDate.getDate()).toBe(targetDay);
+
+        const lastRange = onRangeChange.mock.calls.at(-1)?.[0] as { start: Date; end: Date };
+        expect(lastRange.start.getDate()).toBe(targetDay);
+        expect(lastRange.end.getDate()).toBe(targetDay);
+    });
+
+    it('en movil tambien muestra el selector de fecha y navega con gotoDate', async () => {
+        const today = new Date();
+        const targetDay = today.getDate() === 15 ? 16 : 15;
+
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="timeGridDay"
+                mobile={true}
+            />,
+        );
+
+        const api = calendarSpy.instance!.getApi();
+        const gotoSpy = vi.spyOn(api, 'gotoDate');
+
+        fireEvent.click(screen.getByRole('button', { name: /Seleccionar fecha:/i }));
+        const popover = await screen.findByTestId('calendar-date-picker-popover');
+        fireEvent.click(within(popover).getByRole('gridcell', { name: String(targetDay) }));
+
+        expect(gotoSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('aplica el rango horario guardado en localStorage y hace fallback ante valores corruptos', () => {
+        localStorage.setItem(CALENDAR_HOURS_KEY, JSON.stringify({ start: 8, end: 18 }));
+        const { unmount } = render(
+            <WorkLogCalendarInner events={[]} initialView="timeGridDay" mobile={false} />,
+        );
+        expect(lastCalendarProps().slotMinTime).toBe('08:00:00');
+        expect(lastCalendarProps().slotMaxTime).toBe('18:00:00');
+        unmount();
+
+        localStorage.setItem(CALENDAR_HOURS_KEY, '{corrupto');
+        const { unmount: unmountCorrupt } = render(
+            <WorkLogCalendarInner events={[]} initialView="timeGridDay" mobile={false} />,
+        );
+        expect(lastCalendarProps().slotMinTime).toBe('06:00:00');
+        expect(lastCalendarProps().slotMaxTime).toBe('22:00:00');
+        unmountCorrupt();
+
+        localStorage.setItem(CALENDAR_HOURS_KEY, JSON.stringify({ start: 20, end: 8 }));
+        render(<WorkLogCalendarInner events={[]} initialView="timeGridDay" mobile={false} />);
+        expect(lastCalendarProps().slotMinTime).toBe('06:00:00');
+        expect(lastCalendarProps().slotMaxTime).toBe('22:00:00');
+    });
+
+    it('permite cambiar Desde y Hasta en timeGridWeek, persiste en localStorage y se oculta en mes/lista', () => {
+        render(<WorkLogCalendarInner events={[]} initialView="timeGridWeek" mobile={false} />);
+
+        const startSelect = screen.getByLabelText('Desde') as HTMLSelectElement;
+        const endSelect = screen.getByLabelText('Hasta') as HTMLSelectElement;
+        fireEvent.change(startSelect, { target: { value: '9' } });
+        fireEvent.change(endSelect, { target: { value: '17' } });
+
+        expect(lastCalendarProps().slotMinTime).toBe('09:00:00');
+        expect(lastCalendarProps().slotMaxTime).toBe('17:00:00');
+        expect(localStorage.getItem(CALENDAR_HOURS_KEY)).toBe(JSON.stringify({ start: 9, end: 17 }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Mes' }));
+        expect(screen.queryByLabelText('Desde')).toBeNull();
+        expect(screen.queryByLabelText('Hasta')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+        expect(screen.queryByLabelText('Desde')).toBeNull();
+        expect(screen.queryByLabelText('Hasta')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Día' }));
+        expect(screen.getByLabelText('Desde')).toBeInTheDocument();
+        expect(screen.getByLabelText('Hasta')).toBeInTheDocument();
+    });
+
+    it('cuando showDatePicker es false mantiene el titulo nativo de FullCalendar en center', () => {
+        render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="dayGridMonth"
+                showDatePicker={false}
+                mobile={false}
+            />,
+        );
+
+        expect(screen.queryByRole('button', { name: /Seleccionar fecha:/i })).toBeNull();
+        const headerToolbar = lastCalendarProps().headerToolbar as { center?: string };
+        expect(headerToolbar.center).toBe('title');
+    });
+
+    it('recuerda la vista guardada por pagina, hace fallback si no esta permitida y mapea timeGridWeek a listWeek en movil', () => {
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}calendar`, 'timeGridDay');
+        const { unmount } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="dayGridMonth"
+                persistenceKey="calendar"
+                mobile={false}
+            />,
+        );
+        expect(lastCalendarProps().initialView).toBe('timeGridDay');
+        unmount();
+
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}limited`, 'timeGridDay');
+        const { unmount: unmountInvalid } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="dayGridMonth"
+                views={['dayGridMonth', 'listWeek']}
+                persistenceKey="limited"
+                mobile={false}
+            />,
+        );
+        expect(lastCalendarProps().initialView).toBe('dayGridMonth');
+        unmountInvalid();
+
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}calendar`, 'timeGridWeek');
+        const { container } = render(
+            <WorkLogCalendarInner
+                events={[]}
+                initialView="dayGridMonth"
+                persistenceKey="calendar"
+                mobile={true}
+            />,
+        );
+        expect(lastCalendarProps().initialView).toBe('listWeek');
+        expect(container.querySelector('.fc-listWeek-view')).not.toBeNull();
+    });
+
+    it('no rompe el render si localStorage lanza al leer o escribir', () => {
+        const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+
+        expect(() =>
+            render(
+                <WorkLogCalendarInner
+                    events={[]}
+                    initialView="timeGridDay"
+                    persistenceKey="calendar"
+                    mobile={false}
+                />,
+            ),
+        ).not.toThrow();
+
+        expect(lastCalendarProps().slotMinTime).toBe('06:00:00');
+        expect(lastCalendarProps().slotMaxTime).toBe('22:00:00');
+
+        fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '8' } });
+        expect(lastCalendarProps().slotMinTime).toBe('08:00:00');
+
+        getItem.mockRestore();
+        setItem.mockRestore();
     });
 });

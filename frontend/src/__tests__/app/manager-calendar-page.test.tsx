@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CALENDAR_PAGE_KEYS, CALENDAR_VIEW_KEY_PREFIX } from '@/lib/calendar-preferences';
 import ManagerCalendarPage from '@/app/(app)/manager/calendar/page';
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
@@ -107,6 +108,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => {
 
 describe('Calendario del manager', () => {
     beforeEach(() => {
+        localStorage.clear();
         calendarProps.current = null;
         detailsDialogProps.current = null;
         addDialogProps.current = null;
@@ -180,5 +182,28 @@ describe('Calendario del manager', () => {
             startTime: '10:00',
             endTime: '11:00',
         });
+    });
+
+    it('recuerda la ultima vista elegida en localStorage y hace fallback a day si el valor es invalido (#362)', async () => {
+        const { unmount } = render(<ManagerCalendarPage />, { wrapper });
+
+        const monthBtn = await screen.findByRole('button', { name: 'Mes' });
+        fireEvent.click(monthBtn);
+
+        expect(
+            localStorage.getItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.manager}`),
+        ).toBe('dayGridMonth');
+        unmount();
+
+        calendarProps.current = null;
+        const { unmount: unmountReload } = render(<ManagerCalendarPage />, { wrapper });
+        await waitFor(() => expect(calendarProps.current?.initialView).toBe('dayGridMonth'));
+        unmountReload();
+
+        localStorage.setItem(`${CALENDAR_VIEW_KEY_PREFIX}${CALENDAR_PAGE_KEYS.manager}`, 'vistaInvalida');
+        calendarProps.current = null;
+        const { container } = render(<ManagerCalendarPage />, { wrapper });
+        await waitFor(() => expect(container.querySelector('[data-log-id="log-ana"]')).not.toBeNull());
+        expect(calendarProps.current).toBeNull();
     });
 });
