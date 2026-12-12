@@ -9,6 +9,7 @@ resto de la suite monta sus documentos en tmp_path.
 import re
 from pathlib import Path
 
+import pytest
 from src.assistant.domain.assistant import AssistantRole
 from src.assistant.infrastructure.markdown_knowledge import ARCHIVOS_RAIZ, MarkdownKnowledgeSource
 
@@ -117,3 +118,39 @@ def test_secciones_con_ruta_caben_en_800_caracteres():
 
     demasiado_largas = [(len(texto), texto[:60]) for texto in con_ruta if len(texto) > LIMITE_FRAGMENTO]
     assert not demasiado_largas, f"secciones de mas de {LIMITE_FRAGMENTO} caracteres: {demasiado_largas}"
+
+
+# #429 (mapa): cada pregunta "donde hago X" recupera en los 2 primeros resultados la seccion
+# del mapa de pantallas correspondiente (prefijo de titulo, con o sin "(ruta ...)").
+PREGUNTAS_MAPA = [
+    (AssistantRole.WORKER, "donde veo mis turnos y lo que gano por cada uno", "Turnos del trabajador"),
+    (AssistantRole.WORKER, "como veo mi calendario de turnos", "Calendario del trabajador"),
+    (AssistantRole.WORKER, "donde cambio mi contrasena", "Perfil"),
+    (AssistantRole.WORKER, "donde activo la verificacion en dos pasos", "Perfil"),
+    (AssistantRole.WORKER, "como descargo un informe de mis turnos en pdf", "Informes del trabajador"),
+    (AssistantRole.WORKER, "donde consulto el parte diario de la empresa", "Parte diario del trabajador"),
+    (AssistantRole.WORKER, "como llego al asistente desde el movil", "Menus y navegacion"),
+    (AssistantRole.MANAGER, "donde anado un turno al equipo", "Calendario del gestor"),
+    (AssistantRole.MANAGER, "donde invito a un trabajador por correo", "Usuarios de la empresa"),
+    (AssistantRole.MANAGER, "donde exporto la facturacion del mes", "Facturacion"),
+    (AssistantRole.MANAGER, "como envio un aviso a todo el equipo", "Avisos al equipo"),
+    (AssistantRole.MANAGER, "donde cambio los tipos de turno de la empresa", "Ajustes de la empresa"),
+    (AssistantRole.PLATFORM_ADMIN, "donde veo el registro de auditoria", "Auditoria"),
+    (AssistantRole.PLATFORM_ADMIN, "donde suspendo una empresa", "Gestion de empresas"),
+]
+
+
+@pytest.mark.parametrize(("rol", "pregunta", "prefijo"), PREGUNTAS_MAPA, ids=[p for _, p, _ in PREGUNTAS_MAPA])
+def test_pregunta_donde_hago_x_recupera_la_seccion_correcta(rol, pregunta, prefijo):
+    # #429 (mapa): la seccion esperada aparece entre los 2 primeros resultados de find_relevant
+    resultados = MarkdownKnowledgeSource(DOCS_REALES).find_relevant(pregunta, rol)
+
+    top_dos = resultados[:2]
+    encontrado = any(
+        texto.startswith(f"{prefijo} (ruta") or texto.startswith(prefijo) for texto in top_dos
+    )
+    resumen = [texto[:60] for texto in resultados]
+    assert encontrado, (
+        f"pregunta: {pregunta!r}; esperado prefijo {prefijo!r} en los 2 primeros resultados; "
+        f"resultados (60 caracteres): {resumen}"
+    )
