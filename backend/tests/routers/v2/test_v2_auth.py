@@ -39,6 +39,35 @@ def _has_cookie_attrs(resp, name: str) -> bool:
     return False
 
 
+def _set_cookie_line(resp, name: str) -> str | None:
+    """Linea Set-Cookie completa de `name` (coincidencia exacta del nombre), o None si no se emite."""
+    for raw in resp.headers.get_list("set-cookie"):
+        if raw.partition("=")[0].strip() == name:
+            return raw
+    return None
+
+
+def _raw_value(raw: str) -> str:
+    """Valor de la cookie sin comillas dobles envolventes (Starlette emite `""` para cookies borradas)."""
+    value = raw.partition("=")[2].split(";", 1)[0].strip()
+    if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+        value = value[1:-1]
+    return value
+
+
+def _attr(raw: str, attr: str) -> str | None:
+    """Valor de un atributo de Set-Cookie (nombre sin distincion de mayusculas); '' para flags; None si falta."""
+    for part in raw.split(";")[1:]:
+        key, _, value = part.strip().partition("=")
+        if key.lower() == attr.lower():
+            return value
+    return None
+
+
+def _is_deletion(raw: str) -> bool:
+    return _raw_value(raw) == "" and (_attr(raw, "max-age") == "0" or "1970" in (_attr(raw, "expires") or ""))
+
+
 # --- /v2/auth/dev-status y /v2/auth/dev-login ---
 
 
@@ -546,3 +575,219 @@ def test_gateway_rate_limit_maps_cover_google_routes(conf_name):
         )
 
     assert "limit_req zone=auth_zone burst=5 nodelay;" in text
+
+
+# --- Issue #436: cookie session_hint (no HttpOnly, solo indica sesion completa al frontend) ---
+
+
+def test_login_sets_session_hint_with_refresh_lifetime_and_httponly_tokens(client, db):
+    """R-ACC-01 (#436): la pista vive lo que el refresh y no sustituye al access token, que sigue HttpOnly."""
+    # Issue #436: session_hint=1 se fija junto a refresh_token; Secure, SameSite=Lax, Path=/, sin HttpOnly.
+    pw = _pw()
+    user = make_user(db, password=pw)
+    login = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert login.status_code == 200, login.text
+
+    hint = _set_cookie_line(login, "session_hint")
+    refresh = _set_cookie_line(login, "refresh_token")
+    access = _set_cookie_line(login, "access_token")
+    assert hint is not None, "falta session_hint en login con sesion completa"
+    assert refresh is not None and access is not None
+    assert _raw_value(hint) == "1"
+    assert _attr(hint, "secure") is not None
+    assert _attr(hint, "samesite") == "lax"
+    assert _attr(hint, "path") == "/"
+    assert _attr(hint, "httponly") is None
+    assert _attr(hint, "max-age") is not None
+    assert _attr(hint, "max-age") == _attr(refresh, "max-age")
+    assert _attr(access, "httponly") is not None
+    assert _attr(refresh, "httponly") is not None
+
+
+def test_session_hint_absent_while_2fa_pending_and_set_after_verify(client, db, fake_redis):
+    # Issue #436: con 2FA pendiente no hay refresh_token, luego no hay session_hint; tras verify-2fa si.
+    pw = _pw()
+    secret = pyotp.random_base32()
+    user = make_user(db, password=pw)
+    user.is_2fa_enabled = True
+    user.otp_secret = auth.encrypt_secret(secret)
+    company = make_company(db)
+    make_member(db, user, company, role="manager")
+    db.commit()
+
+    step1 = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert step1.status_code == 200, step1.text
+    assert step1.json()["requires_2fa"] is True
+    assert _set_cookie_line(step1, "session_hint") is None
+    pending = _cookie_header(step1, "access_token")
+
+    client.cookies.clear()
+    client.cookies.set("access_token", pending)
+    step2 = client.post("/v2/auth/verify-2fa", json={"code": pyotp.TOTP(secret).now(), "company_id": str(company.id)})
+    assert step2.status_code == 200, step2.text
+    hint = _set_cookie_line(step2, "session_hint")
+    assert hint is not None, "falta session_hint tras verify-2fa correcto"
+    assert _raw_value(hint) == "1"
+    assert _attr(hint, "httponly") is None
+    assert _attr(hint, "samesite") == "lax"
+    assert _attr(hint, "secure") is not None
+
+
+def test_session_hint_value_carries_no_identity_or_role(client, db):
+    # Issue #436: session_hint vale exactamente "1" y no expone id, email ni rol.
+    pw = _pw()
+    user = make_user(db, password=pw)
+    login = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert login.status_code == 200, login.text
+
+    hint = _set_cookie_line(login, "session_hint")
+    assert hint is not None
+    assert _raw_value(hint) == "1"
+    assert str(user.id) not in hint
+    assert user.email not in hint
+    lowered = hint.lower()
+    for leaked in ("admin", "worker", "manager", "role", "rol", "@"):
+        assert leaked not in lowered, f"session_hint expone '{leaked}'"
+    assert _attr(hint, "httponly") is None
+    assert _attr(_set_cookie_line(login, "access_token"), "httponly") is not None
+    assert _attr(_set_cookie_line(login, "refresh_token"), "httponly") is not None
+
+
+def test_logout_clears_session_hint(client, db):
+    """R-ACC-52 (#436): el cierre de sesion borra la pista de sesion."""
+    # Issue #436: logout borra session_hint con los mismos atributos con los que se creo.
+    pw = _pw()
+    user = make_user(db, password=pw)
+    login = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    assert login.status_code == 200, login.text
+
+    logged_out = client.post("/v2/auth/logout")
+    assert logged_out.status_code == 200
+    hint = _set_cookie_line(logged_out, "session_hint")
+    assert hint is not None, "logout no borra session_hint"
+    assert _is_deletion(hint), f"session_hint no queda expirada: {hint}"
+    assert _attr(hint, "samesite") == "lax"
+    assert _attr(hint, "secure") is not None
+
+
+def test_refresh_failure_keeps_401_body_and_clears_session_hint(client, db):
+    # Issue #436: refresh fallido responde el mismo 401 de siempre y borra session_hint.
+    client.cookies.clear()
+    missing = client.post("/v2/auth/refresh-token")
+    assert missing.status_code == 401
+    assert missing.json() == {"detail": "Refresh token missing"}
+    missing_hint = _set_cookie_line(missing, "session_hint")
+    assert missing_hint is not None, "refresh sin cookie no borra session_hint"
+    assert _is_deletion(missing_hint)
+
+    client.cookies.set("refresh_token", secrets.token_urlsafe(32))
+    invalid = client.post("/v2/auth/refresh-token")
+    assert invalid.status_code == 401
+    assert set(invalid.json()) == {"detail"}
+    invalid_hint = _set_cookie_line(invalid, "session_hint")
+    assert invalid_hint is not None, "refresh invalido no borra session_hint"
+    assert _is_deletion(invalid_hint)
+
+
+def test_successful_refresh_does_not_clear_session_hint(client, db):
+    # Issue #436: un refresh correcto no borra session_hint (solo puede dejarlo en "1" o no tocarlo).
+    pw = _pw()
+    user = make_user(db, password=pw)
+    login = client.post("/v2/auth/token", data={"username": user.email, "password": pw})
+    refresh = _cookie_header(login, "refresh_token")
+
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh)
+    refreshed = client.post("/v2/auth/refresh-token")
+    assert refreshed.status_code == 200, refreshed.text
+    hint = _set_cookie_line(refreshed, "session_hint")
+    assert hint is None or _raw_value(hint) == "1"
+    assert hint is None or not _is_deletion(hint)
+
+
+def test_stop_impersonation_without_backup_clears_session_hint(client, db):
+    """R-ACC-52 (#436): sin sesion del PA que restaurar, la pista de sesion se borra."""
+    # Issue #436: stop-impersonation sin sesion de PA que restaurar borra session_hint.
+    pa = make_user(db, role="admin")
+    as_user(client, pa)
+
+    resp = client.post("/v2/auth/stop-impersonation")
+    assert resp.status_code == 200, resp.text
+    hint = _set_cookie_line(resp, "session_hint")
+    assert hint is not None, "stop-impersonation sin restauracion no borra session_hint"
+    assert _is_deletion(hint)
+
+
+def test_stop_impersonation_restored_sets_session_hint(client, db):
+    """R-ACC-52 (#436): al restaurar la sesion del PA, la pista de sesion vuelve a fijarse."""
+    # Issue #436: al restaurar la sesion del PA, session_hint vuelve a "1".
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    company_b = make_company(db, name="Escuela Hint")
+    make_member(db, target, company_b, role="manager")
+
+    as_user(client, pa)
+    pa_access = client.cookies.get("access_token")
+    pa_refresh = auth.create_refresh_token({"sub": str(pa.id), "scope": "full"})
+    client.cookies.set("refresh_token", pa_refresh)
+    imp = client.post(f"/v2/admin/impersonate/{target.id}")
+    assert imp.status_code == 200, imp.text
+    imp_access = _cookie_header(imp, "access_token")
+    imp_refresh = _cookie_header(imp, "refresh_token")
+
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    client.cookies.set("refresh_token", imp_refresh)
+    client.cookies.set("admin_access_token", pa_access)
+    client.cookies.set("admin_refresh_token", pa_refresh)
+    stop = client.post("/v2/auth/stop-impersonation")
+    assert stop.status_code == 200, stop.text
+    assert _cookie_header(stop, "access_token") == pa_access
+    hint = _set_cookie_line(stop, "session_hint")
+    assert hint is not None, "stop-impersonation restaurado no fija session_hint"
+    assert _raw_value(hint) == "1"
+    assert _attr(hint, "httponly") is None
+    assert _attr(hint, "max-age") == _attr(_set_cookie_line(stop, "refresh_token"), "max-age")
+
+
+def test_session_hint_does_not_lift_impersonation_read_only_rule(client, db):
+    """R-ACC-66 (#436): la pista de sesion no cambia la regla de solo lectura."""
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    company_b = make_company(db, name="Escuela Hint RO")
+    make_member(db, target, company_b, role="manager")
+
+    as_user(client, pa)
+    pa_access = client.cookies.get("access_token")
+    pa_refresh = auth.create_refresh_token({"sub": str(pa.id), "scope": "full"})
+    client.cookies.set("refresh_token", pa_refresh)
+    imp = client.post(f"/v2/admin/impersonate/{target.id}")
+    assert imp.status_code == 200, imp.text
+    imp_access = _cookie_header(imp, "access_token")
+    imp_refresh = _cookie_header(imp, "refresh_token")
+
+    client.cookies.clear()
+    client.cookies.set("access_token", imp_access)
+    client.cookies.set("refresh_token", imp_refresh)
+    client.cookies.set("admin_access_token", pa_access)
+    client.cookies.set("admin_refresh_token", pa_refresh)
+    client.cookies.set("session_hint", "1")
+    write_resp = client.post("/v2/companies", json={"name": "Prohibida con pista"})
+    assert write_resp.status_code == 403, write_resp.text
+
+
+def test_refresh_failure_during_impersonation_keeps_session_hint(client, db):
+    """R-ACC-52 (#436): la pista se mantiene durante la suplantacion aunque falle el refresh de la sesion suplantada."""
+    client.cookies.clear()
+    client.cookies.set("refresh_token", secrets.token_urlsafe(32))
+    baseline = client.post("/v2/auth/refresh-token")
+    assert baseline.status_code == 401, baseline.text
+
+    client.cookies.clear()
+    client.cookies.set("refresh_token", secrets.token_urlsafe(32))
+    client.cookies.set("admin_refresh_token", secrets.token_urlsafe(32))
+    client.cookies.set("session_hint", "1")
+    resp = client.post("/v2/auth/refresh-token")
+    assert resp.status_code == 401, resp.text
+    assert resp.json() == baseline.json()
+    assert _set_cookie_line(resp, "session_hint") is None, "refresh fallido en suplantacion toca session_hint"
