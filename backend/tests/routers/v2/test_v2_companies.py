@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import models
 import pytest
+from access_policy import MSG_VIEW_AS_READONLY
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
@@ -1025,8 +1026,51 @@ def test_me_companies_manager_lists_own_company_with_manager_role(client, db, wo
         assert set(item) == {"id", "name", "role"}
 
 
-def test_me_companies_pa_view_as_without_membership_returns_empty_list(client, world):
+def test_me_companies_requires_authentication(client, world):
+    client.cookies.clear()
+
+    resp = client.get(ME_COMPANIES)
+
+    assert resp.status_code == 401, resp.text
+
+
+# R-ACC-26 / "ver como" (seccion 8 de la issue #440): el PA con view_as lista solo la empresa
+# del token (cid), con el rol del modo activo, sin necesitar membresia.
+def test_me_companies_pa_view_as_manager_lists_token_company_with_manager_role(client, db, world):
+    """El PA en 'ver como manager' ve exactamente su empresa activa con role 'manager'."""
+    as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
+
+    resp = client.get(ME_COMPANIES)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == [{"id": str(world.company.id), "name": world.company.name, "role": "manager"}]
+
+
+def test_me_companies_pa_view_as_manager_lists_suspended_token_company(client, db, world):
+    """El PA revisa tambien empresas suspendidas en 'ver como' (coherente con authorize_company)."""
+    suspended = make_company(db, name="Suspendida", is_active=False)
+    as_user(client, world.pa, suspended, claims=VIEW_AS_MANAGER)
+
+    resp = client.get(ME_COMPANIES)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == [{"id": str(suspended.id), "name": "Suspendida", "role": "manager"}]
+
+
+def test_me_companies_pa_view_as_worker_lists_token_company_with_worker_role(client, db, world):
+    """El PA en 'ver como worker' ve su empresa activa con role 'worker'."""
     as_user(client, world.pa, world.company, claims=VIEW_AS_WORKER)
+
+    resp = client.get(ME_COMPANIES)
+
+    assert resp.status_code == 200, resp.text
+    assert len(resp.json()) == 1, resp.text
+    assert resp.json()[0] == {"id": str(world.company.id), "name": world.company.name, "role": "worker"}
+
+
+# R-ACC-26: el PA sin contexto de empresa (sin cid ni view_as) no tiene lista de empresas propias.
+def test_me_companies_pa_without_cid_and_without_view_as_returns_empty_list(client, db, world):
+    as_user(client, world.pa, None)
 
     resp = client.get(ME_COMPANIES)
 
@@ -1034,12 +1078,33 @@ def test_me_companies_pa_view_as_without_membership_returns_empty_list(client, w
     assert resp.json() == []
 
 
-def test_me_companies_requires_authentication(client, world):
-    client.cookies.clear()
+# R-ACC-26 / aislamiento: un manager normal solo ve las empresas de sus membresias activas.
+def test_me_companies_manager_of_a_does_not_list_other_company_b(client, db, world):
+    manager_a = make_user(db)
+    make_member(db, manager_a, world.company, role="manager")
+    as_user(client, manager_a, world.company)
 
     resp = client.get(ME_COMPANIES)
 
-    assert resp.status_code == 401, resp.text
+    assert resp.status_code == 200, resp.text
+    assert _ids(resp.json()) == {str(world.company.id)}
+    assert str(world.other.id) not in _ids(resp.json())
+
+
+# R-ACC-26 / "ver como" de solo lectura: la lista no habilita escrituras en la empresa vista.
+def test_view_as_manager_pa_can_read_members_but_write_is_403_read_only(client, db, world):
+    """PA en 'ver como manager': lectura de miembros 200; escritura sobre la empresa 403 con
+    el mensaje de solo lectura de access_policy."""
+    cid = str(world.company.id)
+    as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
+
+    read = client.get(f"{BASE}/{cid}/members")
+    write = client.put(f"{BASE}/{cid}", json={"name": "Escritura en ver como"})
+
+    assert read.status_code == 200, read.text
+    assert write.status_code == 403, write.text
+    assert write.json()["detail"] == MSG_VIEW_AS_READONLY
+    assert _fresh(db, world.company.id).name == ESCUELA_NORTE
 
 
 # --- 9. Empresas de un usuario: /v2/users/{id}/companies ---

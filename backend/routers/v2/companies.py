@@ -74,8 +74,21 @@ async def read_my_companies(
     company_repo=Depends(v2_deps.get_company_repository),
     member_repo=Depends(v2_deps.get_member_repository),
 ):
-    """Selector de empresas: devuelve solo `id`, `name` y `role` de las membresias activas (R-ACC-81)."""
-    views = await ListMyCompaniesUseCase(company_repo, member_repo).execute(user_id=str(current_user.id))
+    """Selector de empresas: solo `id`, `name` y `role` (R-ACC-81).
+
+    Usuario normal: sus membresias activas. PA en "ver como" (R-ACC-48): solo la empresa del token.
+    """
+    use_case = ListMyCompaniesUseCase(company_repo, member_repo)
+    view_as = getattr(current_user, "view_as", None)
+    active_company_id = getattr(current_user, "active_company_id", None)
+    if (
+        getattr(current_user, "is_platform_admin", False)
+        and view_as in access_policy.VIEW_AS_ROLES
+        and active_company_id
+    ):
+        views = await use_case.execute_view_as(company_id=str(active_company_id), role=view_as)
+    else:
+        views = await use_case.execute(user_id=str(current_user.id))
     return [schemas.my_company_out(view) for view in views]
 
 
