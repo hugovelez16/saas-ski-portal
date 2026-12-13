@@ -111,6 +111,7 @@ class GoogleSignInUseCase:
                 first_name=identity.first_name.strip(),
                 last_name=identity.last_name.strip(),
                 hashed_password=self.hasher.hash(secrets.token_urlsafe(32)),
+                has_password=False,
                 verified=True,
                 source="google",
             )

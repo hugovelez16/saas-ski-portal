@@ -4,40 +4,17 @@ from typing import Any
 
 import auth
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from src.access.application.use_cases.auth.models import AuthTokensResult
 from src.access.domain.entities.user import User as DomainUser
 from src.access.domain.entities.user import UserRole
+from src.shared.domain.domain_exceptions import AuthenticationException
 
 from routers.v2 import auth_deps, auth_schemas
+from routers.v2.auth_cookies import apply_auth_cookies, delete_auth_cookie, delete_session_hint
 
 router = APIRouter(prefix="/auth", tags=["v2-auth"])
-
-
-def apply_auth_cookies(response: Response, result: AuthTokensResult) -> dict[str, Any]:
-    """Escribe las cookies HttpOnly de autenticacion y devuelve la carga estandar de TokenOut."""
-    response.set_cookie(
-        key="access_token",
-        value=result.access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=result.access_max_age,
-    )
-    if result.refresh_token is not None and result.refresh_max_age is not None:
-        response.set_cookie(
-            key="refresh_token",
-            value=result.refresh_token,
-            httponly=True,
-            secure=True,
-            samesite="lax",
-            max_age=result.refresh_max_age,
-        )
-    return {
-        "access_token": "cookie",
-        "token_type": "bearer",
-        "requires_2fa": result.requires_2fa,
-    }
 
 
 def _to_domain_user(current_user: Any) -> DomainUser:
@@ -51,9 +28,11 @@ def _to_domain_user(current_user: Any) -> DomainUser:
         is_active=bool(current_user.is_active),
         role=role,
         must_change_password=bool(getattr(current_user, "must_change_password", False)),
+        has_password=bool(getattr(current_user, "has_password", True)),
         is_2fa_enabled=bool(current_user.is_2fa_enabled),
         has_otp_secret=bool(getattr(current_user, "otp_secret", None)),
         email_verified_at=getattr(current_user, "email_verified_at", None),
+        google_sub=getattr(current_user, "google_sub", None),
     )
 
 
@@ -142,7 +121,17 @@ async def refresh_access_token(
     response: Response,
     use_case=Depends(auth_deps.get_refresh_session_use_case),
 ):
-    new_access_token, max_age = await use_case.execute(refresh_token=request.cookies.get("refresh_token"))
+    try:
+        new_access_token, max_age = await use_case.execute(refresh_token=request.cookies.get("refresh_token"))
+    except AuthenticationException as exc:
+        # Mismo contrato que domain_exception_handler (main.py): 401 y body {"detail": ...}.
+        # Se devuelve aqui para poder borrar la pista de sesion en la misma respuesta.
+        headers = {"WWW-Authenticate": exc.www_authenticate} if exc.www_authenticate else None
+        failed = JSONResponse(status_code=401, content={"detail": exc.message}, headers=headers)
+        # Durante una suplantacion la sesion del PA sigue viva en admin_* (R-ACC-52, #436): se mantiene la pista.
+        if "admin_refresh_token" not in request.cookies:
+            delete_session_hint(failed)
+        return failed
     response.set_cookie(
         key="access_token",
         value=new_access_token,
@@ -152,11 +141,6 @@ async def refresh_access_token(
         max_age=max_age,
     )
     return {"access_token": "cookie", "token_type": "bearer"}
-
-
-def _delete_auth_cookie(response: Response, key: str) -> None:
-    """Borra una cookie de autenticacion con los mismos atributos de seguridad con los que se creo."""
-    response.delete_cookie(key=key, secure=True, httponly=True, samesite="lax")
 
 
 @router.post("/logout")
@@ -170,7 +154,8 @@ async def logout(
     cookies = ("access_token", "refresh_token", "admin_access_token", "admin_refresh_token")
     await use_case.execute(**{name: request.cookies.get(name) for name in cookies})
     for name in cookies:
-        _delete_auth_cookie(response, name)
+        delete_auth_cookie(response, name)
+    delete_session_hint(response)
     return {"message": "Logged out successfully"}
 
 
@@ -279,8 +264,9 @@ async def stop_impersonation(
         admin_refresh_token=request.cookies.get("admin_refresh_token"),
     )
     if not result.restored:
-        _delete_auth_cookie(response, "access_token")
-        _delete_auth_cookie(response, "refresh_token")
+        delete_auth_cookie(response, "access_token")
+        delete_auth_cookie(response, "refresh_token")
+        delete_session_hint(response)
         return {"message": result.message}
 
     apply_auth_cookies(
@@ -293,6 +279,6 @@ async def stop_impersonation(
             refresh_max_age=result.refresh_max_age,
         ),
     )
-    _delete_auth_cookie(response, "admin_access_token")
-    _delete_auth_cookie(response, "admin_refresh_token")
+    delete_auth_cookie(response, "admin_access_token")
+    delete_auth_cookie(response, "admin_refresh_token")
     return {"message": result.message}

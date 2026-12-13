@@ -127,4 +127,18 @@ describe('UserCreateWorkLogDialog sin tipos de turno activos (#338)', () => {
         });
         expect(mockedCreateWorkLog.mock.calls[0][0]).not.toMatchObject({ type: 'particular' });
     });
+
+    // #360: el dialogo de alta usa animacion centrada (fundido + zoom) sin entrada lateral.
+    it('usa animacion centrada sin slide-in-from-left y con zoom-in-95 y fade-in-0 (#360)', () => {
+        renderDialog(
+            companyWith({
+                clase: { label: 'Clase particular', unit: 'hours', options: [], is_active: true },
+            }),
+        );
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.className).not.toContain('slide-in-from-left');
+        expect(dialog.className).not.toContain('slide-out-to-left');
+        expect(dialog).toHaveClass('data-[state=open]:zoom-in-95', 'data-[state=open]:fade-in-0');
+    });
 });

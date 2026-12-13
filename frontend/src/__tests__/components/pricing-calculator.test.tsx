@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PricingCalculator } from "@/components/landing/pricing-calculator";
-import { SELECT_PLAN_EVENT } from "@/lib/landing-contact";
 
 const slider = () => screen.getByLabelText("Número de monitores") as HTMLInputElement;
 const setMonitors = (value: number) => fireEvent.change(slider(), { target: { value: String(value) } });
@@ -9,10 +8,6 @@ const radio = (name: RegExp) => screen.getByRole("radio", { name });
 const totalMonthly = () => screen.getByTestId("total-monthly").textContent;
 
 describe("PricingCalculator", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     it("estado inicial: Pista Azul marcado con 20 monitores y los totales de 249 €", () => {
         render(<PricingCalculator />);
 
@@ -215,22 +210,17 @@ describe("PricingCalculator", () => {
         expect(screen.queryByRole("button", { name: "Usar Pista Verde" })).not.toBeInTheDocument();
     });
 
-    it("CTA: envia el plan seleccionado y 'no-se' si hay mas de 50 monitores", () => {
-        const listener = vi.fn();
-        window.addEventListener(SELECT_PLAN_EVENT, listener);
-        try {
-            render(<PricingCalculator />);
+    it("CTA: enlaza a /register hasta 50 monitores y a correo para consultar con mas de 50", () => {
+        render(<PricingCalculator />);
 
-            fireEvent.click(screen.getByRole("link", { name: "Quiero este plan" }));
-            expect(listener).toHaveBeenCalledTimes(1);
-            expect((listener.mock.calls[0][0] as CustomEvent).detail).toBe("escuela");
+        expect(screen.getByRole("link", { name: "Quiero este plan" })).toHaveAttribute("href", "/register");
+        expect(screen.queryByRole("link", { name: "Consultar por correo" })).not.toBeInTheDocument();
 
-            setMonitors(51);
-            fireEvent.click(screen.getByRole("link", { name: "Quiero este plan" }));
-            expect(listener).toHaveBeenCalledTimes(2);
-            expect((listener.mock.calls[1][0] as CustomEvent).detail).toBe("no-se");
-        } finally {
-            window.removeEventListener(SELECT_PLAN_EVENT, listener);
-        }
+        setMonitors(51);
+
+        expect(screen.queryByRole("link", { name: "Quiero este plan" })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Consultar por correo" }).getAttribute("href")).toMatch(
+            /^mailto:hugo@vesotel\.com\?subject=Consulta%20sobre%20el%20plan%20Pista%20Negra&body=/,
+        );
     });
 });

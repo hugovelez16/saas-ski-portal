@@ -128,6 +128,7 @@ def test_audit_logs_item_shape_and_order_desc(client, db):
         "actor_email",
         "company_id",
         "target_user_id",
+        "target_email",
         "old_value",
         "new_value",
         "reason",
@@ -138,6 +139,7 @@ def test_audit_logs_item_shape_and_order_desc(client, db):
     assert item["actor_email"] == pa.email
     assert item["company_id"] == str(company.id)
     assert item["target_user_id"] == str(target.id)
+    assert item["target_email"] == target.email
     assert item["new_value"] == {"role": "manager"}
     assert item["reason"] == "promocion"
     assert item["extra_data"] == {"k": "v"}
@@ -299,6 +301,20 @@ def test_audit_logs_legacy_row_without_actor_has_null_email(client, db):
 
     assert item["actor_user_id"] is None
     assert item["actor_email"] is None
+    assert item["target_user_id"] is None
+    assert item["target_email"] is None
+
+
+def test_audit_logs_deleted_target_has_null_target_email(client, db):
+    pa = _pa(client, db)
+    gone = uuid.uuid4()
+    db.add(models.AuditLog(action="user.status_changed", actor_user_id=pa.id, target_user_id=gone, created_at=BASE))
+    db.commit()
+
+    item = client.get(LIST).json()["items"][0]
+
+    assert item["target_user_id"] == str(gone)
+    assert item["target_email"] is None
 
 
 def test_audit_logs_survive_deleted_company(client, db):

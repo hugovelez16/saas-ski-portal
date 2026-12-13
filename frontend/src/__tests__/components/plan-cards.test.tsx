@@ -1,12 +1,8 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
 import { PlanCards } from "@/components/landing/plan-cards";
-import { SELECT_PLAN_EVENT } from "@/lib/landing-contact";
 
 describe("PlanCards", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
 
     it("muestra tres tarjetas con precios, temporada y caracteristicas clave", () => {
         const { container } = render(<PlanCards />);
@@ -70,24 +66,13 @@ describe("PlanCards", () => {
         expect(articles[2].textContent).not.toContain("Recomendado");
     });
 
-    it("tres enlaces 'Quiero este plan' apuntan a #contacto y el de Pista Roja anuncia el plan", () => {
-        const listener = vi.fn();
-        window.addEventListener(SELECT_PLAN_EVENT, listener);
-        try {
-            render(<PlanCards />);
+    it("tres enlaces 'Quiero este plan' apuntan a /register", () => {
+        render(<PlanCards />);
 
-            const links = screen.getAllByRole("link", { name: /Quiero este plan/ });
-            expect(links).toHaveLength(3);
-            for (const link of links) {
-                expect(link).toHaveAttribute("href", "#contacto");
-            }
-
-            fireEvent.click(links[2]);
-
-            expect(listener).toHaveBeenCalledTimes(1);
-            expect((listener.mock.calls[0][0] as CustomEvent).detail).toBe("grande");
-        } finally {
-            window.removeEventListener(SELECT_PLAN_EVENT, listener);
+        const links = screen.getAllByRole("link", { name: /Quiero este plan/ });
+        expect(links).toHaveLength(3);
+        for (const link of links) {
+            expect(link).toHaveAttribute("href", "/register");
         }
     });
 

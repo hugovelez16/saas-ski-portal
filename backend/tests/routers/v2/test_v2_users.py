@@ -78,6 +78,7 @@ def test_get_me_returns_snake_case_profile(client, world):
     assert body["is_platform_admin"] is False
     assert body["active_company_id"] == str(world.company_a.id)
     assert body["active_role"] == "manager"
+    assert body["has_password"] is True
     assert "first_name" in body and "is_read_only_view" in body and "must_change_password" in body
     assert "firstName" not in body and "hashed_password" not in body
 
@@ -212,6 +213,140 @@ def test_change_password_revokes_other_sessions_and_keeps_current(client, db):
     client.cookies.clear()
     client.cookies.set("refresh_token", current_refresh)
     assert client.post("/v2/auth/refresh-token").status_code == 200
+
+
+def test_get_me_exposes_has_password_false_for_google_user(client, db):
+    """#401: /v2/me expone has_password=false para usuarios sin contrasena propia."""
+    google_user = make_user(db, has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    as_user(client, google_user)
+
+    resp = client.get("/v2/me")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["has_password"] is False
+
+
+def test_change_password_without_current_returns_400_when_has_password(client, db):
+    """#401: un usuario con contrasena propia que omite current_password recibe 400."""
+    user = make_user(db, password=_password(), has_password=True)
+    as_user(client, user)
+
+    empty = client.post("/v2/me/change-password", json={"current_password": "", "new_password": _password()})
+    omitted = client.post("/v2/me/change-password", json={"new_password": _password()})
+
+    assert empty.status_code == 400, empty.text
+    assert omitted.status_code == 400, omitted.text
+
+
+def test_change_password_rejects_google_user_without_password(client, db):
+    """#401: un usuario con has_password=false no puede fijar clave directa por change-password (400)."""
+    user = make_user(db, password=_password(), has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    as_user(client, user)
+
+    resp = client.post("/v2/me/change-password", json={"current_password": "", "new_password": _password()})
+
+    assert resp.status_code == 400, resp.text
+    db.refresh(user)
+    assert user.has_password is False
+
+
+def test_first_password_setup_email_flow_sets_password_revokes_sessions_and_allows_login(
+    client, db, monkeypatch, fake_redis
+):
+    """#401 (R-ACC-104, R-ACC-88): confirmacion por correo para fijar la primera contrasena."""
+    sent: list[tuple[str, str]] = []
+
+    async def _capture_setup_email(email, token):
+        sent.append((str(email), token))
+
+    monkeypatch.setattr(email_utils, "send_password_setup_email", _capture_setup_email)
+
+    google_user = make_user(db, password=_password(), has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    s1 = auth.create_session(db, str(google_user.id), auth.create_refresh_token({"sub": str(google_user.id)}))
+    s2 = auth.create_session(db, str(google_user.id), auth.create_refresh_token({"sub": str(google_user.id)}))
+
+    as_user(client, google_user)
+    req_resp = client.post("/v2/me/password-setup-email")
+    assert req_resp.status_code == 200, req_resp.text
+    assert len(sent) == 1
+    assert sent[0][0] == google_user.email
+    setup_token = sent[0][1]
+
+    new_password = _password()
+    client.cookies.clear()
+    confirm_resp = client.post("/v2/auth/reset-password", json={"token": setup_token, "new_password": new_password})
+    assert confirm_resp.status_code == 200, confirm_resp.text
+
+    db.expire_all()
+    refreshed = db.get(models.User, google_user.id)
+    assert refreshed.has_password is True
+    assert refreshed.must_change_password is False
+    for sid in (s1.id, s2.id):
+        sess = db.get(models.UserSession, sid)
+        assert sess.is_active is False and sess.revoked_at is not None
+
+    # Replay del mismo token rechazado
+    replay = client.post("/v2/auth/reset-password", json={"token": setup_token, "new_password": _password()})
+    assert replay.status_code == 400
+
+    # Login con correo y nueva contrasena
+    login = client.post("/v2/auth/token", data={"username": google_user.email, "password": new_password})
+    assert login.status_code == 200, login.text
+
+    as_user(client, refreshed)
+    assert client.get("/v2/me").json()["has_password"] is True
+    assert client.post("/v2/me/password-setup-email").status_code == 400
+
+
+def test_password_setup_email_rejects_user_with_password_impersonation_and_anon(client, db, world, monkeypatch):
+    """#401: rechaza con 400 si ya tiene contrasena, 403 en suplantacion y 401 sin sesion."""
+    sent: list[str] = []
+
+    async def _capture(email, token):
+        sent.append(str(email))
+
+    monkeypatch.setattr(email_utils, "send_password_setup_email", _capture)
+
+    client.cookies.clear()
+    assert client.post("/v2/me/password-setup-email").status_code == 401
+
+    user_with_pw = make_user(db, password=_password(), has_password=True)
+    as_user(client, user_with_pw)
+    assert client.post("/v2/me/password-setup-email").status_code == 400
+    assert sent == []
+
+    google_user = make_user(db, password=_password(), has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    as_user(
+        client,
+        google_user,
+        scope="impersonated",
+        claims={"admin_user_id": str(world.pa.id)},
+    )
+    assert client.post("/v2/me/password-setup-email").status_code == 403
+    assert sent == []
+
+
+def test_password_setup_email_rate_limit_and_redis_fail_closed(client, db, monkeypatch, fake_redis):
+    """#401: limite de 3 peticiones por hora (429 con Retry-After) y cierre con 503 si Redis cae."""
+    async def _capture(email, token):
+        return None
+
+    monkeypatch.setattr(email_utils, "send_password_setup_email", _capture)
+
+    google_user = make_user(db, password=_password(), has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    as_user(client, google_user)
+
+    for _ in range(3):
+        assert client.post("/v2/me/password-setup-email").status_code == 200
+
+    limited = client.post("/v2/me/password-setup-email")
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) > 0
+
+    fake_redis.raise_errors = True
+    other_google = make_user(db, password=_password(), has_password=False, google_sub=f"sub-{secrets.token_hex(8)}")
+    as_user(client, other_google)
+    assert client.post("/v2/me/password-setup-email").status_code == 503
 
 
 def test_change_password_without_refresh_cookie_revokes_all_sessions(client, db):

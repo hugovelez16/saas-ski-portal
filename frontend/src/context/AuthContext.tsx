@@ -10,6 +10,8 @@ import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
+import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
+import { clearSessionHint } from "@/lib/session-hint";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 
@@ -54,9 +56,8 @@ function resetAnalytics() {
   posthog.reset();
 }
 
-export function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
-  return Boolean(u?.isPlatformAdmin || u?.role === 'admin');
-}
+// Issue #440: viven en lib para que los hooks las usen aunque los tests mockeen este modulo.
+export { isPlatformAdminUser, isActingPlatformAdmin };
 
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
@@ -67,33 +68,56 @@ export function homePathFor(u: UserProfile | null | undefined): string {
 }
 
 // Rutas que un visitante sin sesion puede abrir: un 401 en ellas no cierra sesion ni redirige a /login.
-const VISITOR_PATHS: string[] = ['/', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
+const VISITOR_PATHS: string[] = ['/', '/home', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
 const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
 function safeInternalPath(path?: string): string | null {
     return isSafeInternalPath(path) ? path : null;
 }
 
-// Da de baja la suscripcion push de este dispositivo (issue #96). Un fallo no impide cerrar sesion.
+const TIEMPO_MAX_SERVICE_WORKER_MS = 2000;
+
+// Issue #441: da de baja en el navegador la suscripcion push (best-effort, nunca bloquea el cierre de sesion).
+async function darDeBajaSuscripcionNavegador() {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const sinServiceWorker = new Promise<never>((_, reject) => {
+      temporizador = setTimeout(() => reject(new Error('Service worker no listo')), TIEMPO_MAX_SERVICE_WORKER_MS);
+    });
+    const registration = await Promise.race([navigator.serviceWorker.ready, sinServiceWorker]);
+    const suscripcion = await registration.pushManager.getSubscription();
+    await suscripcion?.unsubscribe();
+  } catch (error) {
+    console.error("No se pudo dar de baja la suscripcion push del navegador:", error);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+// Da de baja la suscripcion push de este dispositivo (issue #96 y #441). Un fallo no impide cerrar sesion.
 async function darDeBajaSuscripcionPush() {
   let suscripcionId: string | null = null;
   try {
     suscripcionId = localStorage.getItem('push_subscription_id');
   } catch {
-    return;
+    suscripcionId = null;
   }
-  if (!suscripcionId) return;
-  try {
-    await deletePushSubscription(suscripcionId);
-  } catch (error) {
-    console.error("No se pudo dar de baja la suscripcion push:", error);
-  } finally {
+  if (suscripcionId) {
     try {
-      localStorage.removeItem('push_subscription_id');
-    } catch {
-      // Sin acceso a localStorage no hay id que limpiar
+      await deletePushSubscription(suscripcionId);
+    } catch (error) {
+      console.error("No se pudo dar de baja la suscripcion push:", error);
+    } finally {
+      try {
+        localStorage.removeItem('push_subscription_id');
+      } catch {
+        // Sin acceso a localStorage no hay id que limpiar
+      }
     }
   }
+  // Tambien sin id guardado: el navegador puede conservar una suscripcion huerfana.
+  await darDeBajaSuscripcionNavegador();
 }
 
 // Un PA o una sesion suplantada no guardan empresa recordada.
@@ -132,6 +156,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (error.response?.status !== 401) {
                 console.error("Failed to fetch user:", error);
             } else {
+                // La sesion caduca: la pista de sesion deja de ser valida.
+                clearSessionHint();
                 const path = typeof window !== 'undefined' ? window.location.pathname : '';
                 if (!PUBLIC_PATHS.includes(path)) {
                     logout();
@@ -243,6 +269,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } finally {
             setAuthToken(null);
             setUser(null);
+            clearSessionHint();
             resetAnalytics();
             localStorage.removeItem('token');
             sessionStorage.removeItem('token');

@@ -10,7 +10,7 @@ from src.access.application.use_cases.auth.google_sign_in import GoogleSignInRej
 from src.access.domain.ports.oauth_provider_port import GoogleOAuthProviderPort, OAuthProviderError
 
 from routers.v2 import auth_deps
-from routers.v2.auth import apply_auth_cookies
+from routers.v2.auth_cookies import apply_auth_cookies
 
 router = APIRouter(prefix="/auth/google", tags=["v2-auth"])
 

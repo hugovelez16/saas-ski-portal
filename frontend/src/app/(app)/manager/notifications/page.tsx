@@ -60,7 +60,9 @@ export default function ManagerNotificationsPage() {
             <div className="p-6">
                 <Card>
                     <CardContent className="pt-6 text-muted-foreground">
-                        Solo el manager de la empresa puede enviar avisos al equipo.
+                        {isReadOnlyView
+                            ? "En modo suplantación (solo lectura) no se pueden enviar avisos."
+                            : "Solo el manager de la empresa puede enviar avisos al equipo."}
                     </CardContent>
                 </Card>
             </div>

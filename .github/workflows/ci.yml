@@ -207,7 +207,7 @@ jobs:
 
       - name: Instalar dependencias del frontend
         if: steps.mark.outputs.cache-hit != 'true'
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Verificacion de linteo (ESLint)
         if: steps.mark.outputs.cache-hit != 'true'

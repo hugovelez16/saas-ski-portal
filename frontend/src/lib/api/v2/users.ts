@@ -12,6 +12,7 @@ export interface UserV2 {
     is_manager?: boolean;
     is_active_worker?: boolean;
     must_change_password?: boolean;
+    has_password?: boolean;
     is_2fa_enabled?: boolean;
     is_impersonated?: boolean;
     is_platform_admin?: boolean;
@@ -65,6 +66,12 @@ export const updateMe = async (body: MeUpdateV2): Promise<UserV2> => {
 /** POST /v2/me/change-password. */
 export const changePassword = async (body: ChangePasswordV2): Promise<void> => {
     await api.post("/v2/me/change-password", body);
+};
+
+/** POST /v2/me/password-setup-email. */
+export const requestPasswordSetupEmail = async (): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>("/v2/me/password-setup-email");
+    return response.data;
 };
 
 /** GET /v2/users/{userId} (platform admin y manager). */

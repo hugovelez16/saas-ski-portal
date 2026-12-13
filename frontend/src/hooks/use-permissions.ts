@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
+import { isActingPlatformAdmin } from "@/lib/acting-platform-admin";
 import { getCompany } from "@/lib/api/companies";
 import { CompanyResponse } from "@/lib/types";
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
@@ -40,7 +41,7 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
     const activeCompany: CompanyResponse | null =
         company === undefined ? fetchedCompany : company;
 
-    const isPlatformAdmin = Boolean(user?.role === 'admin' || user?.isPlatformAdmin);
+    const isPlatformAdmin = isActingPlatformAdmin(user);
     const isReadOnlyView = Boolean(user?.isReadOnlyView);
     const isManaged = Boolean(activeCompany?.isManaged);
     const userId = user?.id;

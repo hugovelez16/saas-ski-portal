@@ -22,7 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format, parseISO } from 'date-fns';
 import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { subscribeWorkLogsChanged } from "@/lib/work-log-events";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { WorkLogCard } from "@/components/work-log/work-log-card";
 import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet";
@@ -55,7 +56,7 @@ export default function ListPage() {
 
   const currentCompanyId = user?.activeCompanyId ?? null;
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     try {
       setLoadError(null);
       const logs = await getAllWorkLogs({
@@ -70,7 +71,7 @@ export default function ListPage() {
     } finally {
       setIsLoadingLogs(false);
     }
-  };
+  }, [currentCompanyId, targetUserId, user?.role]);
 
   const fetchSettings = async () => {
     try {
@@ -92,6 +93,13 @@ export default function ListPage() {
       fetchSettings();
     }
   }, [user, targetUserId, currentCompanyId]);
+
+  useEffect(() => {
+    if (!user) return;
+    return subscribeWorkLogsChanged(() => {
+      void fetchLogs();
+    });
+  }, [user, fetchLogs]);
 
   const handleLogUpdate = () => {
     fetchLogs();

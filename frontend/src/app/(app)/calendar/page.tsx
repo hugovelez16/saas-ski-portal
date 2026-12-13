@@ -29,7 +29,15 @@ import { useAuth } from "@/context/AuthContext";
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { CALENDAR_PAGE_KEYS, getCalendarViewPreference } from "@/lib/calendar-preferences";
 import { hasActiveHoursWorklogType } from "@/lib/worklog-definitions";
+
+const DESKTOP_VIEWS: WorkLogCalendarView[] = [
+  "dayGridMonth",
+  "timeGridWeek",
+  "timeGridDay",
+  "listWeek",
+];
 
 const MOBILE_VIEWS_WITH_HOURS: WorkLogCalendarView[] = [
   "dayGridMonth",
@@ -53,7 +61,16 @@ export default function CalendarPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date>(() => new Date());
-  const [mobileView, setMobileView] = useState<WorkLogCalendarView>("dayGridMonth");
+  const [desktopInitialView] = useState<WorkLogCalendarView>(() =>
+    getCalendarViewPreference(CALENDAR_PAGE_KEYS.worker, DESKTOP_VIEWS, "dayGridMonth", {
+      mobile: false,
+    }),
+  );
+  const [mobileView, setMobileView] = useState<WorkLogCalendarView>(() =>
+    getCalendarViewPreference(CALENDAR_PAGE_KEYS.worker, MOBILE_VIEWS_WITH_HOURS, "dayGridMonth", {
+      mobile: true,
+    }),
+  );
   const [editingLog, setEditingLog] = useState<WorkLog | null>(null);
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -90,7 +107,8 @@ export default function CalendarPage() {
     () => hasActiveHoursWorklogType(activeCompany?.worklogDefinitions),
     [activeCompany],
   );
-  const mobileViews = hasActiveHours ? MOBILE_VIEWS_WITH_HOURS : MOBILE_VIEWS_WITHOUT_HOURS;
+  const mobileViews =
+    activeCompany === null || hasActiveHours ? MOBILE_VIEWS_WITH_HOURS : MOBILE_VIEWS_WITHOUT_HOURS;
 
   useEffect(() => {
     if (activeCompany !== null && !hasActiveHours && mobileView === "timeGridDay") {
@@ -178,8 +196,9 @@ export default function CalendarPage() {
         >
           <WorkLogCalendar
             events={events}
-            initialView="dayGridMonth"
+            initialView={mobileView}
             views={mobileViews}
+            persistenceKey={CALENDAR_PAGE_KEYS.worker}
             mobile
             selectedDate={selectedDayKey}
             onDaySelect={setSelectedDay}
@@ -279,8 +298,9 @@ export default function CalendarPage() {
       <div className="h-[calc(100dvh-15rem)] min-h-[28rem] md:h-[calc(100dvh-14rem)]">
         <WorkLogCalendar
           events={events}
-          initialView="dayGridMonth"
-          views={["dayGridMonth", "timeGridWeek", "timeGridDay", "listWeek"]}
+          initialView={desktopInitialView}
+          views={DESKTOP_VIEWS}
+          persistenceKey={CALENDAR_PAGE_KEYS.worker}
           onEventClick={handleEventClick}
           onDateClick={handleDateClick}
         />

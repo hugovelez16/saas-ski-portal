@@ -15,6 +15,8 @@ def make_user(
     role: str = "user",
     is_active: bool = True,
     password: str = secrets.token_urlsafe(),
+    has_password: bool = True,
+    google_sub: str | None = None,
     email_verified: bool = True,
     email_verified_at: datetime | None = None,
 ) -> models.User:
@@ -30,6 +32,8 @@ def make_user(
         last_name="User",
         role=models.UserRole(role),
         is_active=is_active,
+        has_password=has_password,
+        google_sub=google_sub,
         email_verified_at=resolved_verified_at,
     )
     db.add(user)

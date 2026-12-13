@@ -43,8 +43,8 @@ global.
 - PR-22 del plan de empresa queda resuelto por #61; ya no esta aparcado.
 - El limite por IP no protege una cuenta atacada desde muchas IP ni distingue
   usuarios tras un mismo NAT de escuela. Para eso existe el nivel por cuenta.
-- Redis se queda en el stack para los limites por cuenta aunque deje de
-  cachear el acceso (ADR-0003). Si Redis cae, el registro publico deja de
+- Redis se queda en el stack para los limites por cuenta ademas de la cache de
+  acceso que sigue en uso (ADR-0003, #397). Si Redis cae, el registro publico deja de
   admitir altas (503) hasta que vuelva.
 - Pendiente de implementar: #93 (limite por cuenta en `verify-2fa` y
   `refresh-token`).

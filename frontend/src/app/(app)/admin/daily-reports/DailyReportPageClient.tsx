@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours, format } from "date-fns";
 import { getCompaniesDetailed } from "@/lib/api/companies";
+import { isForbiddenError } from "@/lib/api";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-d
 import { WorkLogCalendar, colorForMember, workLogToEvent } from "@/components/work-log-calendar";
 import type { CalendarLog } from "@/components/work-log-calendar";
 import { useToast } from "@/hooks/use-toast";
+import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
 import type { DailyReportLog, DailyReportWorkType, WorkLog } from "@/lib/types";
 
 type CreateLogState = { open: boolean; data?: Partial<WorkLog> };
@@ -55,10 +57,17 @@ export default function DailyReportPageClient() {
     const activeCompany = companies.find((c) => c.id === activeCompanyId);
 
     // Parte diario de la empresa activa (miembros, tipos de turno y turnos del día)
-    const { data: dailyReport, isLoading: loadingReport } = useQuery({
+    const {
+        data: dailyReport,
+        isLoading: loadingReport,
+        isError,
+        error,
+    } = useQuery({
         queryFn: () => getDailyReport(activeCompanyId, dateKey),
         queryKey: ["daily-report", activeCompanyId, dateKey],
         enabled: !!activeCompanyId,
+        placeholderData: keepPreviousData,
+        retry: false,
     });
 
     const workTypes: Record<string, DailyReportWorkType> = dailyReport?.workTypes ?? {};
@@ -166,14 +175,25 @@ export default function DailyReportPageClient() {
                 <div className="space-y-4">
                     <h2 className="text-xl font-semibold">{activeCompany?.name}</h2>
                     {loadingReport ? <div className="text-sm text-muted-foreground">Cargando parte...</div> : null}
-                    <WorkLogCalendar
-                        events={events}
-                        initialView="timeGridDay"
-                        views={VIEWS}
-                        onEventClick={handleEventClick}
-                        onDateClick={handleDateClick}
-                        onRangeChange={handleRangeChange}
-                    />
+                    {isError ? (
+                        <p role="alert" className="text-sm text-destructive">
+                            {isForbiddenError(error)
+                                ? "El módulo Parte diario no está activo para esta empresa"
+                                : "No se pudo cargar el parte diario. Inténtalo de nuevo más tarde."}
+                        </p>
+                    ) : (
+                        <div className="h-[calc(100dvh-15rem)] min-h-[28rem] md:h-[calc(100dvh-14rem)]">
+                            <WorkLogCalendar
+                                events={events}
+                                initialView="timeGridDay"
+                                views={VIEWS}
+                                persistenceKey={CALENDAR_PAGE_KEYS.adminDailyReports}
+                                onEventClick={handleEventClick}
+                                onDateClick={handleDateClick}
+                                onRangeChange={handleRangeChange}
+                            />
+                        </div>
+                    )}
                 </div>
             )}
 

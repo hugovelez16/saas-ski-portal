@@ -12,7 +12,7 @@ from src.company.application.use_cases.list_user_companies import ListUserCompan
 from routers import deps
 from routers.v2 import auth_deps, auth_schemas, schemas, user_schemas
 from routers.v2 import deps as v2_deps
-from routers.v2.auth import apply_auth_cookies
+from routers.v2.auth_cookies import apply_auth_cookies
 
 router = APIRouter(
     prefix="/admin",

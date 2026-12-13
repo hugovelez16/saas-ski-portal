@@ -9,7 +9,7 @@ No se ejecuta automaticamente al arrancar el contenedor ni forma parte de `./bin
 - Tipos de turno en `worklog_definitions` (mantiene los existentes y anade los que falten):
   - `particular` (`hours`), `colectiva` (`hours`), `jornada` (`days`, con extra `dieta`) y `guardia` (`fixed`).
 - 12 monitores (usuarios `user` activos y verificados, membresia `worker` activa):
-  - Correos bajo dominio `@vesotel.com` (admitido por `validate_allowed_email_domain`, R-ACC-69), sin envio de correo de bienvenida.
+  - Correos bajo dominio `@example.com` (admitido por `validate_allowed_email_domain`, R-ACC-69), sin envio de correo de bienvenida.
   - Contrasenas generadas al ejecutar mediante `secrets.token_urlsafe(32)`.
   - Bruto/neto (`is_gross`) alternado entre monitores y `rates_config` completo para los cuatro tipos de turno.
 - Turnos repartidos en dos meses naturales (el mes anterior y el actual respecto a la fecha de ejecucion):

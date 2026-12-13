@@ -34,6 +34,20 @@ def calendar_feed_range(today: date) -> tuple[date, date]:
     return _sumar_meses(today, -3), _sumar_meses(today, 12)
 
 
+def _type_labels(definitions: dict | None) -> dict[str, str]:
+    """Mapa codigo -> etiqueta legible de worklog_definitions; descarta entradas sin label valido."""
+    if not isinstance(definitions, dict):
+        return {}
+    labels: dict[str, str] = {}
+    for code, definition in definitions.items():
+        if not isinstance(definition, dict):
+            continue
+        label = definition.get("label")
+        if label is not None and str(label).strip():
+            labels[code] = str(label)
+    return labels
+
+
 class GetCalendarFeedUseCase:
     def __init__(
         self,
@@ -63,4 +77,10 @@ class GetCalendarFeedUseCase:
             end_date=fin,
         )
         turnos = await self.query.list(filtro, 0, CALENDAR_FEED_MAX_EVENTS)
-        return serialize_calendar(turnos, calendar_name=f"Turnos - {scope.company_name}", now=ahora)
+        definitions = await self.query.company_work_types(scope.company_id)
+        return serialize_calendar(
+            turnos,
+            calendar_name=f"Turnos - {scope.company_name}",
+            now=ahora,
+            type_labels=_type_labels(definitions),
+        )

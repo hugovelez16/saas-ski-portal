@@ -150,6 +150,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
         last_name: Optional[str],
         hashed_password: str,
         must_change_password: bool,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ) -> User:
@@ -159,6 +160,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             last_name=last_name,
             hashed_password=hashed_password,
             must_change_password=must_change_password,
+            has_password=has_password,
             email_verified_at=datetime.now(UTC) if verified else None,
         )
         self.db.add(orm_user)
@@ -193,6 +195,7 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
             return
         orm_user.hashed_password = hashed_password
         orm_user.must_change_password = must_change_password
+        orm_user.has_password = True
         try:
             sessions_query = self.db.query(models.UserSession).filter(
                 models.UserSession.user_id == orm_user.id,

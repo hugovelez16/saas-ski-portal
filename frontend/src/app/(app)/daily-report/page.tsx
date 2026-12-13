@@ -19,6 +19,7 @@ import {
 import { isPlatformAdminUser, useAuth } from "@/context/AuthContext";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { NO_ACCESS_MESSAGE, isForbiddenError } from "@/lib/api";
+import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
 
 const MODULE_INACTIVE_MESSAGE = "El módulo Parte diario no está activo para tu empresa";
 
@@ -123,6 +124,7 @@ export default function DailyReportPage() {
               events={events}
               initialView="timeGridDay"
               views={["timeGridDay"]}
+              persistenceKey={CALENDAR_PAGE_KEYS.dailyReport}
               onRangeChange={handleRangeChange}
             />
           </div>

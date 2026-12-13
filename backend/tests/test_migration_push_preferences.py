@@ -106,13 +106,12 @@ def test_la_migracion_apunta_a_la_revision_5a8e2c1f9d07():
 
 
 def test_unico_head_de_alembic_es_la_nueva_migracion():
-    """#99 migracion: hay un unico head de Alembic y es la revision de push_preferences (sin BD)."""
-    module = _load_migration()
+    """#99 migracion: hay un unico head de Alembic y es el vigente (#401 users_has_password) (sin BD)."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [module.revision]
+    assert script.get_heads() == ["7b2e4f1a8c31"]  # #401: head actual tras users_has_password
 
 
 @pytest.mark.postgres

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CALENDAR_PAGE_KEYS } from '@/lib/calendar-preferences';
 import DailyReportPage from '@/app/(app)/daily-report/page';
 import { getDailyReport } from '@/lib/api/v2/daily-report';
 import { NO_ACCESS_MESSAGE } from '@/lib/api';
@@ -81,6 +82,7 @@ const report = {
 
 describe('Parte diario del worker', () => {
     beforeEach(() => {
+        localStorage.clear();
         calendarProps.current = null;
         replace.mockClear();
         vi.mocked(toast).mockClear();
@@ -99,6 +101,7 @@ describe('Parte diario del worker', () => {
         expect(calendarProps.current.onEventClick).toBeUndefined();
         expect(calendarProps.current.onDateClick).toBeUndefined();
         expect(calendarProps.current.initialView).toBe('timeGridDay');
+        expect(calendarProps.current.persistenceKey).toBe(CALENDAR_PAGE_KEYS.dailyReport);
     });
 
     it('muestra el turno ajeno sin importes en extendedProps.log', async () => {

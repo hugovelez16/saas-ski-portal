@@ -121,6 +121,7 @@ def test_creates_12_worker_monitors_definitions_and_valid_rates(db, script):
         assert user.role == models.UserRole.user
         assert user.is_active is True
         assert user.email_verified_at is not None
+        assert user.email.endswith("@example.com")
         assert validate_allowed_email_domain(user.email) == user.email
         assert validate_not_disposable_email(user.email) == user.email
         assert user.hashed_password

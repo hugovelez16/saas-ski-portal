@@ -134,6 +134,64 @@ describe("push-preferences: PushPreferences", () => {
     expect(body).toEqual(expect.objectContaining({ pushEnabled: false }));
     expect(confirmSpy).not.toHaveBeenCalled();
   });
+
+  it("no muestra el boton de quitar horas de silencio cuando no hay horas guardadas", async () => {
+    render(<PushPreferences companyId={companyId} userId={userId} />);
+
+    await screen.findByLabelText(/inicio de silencio/i);
+    expect(screen.queryByRole("button", { name: /quitar horas de silencio/i })).toBeNull();
+  });
+
+  it("quitar horas de silencio guardadas vacia inicio y fin y al guardar envia quietHours null", async () => {
+    pushApi.getPushPreferences.mockResolvedValue(
+      makePrefs({
+        quietHours: { start: "22:00", end: "08:00", timezone: "Europe/Madrid" },
+      }),
+    );
+
+    render(<PushPreferences companyId={companyId} userId={userId} />);
+
+    const botonQuitar = await screen.findByRole("button", { name: /quitar horas de silencio/i });
+    expect(botonQuitar).toHaveAttribute("type", "button");
+    expect(botonQuitar.className).toContain("min-h-11");
+
+    fireEvent.click(botonQuitar);
+
+    expect(screen.getByLabelText(/inicio de silencio/i)).toHaveValue("");
+    expect(screen.getByLabelText(/fin de silencio/i)).toHaveValue("");
+    expect(pushApi.savePushPreferences).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    await waitFor(() => expect(pushApi.savePushPreferences).toHaveBeenCalledTimes(1));
+    const [calledCompanyId, body] = pushApi.savePushPreferences.mock.calls[0];
+    expect(calledCompanyId).toBe(companyId);
+    expect(body.quietHours).toBeNull();
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /quitar horas de silencio/i })).toBeNull(),
+    );
+  });
+
+  it("mantiene la validacion de horas de silencio: exige inicio y fin a la vez y rechaza horas iguales", async () => {
+    render(<PushPreferences companyId={companyId} userId={userId} />);
+
+    fireEvent.change(await screen.findByLabelText(/inicio de silencio/i), {
+      target: { value: "22:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/inicio y el fin de silencio/i);
+    expect(pushApi.savePushPreferences).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/fin de silencio/i), {
+      target: { value: "22:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/no pueden coincidir/i);
+    expect(pushApi.savePushPreferences).not.toHaveBeenCalled();
+  });
 });
 
 describe("push-preferences: PushInvitation", () => {

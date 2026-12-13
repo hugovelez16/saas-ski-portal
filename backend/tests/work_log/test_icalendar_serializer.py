@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 
+import pytest
 from src.work_log.domain.entities.work_log import WorkLog
 from src.work_log.domain.services.icalendar_serializer import escape_text, fold_line, serialize_calendar
 
@@ -25,8 +26,8 @@ def _turno(**overrides) -> WorkLog:
     return WorkLog(**datos)
 
 
-def _serializar(*turnos: WorkLog, nombre: str = "Turnos") -> str:
-    return serialize_calendar(list(turnos), calendar_name=nombre, now=AHORA)
+def _serializar(*turnos: WorkLog, nombre: str = "Turnos", type_labels: dict[str, str] | None = None) -> str:
+    return serialize_calendar(list(turnos), calendar_name=nombre, now=AHORA, type_labels=type_labels)
 
 
 def _lineas(body: str) -> list[str]:
@@ -160,6 +161,42 @@ def test_sin_descripcion_no_hay_linea_description():
     body = _serializar(_turno(description=None))
 
     assert not any(linea.startswith("DESCRIPTION:") for linea in _lineas(body))
+
+
+def test_summary_usa_etiqueta_de_type_labels_escapada_y_conserva_description():
+    """R-ACC-98, #375: SUMMARY usa la etiqueta legible de type_labels escapada y mantiene DESCRIPTION."""
+    turno = _turno(type="dias_sueltos", description="Grupo B")
+    body = _serializar(turno, type_labels={"dias_sueltos": "Dias sueltos, grupo; B"})
+    lineas = _lineas(body)
+
+    assert "SUMMARY:Dias sueltos\\, grupo\\; B" in lineas
+    assert "SUMMARY:dias_sueltos" not in lineas
+    assert "DESCRIPTION:Grupo B" in lineas
+
+
+@pytest.mark.parametrize(
+    "type_labels",
+    [
+        pytest.param(None, id="sin_mapa"),
+        pytest.param({}, id="sin_definicion"),
+        pytest.param({"dias_sueltos": ""}, id="etiqueta_vacia"),
+        pytest.param({"dias_sueltos": "   "}, id="etiqueta_espacios"),
+    ],
+)
+def test_summary_vuelve_al_codigo_si_falta_etiqueta_o_esta_vacia(type_labels):
+    """R-ACC-98, #375: sin etiqueta valida en type_labels, SUMMARY usa el codigo del tipo."""
+    body = _serializar(_turno(type="dias_sueltos"), type_labels=type_labels)
+
+    assert "SUMMARY:dias_sueltos" in _lineas(body)
+
+
+def test_summary_con_etiqueta_sin_descripcion_no_escribe_description():
+    """R-ACC-98, #375: con etiqueta en SUMMARY y sin descripcion, no se escribe DESCRIPTION."""
+    body = _serializar(_turno(type="dias_sueltos", description=None), type_labels={"dias_sueltos": "Dias sueltos"})
+    lineas = _lineas(body)
+
+    assert "SUMMARY:Dias sueltos" in lineas
+    assert not any(linea.startswith("DESCRIPTION:") for linea in lineas)
 
 
 def test_un_vevent_por_turno_y_calendario_vacio_sin_eventos():

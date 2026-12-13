@@ -81,6 +81,7 @@ class _InMemoryUserRepo(UserRepositoryPort):
         last_name,
         hashed_password,
         must_change_password,
+        has_password: bool = True,
         verified: bool = True,
         commit: bool = True,
     ):

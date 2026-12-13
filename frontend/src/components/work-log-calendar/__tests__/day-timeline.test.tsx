@@ -1,9 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import { CALENDAR_HOURS_KEY } from "@/lib/calendar-preferences";
 import { DayTimeline, type DayTimelineLog, type DayTimelineMember } from "../day-timeline";
 import { colorForMember } from "../monitor-colors";
 import { formatCurrency } from "@/lib/utils";
 import type { CalendarViewer } from "../work-log-visibility";
+
+class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const DAY = new Date(2026, 2, 10); // 2026-03-10 local
 
@@ -36,6 +44,10 @@ const makeLog = (over: Partial<DayTimelineLog> = {}): DayTimelineLog => ({
 });
 
 describe("DayTimeline", () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
     it("muestra una fila por cada miembro activo y excluye inactivos sin turno", () => {
         render(
             <DayTimeline
@@ -467,5 +479,157 @@ describe("DayTimeline", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Hoy" }));
         expect(onDateChange.mock.calls[2][0].getDate()).toBe(15);
+    });
+
+    it("selector de fecha abre calendario en espanol (lunes primero) y llama a onDateChange al elegir dia (#362)", async () => {
+        const onDateChange = vi.fn();
+        render(
+            <DayTimeline
+                date={DAY}
+                members={members}
+                logs={[]}
+                viewer={managerViewer}
+                onDateChange={onDateChange}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole("button", { name: /Seleccionar fecha:/i }));
+        const popover = await screen.findByTestId("calendar-date-picker-popover");
+        const headers = within(popover).getAllByRole("columnheader");
+        expect(headers[0]).toHaveTextContent(/^lu$/i);
+        expect(headers[6]).toHaveTextContent(/^do$/i);
+
+        fireEvent.click(within(popover).getByRole("gridcell", { name: "18" }));
+        expect(onDateChange).toHaveBeenCalledTimes(1);
+        expect(onDateChange.mock.calls[0][0].getDate()).toBe(18);
+    });
+
+    it("usa el rango horario global de localStorage y persiste cambios de Desde y Hasta (#362)", () => {
+        localStorage.setItem(CALENDAR_HOURS_KEY, JSON.stringify({ start: 8, end: 18 }));
+        render(
+            <DayTimeline
+                date={DAY}
+                members={members}
+                logs={[]}
+                viewer={managerViewer}
+                onDateChange={vi.fn()}
+            />,
+        );
+
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-7")).toBeNull();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-8")).toBeInTheDocument();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-17")).toBeInTheDocument();
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-18")).toBeNull();
+
+        fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "9" } });
+        fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "20" } });
+
+        expect(screen.queryByTestId("day-timeline-slot-u-ana-8")).toBeNull();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-9")).toBeInTheDocument();
+        expect(screen.getByTestId("day-timeline-slot-u-ana-19")).toBeInTheDocument();
+        expect(localStorage.getItem(CALENDAR_HOURS_KEY)).toBe(JSON.stringify({ start: 9, end: 20 }));
+    });
+
+    describe("columna de monitores compacta en movil (#444)", () => {
+        it("muestra en movil un boton circular por monitor con la inicial, color del monitor y oculto desde sm (#444)", () => {
+            const sortedIds = members.map((m) => m.id).sort();
+            render(
+                <DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />,
+            );
+
+            const anaButton = screen.getByRole("button", { name: "Ana Lopez" });
+            const luisButton = screen.getByRole("button", { name: "Luis Perez" });
+
+            expect(anaButton.textContent).toBe("A");
+            expect(luisButton.textContent).toBe("L");
+
+            const anaColor = colorForMember("u-ana", sortedIds);
+            const luisColor = colorForMember("u-luis", sortedIds);
+            expect(anaButton).toHaveClass(`bg-${anaColor}-500`);
+            expect(luisButton).toHaveClass(`bg-${luisColor}-500`);
+
+            expect(anaButton).toHaveClass("sm:hidden");
+            expect(anaButton).toHaveClass("h-11", "w-11", "rounded-full");
+        });
+
+        it("no muestra boton compacto para monitores inactivos sin turno (#444)", () => {
+            render(
+                <DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />,
+            );
+
+            expect(screen.queryByRole("button", { name: /Carlos Ruiz/ })).not.toBeInTheDocument();
+        });
+
+        it("al pulsar el circulo muestra el nombre completo en un popover (#444)", async () => {
+            render(
+                <DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />,
+            );
+
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole("button", { name: "Ana Lopez" }));
+
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).getByText("Ana Lopez")).toBeInTheDocument();
+            expect(within(dialog).queryByText("Inactivo")).not.toBeInTheDocument();
+        });
+
+        it("el circulo de un monitor inactivo con turno indica (inactivo) en aria-label y muestra Inactivo en el popover (#444, R-TUR-31)", async () => {
+            render(
+                <DayTimeline
+                    date={DAY}
+                    members={members}
+                    logs={[makeLog({ id: "log-carlos", userId: "u-carlos" })]}
+                    viewer={managerViewer}
+                />,
+            );
+
+            const carlosButton = screen.getByRole("button", { name: "Carlos Ruiz (inactivo)" });
+            expect(carlosButton).toHaveAttribute("aria-label", "Carlos Ruiz (inactivo)");
+            expect(carlosButton.textContent).toBe("C");
+            expect(carlosButton).toHaveClass("opacity-60");
+
+            fireEvent.click(carlosButton);
+
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).getByText("Carlos Ruiz")).toBeInTheDocument();
+            expect(within(dialog).getByText("Inactivo")).toBeInTheDocument();
+        });
+
+        it("la rejilla define --monitor-col en 2.75rem en movil y la cambia solo desde sm (#444)", () => {
+            const { container } = render(
+                <DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />,
+            );
+
+            const grid = container.querySelector<HTMLElement>('[class~="sm:[--monitor-col:11rem]"]');
+            expect(grid).not.toBeNull();
+            // Movil por defecto: 2.75rem fijado en style; escritorio lo sobreescribe con la clase sm:
+            expect(grid!.style.getPropertyValue("--monitor-col")).toBe("2.75rem");
+            expect(grid!.className).toContain("sm:[--monitor-col:11rem]");
+
+            // Ancho minimo de la rejilla: columna de monitor + 16 horas (06:00..21:00) x 56px
+            expect(grid!.style.minWidth).toBe("calc(var(--monitor-col) + 896px)");
+        });
+
+        it("la columna fija de monitor y el indicador de hora actual usan var(--monitor-col) como ancho/offset (#444)", () => {
+            const { container } = render(
+                <DayTimeline
+                    date={DAY}
+                    members={members}
+                    logs={[]}
+                    viewer={managerViewer}
+                    now={new Date(2026, 2, 10, 10, 30, 0)}
+                />,
+            );
+
+            const anaButton = screen.getByRole("button", { name: "Ana Lopez" });
+            const monitorCell = anaButton.parentElement as HTMLElement;
+            expect(monitorCell).toHaveClass("w-[var(--monitor-col)]");
+
+            const indicator = screen.getByTestId("day-timeline-now-indicator");
+            const indicatorWrapper = indicator.parentElement as HTMLElement;
+            expect(indicatorWrapper.style.left).toBe("var(--monitor-col)");
+            expect(container.querySelector('[class~="sm:[--monitor-col:11rem]"]')).not.toBeNull();
+        });
     });
 });

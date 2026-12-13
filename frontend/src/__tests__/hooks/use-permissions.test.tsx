@@ -121,6 +121,40 @@ describe('usePermissions', () => {
         expect(result.current.canEditRates('u-self')).toBe(false);
     });
 
+    // R-ACC-26 / "ver como": el PA que actua como manager pierde la identidad de PA en el hook
+    it('platform admin en ver como manager se comporta como manager de solo lectura', () => {
+        authState.user = {
+            ...baseUser,
+            role: 'admin',
+            isPlatformAdmin: true,
+            activeRole: 'manager',
+            viewAs: 'manager',
+            isReadOnlyView: true,
+        };
+        const { result } = renderHook(() => usePermissions(company({ isManaged: false })), { wrapper: makeWrapper() });
+
+        expect(result.current.isPlatformAdmin).toBe(false);
+        expect(result.current.role).toBe('manager');
+        expect(result.current.canCreateWorkLog).toBe(false);
+        expect(result.current.canEditWorkLog({ userId: 'u-otro' })).toBe(false);
+        expect(result.current.canManageMembers).toBe(false);
+        expect(result.current.canInviteMembers).toBe(false);
+        expect(result.current.canToggleMemberStatus('worker')).toBe(false);
+        expect(result.current.canToggleMemberStatus('manager')).toBe(false);
+        expect(result.current.canEditCompany).toBe(false);
+        expect(result.current.canEditRates('u-otro')).toBe(false);
+    });
+
+    // R-ACC-26: sin "ver como" el PA conserva todos sus permisos (sin cambios)
+    it('platform admin sin viewAs ni activeRole sigue siendo platform admin', () => {
+        authState.user = { ...baseUser, role: 'admin', isPlatformAdmin: true, viewAs: null };
+        const { result } = renderHook(() => usePermissions(company()), { wrapper: makeWrapper() });
+
+        expect(result.current.isPlatformAdmin).toBe(true);
+        expect(result.current.role).toBe('platform_admin');
+        expect(result.current.canEditCompany).toBe(true);
+    });
+
     it('sin empresa pasada usa la empresa activa de getCompany', async () => {
         authState.user = { ...baseUser, activeRole: 'worker' };
         mockedGetCompany.mockResolvedValue(company({ id: 'c1', isManaged: true }));

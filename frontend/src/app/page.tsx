@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ContactForm } from "@/components/landing/contact-form";
+import { CONTACT_EMAIL } from "@/lib/landing-contact";
 import { LegalFooter } from "@/components/legal-footer";
 import { MonitorSection } from "@/components/landing/monitor-section";
 import { PlanCards } from "@/components/landing/plan-cards";
@@ -36,11 +36,11 @@ const pains = [
 ];
 
 const steps = [
-    "Reunión corta para ver cómo organizáis las clases y cómo se paga cada una.",
-    "Alta de la escuela, del responsable y de los monitores.",
-    "Configuramos contigo tipos de clase, tarifas, suplementos y retenciones.",
-    "Formación breve al responsable y acceso para los monitores.",
-    "Un periodo en paralelo con tu método actual para comprobar que los totales coinciden.",
+    "Crea tu cuenta con tu correo o con Google.",
+    "Configura los tipos de clase, tarifas, suplementos y retenciones de tu escuela.",
+    "Invita a tus monitores para que consulten sus clases y sus horas desde el móvil.",
+    "Registra las clases en el calendario y revisa el cierre de mes ya calculado.",
+    "Si quieres formación o ayuda en la configuración inicial, puedes solicitar la puesta en marcha opcional.",
 ];
 
 const faqs = [
@@ -62,7 +62,7 @@ const faqs = [
     },
     {
         q: "¿Qué es la puesta en marcha?",
-        a: `Es un pago único de ${SETUP_FEE} € la primera temporada. Incluye la reunión inicial, el alta de la escuela, del responsable y de los monitores, la configuración de tipos de clase, tarifas, suplementos y retenciones, y una formación breve al responsable.`,
+        a: `Es un servicio opcional de pago único de ${SETUP_FEE} € si quieres que te acompañemos al empezar. Incluye la reunión inicial, la configuración de tipos de clase, tarifas, suplementos y retenciones, y una formación breve al responsable.`,
     },
     {
         q: "¿Qué pasa si la aplicación falla en plena temporada?",
@@ -121,12 +121,12 @@ export default function LandingPage() {
                         >
                             Acceder
                         </Link>
-                        <a
-                            href="#contacto"
+                        <Link
+                            href="/register"
                             className="hidden min-h-11 items-center whitespace-nowrap rounded-[10px] bg-slate-900 px-3 font-semibold text-white hover:bg-slate-800 sm:inline-flex sm:px-4"
                         >
-                            Pide una demo
-                        </a>
+                            Crear cuenta gratis
+                        </Link>
                     </nav>
                 </div>
             </header>
@@ -145,11 +145,25 @@ export default function LandingPage() {
                             El responsable reparte las clases desde un panel, cada monitor las consulta desde el navegador de su móvil y a final de
                             mes el resumen por monitor ya está hecho. Sin hojas de cálculo.
                         </p>
-                        <div className="flex flex-wrap justify-center gap-3">
-                            <a href="#contacto" className="rounded-[10px] bg-slate-900 px-6 py-3.5 font-semibold text-white hover:bg-slate-800">
-                                Pide una demo de 20 min
-                            </a>
-                            <a href="#precios" className="rounded-[10px] border border-slate-200 bg-white px-6 py-3.5 font-semibold hover:bg-slate-50">
+                        <div className="flex flex-col items-center gap-2">
+                            <div className="flex flex-wrap justify-center gap-3">
+                                <Link
+                                    href="/register"
+                                    className="inline-flex min-h-11 items-center rounded-[10px] bg-slate-900 px-6 py-3.5 font-semibold text-white hover:bg-slate-800"
+                                >
+                                    Crear cuenta gratis
+                                </Link>
+                                <Link
+                                    href="/login"
+                                    className="inline-flex min-h-11 items-center rounded-[10px] border border-slate-200 bg-white px-6 py-3.5 font-semibold hover:bg-slate-50"
+                                >
+                                    Acceder
+                                </Link>
+                            </div>
+                            <a
+                                href="#precios"
+                                className="inline-flex min-h-11 items-center text-[15px] font-semibold text-slate-600 underline underline-offset-4 hover:text-slate-900"
+                            >
                                 Ver planes
                             </a>
                         </div>
@@ -219,7 +233,7 @@ export default function LandingPage() {
                                 items={[
                                     "Alta individual o para varios monitores a la vez, y edición en cualquier momento",
                                     "Tipos de clase a medida: por horas, por días o importe fijo",
-                                    "Equipo: activa, desactiva y ordena la plantilla (el alta inicial la hacemos nosotros en la puesta en marcha)",
+                                    "Equipo: invita, activa, desactiva y ordena la plantilla desde el panel",
                                 ]}
                             />
                         </div>
@@ -319,7 +333,7 @@ export default function LandingPage() {
                             <h2 className={sectionTitle}>Dos módulos para completar la herramienta</h2>
                             <p className={lead}>
                                 Seguimos desarrollando módulos nuevos de forma continua. Si tu escuela necesita algo concreto,{" "}
-                                <a href="#contacto" className="font-semibold text-slate-900 underline underline-offset-4">
+                                <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-slate-900 underline underline-offset-4">
                                     cuéntanoslo
                                 </a>
                                 .
@@ -396,18 +410,38 @@ export default function LandingPage() {
                     </div>
                 </section>
 
-                {/* Contacto */}
-                <section id="contacto" className="scroll-mt-24 bg-slate-900 py-20 text-white">
-                    <div className={`${container} flex flex-wrap gap-10`}>
-                        <div className="flex flex-[1_1_320px] flex-col gap-4">
-                            <h2 className={sectionTitle}>Pide una demo de 20 minutos</h2>
-                            <p className="text-[17px] leading-relaxed text-slate-300">
-                                Cuéntanos cómo organizáis las clases y te enseñamos la aplicación. Sin compromiso ni permanencia.
-                            </p>
+                {/* Cierre */}
+                <section aria-labelledby="cierre-titulo" className="bg-slate-900 py-20 text-white">
+                    <div className={`${container} flex flex-col items-center gap-6 text-center`}>
+                        <h2 id="cierre-titulo" className={sectionTitle}>
+                            Empieza a organizar tu escuela hoy
+                        </h2>
+                        <p className="max-w-[640px] text-[17px] leading-relaxed text-slate-300">
+                            Crea tu cuenta y entra directamente en la aplicación. Sin compromiso ni permanencia.
+                        </p>
+                        <div className="flex flex-wrap justify-center gap-3">
+                            <Link
+                                href="/register"
+                                className="inline-flex min-h-11 items-center rounded-[10px] bg-white px-6 py-3.5 font-semibold text-slate-900 hover:bg-slate-100"
+                            >
+                                Crear cuenta gratis
+                            </Link>
+                            <Link
+                                href="/login"
+                                className="inline-flex min-h-11 items-center rounded-[10px] border border-slate-600 px-6 py-3.5 font-semibold text-white hover:bg-slate-800"
+                            >
+                                Acceder
+                            </Link>
                         </div>
-                        <div className="flex-[1_1_420px]">
-                            <ContactForm />
-                        </div>
+                        <p className="text-sm text-slate-300">
+                            ¿Tienes dudas? Escríbenos a{" "}
+                            <a
+                                href={`mailto:${CONTACT_EMAIL}`}
+                                className="font-semibold text-white underline underline-offset-4 hover:text-slate-200"
+                            >
+                                {CONTACT_EMAIL}
+                            </a>
+                        </p>
                     </div>
                 </section>
             </main>

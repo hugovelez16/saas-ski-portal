@@ -4,6 +4,7 @@ Solo escribe los campos del evento que el feed expone. Importes, duracion, extra
 calculation_snapshot no salen nunca del turno.
 """
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, time, timedelta
 
 from src.work_log.domain.entities.work_log import WorkLog
@@ -57,7 +58,19 @@ def _flotante(dia: date, hora: time) -> str:
     return datetime.combine(dia, hora).strftime("%Y%m%dT%H%M%S")
 
 
-def _lineas_evento(turno: WorkLog, dtstamp: str) -> list[str]:
+def _etiqueta_tipo(turno: WorkLog, type_labels: Mapping[str, str] | None) -> str:
+    if type_labels:
+        etiqueta = type_labels.get(turno.type)
+        if isinstance(etiqueta, str) and etiqueta.strip():
+            return etiqueta
+    return turno.type
+
+
+def _lineas_evento(
+    turno: WorkLog,
+    dtstamp: str,
+    type_labels: Mapping[str, str] | None = None,
+) -> list[str]:
     lineas = ["BEGIN:VEVENT", f"UID:{turno.id}@saas-ski-portal", f"DTSTAMP:{dtstamp}"]
     if turno.start_time is not None:
         lineas.append(f"DTSTART:{_flotante(turno.start_date, turno.start_time)}")
@@ -66,14 +79,20 @@ def _lineas_evento(turno: WorkLog, dtstamp: str) -> list[str]:
     else:
         lineas.append(f"DTSTART;VALUE=DATE:{turno.start_date:%Y%m%d}")
         lineas.append(f"DTEND;VALUE=DATE:{turno.end_date + timedelta(days=1):%Y%m%d}")
-    lineas.append(f"SUMMARY:{escape_text(turno.type)}")
+    lineas.append(f"SUMMARY:{escape_text(_etiqueta_tipo(turno, type_labels))}")
     if turno.description:
         lineas.append(f"DESCRIPTION:{escape_text(turno.description)}")
     lineas.append("END:VEVENT")
     return lineas
 
 
-def serialize_calendar(work_logs: list[WorkLog], *, calendar_name: str, now: datetime) -> str:
+def serialize_calendar(
+    work_logs: list[WorkLog],
+    *,
+    calendar_name: str,
+    now: datetime,
+    type_labels: Mapping[str, str] | None = None,
+) -> str:
     """Calendario VCALENDAR con un VEVENT por turno. Lineas en CRLF, incluida la ultima."""
     lineas = [
         "BEGIN:VCALENDAR",
@@ -85,6 +104,6 @@ def serialize_calendar(work_logs: list[WorkLog], *, calendar_name: str, now: dat
     ]
     dtstamp = _formato_utc(now)
     for turno in work_logs:
-        lineas.extend(_lineas_evento(turno, dtstamp))
+        lineas.extend(_lineas_evento(turno, dtstamp, type_labels))
     lineas.append("END:VCALENDAR")
     return "".join(f"{fold_line(linea)}{_CRLF}" for linea in lineas)

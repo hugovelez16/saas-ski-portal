@@ -18,6 +18,7 @@ import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
+import { MobileCreateWorkLogDialog } from "@/components/mobile/mobile-create-work-log-dialog";
 import { MobileHeader } from "@/components/mobile/mobile-header";
 import { MoreSheet } from "@/components/mobile/more-sheet";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
@@ -25,6 +26,7 @@ import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visua
 import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
+import { AppSplash } from "@/components/app-splash";
 
 interface SidebarNavItem {
     href: string;
@@ -64,25 +66,45 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const isMobileLayout = useMobileLayout();
     const [moreOpen, setMoreOpen] = useState(false);
+    const [createWorkLogOpen, setCreateWorkLogOpen] = useState(false);
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
     const mobileMainRef = useRef<HTMLElement | null>(null);
+    const wasKeyboardOpenRef = useRef(false);
     const isHelpPage = pathname === "/help" || pathname.startsWith("/help/");
 
     useEffect(() => {
-        if (isMobileLayout && keyboardOpen && offsetTop > 0 && typeof window.scrollTo === "function") {
+        const wasOpen = wasKeyboardOpenRef.current;
+        wasKeyboardOpenRef.current = keyboardOpen;
+        if (!isMobileLayout || typeof window.scrollTo !== "function") return;
+        if ((keyboardOpen || wasOpen) && (offsetTop > 0 || window.scrollY > 0)) {
             window.scrollTo(0, 0);
         }
     }, [isMobileLayout, keyboardOpen, offsetTop]);
 
     useEffect(() => {
-        if (isMobileLayout && keyboardOpen) {
+        if (!isMobileLayout || !isHelpPage) return;
+        const html = document.documentElement;
+        const body = document.body;
+        const prevHtmlOverflow = html.style.overflow;
+        const prevBodyOverflow = body.style.overflow;
+        html.style.overflow = "hidden";
+        body.style.overflow = "hidden";
+        return () => {
+            html.style.overflow = prevHtmlOverflow;
+            body.style.overflow = prevBodyOverflow;
+        };
+    }, [isMobileLayout, isHelpPage]);
+
+    useEffect(() => {
+        if (isMobileLayout && !isHelpPage && keyboardOpen) {
             scrollFocusedFieldIntoView(mobileMainRef.current);
         }
-    }, [isMobileLayout, keyboardOpen, viewportHeight]);
+    }, [isMobileLayout, isHelpPage, keyboardOpen, viewportHeight]);
 
     const handleMobileFocusCapture = useCallback((event: React.FocusEvent<HTMLElement>) => {
+        if (isHelpPage) return;
         scrollFocusedFieldIntoView(mobileMainRef.current, event.target);
-    }, []);
+    }, [isHelpPage]);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -263,21 +285,21 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
     // Shell movil (issue #301): items de la barra inferior y de la hoja "Mas" segun rol.
     let mobileBarItems: BottomNavItem[] = [];
-    let createHref: string | undefined;
+    let canShowMobileCreate = false;
     if (activeRole === 'worker') {
         mobileBarItems = [
             { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
             { href: "/calendar", label: "Calendario", icon: Calendar },
             { href: "/list", label: "Turnos", icon: CalendarDays },
         ];
-        createHref = "/calendar?nuevo=1";
+        canShowMobileCreate = true;
     } else if (activeRole === 'manager') {
         mobileBarItems = [
             { href: "/manager/dashboard", label: "Inicio", icon: LayoutDashboard },
             { href: "/manager/calendar", label: "Calendario", icon: Calendar },
             { href: "/manager/shifts", label: "Turnos", icon: CalendarDays },
         ];
-        createHref = "/manager/calendar?nuevo=1";
+        canShowMobileCreate = true;
     } else if (isPlatformAdmin) {
         mobileBarItems = [
             { href: "/admin/companies", label: "Empresas", icon: Building2 },
@@ -311,7 +333,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }, [user, loading, router, pathname]);
 
     if (loading || loadingModules) {
-        return <div className="flex h-screen items-center justify-center">Loading...</div>;
+        return <AppSplash />;
     }
 
     if (!user) return null;
@@ -377,9 +399,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 <SidebarProvider>
                     <div
                         data-mobile-shell="true"
-                        className="fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50"
+                        className={cn(
+                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50",
+                            isHelpPage && "overscroll-none",
+                        )}
                         style={
-                            viewportHeight !== null
+                            viewportHeight !== null && (!isHelpPage || keyboardOpen)
                                 ? { height: `${viewportHeight}px`, top: `${offsetTop}px` }
                                 : undefined
                         }
@@ -416,11 +441,19 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         </main>
                         <BottomNav
                             items={mobileBarItems}
-                            createHref={createHref}
+                            onCreate={canShowMobileCreate ? () => setCreateWorkLogOpen(true) : undefined}
                             onOpenMore={() => setMoreOpen(true)}
                             moreActive={moreOpen}
                         />
                         <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} items={moreItems} />
+                        {canShowMobileCreate && (
+                            <MobileCreateWorkLogDialog
+                                open={createWorkLogOpen}
+                                onOpenChange={setCreateWorkLogOpen}
+                                activeRole={activeRole === 'manager' ? 'manager' : 'worker'}
+                                user={user}
+                            />
+                        )}
                         <HelpButton />
                     </div>
                 </SidebarProvider>
@@ -472,7 +505,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
-        <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+        <Suspense fallback={<AppSplash />}>
             <SwRegister />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>

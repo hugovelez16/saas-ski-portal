@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getMyModules } from "@/lib/api/v2/modules";
 import { useAuth } from "@/context/AuthContext";
+import { isActingPlatformAdmin } from "@/lib/acting-platform-admin";
 import { AppModule } from "@/lib/types";
 
 /**
@@ -22,8 +23,8 @@ export function useModules(companyId?: string) {
     });
 
     const hasModule = (codeName: string): boolean => {
-        // Platform admin always has access to everything
-        if (user?.isPlatformAdmin) return true;
+        // PA sin "ver como" tiene acceso a todo; en "ver como" solo tiene los modulos de la empresa
+        if (isActingPlatformAdmin(user)) return true;
         return modules.some((m) => m.codeName === codeName && m.isActive);
     };
 

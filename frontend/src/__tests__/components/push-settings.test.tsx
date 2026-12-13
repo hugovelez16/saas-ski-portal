@@ -196,6 +196,8 @@ describe("PushSettings", () => {
   it("con suscripcion activa muestra Enviar prueba y llama a sendTestPush", async () => {
     // Issue #96, criterio 6: con suscripcion activa el boton Enviar prueba llama a sendTestPush
     pushApi.sendTestPush.mockResolvedValue({ sent: 1, failed: 0 });
+    // Issue #441: con la lista vacia el componente re-registra el dispositivo; el registro debe salir bien.
+    pushApi.subscribePush.mockResolvedValue({ id: crypto.randomUUID() });
     setBrowser({
       permission: "granted",
       activeSubscription: makeSubscription("https://push.example/activa"),
@@ -285,5 +287,123 @@ describe("PushSettings", () => {
       screen.queryByText("Este navegador no admite notificaciones push."),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /activar/i })).not.toBeInTheDocument();
+  });
+
+  it("navegador suscrito y lista sin ese dispositivo: vuelve a registrar la suscripcion en el servidor", async () => {
+    // Issue #441: suscripcion huerfana (el navegador la tiene, el servidor no). Se re-registra
+    // con las claves de la suscripcion del navegador, sin crear otra ni pedir la clave VAPID.
+    const subscriptionId = crypto.randomUUID();
+    pushApi.subscribePush.mockResolvedValue({ id: subscriptionId });
+    const activa = makeSubscription("https://push.example/activa");
+    const { pushManager } = setBrowser({ permission: "granted", activeSubscription: activa });
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(1);
+    });
+    const claves = activa.toJSON().keys;
+    expect(pushApi.subscribePush).toHaveBeenCalledWith({
+      endpoint: "https://push.example/activa",
+      p256dh: claves.p256dh,
+      auth: claves.auth,
+    });
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(pushApi.getVapidPublicKey).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(subscriptionId);
+    });
+    await waitFor(() => {
+      expect(pushApi.listPushSubscriptions.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("navegador suscrito con un id guardado que ya no esta en la lista: vuelve a registrar", async () => {
+    // Issue #441: el id local es obsoleto (el servidor lo borro). Se trata como huerfana.
+    const idObsoleto = crypto.randomUUID();
+    localStorage.setItem(STORAGE_KEY, idObsoleto);
+    pushApi.listPushSubscriptions.mockResolvedValue([
+      { id: crypto.randomUUID(), createdAt: "2026-12-01T10:00:00" },
+    ]);
+    pushApi.subscribePush.mockResolvedValue({ id: crypto.randomUUID() });
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("navegador suscrito y el servidor tiene el id guardado: no vuelve a suscribir", async () => {
+    // Issue #441: si el servidor conoce este dispositivo no hay re-registro
+    const subscriptionId = crypto.randomUUID();
+    localStorage.setItem(STORAGE_KEY, subscriptionId);
+    pushApi.listPushSubscriptions.mockResolvedValue([
+      { id: subscriptionId, createdAt: "2026-12-01T10:00:00" },
+    ]);
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+
+    expect(await screen.findByRole("button", { name: /eliminar dispositivo/i })).toBeInTheDocument();
+    expect(pushApi.subscribePush).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(subscriptionId);
+  });
+
+  it("si el re-registro falla muestra Activar, no guarda id y Activar vuelve a funcionar", async () => {
+    // Issue #441: un fallo al re-registrar no puede dejar el perfil sin forma de activar
+    const segundoId = crypto.randomUUID();
+    pushApi.subscribePush
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({ id: segundoId });
+    const { pushManager } = setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(1);
+    });
+    const activar = await screen.findByRole("button", { name: /activar/i });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    fireEvent.click(activar);
+
+    await waitFor(() => {
+      expect(pushApi.subscribePush).toHaveBeenCalledTimes(2);
+    });
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(segundoId);
+  });
+
+  it("mientras la lista del servidor carga no decide ni vuelve a suscribir", async () => {
+    // Issue #441: sin la lista no se sabe si el id existe en el servidor; no se actua todavia
+    let resolverLista: (valor: unknown[]) => void = () => undefined;
+    pushApi.listPushSubscriptions.mockReturnValue(
+      new Promise((resolve) => {
+        resolverLista = resolve;
+      }),
+    );
+    setBrowser({
+      permission: "granted",
+      activeSubscription: makeSubscription("https://push.example/activa"),
+    });
+
+    renderSettings();
+
+    expect(await screen.findByText("Cargando dispositivos...")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(pushApi.subscribePush).not.toHaveBeenCalled();
+
+    resolverLista([]);
   });
 });

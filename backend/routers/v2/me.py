@@ -69,3 +69,12 @@ async def change_my_password(
         keep_refresh_token_hash=keep_refresh_token_hash,
     )
     return {"message": "Password updated successfully"}
+
+
+@router.post("/password-setup-email")
+async def request_password_setup_email(
+    current_user: models.User = Depends(auth.get_verified_user),
+    use_case=Depends(v2_deps.get_request_first_password_setup_use_case),
+):
+    await use_case.execute(user_id=str(current_user.id))
+    return {"message": "Password setup email sent"}

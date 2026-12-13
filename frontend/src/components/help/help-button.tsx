@@ -10,6 +10,7 @@ import { getHelpContent, resolveHelpRole } from "@/lib/help"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
+import { useVisualViewport } from "@/hooks/use-visual-viewport"
 import { useTutorial } from "@/components/help/tutorial"
 import {
     Sheet,
@@ -30,6 +31,7 @@ export function HelpButton() {
     const [isDesktop, setIsDesktop] = useState(false)
     const { start } = useTutorial()
     const isMobileLayout = useMobileLayout()
+    const { keyboardOpen } = useVisualViewport()
     // Issue #327: con otro dialogo abierto (p. ej. la hoja "Más") el boton flotante se oculta.
     const [overlayOpen, setOverlayOpen] = useState(false)
 
@@ -60,7 +62,7 @@ export function HelpButton() {
 
     if (!user) return null
 
-    const hideButton = overlayOpen && !open
+    const hideButton = (overlayOpen || (isMobileLayout && keyboardOpen)) && !open
     const role = resolveHelpRole(user)
     const content = getHelpContent(pathname, role)
     // En /help ya estamos en el asistente: no se ofrece el enlace.
@@ -120,24 +122,26 @@ export function HelpButton() {
                             </ul>
                         </>
                     )}
-                    {!isHelpPath && (
-                        <Button asChild variant="default">
-                            <Link href="/help" onClick={() => setOpenedPath(null)}>
-                                Preguntar al asistente
-                            </Link>
+                    <div className="flex flex-col gap-3 pt-4">
+                        {!isHelpPath && (
+                            <Button asChild variant="default">
+                                <Link href="/help" onClick={() => setOpenedPath(null)}>
+                                    Preguntar al asistente
+                                </Link>
+                            </Button>
+                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setOpenedPath(null)
+                                // Tras cerrar el Sheet, Radix devuelve el foco al disparador; se abre el tutorial despues.
+                                setTimeout(start, 0)
+                            }}
+                        >
+                            Ver tutorial
                         </Button>
-                    )}
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                            setOpenedPath(null)
-                            // Tras cerrar el Sheet, Radix devuelve el foco al disparador; se abre el tutorial despues.
-                            setTimeout(start, 0)
-                        }}
-                    >
-                        Ver tutorial
-                    </Button>
+                    </div>
                 </SheetContent>
             </Sheet>
         </>

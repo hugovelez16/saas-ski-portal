@@ -10,9 +10,15 @@ import { useMobileLayout } from '@/hooks/use-mobile-layout';
 
 // Issue #301: shell movil (barra inferior y cabecera compacta) frente al shell de escritorio.
 
+const navMocks = vi.hoisted(() => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    invalidateQueries: vi.fn(),
+}));
+
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(() => '/dashboard'),
-    useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })),
+    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace })),
     useSearchParams: vi.fn(() => ({ get: vi.fn(() => null) })),
 }));
 
@@ -29,11 +35,34 @@ vi.mock('@/hooks/use-mobile-layout', () => ({
 }));
 
 vi.mock('@/hooks/use-permissions', () => ({
-    usePermissions: vi.fn(() => ({ canCreateWorkLog: true })),
+    usePermissions: vi.fn(() => ({ canCreateWorkLog: true, hasActiveWorkLogTypes: true })),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
     useQuery: vi.fn(),
+    useQueryClient: vi.fn(() => ({ invalidateQueries: navMocks.invalidateQueries })),
+}));
+
+vi.mock('@/components/work-log/user-dialog', () => ({
+    UserCreateWorkLogDialog: ({ open, onLogUpdate }: { open?: boolean; onLogUpdate?: () => void }) =>
+        open ? (
+            <div data-testid="worker-create-dialog">
+                <button type="button" data-testid="worker-create-save" onClick={() => onLogUpdate?.()}>
+                    Guardar worker
+                </button>
+            </div>
+        ) : null,
+}));
+
+vi.mock('@/components/work-log/manager-add-log-dialog', () => ({
+    ManagerAddWorkLogDialog: ({ open, onSuccess }: { open?: boolean; onSuccess?: () => void }) =>
+        open ? (
+            <div data-testid="manager-create-dialog">
+                <button type="button" data-testid="manager-create-save" onClick={() => onSuccess?.()}>
+                    Guardar manager
+                </button>
+            </div>
+        ) : null,
 }));
 
 vi.mock('@/components/auth/scope-selection-dialog', () => ({
@@ -367,5 +396,277 @@ describe('Shell movil con teclado virtual (#337)', () => {
         const helpRoot = helpMain?.parentElement;
         expect(helpRoot).toHaveClass('h-dvh', 'overflow-hidden');
         expect(document.querySelector('[data-tutorial="content"]')).toHaveClass('flex', 'min-h-0', 'flex-col');
+    });
+});
+
+describe('Shell movil: boton "+" sin navegar (#360)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    });
+
+    it('en worker desde /dashboard el "+" abre el dialogo encima sin navegar e invalida workLogs al guardar', () => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div data-testid="page-bg">Inicio</div>
+            </AppLayout>,
+        );
+
+        expect(screen.queryByTestId('worker-create-dialog')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Añadir registro' }));
+
+        expect(screen.getByTestId('worker-create-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('page-bg')).toBeInTheDocument();
+        expect(navMocks.push).not.toHaveBeenCalled();
+        expect(navMocks.replace).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('worker-create-save'));
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogs'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogSummary'] });
+    });
+
+    it('en manager desde /manager/dashboard el "+" abre el dialogo encima sin navegar e invalida queries al guardar', () => {
+        vi.mocked(usePathname).mockReturnValue('/manager/dashboard');
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u2',
+                email: 'manager@example.test',
+                role: 'user',
+                firstName: 'Luis',
+                isPlatformAdmin: false,
+                activeRole: 'manager',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        render(
+            <AppLayout>
+                <div data-testid="manager-bg">Dashboard</div>
+            </AppLayout>,
+        );
+
+        expect(screen.queryByTestId('manager-create-dialog')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Añadir registro' }));
+
+        expect(screen.getByTestId('manager-create-dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('manager-bg')).toBeInTheDocument();
+        expect(navMocks.push).not.toHaveBeenCalled();
+        expect(navMocks.replace).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByTestId('manager-create-save'));
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogs'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['workLogsToday'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companyDashboardSummary'] });
+        expect(navMocks.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companyWorkLogs'] });
+    });
+});
+
+describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+    let scrollToSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/help');
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+        vv = createFakeVisualViewport(844, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+        scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        scrollToSpy.mockRestore();
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: originalInnerHeight,
+        });
+    });
+
+    it('detecta teclado en PWA iOS cuando innerHeight y visualViewport se encogen juntos y restaura al cerrar', () => {
+        render(
+            <AppLayout>
+                <textarea aria-label="Pregunta" />
+            </AppLayout>,
+        );
+
+        const shell = document.querySelector('[data-mobile-shell="true"]') as HTMLElement;
+        expect(shell).toHaveClass('overscroll-none');
+        expect(shell.style.height).toBe('');
+        expect(shell.style.top).toBe('');
+        expect(document.documentElement.style.overflow).toBe('hidden');
+        expect(document.body.style.overflow).toBe('hidden');
+
+        act(() => {
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 480 });
+            vv.height = 480;
+            vv.offsetTop = 0;
+            vv.emit('resize');
+        });
+
+        expect(shell.style.height).toBe('480px');
+        expect(shell.style.top).toBe('0px');
+        expect(document.querySelector('header')).toHaveClass('shrink-0');
+        expect(document.querySelector('nav[aria-label="Navegación principal"]')).toHaveClass('hidden');
+        expect(document.querySelector('footer')).toBeNull();
+
+        const main = document.querySelector('main');
+        expect(main).toHaveClass('pb-0', 'overflow-hidden');
+        expect(document.querySelector('[data-tutorial="content"]')).toHaveClass('pb-2');
+
+        act(() => {
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+            vv.height = 844;
+            vv.emit('resize');
+        });
+
+        expect(shell.style.height).toBe('');
+        expect(shell.style.top).toBe('');
+        expect(document.querySelector('nav[aria-label="Navegación principal"]')).not.toHaveClass('hidden');
+        expect(document.querySelector('footer')).toHaveClass('shrink-0');
+        expect(main).toHaveClass('pb-[calc(5rem+env(safe-area-inset-bottom))]');
+    });
+
+    it('en /help enfocar el textarea no dispara scrollIntoView y al desmontar restaura overflow', () => {
+        const { unmount } = render(
+            <AppLayout>
+                <textarea aria-label="Pregunta" />
+            </AppLayout>,
+        );
+
+        const textarea = screen.getByRole('textbox', { name: 'Pregunta' });
+        const scrollIntoViewMock = vi.fn();
+        textarea.scrollIntoView = scrollIntoViewMock;
+
+        act(() => {
+            textarea.focus();
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 480 });
+            vv.height = 480;
+            vv.emit('resize');
+        });
+
+        expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+        unmount();
+        expect(document.documentElement.style.overflow).toBe('');
+        expect(document.body.style.overflow).toBe('');
+    });
+
+    it('fuera de /help conserva height/top de visualViewport con teclado cerrado y sin overscroll-none', () => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+
+        render(
+            <AppLayout>
+                <div>Dashboard</div>
+            </AppLayout>,
+        );
+
+        const shell = document.querySelector('[data-mobile-shell="true"]') as HTMLElement;
+        expect(shell).not.toHaveClass('overscroll-none');
+        expect(shell.style.height).toBe('844px');
+        expect(shell.style.top).toBe('0px');
+    });
+
+    it('restablece window.scrollTo(0, 0) tambien al cerrar el teclado si quedo desplazamiento residual', () => {
+        const originalScrollY = window.scrollY;
+        Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 });
+
+        try {
+            render(
+                <AppLayout>
+                    <textarea aria-label="Pregunta" />
+                </AppLayout>,
+            );
+
+            act(() => {
+                Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 480 });
+                vv.height = 480;
+                vv.emit('resize');
+            });
+
+            scrollToSpy.mockClear();
+            Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 48 });
+
+            act(() => {
+                Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 844 });
+                vv.height = 844;
+                vv.emit('resize');
+            });
+
+            expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+        } finally {
+            Object.defineProperty(window, 'scrollY', {
+                configurable: true,
+                writable: true,
+                value: originalScrollY,
+            });
+        }
     });
 });

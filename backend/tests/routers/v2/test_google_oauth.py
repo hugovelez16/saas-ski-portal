@@ -378,6 +378,26 @@ def test_callback_new_account_stores_google_sub_of_identity(client, db, google, 
 # --- Usuario existente ---
 
 
+def test_callback_sets_session_hint_for_full_google_session(client, db, google):
+    """Issue #436: el login con Google con sesion completa fija session_hint=1 (no HttpOnly, Secure, SameSite=Lax)."""
+    email = _rand_email("hint_google")
+    make_user(db, email=email, email_verified=True)
+    google.identity = _identity(email)
+    state = secrets.token_urlsafe(24)
+
+    resp = _callback(client, state=state, state_cookie=state)
+
+    assert resp.status_code == 302, resp.text
+    assert _has_session_cookies(resp)
+    hint_lines = _set_cookie_lines(resp, "session_hint")
+    assert len(hint_lines) == 1, hint_lines
+    raw = hint_lines[0]
+    assert raw.partition("=")[2].split(";", 1)[0] == "1"
+    lowered = raw.lower()
+    assert "secure" in lowered and "samesite=lax" in lowered and "path=/" in lowered
+    assert "httponly" not in lowered
+
+
 def test_callback_logs_in_existing_verified_user_without_creating_company(client, db, google):
     """R-ACC-96, R-ACC-75: usuario existente verificado entra; no se crea empresa nueva."""
     email = _rand_email("existente_ok")
@@ -643,3 +663,28 @@ def test_registered_user_accepting_invitation_from_other_company_has_two_worker_
     assert school.id in company_ids
     own_companies = db.query(models.Company).filter(models.Company.id.in_(company_ids), models.Company.is_managed.is_(False)).all()
     assert len(own_companies) == 1
+
+
+def test_google_sign_in_sets_has_password_false_for_new_user_and_keeps_true_for_existing(client, db, google):
+    """#401: el alta con Google marca has_password=false; enlazar cuenta existente con clave la conserva en true."""
+    new_email = _rand_email("google_nuevo")
+    sub_new = f"sub-{secrets.token_hex(8)}"
+    google.identity = _identity(new_email, subject=sub_new)
+    resp_start = _start(client)
+    state = _state_from_location(resp_start)
+    resp_cb = _callback(client, state=state, state_cookie=state)
+    assert resp_cb.status_code in (302, 307), resp_cb.text
+    created = db.query(models.User).filter(models.User.email == new_email).one()
+    assert created.has_password is False
+
+    existing_email = _rand_email("existente")
+    existing = make_user(db, email=existing_email, password=f"Aa1-{secrets.token_urlsafe(12)}", has_password=True)
+    sub_existing = f"sub-{secrets.token_hex(8)}"
+    google.identity = _identity(existing_email, subject=sub_existing)
+    resp_start_2 = _start(client)
+    state_2 = _state_from_location(resp_start_2)
+    resp_cb_2 = _callback(client, state=state_2, state_cookie=state_2)
+    assert resp_cb_2.status_code in (302, 307), resp_cb_2.text
+    db.refresh(existing)
+    assert existing.has_password is True
+    assert existing.google_sub == sub_existing

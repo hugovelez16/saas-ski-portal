@@ -18,6 +18,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | `actor_user_id` | UUID | No | Quien ejecuta la accion: PA, manager o worker (R-AUD-03) |
 | `company_id` | UUID | No | Empresa afectada; vacio si la accion no es de una empresa |
 | `target_user_id` | UUID | No | Usuario sobre el que recae la accion |
+| `target_email` | texto | No | Derivado al consultar a partir de `target_user_id` (no se almacena en `audit_logs`); vacio si no hay objetivo o el usuario ya no existe |
 | `old_value` | JSONB | No | Valor anterior |
 | `new_value` | JSONB | No | Valor nuevo |
 | `reason` | texto | No | Motivo, maximo 500 caracteres (R-AUD-02) |
@@ -93,7 +94,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejan de escribirse al retirar "ver como" y pasar a suplantacion de solo lectura (R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; la escritura de turnos v2 (`backend/routers/v2/work_logs.py`) no escribe auditoria |
+| R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejaron de escribirse cuando P4 paso a suplantacion y "ver como" de solo lectura, en los que el PA no escribe turnos (R-ACC-47, R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; la escritura de turnos v2 (`backend/routers/v2/work_logs.py`) no escribe auditoria |
 | R-AUD-27 | No se auditan los turnos en general (creacion, edicion ni borrado); basta el `calculation_snapshot` guardado en cada turno | Cerrado | O21, Repaso 2026-11-25 | no aplica |
 
 ### Retencion

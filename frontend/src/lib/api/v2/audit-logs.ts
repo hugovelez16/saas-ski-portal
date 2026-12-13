@@ -13,6 +13,7 @@ export interface AuditLogItem {
     actorEmail: string | null;
     companyId: string | null;
     targetUserId: string | null;
+    targetEmail: string | null;
     oldValue: Record<string, unknown> | null;
     newValue: Record<string, unknown> | null;
     reason: string | null;
@@ -63,6 +64,7 @@ interface AuditLogItemWire {
     actor_email: string | null;
     company_id: string | null;
     target_user_id: string | null;
+    target_email: string | null;
     old_value: Record<string, unknown> | null;
     new_value: Record<string, unknown> | null;
     reason: string | null;
@@ -88,6 +90,7 @@ const mapItem = (item: AuditLogItemWire): AuditLogItem => ({
     actorEmail: item.actor_email,
     companyId: item.company_id,
     targetUserId: item.target_user_id,
+    targetEmail: item.target_email,
     oldValue: item.old_value,
     newValue: item.new_value,
     reason: item.reason,

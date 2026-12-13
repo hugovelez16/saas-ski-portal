@@ -14,6 +14,7 @@ class AuditLogEntry:
     actor_email: str | None
     company_id: UUID | None
     target_user_id: UUID | None
+    target_email: str | None
     old_value: dict | None
     new_value: dict | None
     reason: str | None
