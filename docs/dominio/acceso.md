@@ -25,7 +25,7 @@ Claims del access token (JWT RS256).
 | `cid` | UUID | No | Empresa activa. Ausente si no hay ninguna (PA neutro, usuario sin empresas) |
 | `scope` | texto | Si | `full`, `2fa_pending` o `impersonated` |
 | `exp` | fecha | Si | Caducidad |
-| `view_as` | texto | No | **Retirado (P4).** Era `worker` o `manager`, solo para PA con `cid`. Se elimina junto con "ver como" |
+| `view_as` | texto | No | `worker` o `manager`, solo para PA con `cid` ("ver como" de solo lectura, R-ACC-44 a R-ACC-49). P4 lo retiraba; #440 lo mantiene |
 | `admin_user_id` | UUID | No | PA que suplanta. Solo con `scope = impersonated` |
 | `iat`, `type`, `jti` | varios | Si | Tecnicos: emision, tipo (`access`, `refresh`) e ID para la lista negra |
 
@@ -38,7 +38,7 @@ Claims del access token (JWT RS256).
 | R-ACC-01 | El access token se firma con RS256 y caduca a los 30 min | Cerrado | 3.1 | `backend/auth.py:create_access_token` |
 | R-ACC-02 | El access token no lleva `role` ni `is_admin`; solo los claims de la tabla Campos | Cerrado | 3.1, O7 | `backend/auth.py:generate_user_tokens` |
 | R-ACC-03 | El rol de plataforma se lee de BD en cada peticion y el de empresa desde BD con cache Redis de 60 s (R-ACC-21); si el token trae `role` o `is_admin`, se ignoran | Cerrado | 3.1, O7, #397 | `backend/auth.py:_attach_context`, `backend/routers/deps.py:load_company_facts` |
-| R-ACC-04 | El frontend obtiene rol de plataforma, empresa activa y rol activo de `GET /api/v2/me` (el "ver como" se retira, P4) | Cerrado | 3.1 | `backend/routers/v2/me.py:read_me`, `backend/src/access/application/use_cases/user/get_my_profile.py:GetMyProfileUseCase`, `backend/src/membership/application/use_cases/get_user_membership_flags.py:GetUserMembershipFlagsUseCase` |
+| R-ACC-04 | El frontend obtiene rol de plataforma, empresa activa y rol activo de `GET /api/v2/me` (en "ver como", `active_role` es el rol elegido y `view_as` va informado) | Cerrado | 3.1 | `backend/routers/v2/me.py:read_me`, `backend/src/access/application/use_cases/user/get_my_profile.py:GetMyProfileUseCase`, `backend/src/membership/application/use_cases/get_user_membership_flags.py:GetUserMembershipFlagsUseCase` |
 | R-ACC-05 | El token se lee de la cookie HttpOnly `access_token` o, si falta, de la cabecera `Authorization: Bearer` | Cerrado | FRD 2.1 (eliminado, ver historial de git), Repaso 2026-11-25 | `backend/auth.py:get_token_from_request` |
 | R-ACC-06 | El `scope` no es un plan ni un permiso de empresa: el usuario gratuito tiene su empresa autonoma y sus turnos propios, sin modulos de pago; los modulos se contratan despues como suscripcion de su empresa (`module_subscriptions`). El cobro a particulares (B2C) queda aplazado (O16) | Cerrado | 3.1, O16, Repaso 2026-11-25 | objetivo (no hay cuenta gratuita) |
 | R-ACC-07 | Login con contrasena correcta y 2FA activo emite un token `2fa_pending` de 5 min y ningun refresh token | Cerrado | 3.1, FRD RF-03 (eliminado, ver historial de git) | `backend/routers/v2/auth.py:login_for_access_token`, `backend/src/access/application/use_cases/auth/issue_session.py:IssueAuthSessionUseCase` |
@@ -78,7 +78,7 @@ endpoints de una empresa, a traves de `deps.authorize`.
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-ACC-26 | El PA es el usuario con `users.role = admin`. No puede tener membresias ni empresa activa: el seed deja de hacerlo manager de la empresa inicial y anadir un PA como miembro da error. Gestiona empresas desde `/api/v2/admin/...` indicando la empresa en la peticion; para ver lo que ve un rol, suplanta o usa los usuarios demo | Cerrado | 2.2, Repaso 2026-11-25 (D2) | objetivo (hoy `seed.py` lo hace manager y `access_policy.py` da bypass en rutas normales) |
+| R-ACC-26 | El PA es el usuario con `users.role = admin`. No puede tener membresias ni empresa activa: el seed deja de hacerlo manager de la empresa inicial y anadir un PA como miembro da error. Gestiona empresas desde `/api/v2/admin/...` indicando la empresa en la peticion. Para ver lo que ve un rol en una empresa usa "ver como" `manager` o `worker` (solo lectura, R-ACC-44 a R-ACC-49), suplanta o usa los usuarios demo; "ver como" no le crea membresia | Cerrado | 2.2, Repaso 2026-11-25 (D2), #440 | objetivo (hoy `seed.py` lo hace manager y `access_policy.py` da bypass en rutas normales) |
 | R-ACC-27 | Los unicos roles de empresa son `manager` y `worker`; el rol admin de empresa no existe. Modificada 2026-11-22 (P3): antes decia que el rol `admin` de membresia existia y se trataba como `manager` | Cerrado | 2.2, P3 | `backend/access_policy.py:normalize_member_role` y el enum `CompanyRole` aun lo contienen: objetivo |
 | R-ACC-28 | Un endpoint que exige rol worker admite tambien al manager: su rol incluye el de worker | Cerrado | 3.1 | `backend/access_policy.py:authorize_company` (`_ROLE_RANK`) |
 | R-ACC-29 | Solo el PA cambia el rol de una membresia | Cerrado | 2.2 | `backend/routers/v2/members.py:set_member_role` |
@@ -104,21 +104,21 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-42 | Al suplantar se entra en la primera empresa del suplantado (mismo criterio que su login, R-ACC-34) y `switch-scope` permite cambiar entre las empresas activas de ese usuario, siempre en solo lectura y dentro de los 10 min | Cerrado | Repaso 2026-11-25 (D3) | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
 | R-ACC-43 | La ultima empresa la guarda el navegador en `localStorage` (`lastCompanyId`) y se envia en el login; nada se guarda en servidor | Cerrado | 3.3 | `frontend/src/lib/last-company.ts`, `frontend/src/context/AuthContext.tsx` |
 
-### Ver como (retirado)
+### Ver como
 
-P4 (2026-11-22) elimina "ver como" y el claim `view_as`. Las reglas se
-conservan con su ID, marcadas `Retirada`; el codigo las cumple hasta que se
-borre. Lo sustituyen la suplantacion de solo lectura (R-ACC-66 a 68) y los
-usuarios demo (R-ACC-69).
+P4 (2026-11-22) retiraba "ver como" y el claim `view_as`, pero el codigo lo
+mantuvo. #440 lo recupera como modo de solo lectura del PA para revisar y dar
+soporte a una empresa (sobre todo autonomas sin manager real), junto a la
+suplantacion de solo lectura (R-ACC-66 a 68) y los usuarios demo (R-ACC-69).
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-ACC-44 | Solo el PA usa "ver como"; `switch-scope` con `view_as` de otro usuario responde 403. El manager no tiene "entrar como worker" | Retirada | 3.1, P4 | `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
-| R-ACC-45 | "Ver como" exige empresa: `view_as` sin `company_id` responde 422 | Retirada | 3.1, P4 | `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase`, `backend/auth.py:generate_user_tokens` |
-| R-ACC-46 | Los roles de "ver como" son `worker` y `manager` | Retirada | 3.1, P4 | `backend/access_policy.py:VIEW_AS_ROLES` |
-| R-ACC-47 | En "ver como", toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `switch-scope`, `logout` y `refresh-token`. Su sustituta para la suplantacion es R-ACC-66 | Retirada | 3.1, P4 | `backend/access_policy.py:assert_view_as_read_only`, `VIEW_AS_WRITE_ALLOWLIST` |
-| R-ACC-48 | En "ver como" el PA tiene los permisos del rol elegido y pierde los de PA | Retirada | 3.1, P4 | `backend/routers/deps.py:acting_platform_admin`, `backend/access_policy.py:authorize_company` |
-| R-ACC-49 | En "ver como" worker, los turnos "propios" que se muestran son los del PA | Retirada | 3.1, P4 | `backend/routers/v2/work_log_scope.py:resolve_work_log_scope` |
+| R-ACC-44 | Solo el PA usa "ver como"; `switch-scope` con `view_as` de otro usuario responde 403. El manager no tiene "entrar como worker" | Cerrado | 3.1, P4, #440 | `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
+| R-ACC-45 | "Ver como" exige empresa: `view_as` sin `company_id` responde 422 | Cerrado | 3.1, P4, #440 | `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase`, `backend/auth.py:generate_user_tokens` |
+| R-ACC-46 | Los roles de "ver como" son `worker` y `manager` | Cerrado | 3.1, P4, #440 | `backend/access_policy.py:VIEW_AS_ROLES` |
+| R-ACC-47 | En "ver como", toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `switch-scope`, `logout` y `refresh-token`. La regla equivalente para la suplantacion es R-ACC-66 | Cerrado | 3.1, P4, #440 | `backend/access_policy.py:assert_view_as_read_only`, `VIEW_AS_WRITE_ALLOWLIST` |
+| R-ACC-48 | En "ver como" el PA tiene los permisos de lectura del rol elegido solo en la empresa del `cid` y pierde los de PA (`/api/v2/admin/...` responde 403). `GET /v2/me/companies` le devuelve solo esa empresa con `role` igual al rol elegido, y el frontend lo trata como ese rol, no como PA | Cerrado | 3.1, P4, #440 | `backend/routers/deps.py:acting_platform_admin`, `backend/access_policy.py:authorize_company`, `backend/routers/v2/companies.py:read_my_companies`, `frontend/src/lib/acting-platform-admin.ts:isActingPlatformAdmin` |
+| R-ACC-49 | En "ver como" worker, los turnos "propios" que se muestran son los del PA | Cerrado | 3.1, P4, #440 | `backend/routers/v2/work_log_scope.py:resolve_work_log_scope` |
 
 ### Suplantacion
 
@@ -150,7 +150,7 @@ usuarios demo (R-ACC-69).
 | R-ACC-62 | El parte diario del worker no incluye las claves de importe (en el modulo, solo descripcion, horas y tipo de turnos ajenos, R-ACC-78); el de manager y PA si | Cerrado | 9 (P-14), S8 | `backend/routers/v2/daily_report.py:read_daily_report` |
 | R-ACC-63 | Los 403 no devuelven datos internos (`is_manager`, ids de usuario); el `detail` es un texto claro | Cerrado | 9 | `backend/access_policy.py` (`MSG_*`) |
 | R-ACC-78 | Se separan las paginas del parte diario: `/daily-report` es la del modulo `worker_daily_report` (el worker ve descripcion, horas y tipo de los turnos ajenos, sin importes y sin abrir el detalle, R-ACC-62); el manager tiene su calendario (`/manager/calendar` o similar) con vista de dia por defecto que hace de parte diario | Cerrado | S8, Repaso 2026-11-25 (D8, ronda 2 1.4) | objetivo; ver R-ACC-62 |
-| R-ACC-81 | El selector de empresas (`GET /v2/me/companies`) devuelve solo `id` de empresa, `name` y `role` del usuario, sacados de sus membresias activas; ningun otro dato sale de una empresa que no es la activa | Cerrado | Repaso 2026-11-25 (D9, ronda 2 1.5) | objetivo (hoy `read_my_companies` devuelve `CompanyReduced` completo) |
+| R-ACC-81 | El selector de empresas (`GET /v2/me/companies`) devuelve solo `id` de empresa, `name` y `role` del usuario, sacados de sus membresias activas (al PA en "ver como", solo la empresa del `cid`, R-ACC-48); ningun otro dato sale de una empresa que no es la activa | Cerrado | Repaso 2026-11-25 (D9, ronda 2 1.5) | objetivo (hoy `read_my_companies` devuelve `CompanyReduced` completo) |
 | R-ACC-101 | El PA no crea, edita, recalcula ni borra turnos de una empresa, ni edita tarifas de miembros ni envia difusiones push en rutas operativas (`/api/v2/work-logs...`, `/api/v2/companies/{id}/members/{uid}/rates`, `/api/v2/companies/{id}/notifications/broadcast`): responde 403 | Confirmar | #406 | objetivo (hoy `access_policy.py:authorize_company` concede bypass al PA) |
 | R-ACC-102 | El PA no lee directamente turnos, resumenes, informes, facturacion, dashboard ni partes diarios de una empresa (`/api/v2/work-logs...`, `/api/v2/companies/{id}/dashboard-summary`, `/api/v2/companies/{id}/daily-report`); para soporte operativo utiliza solo la suplantacion de solo lectura auditada (R-ACC-66 a R-ACC-68). Si se confirma, revisa R-ACC-58 y R-ACC-62 | Confirmar | #406 | objetivo (hoy el PA tiene lectura directa sin auditoria) |
 
