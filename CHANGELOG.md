@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Tipo de Cambio SemVer
+
+MINOR: calendarios FullCalendar con selector de fecha y vista recordada, empresa autonoma inicial para usuarios existentes, parte diario compacto en movil, creacion de cuenta desde la landing, correcciones del asistente, del calendario y del acceso, y documentacion de producto y legal; sin cambios incompatibles.
+
 ### Anadido
 
 - Selector de fecha emergente (en espanol y empezando en lunes, visible en escritorio y movil), selector de rango horario global (`calendar_hours_preference`) aplicado a `WorkLogCalendar` y `DayTimeline` y recuerdo de la ultima vista por pagina (`calendarView:<pageKey>`) centralizados en `frontend/src/lib/calendar-preferences.ts` con respaldo seguro frente a SSR y `localStorage` corrupto o bloqueado (#362)
