@@ -37,8 +37,7 @@ const REQUIRED_TEXTS: string[] = [
     "Ver planes",
     "Informes a medida: bajo consulta.",
     "Recomiéndaselo a tu escuela",
-    "Apúntame a la lista de espera",
-    "Escríbeme sin compromiso",
+    "Crear mi cuenta",
     "La ve en cuanto entra en la app",
 ];
 

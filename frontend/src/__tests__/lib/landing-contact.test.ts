@@ -3,15 +3,12 @@ import {
     CONTACT_EMAIL,
     CUSTOM_PLAN_MESSAGE,
     CUSTOM_PLAN_SUBJECT,
-    MONITOR_CONTACT_MESSAGE,
-    MONITOR_WAITLIST_MESSAGE,
-    MONITOR_WAITLIST_SUBJECT,
     buildMailtoUrl,
     buildWhatsAppUrl,
 } from '@/lib/landing-contact';
 
 describe('buildWhatsAppUrl', () => {
-    const message = `${MONITOR_CONTACT_MESSAGE}\nEscuela: Esquí & Nieve #1`;
+    const message = `${CUSTOM_PLAN_MESSAGE}\nEscuela: Esquí & Nieve #1`;
     const url = buildWhatsAppUrl(message);
 
     it('empieza por el numero de WhatsApp y el parametro text', () => {
@@ -41,9 +38,10 @@ describe('buildMailtoUrl', () => {
         expect(decodeURIComponent(body)).toBe(CUSTOM_PLAN_MESSAGE);
     });
 
-    it('codifica las tildes y los saltos de linea CRLF de la lista de espera', () => {
-        const url = buildMailtoUrl(MONITOR_WAITLIST_SUBJECT, MONITOR_WAITLIST_MESSAGE);
-        expect(url).toContain('%C3%B3');
+    it('codifica las tildes y convierte los saltos de linea en CRLF', () => {
+        const message = `${CUSTOM_PLAN_MESSAGE}\nMi nombre es: `;
+        const url = buildMailtoUrl(CUSTOM_PLAN_SUBJECT, message);
+        expect(url).toContain('%C3%A1');
         expect(url).toContain('%0D%0A');
         const body = decodeURIComponent(url.slice(url.indexOf('&body=') + '&body='.length));
         expect(body).not.toMatch(/(?<!\r)\n/);

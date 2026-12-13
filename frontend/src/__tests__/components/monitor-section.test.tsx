@@ -3,22 +3,27 @@ import { render, screen } from "@testing-library/react";
 import { MonitorSection } from "@/components/landing/monitor-section";
 
 describe("MonitorSection", () => {
-    it("el enlace de lista de espera abre un mailto con el asunto codificado", () => {
+    it("el enlace 'Crear mi cuenta' apunta a /register", () => {
         render(<MonitorSection />);
 
-        const link = screen.getByRole("link", { name: "Apúntame a la lista de espera" });
-        expect(link.getAttribute("href")).toMatch(
-            /^mailto:hugo@vesotel\.com\?subject=Lista%20de%20espera%20para%20monitores/,
-        );
+        const link = screen.getByRole("link", { name: "Crear mi cuenta" });
+        expect(link).toHaveAttribute("href", "/register");
     });
 
-    it("el enlace de contacto abre WhatsApp en una pestana nueva con noopener", () => {
-        render(<MonitorSection />);
+    it("no muestra mensajes de proximidad ni lista de espera", () => {
+        const { container } = render(<MonitorSection />);
 
-        const link = screen.getByRole("link", { name: "Escríbeme sin compromiso" });
-        expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/34685710117\?text=/);
-        expect(link).toHaveAttribute("target", "_blank");
-        expect(link.getAttribute("rel")).toContain("noopener");
+        expect(container.textContent).not.toMatch(/próximamente/i);
+        expect(container.textContent).not.toMatch(/lista de espera/i);
+        expect(container.textContent).not.toMatch(/todavía no está disponible/i);
+    });
+
+    it("no muestra el enlace de contacto por WhatsApp ni enlaces mailto o wa.me", () => {
+        const { container } = render(<MonitorSection />);
+
+        expect(screen.queryByRole("link", { name: "Escríbeme sin compromiso" })).toBeNull();
+        expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+        expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
     });
 
     it("muestra el bloque para recomendar a la escuela sin formulario ni campos", () => {
@@ -33,6 +38,6 @@ describe("MonitorSection", () => {
         const { container } = render(<MonitorSection />);
 
         expect(container.textContent?.match(/gratuit\w*/gi)).toEqual(["gratuita"]);
-        expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Una versión gratuita para monitores, próximamente");
+        expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Una versión gratuita para monitores");
     });
 });
