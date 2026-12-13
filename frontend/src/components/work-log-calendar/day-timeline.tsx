@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addDays, format, startOfDay, subDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   getCalendarHoursPreference,
   setCalendarHoursPreference,
@@ -73,7 +74,10 @@ const TIME_RE = /^(\d{2}):(\d{2})(?::\d{2})?$/;
 const LANE_HEIGHT = 36;
 const BAR_HEIGHT = 30;
 const TRACK_PADDING_Y = 4;
-const MONITOR_COL_WIDTH = 176;
+// Ancho de la columna de monitores: 44 px (area tactil minima) en movil y 176 px
+// desde `sm`. Se expone como variable CSS para que cabecera, filas, indicador de
+// hora y ancho minimo de la rejilla queden alineados con un unico valor.
+const MONITOR_COL_VAR = "var(--monitor-col)";
 const HOUR_COL_MIN_WIDTH = 56;
 
 const COLOR_STYLES: Record<WorkLogEventColor, { bar: string; dot: string }> = {
@@ -339,7 +343,7 @@ export function DayTimeline({
     return ((nowMin - windowStart) / (windowEnd - windowStart)) * 100;
   }, [isToday, effectiveNow, effectiveStartHour, effectiveEndHour]);
 
-  const gridMinWidth = MONITOR_COL_WIDTH + hours.length * HOUR_COL_MIN_WIDTH;
+  const gridMinWidth = `calc(${MONITOR_COL_VAR} + ${hours.length * HOUR_COL_MIN_WIDTH}px)`;
   const formattedDayTitle = capitalize(format(date, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es }));
 
   return (
@@ -392,11 +396,14 @@ export function DayTimeline({
       )}
 
       <div className="flex-1 min-h-0 min-w-0 w-full overflow-auto rounded-lg border border-slate-200 bg-white">
-        <div style={{ minWidth: `${gridMinWidth}px` }} className="relative">
+        <div
+          style={{ minWidth: gridMinWidth, "--monitor-col": "2.75rem" } as CSSProperties}
+          className="relative sm:[--monitor-col:11rem]"
+        >
           {/* Cabecera fija de monitores + horas */}
           <div className="sticky top-0 z-30 flex border-b border-slate-200 bg-slate-50">
-            <div className="sticky left-0 z-40 flex w-44 shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
-              Monitor
+            <div className="sticky left-0 z-40 flex w-[var(--monitor-col)] shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50 px-0 py-2 text-xs font-semibold uppercase tracking-wide text-slate-700 sm:justify-start sm:px-3">
+              <span className="sr-only sm:not-sr-only">Monitor</span>
             </div>
             <div
               className="grid flex-1"
@@ -424,7 +431,7 @@ export function DayTimeline({
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 right-0 z-20"
-                  style={{ left: `${MONITOR_COL_WIDTH}px` }}
+                  style={{ left: MONITOR_COL_VAR }}
                 >
                   <div
                     data-testid="day-timeline-now-indicator"
@@ -455,15 +462,39 @@ export function DayTimeline({
                 return (
                   <div key={member.id} className="flex items-stretch">
                     {/* Columna fija de monitor */}
-                    <div className="sticky left-0 z-20 flex w-44 shrink-0 flex-col justify-center gap-0.5 border-r border-slate-200 bg-white px-3 py-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="sticky left-0 z-20 flex w-[var(--monitor-col)] shrink-0 flex-col items-center justify-center gap-0.5 border-r border-slate-200 bg-white px-0 py-2 sm:items-stretch sm:px-3">
+                      {/* Movil: circulo con color e inicial; el nombre sale al tocarlo */}
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label={active ? name : `${name} (inactivo)`}
+                            className={cn(
+                              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 sm:hidden",
+                              palette.dot,
+                              !active && "opacity-60"
+                            )}
+                          >
+                            {name.trim().charAt(0).toUpperCase()}
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto max-w-[16rem] p-3" align="start">
+                          <p className="text-sm font-medium text-slate-900">{name}</p>
+                          {!active && (
+                            <span className="mt-1 inline-flex w-fit rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              Inactivo
+                            </span>
+                          )}
+                        </PopoverContent>
+                      </Popover>
+                      <div className="hidden items-center gap-2 min-w-0 sm:flex">
                         <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", palette.dot)} />
                         <span className="truncate text-sm font-medium text-slate-900" title={name}>
                           {name}
                         </span>
                       </div>
                       {!active && (
-                        <span className="inline-flex w-fit rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                        <span className="hidden w-fit rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 sm:inline-flex">
                           Inactivo
                         </span>
                       )}
