@@ -17,6 +17,8 @@ GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 GOOGLE_SCOPE = "openid email profile"
+# Fuerza el selector de cuentas de Google aunque haya una sesion abierta en el navegador (#442).
+GOOGLE_PROMPT = "select_account"
 HTTP_TIMEOUT_SECONDS = 10.0
 
 
@@ -42,7 +44,9 @@ class AuthlibGoogleOAuthProvider(GoogleOAuthProviderPort):
         if not self.is_configured():
             raise OAuthProviderError("Google OAuth no configurado")
         client = self._client()
-        url, _ = client.create_authorization_url(GOOGLE_AUTHORIZE_URL, state=state)
+        url, _ = client.create_authorization_url(
+            GOOGLE_AUTHORIZE_URL, state=state, prompt=GOOGLE_PROMPT
+        )
         return url
 
     async def fetch_identity(self, *, code: str) -> GoogleIdentity:
