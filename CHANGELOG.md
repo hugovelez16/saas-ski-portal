@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Los avisos push ya no abren una pagina 404: los avisos de turno abren `/list`, las difusiones sin `url` abren `/dashboard` y `/worker/work-logs` redirige de forma permanente a `/list` para los avisos ya enviados (#456)
+
 ## [1.1.0] - 2026-12-13
 
 ### Tipo de Cambio SemVer
