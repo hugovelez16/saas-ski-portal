@@ -10,6 +10,7 @@ import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
+import { clearSessionHint } from "@/lib/session-hint";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 
@@ -67,7 +68,7 @@ export function homePathFor(u: UserProfile | null | undefined): string {
 }
 
 // Rutas que un visitante sin sesion puede abrir: un 401 en ellas no cierra sesion ni redirige a /login.
-const VISITOR_PATHS: string[] = ['/', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
+const VISITOR_PATHS: string[] = ['/', '/home', '/invitations/accept', ...LEGAL_LINKS.map((link) => link.href)];
 const PUBLIC_PATHS: string[] = [...VISITOR_PATHS, '/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
 function safeInternalPath(path?: string): string | null {
@@ -132,6 +133,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (error.response?.status !== 401) {
                 console.error("Failed to fetch user:", error);
             } else {
+                // La sesion caduca: la pista de sesion deja de ser valida.
+                clearSessionHint();
                 const path = typeof window !== 'undefined' ? window.location.pathname : '';
                 if (!PUBLIC_PATHS.includes(path)) {
                     logout();
@@ -243,6 +246,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } finally {
             setAuthToken(null);
             setUser(null);
+            clearSessionHint();
             resetAnalytics();
             localStorage.removeItem('token');
             sessionStorage.removeItem('token');

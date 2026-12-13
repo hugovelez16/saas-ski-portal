@@ -395,3 +395,69 @@ describe('AppLayout: sin entrada Ayuda en el sidebar (#310, retira la entrada de
         expect(screen.queryByRole('link', { name: 'Ayuda' })).toBeNull();
     });
 });
+
+// Issue #436: mientras se carga la sesion o los modulos, el layout muestra el splash y no el texto "Loading..."
+describe('AppLayout: pantalla de carga (issue #436)', () => {
+    const adminUser = {
+        id: 'admin-id',
+        email: 'a@b.c',
+        role: 'admin',
+        isPlatformAdmin: true,
+        activeRole: null,
+        activeCompanyId: null,
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(useQuery).mockReturnValue({
+            data: [],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    });
+
+    it('con la sesion cargando muestra el splash con role status y sin Loading', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: null,
+            loading: true,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => true,
+        } as unknown as ReturnType<typeof useModules>);
+
+        render(
+            <AppLayout>
+                <div>Contenido protegido</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+        expect(screen.queryByText('Loading...')).toBeNull();
+        expect(screen.queryByText('Contenido protegido')).toBeNull();
+    });
+
+    it('con los modulos cargando muestra el splash con role status y sin Loading', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: adminUser,
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: true,
+            hasModule: () => true,
+        } as unknown as ReturnType<typeof useModules>);
+
+        render(
+            <AppLayout>
+                <div>Contenido protegido</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+        expect(screen.queryByText('Loading...')).toBeNull();
+        expect(screen.queryByText('Contenido protegido')).toBeNull();
+    });
+});

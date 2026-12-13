@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { SessionRedirect } from "@/components/landing/session-redirect";
 import { homePathFor, useAuth } from "@/context/AuthContext";
 import type { UserProfile } from "@/lib/types";
@@ -70,10 +70,18 @@ describe("SessionRedirect", () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it("con sesion redirige al inicio del rol y tapa la landing", () => {
+    it("con sesion redirige al inicio del rol y tapa la landing con el splash", () => {
+        // Issue #436: el div blanco se sustituye por el splash con role status
         withAuth({ ...baseUser, isManager: true, activeRole: "manager" });
-        const { container } = render(<SessionRedirect />);
+        render(<SessionRedirect />);
         expect(replace).toHaveBeenCalledWith("/manager/calendar");
-        expect(container.firstChild).not.toBeNull();
+        expect(screen.getByRole("status")).toHaveTextContent("Cargando");
+    });
+
+    it("con sesion no pinta el fondo blanco", () => {
+        // Issue #436: el parpadeo venia del bg-white que tapaba la landing
+        withAuth(baseUser);
+        const { container } = render(<SessionRedirect />);
+        expect(container.querySelector(".bg-white")).toBeNull();
     });
 });

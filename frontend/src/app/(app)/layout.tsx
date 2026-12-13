@@ -26,6 +26,7 @@ import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visua
 import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
+import { AppSplash } from "@/components/app-splash";
 
 interface SidebarNavItem {
     href: string;
@@ -332,7 +333,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }, [user, loading, router, pathname]);
 
     if (loading || loadingModules) {
-        return <div className="flex h-screen items-center justify-center">Loading...</div>;
+        return <AppSplash />;
     }
 
     if (!user) return null;
@@ -504,7 +505,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
-        <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+        <Suspense fallback={<AppSplash />}>
             <SwRegister />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>
