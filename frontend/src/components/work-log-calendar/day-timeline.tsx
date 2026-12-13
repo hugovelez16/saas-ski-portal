@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays, format, startOfDay, subDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -397,8 +397,8 @@ export function DayTimeline({
 
       <div className="flex-1 min-h-0 min-w-0 w-full overflow-auto rounded-lg border border-slate-200 bg-white">
         <div
-          style={{ minWidth: gridMinWidth, "--monitor-col": "2.75rem" } as CSSProperties}
-          className="relative sm:[--monitor-col:11rem]"
+          style={{ minWidth: gridMinWidth }}
+          className="relative [--monitor-col:2.75rem] sm:[--monitor-col:11rem]"
         >
           {/* Cabecera fija de monitores + horas */}
           <div className="sticky top-0 z-30 flex border-b border-slate-200 bg-slate-50">
@@ -469,13 +469,17 @@ export function DayTimeline({
                           <button
                             type="button"
                             aria-label={active ? name : `${name} (inactivo)`}
-                            className={cn(
-                              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 sm:hidden",
-                              palette.dot,
-                              !active && "opacity-60"
-                            )}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 sm:hidden"
                           >
-                            {name.trim().charAt(0).toUpperCase()}
+                            <span
+                              className={cn(
+                                "flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold text-white",
+                                palette.dot,
+                                !active && "opacity-60"
+                              )}
+                            >
+                              {name.trim().charAt(0).toUpperCase()}
+                            </span>
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto max-w-[16rem] p-3" align="start">
