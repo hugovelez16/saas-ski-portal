@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-13
+
+### Tipo de Cambio SemVer
+
+PATCH: correcciones del parte diario por monitor (nombres en escritorio y tamano del circulo en movil) y de la URL de los avisos push (ya no abren una pagina 404); sin cambios incompatibles.
+
 ### Corregido
 
 - Los avisos push ya no abren una pagina 404: los avisos de turno abren `/list`, las difusiones sin `url` abren `/dashboard` y `/worker/work-logs` redirige de forma permanente a `/list` para los avisos ya enviados (#456)
