@@ -10,6 +10,7 @@ import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
+import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { clearSessionHint } from "@/lib/session-hint";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
@@ -55,9 +56,8 @@ function resetAnalytics() {
   posthog.reset();
 }
 
-export function isPlatformAdminUser(u: UserProfile | null | undefined): boolean {
-  return Boolean(u?.isPlatformAdmin || u?.role === 'admin');
-}
+// Issue #440: viven en lib para que los hooks las usen aunque los tests mockeen este modulo.
+export { isPlatformAdminUser, isActingPlatformAdmin };
 
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
