@@ -2,6 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import { UserProfile } from "@/lib/types";
 import posthog from "posthog-js";
+import { clearSessionHint } from "@/lib/session-hint";
+
+// Issue #436: la pista de sesion (cookie session_hint) se limpia al caducar o cerrar sesion
+vi.mock("@/lib/session-hint", () => ({
+  SESSION_HINT_COOKIE: "session_hint",
+  hasSessionHint: vi.fn(),
+  clearSessionHint: vi.fn(),
+}));
 
 // Mock posthog-js
 vi.mock("posthog-js", () => ({
@@ -664,6 +672,129 @@ describe("AuthContext", () => {
     it("fuera de la landing mantiene las notificaciones de error", async () => {
       await renderOn("/dashboard");
       expect(api.get).toHaveBeenCalledWith("/v2/me", expect.objectContaining({ meta: expect.objectContaining({ silent: false }) }));
+    });
+  });
+
+  // Issue #436: pista de sesion y ruta puente /home.
+  describe("pista de sesion (issue #436)", () => {
+    const sessionUser: UserProfile = {
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      role: "worker",
+      activeCompanyId: "c1",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00",
+    };
+
+    const withLocation = async (pathname: string, run: () => Promise<void>) => {
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, pathname };
+      try {
+        await run();
+      } finally {
+        (window as any).location = originalLocation;
+      }
+    };
+
+    const renderReady = async () => {
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+      });
+    };
+
+    it.each(["/dashboard", "/login"])(
+      "R-ACC-01: un 401 de /v2/me en %s limpia la pista de sesion",
+      async (pathname) => {
+        // R-ACC-01 (#436): la sesion caducada no debe dejar la cookie de pista
+        await withLocation(pathname, async () => {
+          vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
+          vi.mocked(api.post).mockResolvedValue({});
+
+          await renderReady();
+
+          expect(clearSessionHint).toHaveBeenCalled();
+        });
+      }
+    );
+
+    it("logout limpia la pista de sesion", async () => {
+      // Issue #436: cerrar sesion borra la pista para que la landing vuelva a verse
+      vi.mocked(api.get).mockResolvedValue({ data: sessionUser });
+      vi.mocked(api.post).mockResolvedValue({});
+
+      const logoutFnRef = { current: null as any };
+      const LogoutHintComponent = () => {
+        const auth = useAuth();
+        logoutFnRef.current = auth.logout;
+        return <div data-testid="logout-ready">Ready</div>;
+      };
+
+      render(
+        <AuthProvider>
+          <LogoutHintComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("logout-ready")).toBeTruthy();
+      });
+
+      vi.clearAllMocks();
+
+      await logoutFnRef.current();
+
+      expect(clearSessionHint).toHaveBeenCalled();
+    });
+
+    it("un 401 de /v2/me en /home es silencioso: no cierra sesion ni redirige a /login", async () => {
+      // Issue #436: /home es ruta de visitante (VISITOR_PATHS); un 401 no debe expulsar al usuario
+      await withLocation("/home", async () => {
+        vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
+        vi.mocked(api.post).mockResolvedValue({});
+        routerPushMock.mockClear();
+
+        await renderReady();
+
+        expect(routerPushMock).not.toHaveBeenCalledWith("/login");
+        expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
+      });
+    });
+
+    it("el manejador de sesion expirada en /home no redirige a /login", async () => {
+      // Issue #436: /home figura en PUBLIC_PATHS, igual que la landing
+      await withLocation("/home", async () => {
+        vi.mocked(api.get).mockResolvedValueOnce({ data: sessionUser });
+        render(
+          <AuthProvider>
+            <TestComponent />
+          </AuthProvider>
+        );
+        await waitFor(() => {
+          expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+        });
+
+        const calls = vi.mocked(setSessionExpiredHandler).mock.calls;
+        const handler = calls.at(-1)?.[0] as () => void;
+        expect(handler).toBeTypeOf("function");
+
+        vi.mocked(api.post).mockClear();
+        routerPushMock.mockClear();
+
+        await act(async () => {
+          handler();
+          await Promise.resolve();
+        });
+
+        expect(routerPushMock).not.toHaveBeenCalledWith("/login");
+        expect(api.post).not.toHaveBeenCalledWith("/v2/auth/logout");
+      });
     });
   });
 
