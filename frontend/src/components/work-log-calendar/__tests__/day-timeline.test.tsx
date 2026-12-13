@@ -543,10 +543,13 @@ describe("DayTimeline", () => {
             expect(anaButton.textContent).toBe("A");
             expect(luisButton.textContent).toBe("L");
 
+            // El color y la inicial viven en el circulo (span hijo); el boton es el area tactil
+            const anaCircle = anaButton.querySelector<HTMLElement>("span")!;
+            const luisCircle = luisButton.querySelector<HTMLElement>("span")!;
             const anaColor = colorForMember("u-ana", sortedIds);
             const luisColor = colorForMember("u-luis", sortedIds);
-            expect(anaButton).toHaveClass(`bg-${anaColor}-500`);
-            expect(luisButton).toHaveClass(`bg-${luisColor}-500`);
+            expect(anaCircle).toHaveClass(`bg-${anaColor}-500`);
+            expect(luisCircle).toHaveClass(`bg-${luisColor}-500`);
 
             expect(anaButton).toHaveClass("sm:hidden");
             expect(anaButton).toHaveClass("h-11", "w-11", "rounded-full");
@@ -587,7 +590,7 @@ describe("DayTimeline", () => {
             const carlosButton = screen.getByRole("button", { name: "Carlos Ruiz (inactivo)" });
             expect(carlosButton).toHaveAttribute("aria-label", "Carlos Ruiz (inactivo)");
             expect(carlosButton.textContent).toBe("C");
-            expect(carlosButton).toHaveClass("opacity-60");
+            expect(carlosButton.querySelector("span")).toHaveClass("opacity-60");
 
             fireEvent.click(carlosButton);
 
@@ -596,19 +599,34 @@ describe("DayTimeline", () => {
             expect(within(dialog).getByText("Inactivo")).toBeInTheDocument();
         });
 
-        it("la rejilla define --monitor-col en 2.75rem en movil y la cambia solo desde sm (#444)", () => {
+        it("la variable --monitor-col se define solo con clases (2.75rem movil, 11rem desde sm) sin estilo en linea (#454, #444)", () => {
             const { container } = render(
                 <DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />,
             );
 
             const grid = container.querySelector<HTMLElement>('[class~="sm:[--monitor-col:11rem]"]');
             expect(grid).not.toBeNull();
-            // Movil por defecto: 2.75rem fijado en style; escritorio lo sobreescribe con la clase sm:
-            expect(grid!.style.getPropertyValue("--monitor-col")).toBe("2.75rem");
+            // Sin estilo en linea que fije la variable: un inline la haria ganar a sm: en escritorio
+            expect(grid!.style.getPropertyValue("--monitor-col")).toBe("");
+            expect(grid!.getAttribute("style") ?? "").not.toMatch(/--monitor-col\s*:/);
+            expect(grid!.className).toContain("[--monitor-col:2.75rem]");
             expect(grid!.className).toContain("sm:[--monitor-col:11rem]");
 
             // Ancho minimo de la rejilla: columna de monitor + 16 horas (06:00..21:00) x 56px
             expect(grid!.style.minWidth).toBe("calc(var(--monitor-col) + 896px)");
+        });
+
+        it("el circulo visible movil de Ana Lopez mide 32 px (h-8 w-8) y el boton conserva 44 px (h-11 w-11)", () => {
+            render(<DayTimeline date={DAY} members={members} logs={[]} viewer={managerViewer} />);
+
+            const anaButton = screen.getByRole("button", { name: "Ana Lopez" });
+            expect(anaButton).toHaveClass("h-11", "w-11");
+            expect(anaButton.className).not.toMatch(/\bh-8\b/);
+
+            const circle = anaButton.querySelector<HTMLElement>("span");
+            expect(circle).not.toBeNull();
+            expect(circle).toHaveClass("h-8", "w-8", "rounded-full");
+            expect(circle!.textContent).toBe("A");
         });
 
         it("la columna fija de monitor y el indicador de hora actual usan var(--monitor-col) como ancho/offset (#444)", () => {

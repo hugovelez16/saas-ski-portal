@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    return [
+      {
+        source: "/worker/work-logs",
+        destination: "/list",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

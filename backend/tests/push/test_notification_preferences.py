@@ -172,7 +172,7 @@ def _event(user_id: str, kind: str = KIND_WORK_LOG_ASSIGNED, **overrides) -> Not
         "target_user_id": user_id,
         "title": "Nuevo turno",
         "body": "Tienes un turno en tu escuela",
-        "url": "/worker/work-logs",
+        "url": policy.WORK_LOG_NOTIFICATION_URL,
         "created_by": None,
         "created_at": NOW,
         "sent_at": None,
@@ -599,7 +599,7 @@ async def test_turno_en_60_minutos_genera_recordatorio_con_los_campos_del_contra
     assert event.target_user_id == user_id
     assert event.company_id == COMPANY_ID
     assert event.expires_at == starts
-    assert event.url == "/worker/work-logs"
+    assert event.url == policy.WORK_LOG_NOTIFICATION_URL
     assert event.created_by is None
     assert event.title == "Recordatorio de turno"
     assert event.body == "Tu turno empieza en 60 minutos."

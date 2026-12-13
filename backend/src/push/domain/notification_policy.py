@@ -29,14 +29,15 @@ CLEANUP_BATCH_SIZE = 500
 # Solo estos kinds tienen email de respaldo cuando el usuario no tiene suscripcion activa.
 EMAIL_FALLBACK_KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CANCELLED)
 
-# Ruta relativa fija a la que apunta el aviso. Nunca lleva datos del turno ni URL absoluta.
-WORK_LOG_NOTIFICATION_URL = "/worker/work-logs"
+# Ruta relativa fija a la que apunta el aviso de turno. Ruta existente del frontend (pagina de listado), valida
+# para trabajador y manager. Nunca lleva datos del turno ni URL absoluta.
+WORK_LOG_NOTIFICATION_URL = "/list"
 
 # Difusiones del manager (issue #98, F3 push). Valores iniciales; la columna title admite 120 y body 500.
 MODULE_CODE = "push_notifications"
 BROADCAST_TITLE_MAX = 80
 BROADCAST_BODY_MAX = 240
-BROADCAST_URL = WORK_LOG_NOTIFICATION_URL
+BROADCAST_URL = "/dashboard"
 BROADCAST_LIMIT_PER_HOUR = 10
 BROADCAST_WINDOW_SECONDS = 3600
 MSG_BROADCAST_RECIPIENT_NOT_MEMBER = "Todos los destinatarios deben ser miembros activos de la empresa"
