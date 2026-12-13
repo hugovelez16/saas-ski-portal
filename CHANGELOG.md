@@ -26,7 +26,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Tipo de Cambio SemVer
 
-MINOR: calendarios FullCalendar con selector de fecha y vista recordada, empresa autonoma inicial para usuarios existentes, parte diario compacto en movil, creacion de cuenta desde la landing, correcciones del asistente, del calendario y del acceso, y documentacion de producto y legal; sin cambios incompatibles.
+MINOR: selector de fecha y rango horario en los calendarios, parte diario compacto en movil, "ver como manager" del administrador de plataforma, selector de cuentas de Google, primera contrasena para usuarios de Google, creacion de cuenta desde la landing, correcciones del asistente y de los avisos push, y documentacion de producto y legal; sin cambios incompatibles.
 
 ### Anadido
 
