@@ -79,7 +79,10 @@ Reglas de difusiones:
   manager de otra empresa, empresa suspendida (no PA) y "ver como" (tambien PA) responden 403. Sin el modulo, 403.
 - Un destinatario que no es miembro activo de la empresa responde 422 y no se crea nada.
 - `title` (max. 80) y `body` (max. 240). `url` opcional: solo ruta relativa del propio sitio (empieza por "/", no
-  por "//", sin esquema ni host); por defecto `BROADCAST_URL`. Valores en `domain/notification_policy.py`.
+  por "//", sin esquema ni host); por defecto `BROADCAST_URL` (`/dashboard`). Valores en
+  `domain/notification_policy.py`.
+- Los avisos de turno (`WORK_LOG_NOTIFICATION_URL`) abren `/list`, pagina que sirve a trabajador y a manager. Los avisos
+  ya encolados con la ruta antigua `/worker/work-logs` (issue #456, 404) los redirige a `/list` el frontend.
 - Limite de 10 difusiones por empresa y hora (`BROADCAST_LIMIT_PER_HOUR`). El exceso responde 429
   (`RateLimitExceededException`). Las difusiones rechazadas no consumen cuota.
 - La guardia de modulo de los avisos de turno (`EnqueueWorkLogNotificationsUseCase`) exige el modulo vigente de la

@@ -29,7 +29,12 @@ from src.push.domain.entities.notification_event import (
     KIND_WORK_LOG_CHANGED,
     NotificationEvent,
 )
-from src.push.domain.notification_policy import CLEANUP_BATCH_SIZE, MAX_ATTEMPTS, RETENTION_DAYS
+from src.push.domain.notification_policy import (
+    CLEANUP_BATCH_SIZE,
+    MAX_ATTEMPTS,
+    RETENTION_DAYS,
+    WORK_LOG_NOTIFICATION_URL,
+)
 from src.push.domain.ports.push_sender_port import PushSenderPort, PushSendError, PushSubscriptionGoneError
 from src.push.infrastructure.background_tasks_queue import BackgroundTasksQueue
 from src.push.infrastructure.webpush_sender import WebPushSender
@@ -139,7 +144,7 @@ def _event(kind=KIND_WORK_LOG_ASSIGNED, created_at=NOW, status="pendiente", atte
         target_user_id=user_id or str(uuid.uuid4()),
         title="Nuevo turno",
         body="Tienes un turno en tu escuela",
-        url="/worker/work-logs",
+        url=WORK_LOG_NOTIFICATION_URL,
         created_by=None,
         created_at=created_at,
         sent_at=None,

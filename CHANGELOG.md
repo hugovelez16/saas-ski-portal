@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Los avisos push ya no abren una pagina 404: los avisos de turno abren `/list`, las difusiones sin `url` abren `/dashboard` y `/worker/work-logs` redirige de forma permanente a `/list` para los avisos ya enviados (#456)
 - Parte diario por monitor: en escritorio vuelve a verse el nombre del monitor (la variable `--monitor-col` se define solo con clases de Tailwind) y en movil el circulo con la inicial pasa a 32 px manteniendo el area tactil de 44 px (#454).
 
 ## [1.1.0] - 2026-12-13
