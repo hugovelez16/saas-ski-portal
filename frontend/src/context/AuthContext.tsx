@@ -75,26 +75,49 @@ function safeInternalPath(path?: string): string | null {
     return isSafeInternalPath(path) ? path : null;
 }
 
-// Da de baja la suscripcion push de este dispositivo (issue #96). Un fallo no impide cerrar sesion.
+const TIEMPO_MAX_SERVICE_WORKER_MS = 2000;
+
+// Issue #441: da de baja en el navegador la suscripcion push (best-effort, nunca bloquea el cierre de sesion).
+async function darDeBajaSuscripcionNavegador() {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const sinServiceWorker = new Promise<never>((_, reject) => {
+      temporizador = setTimeout(() => reject(new Error('Service worker no listo')), TIEMPO_MAX_SERVICE_WORKER_MS);
+    });
+    const registration = await Promise.race([navigator.serviceWorker.ready, sinServiceWorker]);
+    const suscripcion = await registration.pushManager.getSubscription();
+    await suscripcion?.unsubscribe();
+  } catch (error) {
+    console.error("No se pudo dar de baja la suscripcion push del navegador:", error);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+// Da de baja la suscripcion push de este dispositivo (issue #96 y #441). Un fallo no impide cerrar sesion.
 async function darDeBajaSuscripcionPush() {
   let suscripcionId: string | null = null;
   try {
     suscripcionId = localStorage.getItem('push_subscription_id');
   } catch {
-    return;
+    suscripcionId = null;
   }
-  if (!suscripcionId) return;
-  try {
-    await deletePushSubscription(suscripcionId);
-  } catch (error) {
-    console.error("No se pudo dar de baja la suscripcion push:", error);
-  } finally {
+  if (suscripcionId) {
     try {
-      localStorage.removeItem('push_subscription_id');
-    } catch {
-      // Sin acceso a localStorage no hay id que limpiar
+      await deletePushSubscription(suscripcionId);
+    } catch (error) {
+      console.error("No se pudo dar de baja la suscripcion push:", error);
+    } finally {
+      try {
+        localStorage.removeItem('push_subscription_id');
+      } catch {
+        // Sin acceso a localStorage no hay id que limpiar
+      }
     }
   }
+  // Tambien sin id guardado: el navegador puede conservar una suscripcion huerfana.
+  await darDeBajaSuscripcionNavegador();
 }
 
 // Un PA o una sesion suplantada no guardan empresa recordada.

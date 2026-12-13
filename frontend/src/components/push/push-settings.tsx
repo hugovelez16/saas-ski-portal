@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
 
@@ -58,7 +58,10 @@ export function PushSettings() {
   const [soportado, setSoportado] = useState<boolean | null>(null);
   const [permiso, setPermiso] = useState<NotificationPermission>("default");
   const [suscrito, setSuscrito] = useState(false);
+  const [suscripcionNavegador, setSuscripcionNavegador] = useState<PushSubscription | null>(null);
   const [contextoSeguro, setContextoSeguro] = useState(true);
+  // Evita repetir el re-registro de una suscripcion huerfana en bucle (un intento por montaje).
+  const reRegistroIntentado = useRef(false);
 
   // Estado del navegador: solo en cliente, porque Notification y serviceWorker no existen en el servidor.
   useEffect(() => {
@@ -73,21 +76,64 @@ export function PushSettings() {
     setPermiso(Notification.permission);
     leerSuscripcionNavegador()
       .then((suscripcion) => {
-        if (activo) setSuscrito(suscripcion !== null);
+        if (!activo) return;
+        setSuscrito(suscripcion !== null);
+        setSuscripcionNavegador(suscripcion);
       })
       .catch(() => {
-        if (activo) setSuscrito(false);
+        if (!activo) return;
+        setSuscrito(false);
+        setSuscripcionNavegador(null);
       });
     return () => {
       activo = false;
     };
   }, []);
 
-  const { data: dispositivos = [], isLoading: cargandoLista } = useQuery({
+  const {
+    data: dispositivos = [],
+    isLoading: cargandoLista,
+    isError: errorLista,
+  } = useQuery({
     queryKey: LISTA_KEY,
     queryFn: listPushSubscriptions,
     enabled: soportado === true && contextoSeguro,
   });
+
+  // Issue #441: el navegador tiene suscripcion pero el servidor no la conoce (id local ausente de la lista).
+  // Se re-registra con las claves de esa suscripcion, una sola vez por montaje.
+  useEffect(() => {
+    if (reRegistroIntentado.current) return;
+    if (!suscripcionNavegador || cargandoLista || errorLista) return;
+    let idLocal: string | null = null;
+    try {
+      idLocal = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      idLocal = null;
+    }
+    if (idLocal && dispositivos.some((dispositivo) => dispositivo.id === idLocal)) return;
+
+    reRegistroIntentado.current = true;
+    const json = suscripcionNavegador.toJSON();
+    const endpoint = json.endpoint;
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!endpoint || !p256dh || !auth) {
+      setSuscrito(false);
+      return;
+    }
+    const registrar = async () => {
+      try {
+        const { id } = await subscribePush({ endpoint, p256dh, auth });
+        localStorage.setItem(STORAGE_KEY, id);
+        queryClient.invalidateQueries({ queryKey: LISTA_KEY });
+      } catch {
+        // Sin registro en el servidor el dispositivo no recibe avisos: se ofrece Activar.
+        setSuscrito(false);
+      }
+    };
+    void registrar();
+  }, [suscripcionNavegador, cargandoLista, errorLista, dispositivos, queryClient]);
 
   const activar = useMutation({
     mutationFn: async (): Promise<string | null> => {
@@ -164,6 +210,8 @@ export function PushSettings() {
         localStorage.removeItem(STORAGE_KEY);
         const suscripcion = await leerSuscripcionNavegador().catch(() => null);
         await suscripcion?.unsubscribe().catch(() => undefined);
+        // Ya no hay suscripcion que re-registrar: evita que el efecto la vuelva a dar de alta.
+        setSuscripcionNavegador(null);
         setSuscrito(false);
       }
       queryClient.invalidateQueries({ queryKey: LISTA_KEY });
