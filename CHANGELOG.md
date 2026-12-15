@@ -26,6 +26,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - Contador "Miembros con avisos activos" en `/admin/notifications`: miembros activos con los avisos activados y al menos un dispositivo suscrito, para distinguirlos de las suscripciones activas (#458)
 
+### Corregido
+
+- Las horas de los turnos del feed iCal ya no salen desplazadas al importarlo: `DTSTART` y `DTEND` con hora llevan `TZID=Europe/Madrid`, y el calendario incluye `VTIMEZONE` y `X-WR-TIMEZONE` (#465)
+
 ## [1.1.1] - 2026-12-13
 
 ### Tipo de Cambio SemVer
