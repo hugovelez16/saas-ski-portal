@@ -2,7 +2,8 @@
 
 Ruta: GET /api/v2/admin/companies/{company_id}/notification-stats?from=YYYY-MM-DD&to=YYYY-MM-DD.
 Respuesta: {company_id, from, to, sent, failed, discarded, pending, by_kind: {kind: {sent, failed}},
-subscriptions: {active, disabled}}.
+subscriptions: {active, disabled}, members_with_active_push, active_members} (#458: los dos ultimos
+son de estado actual y no dependen de from/to).
 
 Reglas: R-EMP-45 (lectura de datos de empresa solo para el PA; manager y worker 403), R-ACC-47 (en modo
 "ver como" el PA no obtiene la lectura), ADR-0004 (aislamiento multiempresa: solo eventos y suscripciones de
@@ -62,6 +63,14 @@ def _subscription(db, user, disabled_at: datetime | None = None, *, endpoint: st
         created_at=datetime.now(UTC),
         disabled_at=disabled_at,
     )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def _preferences(db, user, company, push_enabled: bool = True):
+    """Fila de preferencias push de un miembro en una empresa (#458)."""
+    row = models.PushPreferences(company_id=company.id, user_id=user.id, push_enabled=push_enabled)
     db.add(row)
     db.commit()
     return row
@@ -143,6 +152,8 @@ def test_pa_recibe_contadores_por_estado_kind_y_suscripciones(client, db, world)
         "pending",
         "by_kind",
         "subscriptions",
+        "members_with_active_push",
+        "active_members",
     }
     assert body["company_id"] == str(company.id)
     assert body["from"] == FROM
@@ -156,6 +167,8 @@ def test_pa_recibe_contadores_por_estado_kind_y_suscripciones(client, db, world)
     assert _kind(body, "broadcast") == {"sent": 0, "failed": 1}
     # #100: active = suscripciones sin disabled_at; disabled = deshabilitadas dentro del periodo.
     assert body["subscriptions"] == {"active": 2, "disabled": 1}
+    # #458: manager y worker activos de la empresa.
+    assert body["active_members"] == 2
 
 
 # --- Aislamiento multiempresa y miembros activos (ADR-0004, #100) ---
@@ -232,6 +245,146 @@ def test_suscripcion_deshabilitada_fuera_del_periodo_no_aparece_como_disabled(cl
     assert resp.status_code == 200, resp.text
     assert resp.json()["subscriptions"]["disabled"] == 0
     assert resp.json()["subscriptions"]["active"] == 1
+
+
+# --- Miembros con push activo (#458) ---
+# Cuenta miembros activos con push_enabled=True en la empresa y al menos una suscripcion sin disabled_at.
+
+
+def test_suscripcion_activa_sin_preferencias_no_cuenta(client, db, world):
+    """#458: una suscripcion activa sin fila de preferencias (push apagado por defecto) no cuenta."""
+    _subscription(db, world["manager"])
+    _subscription(db, world["worker"])
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
+
+
+def test_preferencias_activas_sin_suscripcion_no_cuentan(client, db, world):
+    """#458: push_enabled=True sin ninguna suscripcion no cuenta como miembro con push activo."""
+    _preferences(db, world["manager"], world["company"], push_enabled=True)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
+
+
+def test_preferencias_activas_con_suscripcion_activa_cuentan(client, db, world):
+    """#458: push_enabled=True y una suscripcion activa cuentan como un miembro con push activo."""
+    manager = world["manager"]
+    _preferences(db, manager, world["company"], push_enabled=True)
+    _subscription(db, manager)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 1
+    assert body["active_members"] == 2
+
+
+def test_preferencias_desactivadas_con_suscripcion_activa_no_cuentan(client, db, world):
+    """#458: push_enabled=False con suscripcion activa no cuenta."""
+    manager = world["manager"]
+    _preferences(db, manager, world["company"], push_enabled=False)
+    _subscription(db, manager)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
+
+
+def test_preferencias_activas_con_solo_suscripcion_deshabilitada_no_cuentan(client, db, world):
+    """#458: push_enabled=True con unicamente suscripciones deshabilitadas (disabled_at) no cuenta."""
+    manager = world["manager"]
+    _preferences(db, manager, world["company"], push_enabled=True)
+    _subscription(db, manager, disabled_at=datetime(2026, 11, 12, tzinfo=UTC))
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
+
+
+def test_dos_suscripciones_activas_del_mismo_miembro_cuentan_una_vez(client, db, world):
+    """#458: el contador cuenta miembros, no dispositivos: dos suscripciones activas del mismo miembro suman 1."""
+    manager = world["manager"]
+    _preferences(db, manager, world["company"], push_enabled=True)
+    _subscription(db, manager)
+    _subscription(db, manager)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(world["company"].id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 1
+    assert body["active_members"] == 2
+
+
+def test_preferencias_de_otra_empresa_no_cuentan(client, db, world):
+    """#458, ADR-0004: preferencias activas en otra empresa no cuentan para la empresa consultada, aunque la
+    persona sea miembro de ambas; y un miembro de otra empresa con todo activo tampoco suma."""
+    company = world["company"]
+    other = world["other"]
+    other_manager = world["other_manager"]
+    manager = world["manager"]
+    # La misma persona es miembro de la empresa ajena con preferencias y suscripcion activas.
+    make_member(db, manager, other, role="worker")
+    _preferences(db, manager, other, push_enabled=True)
+    _subscription(db, manager)
+    # Miembro de la empresa ajena con todo activo.
+    _preferences(db, other_manager, other, push_enabled=True)
+    _subscription(db, other_manager)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(company.id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
+
+    # Control: la misma persona con preferencias activas en la empresa consultada si cuenta.
+    _preferences(db, manager, company, push_enabled=True)
+    resp = client.get(_base(company.id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["members_with_active_push"] == 1
+
+
+def test_miembro_inactivo_con_push_activo_no_cuenta(client, db, world):
+    """#458, #100: un miembro inactivo con preferencias activas y suscripcion no cuenta ni suma a active_members."""
+    company = world["company"]
+    inactive = make_user(db)
+    make_member(db, inactive, company, role="worker", is_active=False)
+    _preferences(db, inactive, company, push_enabled=True)
+    _subscription(db, inactive)
+    as_user(client, world["pa"], claims=PA_CLAIMS)
+
+    resp = client.get(_base(company.id), params={"from": FROM, "to": TO})
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["members_with_active_push"] == 0
+    assert body["active_members"] == 2
 
 
 # --- Autorizacion (R-EMP-45, R-ACC-47) ---

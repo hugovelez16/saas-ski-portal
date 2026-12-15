@@ -22,6 +22,8 @@ export interface NotificationStats {
         active: number;
         disabled: number;
     };
+    membersWithActivePush: number;
+    activeMembers: number;
 }
 
 export interface NotificationStatsParams {
@@ -45,6 +47,8 @@ interface NotificationStatsWire {
         active: number;
         disabled: number;
     };
+    members_with_active_push: number;
+    active_members: number;
 }
 
 /** GET /v2/admin/companies/{companyId}/notification-stats (solo platform admin). */
@@ -75,5 +79,7 @@ export const getNotificationStats = async (
             active: data.subscriptions.active,
             disabled: data.subscriptions.disabled,
         },
+        membersWithActivePush: data.members_with_active_push,
+        activeMembers: data.active_members,
     };
 };

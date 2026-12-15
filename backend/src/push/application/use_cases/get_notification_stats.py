@@ -49,6 +49,8 @@ class NotificationStats:
     pending: int
     by_kind: dict[str, KindCounts]
     subscriptions: SubscriptionStats
+    active_members: int
+    members_with_active_push: int
 
 
 class GetNotificationStatsUseCase:
@@ -84,6 +86,7 @@ class GetNotificationStatsUseCase:
 
         events = await self._stats.count_events_by_status_and_kind(company_key, start, end)
         subs = await self._stats.count_subscriptions(company_key, start, end)
+        members = await self._stats.count_push_members(company_key)
 
         totals = {STATUS_SENT: 0, STATUS_FAILED: 0, STATUS_DISCARDED: 0, STATUS_PENDING: 0}
         by_kind = {kind: {"sent": 0, "failed": 0} for kind in KINDS}
@@ -104,4 +107,6 @@ class GetNotificationStatsUseCase:
             pending=totals[STATUS_PENDING],
             by_kind={kind: KindCounts(**counts) for kind, counts in by_kind.items()},
             subscriptions=SubscriptionStats(active=subs.active, disabled=subs.disabled),
+            active_members=members.active_members,
+            members_with_active_push=members.with_active_push,
         )

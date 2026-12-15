@@ -7,12 +7,13 @@ import uuid
 from datetime import datetime
 
 import models
-from sqlalchemy import func
+from sqlalchemy import and_, distinct, func
 from sqlalchemy.orm import Session
 
 from src.push.domain.ports.notification_stats_port import (
     EventStatusKindCount,
     NotificationStatsPort,
+    PushMemberCounts,
     SubscriptionCounts,
 )
 
@@ -56,3 +57,38 @@ class SqlAlchemyNotificationStatsRepository(NotificationStatsPort):
             models.PushSubscription.disabled_at < end,
         ).count()
         return SubscriptionCounts(active=active, disabled=disabled)
+
+    async def count_push_members(self, company_id: str) -> PushMemberCounts:
+        company_uuid = uuid.UUID(str(company_id))
+        active_members = (
+            self.db.query(func.count(models.CompanyMember.user_id))
+            .filter(
+                models.CompanyMember.company_id == company_uuid,
+                models.CompanyMember.is_active.is_(True),
+            )
+            .scalar()
+        )
+        # Miembros, no dispositivos: count distinct por user_id con preferencias de ESA empresa y suscripcion activa.
+        with_active_push = (
+            self.db.query(func.count(distinct(models.CompanyMember.user_id)))
+            .select_from(models.CompanyMember)
+            .join(
+                models.PushPreferences,
+                and_(
+                    models.PushPreferences.company_id == models.CompanyMember.company_id,
+                    models.PushPreferences.user_id == models.CompanyMember.user_id,
+                ),
+            )
+            .join(
+                models.PushSubscription,
+                models.PushSubscription.user_id == models.CompanyMember.user_id,
+            )
+            .filter(
+                models.CompanyMember.company_id == company_uuid,
+                models.CompanyMember.is_active.is_(True),
+                models.PushPreferences.push_enabled.is_(True),
+                models.PushSubscription.disabled_at.is_(None),
+            )
+            .scalar()
+        )
+        return PushMemberCounts(active_members=active_members or 0, with_active_push=with_active_push or 0)
