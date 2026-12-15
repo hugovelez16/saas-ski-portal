@@ -32,6 +32,8 @@ EMAIL_FALLBACK_KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CANCELLED)
 # Ruta relativa fija a la que apunta el aviso de turno. Ruta existente del frontend (pagina de listado), valida
 # para trabajador y manager. Nunca lleva datos del turno ni URL absoluta.
 WORK_LOG_NOTIFICATION_URL = "/list"
+# Texto del boton del correo de respaldo de avisos de turno (#467 lo parametriza para el PA).
+WORK_LOG_EMAIL_ACTION_LABEL = "Ver turnos"
 
 # Difusiones del manager (issue #98, F3 push). Valores iniciales; la columna title admite 120 y body 500.
 MODULE_CODE = "push_notifications"

@@ -1,8 +1,9 @@
-"""Caso de uso: despachar avisos de turno pendientes (issue #97). Se ejecuta fuera de la peticion.
+"""Caso de uso: despachar avisos pendientes (issue #97). Se ejecuta fuera de la peticion.
 
-Por aviso: envia a cada suscripcion activa del destinatario. Un 404/410 deshabilita esa suscripcion sin
+Por aviso de empresa: envia a cada suscripcion activa del destinatario. Un 404/410 deshabilita esa suscripcion sin
 reintento; otro fallo reintenta hasta MAX_ATTEMPTS y acaba `fallido`. Si no queda ninguna suscripcion que
 responda, y el ajuste de respaldo esta activo para el kind, envia email; si no, el aviso queda `descartado`.
+Los avisos sin company_id son de plataforma para el PA (#467) y se despachan en AdminNotificationDispatcher.
 Al final borra, como mucho CLEANUP_BATCH_SIZE, los avisos de mas de RETENTION_DAYS dias.
 """
 
@@ -11,6 +12,8 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from src.push.application.subscription_delivery import DELIVERED, FAILED, send_to_subscription
+from src.push.application.use_cases.dispatch_admin_notification import AdminNotificationDispatcher
 from src.push.domain.entities.notification_event import (
     STATUS_DISCARDED,
     STATUS_FAILED,
@@ -22,24 +25,21 @@ from src.push.domain.entities.push_preferences import PushPreferences
 from src.push.domain.notification_policy import (
     CLEANUP_BATCH_SIZE,
     EMAIL_FALLBACK_KINDS,
-    MAX_ATTEMPTS,
     RETENTION_DAYS,
-    RETRY_BASE_SECONDS,
     kind_preference_field,
     quiet_window_end,
+)
+from src.push.domain.ports.admin_notification_preferences_repository_port import (
+    AdminNotificationPreferencesRepositoryPort,
 )
 from src.push.domain.ports.backup_email_port import BackupEmailPort
 from src.push.domain.ports.notification_event_repository_port import NotificationEventRepositoryPort
 from src.push.domain.ports.notification_settings_repository_port import NotificationSettingsRepositoryPort
 from src.push.domain.ports.push_preferences_repository_port import PushPreferencesRepositoryPort
-from src.push.domain.ports.push_sender_port import PushSenderPort, PushSendError, PushSubscriptionGoneError
+from src.push.domain.ports.push_sender_port import PushSenderPort
 from src.push.domain.ports.push_subscription_repository_port import PushSubscriptionRepositoryPort
 
 logger = logging.getLogger(__name__)
-
-_DELIVERED = "delivered"
-_GONE = "gone"
-_FAILED = "failed"
 
 
 def _push_allowed(prefs: PushPreferences | None, kind: str) -> bool:
@@ -61,6 +61,7 @@ class DispatchNotificationUseCase:
         preferences: PushPreferencesRepositoryPort,
         now: Callable[[], datetime],
         sleep: Callable[[float], Awaitable[Any]],
+        admin_preferences: AdminNotificationPreferencesRepositoryPort | None = None,
     ):
         self._events = events
         self._settings = settings
@@ -70,6 +71,15 @@ class DispatchNotificationUseCase:
         self._preferences = preferences
         self._now = now
         self._sleep = sleep
+        self._admin = AdminNotificationDispatcher(
+            events=events,
+            subscriptions=subscriptions,
+            sender=sender,
+            backup_email=backup_email,
+            admin_preferences=admin_preferences,
+            now=now,
+            sleep=sleep,
+        )
 
     async def execute(self, event_ids: list[str]) -> None:
         for event_id in event_ids:
@@ -87,6 +97,9 @@ class DispatchNotificationUseCase:
             await self._events.mark_status(event.id, STATUS_DISCARDED)
             return
         if event.deliver_after is not None and event.deliver_after > now:
+            return
+        if event.company_id is None:
+            await self._admin.dispatch(event)
             return
         prefs = await self._preferences.get(event.company_id, event.target_user_id)
         if not _push_allowed(prefs, event.kind):
@@ -106,30 +119,24 @@ class DispatchNotificationUseCase:
         subscriptions = await self._subscriptions.list_active_by_user(event.target_user_id)
         outcomes = [await self._send_to_subscription(event, sub) for sub in subscriptions]
 
-        if _DELIVERED in outcomes:
+        if DELIVERED in outcomes:
             await self._events.mark_status(event.id, STATUS_SENT, now)
-        elif _FAILED in outcomes:
+        elif FAILED in outcomes:
             await self._events.mark_status(event.id, STATUS_FAILED)
         else:
             # Sin suscripcion que responda (ninguna activa, o todas dadas de baja por 404/410).
             await self._fallback_or_discard(event)
 
     async def _send_to_subscription(self, event: NotificationEvent, sub: Any) -> str:
-        payload = {"title": event.title, "body": event.body, "url": event.url}
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            try:
-                await self._sender.send(sub, payload)
-            except PushSubscriptionGoneError:
-                await self._subscriptions.mark_disabled(sub.id, self._now())
-                return _GONE
-            except PushSendError:
-                await self._events.increment_attempts(event.id)
-                if attempt < MAX_ATTEMPTS:
-                    await self._sleep(RETRY_BASE_SECONDS * attempt)
-            else:
-                await self._subscriptions.mark_success(sub.id, self._now())
-                return _DELIVERED
-        return _FAILED
+        return await send_to_subscription(
+            event=event,
+            sub=sub,
+            sender=self._sender,
+            subscriptions=self._subscriptions,
+            events=self._events,
+            now=self._now,
+            sleep=self._sleep,
+        )
 
     async def _fallback_or_discard(self, event: NotificationEvent) -> None:
         settings = await self._settings.get(event.company_id)
