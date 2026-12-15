@@ -527,7 +527,8 @@ class NotificationEvent(Base):
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
+    # NULL = aviso de plataforma para el administrador de plataforma (#467).
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=True)
     kind = Column(String(40), nullable=False)
     target_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(120), nullable=False)
@@ -557,6 +558,30 @@ class PushPreferences(Base):
     push_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     push_work_logs = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     push_broadcasts = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    quiet_hours = Column(JSONB, nullable=True)
+    consent_at = Column(DateTime(timezone=True), nullable=True)
+    consent_revoked_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+
+
+class AdminNotificationPreferences(Base):
+    """Preferencias de avisos de plataforma de un administrador de plataforma (issue #467). Una fila por usuario."""
+
+    __tablename__ = "admin_notification_preferences"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    push_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    push_support_reports = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    push_registrations = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    push_operational_alerts = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    email_support_reports = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    email_operational_alerts = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     quiet_hours = Column(JSONB, nullable=True)
     consent_at = Column(DateTime(timezone=True), nullable=True)
     consent_revoked_at = Column(DateTime(timezone=True), nullable=True)
