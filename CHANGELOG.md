@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - Contador "Miembros con avisos activos" en `/admin/notifications`: miembros activos con los avisos activados y al menos un dispositivo suscrito, para distinguirlos de las suscripciones activas (#458)
+- Base de avisos al administrador de plataforma: preferencias propias (`GET` y `PUT /api/v2/admin/notification-preferences/me`), avisos sin empresa con textos fijos, encolado que no bloquea la operacion origen y despacho que respeta categorias y horas de silencio salvo en avisos criticos; el correo de estos avisos muestra "Ver en el panel" (#467)
 
 ### Corregido
 

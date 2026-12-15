@@ -124,6 +124,35 @@ Contadores de entrega (issue #100):
 - Respuesta: `sent`, `failed`, `discarded`, `pending` por estado; `by_kind` con `sent` y `failed` para cada kind de
   `KINDS`; `subscriptions.active` (sin `disabled_at`) y `subscriptions.disabled` (`disabled_at` dentro del periodo),
   solo de miembros activos de la empresa. Sin title, body, endpoint, p256dh ni auth.
+- Los avisos de plataforma (`company_id` NULL, issue #467) no entran en estos contadores: todas las consultas filtran
+  por `company_id`.
+
+Avisos al administrador de plataforma (issue #467, base; los avisos concretos llegan en issues posteriores):
+
+- `domain/entities/notification_event.py`: `company_id` opcional (None = aviso de plataforma) y los kinds `pa_*`
+  en `PA_KINDS` (separados de `KINDS`, que siguen siendo los de empresa).
+- `domain/entities/admin_notification_preferences.py`: `AdminNotificationPreferences` (tabla
+  `admin_notification_preferences`, PK `user_id`). Sin fila: push apagado; categorias y correo activos.
+- `domain/admin_notification_policy.py`: textos fijos por kind (`ADMIN_PAYLOADS`, sin datos personales ni texto libre;
+  solo admiten un numero `{n}`), prioridades P1/P2/P3, categorias (`push_support_reports`, `push_registrations`,
+  `push_operational_alerts`), `admin_push_allowed`, `admin_email_wanted` e `ignores_quiet_hours` (solo P1) y
+  `ADMIN_EMAIL_ACTION_LABEL` ("Ver en el panel").
+- `domain/ports/`: `AdminNotificationPreferencesRepositoryPort` y `PlatformAdminRecipientsPort`.
+- `application/use_cases/enqueue_platform_admin_notification.py`: `EnqueuePlatformAdminNotificationUseCase`. Resuelve
+  los destinatarios al encolar (`users.role = admin` e `is_active`), confirma un aviso `pendiente` por PA y lo encola.
+  Nunca propaga excepciones.
+- `application/use_cases/dispatch_admin_notification.py`: `AdminNotificationDispatcher`, al que delega
+  `DispatchNotificationUseCase` cuando `company_id` es None. Lee `admin_notification_preferences` (nunca
+  `push_preferences` ni los ajustes de empresa), envia a todos los dispositivos activos del PA, respeta las horas de
+  silencio salvo en P1 y manda correo en alertas operativas si `email_operational_alerts` esta activo (P1 siempre; P2
+  solo si el push no llego). El correo de soporte detallado no sale de aqui.
+- `application/use_cases/get_admin_notification_preferences.py` y `save_admin_notification_preferences.py`: lectura
+  (sin fila, valores por defecto) y escritura con las mismas reglas de consentimiento y horas de silencio que
+  `push_preferences`.
+- Infraestructura: `admin_notification_preferences_repository.py`, `platform_admin_recipients.py`; `EmailBackupSender`
+  y `email_utils.send_work_log_notification_email` reciben el texto del boton (`action_label`, por defecto "Ver turnos").
+- Endpoint: `backend/routers/v2/admin/notification_preferences.py`, `GET` y `PUT /v2/admin/notification-preferences/me`
+  (`require_platform_admin`; 403 en "ver como", suplantacion, manager y worker). Regla R-ACC-105.
 
 ## Puertos
 
