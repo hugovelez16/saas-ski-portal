@@ -111,7 +111,7 @@ def test_unico_head_de_alembic_es_la_nueva_migracion():
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["7b2e4f1a8c31"]  # #401: head actual tras users_has_password
+    assert script.get_heads() == ["0a0005026760"]  # #467: head actual tras admin_notification_preferences
 
 
 @pytest.mark.postgres

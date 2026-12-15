@@ -12,6 +12,7 @@ from routers.v2.admin import (
     invitations,
     members,
     modules,
+    notification_preferences,
     notification_stats,
     plan_months,
     support_reports,
@@ -29,4 +30,5 @@ router.include_router(plan_months.router)
 router.include_router(usage_report.router)
 router.include_router(audit_logs.router)
 router.include_router(notification_stats.router)
+router.include_router(notification_preferences.router)
 router.include_router(support_reports.router)

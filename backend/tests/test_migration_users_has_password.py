@@ -55,13 +55,18 @@ def _pre_migration_schema(db):
     db.execute(text("ALTER TABLE users DROP COLUMN IF EXISTS has_password"))
 
 
-def test_unico_head_de_alembic_es_la_revision_de_has_password():
-    """#401: hay un unico head de Alembic y es 7b2e4f1a8c31 (sin BD)."""
+def test_la_revision_de_has_password_sigue_en_la_cadena_de_alembic():
+    """#401 / #467: 7b2e4f1a8c31 sigue en la cadena de revisiones y hay un unico head (sin BD).
+
+    No se fija el head: las migraciones posteriores (#467) avanzan el head; aqui solo se exige que la revision
+    siga alcanzable desde el head.
+    """
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [EXPECTED_REVISION]
+    assert len(script.get_heads()) == 1
+    assert EXPECTED_REVISION in {rev.revision for rev in script.walk_revisions()}
 
 
 def test_la_migracion_apunta_a_la_revision_anterior():
