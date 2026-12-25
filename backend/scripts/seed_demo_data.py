@@ -40,7 +40,7 @@ FORBIDDEN_ENVIRONMENTS = frozenset({"production", "prod"})
 DEMO_WORKLOG_DEFINITIONS: dict[str, dict[str, Any]] = {
     "particular": {"unit": "hours", "label": "Clase Particular", "options": [], "is_active": True},
     "colectiva": {"unit": "hours", "label": "Clase Colectiva", "options": [], "is_active": True},
-    "jornada": {"unit": "days", "label": "Jornada Completa", "options": ["dieta"], "is_active": True},
+    "jornada": {"unit": "days", "label": "Jornada Completa", "options": [{"name": "dieta", "per_unit": False}], "is_active": True},
     "guardia": {"unit": "fixed", "label": "Guardia de Pista", "options": [], "is_active": True},
 }
 
@@ -117,7 +117,7 @@ def _build_rates_config(index: int) -> dict[str, dict[str, Any]]:
         "jornada": {
             "base_rate": float(140 + (index % 3) * 15),
             "tax_overrides": {},
-            "extras": {"dieta": {"value": 15.0, "per_unit": False}},
+            "extras": {"dieta": {"value": 15.0}},
         },
         "guardia": {"base_rate": float(55 + (index % 4) * 5), "tax_overrides": {}, "extras": {}},
     }

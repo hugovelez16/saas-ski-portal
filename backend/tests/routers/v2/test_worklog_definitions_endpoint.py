@@ -26,7 +26,13 @@ MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si er
 
 DEFINITIONS = {"particular": {"unit": "hours", "label": "Particular", "options": [], "is_active": True}}
 NEW_DEFINITIONS = {
-    "particular": {"unit": "hours", "label": "Particular", "options": ["plus_nocturno"], "is_active": True},
+    # R-TAR-17: la respuesta devuelve las options como objetos {name, per_unit}
+    "particular": {
+        "unit": "hours",
+        "label": "Particular",
+        "options": [{"name": "plus_nocturno", "per_unit": True}],
+        "is_active": True,
+    },
     "evento": {"unit": "fixed", "label": "Evento", "options": [], "is_active": True},
 }
 TWO_TYPES = {

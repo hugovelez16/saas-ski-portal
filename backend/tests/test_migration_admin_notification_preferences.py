@@ -108,12 +108,12 @@ def test_la_migracion_apunta_a_la_revision_7b2e4f1a8c31():
 
 
 def test_unico_head_de_alembic_es_la_nueva_migracion():
-    """#467 migracion: hay un unico head de Alembic y es 0a0005026760 (sin BD)."""
+    """#467 migracion: el unico head de Alembic es b7e1a0d1001f (#484, sin BD)."""
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [EXPECTED_REVISION]
+    assert script.get_heads() == ["b7e1a0d1001f"]
 
 
 @pytest.mark.postgres

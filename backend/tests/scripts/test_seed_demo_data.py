@@ -240,6 +240,20 @@ def test_amounts_come_from_create_work_log_use_case(db, script, monkeypatch):
     assert seen_units == {"hours", "days", "fixed"}
 
 
+def test_demo_jornada_declares_dieta_as_fixed_option_and_members_only_carry_value(db, script):
+    # R-TAR-17: el modo del plus vive en las options del tipo; la tarifa del miembro solo lleva value
+    demo = _demo_company(db)
+
+    script.run(db, dry_run=False, reference_date=date(2026, 3, 15))
+
+    db.refresh(demo)
+    assert demo.worklog_definitions["jornada"]["options"] == [{"name": "dieta", "per_unit": False}]
+    members = db.query(models.CompanyMember).filter(models.CompanyMember.company_id == demo.id).all()
+    assert members
+    for member in members:
+        assert member.rates_config["jornada"]["extras"] == {"dieta": {"value": 15.0}}
+
+
 def test_idempotent_second_run_does_not_duplicate(db, script):
     _demo_company(db)
 
