@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
+### Tipo de Cambio SemVer
+
+MINOR: acceso a ayuda por WhatsApp, avisos al administrador de plataforma, edicion de pluses y tipos de turno desde la interfaz, modo de calculo de pluses por tipo de turno, correcciones del feed iCal y de PostHog, y documentacion de buffers de proxies.
+
 ### Anadido
 
 - Acceso a ayuda por WhatsApp en el panel de ayuda, el menú Más y el sidebar, con el nombre del usuario y la empresa activa en el mensaje prefijado (#497)
