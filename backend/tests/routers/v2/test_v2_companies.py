@@ -71,6 +71,7 @@ REDUCED_KEYS = {
     "is_gross",
     "worklog_definitions",
     "tax_config",
+    "has_single_active_member",
 }
 MEMBER_KEYS = {
     "user_id",

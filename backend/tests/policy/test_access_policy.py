@@ -6,8 +6,10 @@ fastapi ni sqlalchemy (ver test_access_policy_purity.py).
 
 import pytest
 from access_policy import (
+    MSG_DEFINITIONS_SHARED_COMPANY,
     MSG_FORBIDDEN,
     MSG_IMPERSONATION_READONLY,
+    MSG_MANAGED_DEFINITIONS_READONLY,
     MSG_MANAGED_READONLY,
     MSG_NO_ACCESS,
     MSG_SUSPENDED,
@@ -23,6 +25,7 @@ from access_policy import (
     authorize_company,
     can_edit_member_rates,
     can_edit_member_settings,
+    can_edit_worklog_definitions,
     can_write_work_log,
     normalize_member_role,
     require_platform_admin,
@@ -408,6 +411,62 @@ def test_worker_editing_another_member_in_managed_company_gets_forbidden_first()
     # Orden de comprobacion: primero la identidad (is_self) y despues is_managed.
     with pytest.raises(PolicyError) as exc_info:
         can_edit_member_rates(role=ROLE_WORKER, is_managed=True, is_self=False)
+    _assert_policy_error(exc_info, 403, MSG_FORBIDDEN)
+
+
+# ---------------------------------------------------------------------------
+# can_edit_worklog_definitions
+# ---------------------------------------------------------------------------
+
+
+# R-EMP-08 y R-ACC-72 (manager edita tipos de turno); la regla del worker unico de empresa
+# autonoma es R-ACC-72 (#466).
+@pytest.mark.parametrize("role", [ROLE_PLATFORM_ADMIN, ROLE_MANAGER])
+@pytest.mark.parametrize("is_managed", [True, False])
+@pytest.mark.parametrize("has_single_active_member", [True, False])
+def test_can_edit_worklog_definitions_admin_roles_are_always_allowed(role, is_managed, has_single_active_member):
+    assert (
+        can_edit_worklog_definitions(
+            role=role, is_managed=is_managed, has_single_active_member=has_single_active_member
+        )
+        is None
+    )
+
+
+def test_worker_cannot_edit_worklog_definitions_in_managed_company():
+    # #466: en empresa gestionada el worker no toca tipos de turno aunque sea el unico miembro.
+    with pytest.raises(PolicyError) as exc_info:
+        can_edit_worklog_definitions(role=ROLE_WORKER, is_managed=True, has_single_active_member=True)
+    _assert_policy_error(exc_info, 403, MSG_MANAGED_DEFINITIONS_READONLY)
+
+
+def test_worker_managed_check_precedes_single_member_check():
+    # #466: el orden de comprobacion es primero is_managed y despues has_single_active_member.
+    with pytest.raises(PolicyError) as exc_info:
+        can_edit_worklog_definitions(role=ROLE_WORKER, is_managed=True, has_single_active_member=False)
+    _assert_policy_error(exc_info, 403, MSG_MANAGED_DEFINITIONS_READONLY)
+
+
+def test_worker_sole_active_member_can_edit_worklog_definitions_in_unmanaged_company():
+    # #466: empresa autonoma con un unico miembro activo (el worker).
+    assert (
+        can_edit_worklog_definitions(role=ROLE_WORKER, is_managed=False, has_single_active_member=True) is None
+    )
+
+
+def test_worker_with_other_active_members_cannot_edit_worklog_definitions_in_unmanaged_company():
+    # #466: empresa autonoma compartida con otro miembro activo.
+    with pytest.raises(PolicyError) as exc_info:
+        can_edit_worklog_definitions(role=ROLE_WORKER, is_managed=False, has_single_active_member=False)
+    _assert_policy_error(exc_info, 403, MSG_DEFINITIONS_SHARED_COMPANY)
+
+
+@pytest.mark.parametrize("role", ["viewer", "guest"])
+@pytest.mark.parametrize("has_single_active_member", [True, False])
+def test_other_roles_cannot_edit_worklog_definitions(role, has_single_active_member):
+    # #466: cualquier rol fuera de platform_admin, manager y worker recibe 403 generico.
+    with pytest.raises(PolicyError) as exc_info:
+        can_edit_worklog_definitions(role=role, is_managed=False, has_single_active_member=has_single_active_member)
     _assert_policy_error(exc_info, 403, MSG_FORBIDDEN)
 
 
