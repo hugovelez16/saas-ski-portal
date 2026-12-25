@@ -189,6 +189,81 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             ]);
         }
 
+        function setupExtrasMocks(isManaged: boolean) {
+            mocks.getCompany.mockResolvedValue({
+                id: mocks.companyId,
+                name: "Escuela Norte",
+                isManaged,
+                worklogDefinitions: {
+                    particular: { label: "Particular", unit: "hours", options: ["festivo"] },
+                    tutorial: { label: "Tutorial", unit: "hours" },
+                },
+                taxConfig: {},
+            });
+            mocks.getUserRates.mockResolvedValue([
+                {
+                    id: crypto.randomUUID(),
+                    userId: mocks.userId,
+                    companyId: mocks.companyId,
+                    role: "worker",
+                    isActiveMember: true,
+                    isGross: false,
+                    ratesConfig: {
+                        particular: {
+                            base_rate: 30,
+                            tax_overrides: {},
+                            extras: { festivo: { value: 5, per_unit: true } },
+                        },
+                        tutorial: { base_rate: 10, tax_overrides: {} },
+                    },
+                },
+            ]);
+        }
+
+        // R-TAR-17, R-ACC-70: empresa gestionada, el worker ve los pluses en solo lectura
+        it("muestra los pluses en solo lectura al worker de empresa gestionada (R-ACC-70)", async () => {
+            setupExtrasMocks(true);
+            renderWithQuery(<ProfilePage />);
+
+            const input = await screen.findByLabelText("festivo (€)");
+            expect((input as HTMLInputElement).value).toBe("5");
+            expect(input).toBeDisabled();
+            expect(screen.getByRole("switch", { name: "festivo por unidad" })).toBeDisabled();
+            expect(screen.queryByText("Pluses de Tutorial")).not.toBeInTheDocument();
+        });
+
+        // R-TAR-17, R-ACC-71: en empresa autonoma edita y guarda extras dentro de ratesConfig
+        it("guarda el importe del plus editado en ratesConfig (R-TAR-17, R-ACC-71)", async () => {
+            setupExtrasMocks(false);
+            renderWithQuery(<ProfilePage />);
+
+            const input = await screen.findByLabelText("festivo (€)");
+            fireEvent.change(input, { target: { value: "9" } });
+            const saveButton = screen.getByRole("button", { name: "Guardar Tarifas" });
+            await waitFor(() => expect(saveButton).toBeEnabled());
+            fireEvent.click(saveButton);
+
+            await waitFor(() => expect(mocks.updateUserRates).toHaveBeenCalledTimes(1));
+            const ratesConfig = mocks.updateUserRates.mock.calls[0][2].ratesConfig;
+            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 9, per_unit: true } });
+        });
+
+        it("conserva los extras al guardar sin tocar los pluses", async () => {
+            setupExtrasMocks(false);
+            renderWithQuery(<ProfilePage />);
+
+            const rateInput = await screen.findByLabelText(/Tarifa para Particular/i);
+            fireEvent.change(rateInput, { target: { value: "31" } });
+            const saveButton = screen.getByRole("button", { name: "Guardar Tarifas" });
+            await waitFor(() => expect(saveButton).toBeEnabled());
+            fireEvent.click(saveButton);
+
+            await waitFor(() => expect(mocks.updateUserRates).toHaveBeenCalledTimes(1));
+            const ratesConfig = mocks.updateUserRates.mock.calls[0][2].ratesConfig;
+            expect(ratesConfig.particular.base_rate).toBe(31);
+            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 5, per_unit: true } });
+        });
+
         it("deshabilita Guardar Tarifas al cargar y se habilita/deshabilita al editar o revertir tarifa", async () => {
             setupProfileMocks();
             renderWithQuery(<ProfilePage />);

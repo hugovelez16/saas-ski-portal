@@ -45,7 +45,8 @@ import { updateMe, changePassword, requestPasswordSetupEmail } from "@/lib/api/u
 import { useAuth } from "@/context/AuthContext";
 import { Company, CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
-import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
+import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
+import { ExtrasFields } from "@/components/rates/extras-fields";
 
 // User Info Form
 const userFormSchema = z.object({
@@ -67,6 +68,7 @@ const rateFormSchema = z.object({
   isGross: z.boolean().default(true),
   // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
   taxOverrides: z.record(z.number().min(0).max(1).nullable()).default({}),
+  extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({}),
 });
 
 type RateFormValues = z.infer<typeof rateFormSchema>;
@@ -124,6 +126,7 @@ export default function ProfilePage() {
       rates: {},
       isGross: false,
       taxOverrides: {},
+      extras: {},
     }
   });
   const { isDirty: isRateFormDirty } = rateForm.formState;
@@ -181,6 +184,7 @@ export default function ProfilePage() {
         rates: shiftRates,
         isGross,
         taxOverrides,
+        extras: buildExtrasFormValues(worklogDefinitions, ratesConfig),
       });
     } else {
       rateForm.reset({
@@ -299,10 +303,12 @@ export default function ProfilePage() {
     for (const key of shiftKeys) {
         const baseRate = Number(data.rates[key]) || 0;
         normalizedRates[key] = baseRate;
-        ratesConfig[key] = {
-            base_rate: baseRate,
-            tax_overrides: normalizedTaxOverrides
-        };
+        ratesConfig[key] = buildRateEntry({
+            existingEntry: existingRatesConfig[key],
+            baseRate,
+            taxOverrides: normalizedTaxOverrides,
+            formExtras: data.extras?.[key],
+        });
     }
 
     const payload = {
@@ -314,6 +320,7 @@ export default function ProfilePage() {
         rates: normalizedRates,
         isGross: data.isGross,
         taxOverrides: normalizedTaxOverrides,
+        extras: buildExtrasFormValues(worklogDefinitions, ratesConfig),
       },
     };
 
@@ -635,6 +642,27 @@ export default function ProfilePage() {
                                   )}
                                   <FormMessage />
                                 </FormItem>
+                              )}
+                            />
+                          ))}
+                          {Object.entries(worklogDefinitions || {}).filter(([, def]: [string, any]) => def.options?.length).map(([key, def]: [string, any]) => (
+                            <FormField
+                              key={`extras-${key}`}
+                              control={rateForm.control}
+                              name={`extras.${key}`}
+                              render={({ field }) => (
+                                def.options?.length ? (
+                                  <div className="md:col-span-2 space-y-1">
+                                    <p className="text-sm font-medium">Pluses de {def.label}</p>
+                                    <ExtrasFields
+                                      idPrefix={key}
+                                      options={def.options}
+                                      value={field.value}
+                                      onChange={field.onChange}
+                                      disabled={!canEditRates}
+                                    />
+                                  </div>
+                                ) : <></>
                               )}
                             />
                           ))}

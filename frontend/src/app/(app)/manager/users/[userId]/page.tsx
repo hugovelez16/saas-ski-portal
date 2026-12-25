@@ -47,7 +47,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { RateModeField } from "@/components/rate-mode-field";
-import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
+import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
+import { ExtrasFields } from "@/components/rates/extras-fields";
 
 const numericSchema = z.preprocess(
     (val) => (val === "" || val === undefined || val === null ? 0 : val),
@@ -60,7 +61,8 @@ const memberConfigSchema = z.object({
     isGross: z.boolean(),
     rates: z.record(numericSchema),
     // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
-    taxOverrides: z.record(z.number().min(0).max(1).nullable())
+    taxOverrides: z.record(z.number().min(0).max(1).nullable()),
+    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({})
 });
 
 type MemberConfigValues = z.infer<typeof memberConfigSchema>;
@@ -83,7 +85,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             isActive: company.isActiveMember ?? true,
             isGross: false,
             rates: {},
-            taxOverrides: {}
+            taxOverrides: {},
+            extras: {}
         }
     });
     const { isDirty } = form.formState;
@@ -117,7 +120,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             isActive: company.isActiveMember ?? true,
             isGross,
             rates: initialRates,
-            taxOverrides
+            taxOverrides,
+            extras: buildExtrasFormValues(definitions, rates)
         });
     }, [company.id, company.role, company.isActiveMember, company.isGross, worklogDefinitionsStr, ratesConfigStr, form]);
 
@@ -165,10 +169,12 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         for (const key of shiftKeys) {
             const baseRate = Number(values.rates[key]) || 0;
             normalizedRates[key] = baseRate;
-            newRatesConfig[key] = {
-                base_rate: baseRate,
-                tax_overrides: normalizedTaxOverrides
-            };
+            newRatesConfig[key] = buildRateEntry({
+                existingEntry: company.ratesConfig?.[key],
+                baseRate,
+                taxOverrides: normalizedTaxOverrides,
+                formExtras: values.extras?.[key],
+            });
         }
 
         mutation.mutate({
@@ -181,6 +187,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 isGross: values.isGross,
                 rates: normalizedRates,
                 taxOverrides: normalizedTaxOverrides,
+                extras: buildExtrasFormValues(worklogDefinitions, newRatesConfig),
             },
         });
     }
@@ -280,6 +287,26 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                         />
                                     ))}
                                 </div>
+                                {Object.entries(worklogDefinitions).filter(([, def]: [string, any]) => def.options?.length).map(([key, def]: [string, any]) => (
+                                    <FormField
+                                        key={`extras-${key}`}
+                                        control={form.control}
+                                        name={`extras.${key}`}
+                                        render={({ field }) => (
+                                            def.options?.length ? (
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-medium">Pluses de {def.label}</p>
+                                                    <ExtrasFields
+                                                        idPrefix={key}
+                                                        options={def.options}
+                                                        value={field.value}
+                                                        onChange={field.onChange}
+                                                    />
+                                                </div>
+                                            ) : <></>
+                                        )}
+                                    />
+                                ))}
                             </div>
                         </div>
 
