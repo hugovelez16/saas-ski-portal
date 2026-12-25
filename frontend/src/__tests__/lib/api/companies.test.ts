@@ -8,6 +8,7 @@ import {
     getCompanyManagerSettings,
     updateCompanyManagerSettings,
     getWorklogDefinitionsUsage,
+    updateWorklogDefinitions,
     getCompaniesDetailed,
     getMyCompanies,
     updateMemberStatus,
@@ -199,6 +200,35 @@ describe('Companies API Client', () => {
         (mockedApi.get as any).mockResolvedValueOnce({ data: {} });
         await getWorklogDefinitionsUsage('c-1', { asAdmin: true });
         expect(mockedApi.get).toHaveBeenCalledWith('/v2/admin/companies/c-1/worklog-definitions/usage');
+    });
+
+    // Issue #466 (R-ACC-72): PUT de tipos de turno y pluses al endpoint propio del manager y del worker unico
+    it('updateWorklogDefinitions should PUT /v2/companies/{id}/worklog-definitions with snake_case body and return response.data', async () => {
+        const worklogDefinitions = {
+            particular: { label: 'Particular', unit: 'hours', options: ['Nocturnidad'], is_active: true },
+        };
+        (mockedApi.put as any).mockResolvedValueOnce({ data: { worklog_definitions: worklogDefinitions } });
+
+        const result = await updateWorklogDefinitions('c-1', worklogDefinitions);
+
+        expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/worklog-definitions', {
+            worklog_definitions: worklogDefinitions,
+        });
+        expect(result).toEqual({ worklog_definitions: worklogDefinitions });
+    });
+
+    // Issue #466: el modulo v2 expone la misma operacion que la fachada de companies
+    it('v2 updateWorklogDefinitions tiene la misma firma y el mismo endpoint', async () => {
+        const v2 = await import('@/lib/api/v2/companies');
+        const worklogDefinitions = { clase: { label: 'Clase', unit: 'days', options: [], is_active: true } };
+        (mockedApi.put as any).mockResolvedValueOnce({ data: { worklog_definitions: worklogDefinitions } });
+
+        const result = await v2.updateWorklogDefinitions('c-2', worklogDefinitions);
+
+        expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-2/worklog-definitions', {
+            worklog_definitions: worklogDefinitions,
+        });
+        expect(result).toEqual({ worklog_definitions: worklogDefinitions });
     });
 
     it('getCompaniesDetailed({ asAdmin: true }) should GET /v2/companies with include=members for PA and map members to camelCase', async () => {

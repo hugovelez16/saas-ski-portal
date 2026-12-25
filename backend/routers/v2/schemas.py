@@ -195,6 +195,7 @@ class CompanyReduced(V2Model):
     is_gross: bool | None = None
     worklog_definitions: dict[str, Any] = {}
     tax_config: dict[str, float] = {}
+    has_single_active_member: bool | None = None
 
 
 class MyCompanyOut(V2Model):
@@ -271,6 +272,7 @@ def company_reduced(view: CompanyView) -> CompanyReduced:
         is_gross=member.is_gross if member is not None else None,
         worklog_definitions=company.worklog_definitions or {},
         tax_config=company.tax_config or {},
+        has_single_active_member=view.has_single_active_member,
     )
 
 

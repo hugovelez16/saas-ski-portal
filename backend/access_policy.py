@@ -23,6 +23,8 @@ MSG_FORBIDDEN = "No tienes permisos para esta accion"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 MSG_MANAGED_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar turnos y tarifas"
+MSG_MANAGED_DEFINITIONS_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar los tipos de turno"
+MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si eres el unico miembro activo de la empresa"
 MSG_VIEW_AS_READONLY = "Modo 'ver como' de solo lectura: sal del modo para modificar datos"
 MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
 
@@ -136,6 +138,18 @@ def can_edit_member_rates(*, role: str, is_managed: bool, is_self: bool) -> None
         raise PolicyError(403, MSG_FORBIDDEN)
     if is_managed:
         raise PolicyError(403, MSG_MANAGED_READONLY)
+
+
+def can_edit_worklog_definitions(*, role: str, is_managed: bool, has_single_active_member: bool) -> None:
+    # El worker solo edita los tipos de turno de una empresa autonoma en la que es el unico miembro activo.
+    if role in (ROLE_PLATFORM_ADMIN, ROLE_MANAGER):
+        return
+    if role != ROLE_WORKER:
+        raise PolicyError(403, MSG_FORBIDDEN)
+    if is_managed:
+        raise PolicyError(403, MSG_MANAGED_DEFINITIONS_READONLY)
+    if not has_single_active_member:
+        raise PolicyError(403, MSG_DEFINITIONS_SHARED_COMPANY)
 
 
 def can_edit_member_settings(*, role: str, is_self: bool) -> None:

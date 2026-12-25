@@ -27,8 +27,8 @@ Estructura: `application/use_cases/` (plano), `domain/entities/company.py`,
 
 ## Endpoints
 
-- `/api/v2/companies`, `/api/v2/companies/{company_id}` (y `/settings`),
-  `/api/v2/me/companies`, `/api/v2/users/{user_id}/companies`
+- `/api/v2/companies`, `/api/v2/companies/{company_id}` (y `/settings`,
+  `/worklog-definitions`, `/worklog-definitions/usage`), `/api/v2/me/companies`, `/api/v2/users/{user_id}/companies`
   (`backend/routers/v2/companies.py`).
 - `/api/v2/admin/companies*` (`backend/routers/v2/admin/companies.py`).
 

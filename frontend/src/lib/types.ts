@@ -67,6 +67,8 @@ export interface Company {
     ratesConfig?: DynamicRateConfig | null;
     isGross?: boolean | null;
     isManaged?: boolean;
+    /** Solo se informa para el worker de una empresa autonoma (#466). */
+    hasSingleActiveMember?: boolean | null;
     isActive?: boolean;
 }
 
