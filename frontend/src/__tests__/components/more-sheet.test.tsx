@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Home } from "lucide-react";
 import { MoreSheet, type MoreSheetItem } from "@/components/mobile/more-sheet";
 import { INSTALL_IPHONE_STEP_ID } from "@/lib/help";
+import { WHATSAPP_NUMBER } from "@/lib/landing-contact";
 
 const mocks = vi.hoisted(() => ({
     logout: vi.fn(),
@@ -192,6 +193,36 @@ describe("MoreSheet: objetivos tactiles (#327)", () => {
         for (const entry of entries) {
             expect(entry.className).toContain("min-h-11");
         }
+    });
+});
+
+// Issue #497: acceso WhatsApp de soporte en el grupo Ayuda, justo despues de Soporte.
+describe("MoreSheet: acceso WhatsApp de soporte (#497)", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
+    });
+
+    it("el grupo Ayuda muestra WhatsApp justo despues de Soporte", () => {
+        renderSheet();
+
+        const ayuda = group("Ayuda");
+        const soporte = within(ayuda).getByRole("button", { name: "Soporte" });
+        const whatsapp = within(ayuda).getByRole("link", { name: "WhatsApp" });
+        expect(soporte.compareDocumentPosition(whatsapp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("el enlace WhatsApp usa wa.me con el nombre del usuario, target, rel, clase ph-no-capture y min-h-11", () => {
+        renderSheet();
+
+        const link = within(group("Ayuda")).getByRole("link", { name: "WhatsApp" });
+        // Usuario de prueba sin apellido y sin empresas cargadas: el mensaje solo lleva el nombre.
+        const message = "Hola, necesito ayuda con Vesotel Jornadas. Soy Luis.";
+        expect(link).toHaveAttribute("href", `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`);
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(link).toHaveAttribute("rel", "noopener noreferrer");
+        expect(link).toHaveClass("ph-no-capture");
+        expect(link.className).toContain("min-h-11");
     });
 });
 
