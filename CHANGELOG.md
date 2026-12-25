@@ -29,6 +29,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Edicion en la interfaz del importe de cada plus (`extras`) en la tarifa de un miembro, con importe y modo por unidad, en el perfil, la ficha del miembro del manager y el dialogo del administrador de plataforma; respeta los permisos de edicion de tarifas (#477)
 - El worker que es el unico miembro activo de su empresa autonoma crea y edita desde su perfil los tipos de turno y los pluses de la empresa (`PUT /api/v2/companies/{id}/worklog-definitions`), sin rol de manager ni acceso a impuestos o ajustes (#466)
 
+### Cambiado
+
+- PostHog recibe también el nombre de la empresa activa en el identify (`company_name`), obtenido en silencio al identificar la sesión; si la empresa conserva el nombre por defecto `Empresa de <Nombre> <Apellido>`, se envía el valor genérico `usuario` en lugar del nombre (#480)
+
 ### Corregido
 
 - Las grabaciones de sesion de PostHog enmascaran solo los datos privados (`data-sensitive`) y los campos, en lugar de todo el texto, y no graban las pantallas de acceso, invitaciones, perfil ni `/admin`; se actualiza la politica de privacidad (#479)

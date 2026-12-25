@@ -66,6 +66,24 @@ const TestComponent = ({ onAuthReady }: { onAuthReady?: (auth: any) => void }) =
   );
 };
 
+// Issue #480: respuestas de api.get segun la URL (/v2/me y /v2/companies/{id}).
+// Un valor Error en `empresas` simula que getCompany falla para esa empresa.
+// Un string es una empresa gestionada (is_managed: true); un objeto permite fijar is_managed.
+const apiPorUrl = (
+  user: UserProfile,
+  empresas: Record<string, string | Error | { name: string; is_managed: boolean }> = { c1: "Escuela Uno" }
+) => {
+  vi.mocked(api.get).mockImplementation((url: string) => {
+    if (url === "/v2/me") return Promise.resolve({ data: user });
+    const match = /^\/v2\/companies\/(.+)$/.exec(url);
+    const valor = match ? empresas[match[1]] : undefined;
+    if (valor instanceof Error) return Promise.reject(valor);
+    if (typeof valor === "string") return Promise.resolve({ data: { name: valor, is_managed: true } });
+    if (valor) return Promise.resolve({ data: valor });
+    return Promise.reject(new Error(`URL no mockeada: ${url}`));
+  });
+};
+
 describe("AuthContext", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -96,7 +114,8 @@ describe("AuthContext", () => {
         createdAt: "2026-01-01T00:00:00",
       };
 
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser });
+      // Issue #480: identify espera el nombre de la empresa activa
+      apiPorUrl(mockUser);
 
       const authCapture: any = { user: null };
 
@@ -114,9 +133,12 @@ describe("AuthContext", () => {
         expect(authCapture.user).not.toBeNull();
       });
 
-      expect(posthog.identify).toHaveBeenCalledWith("u1", {
-        role: "worker",
-        company_id: "c1",
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "Escuela Uno",
+        });
       });
     });
 
@@ -134,7 +156,8 @@ describe("AuthContext", () => {
         createdAt: "2026-01-01T00:00:00",
       };
 
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser });
+      // Issue #480: el payload incluye company_name y ningun dato personal
+      apiPorUrl(mockUser);
 
       const authCapture: any = { user: null };
 
@@ -152,10 +175,15 @@ describe("AuthContext", () => {
         expect(authCapture.user).not.toBeNull();
       });
 
+      await waitFor(() => {
+        expect((posthog.identify as any).mock.calls.length).toBeGreaterThan(0);
+      });
+
       const callArgs = (posthog.identify as any).mock.calls[0];
       expect(callArgs[1]).toEqual({
         role: "worker",
         company_id: "c1",
+        company_name: "Escuela Uno",
       });
       expect(callArgs[1]).not.toHaveProperty("email");
       expect(callArgs[1]).not.toHaveProperty("firstName");
@@ -175,7 +203,8 @@ describe("AuthContext", () => {
         createdAt: "2026-01-01T00:00:00",
       };
 
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser });
+      // Issue #480: sin empresa activa, company_name es null y no se pide la empresa
+      apiPorUrl(mockUser);
 
       const authCapture: any = { user: null };
 
@@ -193,10 +222,14 @@ describe("AuthContext", () => {
         expect(authCapture.user).not.toBeNull();
       });
 
-      expect(posthog.identify).toHaveBeenCalledWith("u1", {
-        role: "admin",
-        company_id: null,
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "admin",
+          company_id: null,
+          company_name: null,
+        });
       });
+      expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/v2\/companies/), expect.anything());
     });
   });
 
@@ -362,7 +395,7 @@ describe("AuthContext", () => {
         createdAt: "2026-01-01T00:00:00",
       };
 
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser });
+      apiPorUrl(mockUser);
 
       const postMock = vi.mocked(api.post);
       postMock.mockImplementation((url: string) => {
@@ -397,7 +430,7 @@ describe("AuthContext", () => {
         }
         return Promise.resolve({});
       });
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser });
+      apiPorUrl(mockUser);
 
       await act(async () => {
         await loginFnRef.current("test@example.com", "password123");
@@ -408,9 +441,13 @@ describe("AuthContext", () => {
         expect.any(URLSearchParams),
         expect.any(Object)
       );
-      expect(posthog.identify).toHaveBeenCalledWith("u1", {
-        role: "worker",
-        company_id: "c1",
+      // Issue #480: el identify tras el login tambien lleva company_name
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "Escuela Uno",
+        });
       });
     });
 
@@ -1066,6 +1103,282 @@ describe("AuthContext", () => {
 
       expect(api.post).toHaveBeenCalledWith("/v2/auth/stop-impersonation");
       expect(routerPushMock).toHaveBeenCalledWith("/admin/users");
+    });
+  });
+
+  // Issue #480: el identify incluye el nombre de la empresa activa (company_name),
+  // obtenido con getCompany(activeCompanyId, { meta: { silent: true } }).
+  describe("nombre de empresa en identify (issue #480)", () => {
+    const workerUser = (over: Partial<UserProfile> = {}): UserProfile => ({
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      role: "worker",
+      activeCompanyId: "c1",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00",
+      ...over,
+    });
+
+    const renderProbe = () => {
+      const ref: { current: any } = { current: null };
+      const Probe = () => {
+        const auth = useAuth();
+        ref.current = auth;
+        return <div data-testid="probe">{auth.loading ? "loading" : "ready"}</div>;
+      };
+      render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+      return ref;
+    };
+
+    it("identify envia company_name obtenido de getCompany con meta.silent", async () => {
+      // Issue #480: getCompany se pide en silencio y su campo name viaja en identify
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser());
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "Escuela Uno",
+        });
+      });
+      expect(api.get).toHaveBeenCalledWith("/v2/companies/c1", { meta: { silent: true } });
+    });
+
+    it("empresa con nombre por defecto 'Empresa de <Nombre> <Apellido>' identifica con company_name 'usuario'", async () => {
+      // Issue #480: la empresa unipersonal con el nombre por defecto no envia el nombre real
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser(), { c1: { name: "Empresa de Ana Lopez", is_managed: false } });
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "usuario",
+        });
+      });
+      const llamadas = vi.mocked(posthog.identify).mock.calls.flat();
+      expect(JSON.stringify(llamadas)).not.toContain("Ana Lopez");
+    });
+
+    it("autonoma con nombre propio (is_managed false) identifica con el nombre real", async () => {
+      // Issue #480: solo el nombre por defecto se sustituye; un nombre propio se envia tal cual
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser(), { c1: { name: "Esquí Sierra Norte", is_managed: false } });
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "Esquí Sierra Norte",
+        });
+      });
+    });
+
+    it("en ruta publica, un 401 de /v2/me no deja identificar con la empresa de la sesion anterior", async () => {
+      // Issue #480: el 401 en "/" limpia el usuario sin logout; el getCompany pendiente no debe identificar tras el reset
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, pathname: "/" };
+      let resolverEmpresa: (valor: unknown) => void = () => {};
+      let llamadasMe = 0;
+      vi.mocked(api.get).mockImplementation((url: string) => {
+        if (url === "/v2/me") {
+          llamadasMe++;
+          if (llamadasMe === 1) return Promise.resolve({ data: workerUser() });
+          return Promise.reject({ response: { status: 401 } });
+        }
+        if (url === "/v2/companies/c1") {
+          return new Promise((resolve) => {
+            resolverEmpresa = resolve;
+          });
+        }
+        return Promise.reject(new Error(`URL no mockeada: ${url}`));
+      });
+
+      const ref = renderProbe();
+      try {
+        await waitFor(() => {
+          expect(api.get).toHaveBeenCalledWith("/v2/companies/c1", expect.anything());
+        });
+        await act(async () => {
+          await ref.current.checkAuth();
+        });
+        await act(async () => {
+          resolverEmpresa({ data: { name: "Escuela Uno", is_managed: true } });
+          await new Promise((r) => setTimeout(r, 0));
+        });
+      } finally {
+        (window as any).location = originalLocation;
+      }
+
+      expect(ref.current.user).toBeNull();
+      expect(posthog.identify).not.toHaveBeenCalled();
+    });
+
+    it("sin empresa activa identifica con company_name null y no pide ninguna empresa", async () => {
+      // Issue #480: sin activeCompanyId no hay peticion a /v2/companies
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser({ activeCompanyId: undefined }));
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: null,
+          company_name: null,
+        });
+      });
+      expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/v2\/companies/), expect.anything());
+    });
+
+    it("con PostHog inactivo no identifica ni pide la empresa", async () => {
+      // Issue #480: sin NEXT_PUBLIC_POSTHOG_KEY no se llama a getCompany
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
+      apiPorUrl(workerUser());
+
+      const ref = renderProbe();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("probe")).toHaveTextContent("ready");
+      });
+      expect(ref.current.user).not.toBeNull();
+      expect(posthog.identify).not.toHaveBeenCalled();
+      expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/v2\/companies/), expect.anything());
+    });
+
+    it("si getCompany falla identifica sin la clave company_name", async () => {
+      // Issue #480: un fallo de la empresa no impide identificar al usuario
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser(), { c1: new Error("Request failed with status code 500") });
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalled();
+      });
+      const ultimo = vi.mocked(posthog.identify).mock.calls.at(-1)!;
+      expect(ultimo[0]).toBe("u1");
+      expect(ultimo[1]).toEqual({ role: "worker", company_id: "c1" });
+      expect(ultimo[1]).not.toHaveProperty("company_name");
+    });
+
+    it("al cambiar de empresa activa identifica con el nombre de la nueva", async () => {
+      // Issue #480: switchScope recarga /v2/me y el identify usa el nombre de la nueva empresa
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      let usuarioActual = workerUser({ activeCompanyId: "c1" });
+      vi.mocked(api.get).mockImplementation((url: string) => {
+        if (url === "/v2/me") return Promise.resolve({ data: usuarioActual });
+        if (url === "/v2/companies/c1") return Promise.resolve({ data: { name: "Escuela Uno", is_managed: true } });
+        if (url === "/v2/companies/c2") return Promise.resolve({ data: { name: "Escuela Dos", is_managed: true } });
+        return Promise.reject(new Error(`URL no mockeada: ${url}`));
+      });
+      vi.mocked(api.post).mockResolvedValue({});
+
+      const ref = renderProbe();
+      await waitFor(() => {
+        expect(screen.getByTestId("probe")).toHaveTextContent("ready");
+      });
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "Escuela Uno",
+        });
+      });
+
+      usuarioActual = workerUser({ activeCompanyId: "c2" });
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, href: "" };
+      try {
+        await act(async () => {
+          await ref.current.switchScope("c2");
+        });
+      } finally {
+        (window as any).location = originalLocation;
+      }
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenLastCalledWith("u1", {
+          role: "worker",
+          company_id: "c2",
+          company_name: "Escuela Dos",
+        });
+      });
+    });
+
+    it("si se cierra sesion antes de resolver getCompany no identifica tras el reset", async () => {
+      // Issue #480: carrera logout/getCompany; el identify no puede ocurrir despues del reset
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      let resolverEmpresa: (valor: unknown) => void = () => {};
+      vi.mocked(api.get).mockImplementation((url: string) => {
+        if (url === "/v2/me") return Promise.resolve({ data: workerUser() });
+        if (url === "/v2/companies/c1") {
+          return new Promise((resolve) => {
+            resolverEmpresa = resolve;
+          });
+        }
+        return Promise.reject(new Error(`URL no mockeada: ${url}`));
+      });
+      vi.mocked(api.post).mockResolvedValue({});
+
+      const ref = renderProbe();
+      await waitFor(() => {
+        expect(screen.getByTestId("probe")).toHaveTextContent("ready");
+      });
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith("/v2/companies/c1", expect.anything());
+      });
+
+      await act(async () => {
+        await ref.current.logout();
+      });
+      await act(async () => {
+        resolverEmpresa({ data: { name: "Escuela Uno", is_managed: true } });
+        await new Promise((r) => setTimeout(r, 0));
+      });
+
+      const ordenReset = vi.mocked(posthog.reset).mock.invocationCallOrder[0];
+      expect(ordenReset).toBeDefined();
+      const identifyTrasReset = vi
+        .mocked(posthog.identify)
+        .mock.invocationCallOrder.filter((orden) => orden > ordenReset);
+      expect(identifyTrasReset).toEqual([]);
+    });
+
+    it("getCompany pendiente no bloquea la carga de sesion", async () => {
+      // Issue #480: identify no bloquea; loading pasa a ready aunque la empresa no resuelva
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      vi.mocked(api.get).mockImplementation((url: string) => {
+        if (url === "/v2/me") return Promise.resolve({ data: workerUser() });
+        if (url === "/v2/companies/c1") return new Promise(() => {});
+        return Promise.reject(new Error(`URL no mockeada: ${url}`));
+      });
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+      });
     });
   });
 });
