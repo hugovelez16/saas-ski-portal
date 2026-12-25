@@ -33,13 +33,15 @@ import { updateMemberRates } from "@/lib/api/companies";
 import { CompanyMember, Company } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
-import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
+import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
+import { ExtrasFields } from "@/components/rates/extras-fields";
 
 const rateFormSchema = z.object({
     rates: z.record(z.coerce.number().min(0)),
     isGross: z.boolean().default(false),
     // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
     taxOverrides: z.record(z.number().min(0).max(1).nullable()).default({}),
+    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({}),
 });
 
 type RateFormValues = z.infer<typeof rateFormSchema>;
@@ -71,6 +73,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
             rates: {},
             isGross: false,
             taxOverrides: {},
+            extras: {},
         },
     });
     const { isDirty } = form.formState;
@@ -94,6 +97,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                 rates: initialRates,
                 isGross: member.isGross === true,
                 taxOverrides: compactTaxOverrides(entryWithOverrides?.tax_overrides || {}),
+                extras: buildExtrasFormValues(worklogDefs, config),
             });
         }
     }, [member, open, form, JSON.stringify(worklogKeys)]);
@@ -126,10 +130,12 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
         worklogKeys.forEach(key => {
             const baseRate = Number(data.rates[key]) || 0;
             normalizedRates[key] = baseRate;
-            ratesConfig[key] = {
-                base_rate: baseRate,
-                tax_overrides: normalizedTaxOverrides
-            };
+            ratesConfig[key] = buildRateEntry({
+                existingEntry: member?.ratesConfig?.[key],
+                baseRate,
+                taxOverrides: normalizedTaxOverrides,
+                formExtras: data.extras?.[key],
+            });
         });
 
         mutation.mutate({
@@ -139,6 +145,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                 rates: normalizedRates,
                 isGross: data.isGross,
                 taxOverrides: normalizedTaxOverrides,
+                extras: buildExtrasFormValues(worklogDefs, ratesConfig),
             },
         });
     }
@@ -216,6 +223,26 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                         ))
                                     )}
                                 </div>
+                                {worklogKeys.filter((key) => worklogDefs[key].options?.length).map((key) => (
+                                    <FormField
+                                        key={`extras-${key}`}
+                                        control={form.control}
+                                        name={`extras.${key}`}
+                                        render={({ field }) => (
+                                            worklogDefs[key].options?.length ? (
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-medium">Pluses de {worklogDefs[key].label || key}</p>
+                                                    <ExtrasFields
+                                                        idPrefix={key}
+                                                        options={worklogDefs[key].options}
+                                                        value={field.value}
+                                                        onChange={field.onChange}
+                                                    />
+                                                </div>
+                                            ) : <></>
+                                        )}
+                                    />
+                                ))}
                             </div>
 
                             {/* TAXES SECTION */}

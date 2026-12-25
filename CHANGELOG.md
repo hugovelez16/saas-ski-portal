@@ -26,9 +26,11 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - Contador "Miembros con avisos activos" en `/admin/notifications`: miembros activos con los avisos activados y al menos un dispositivo suscrito, para distinguirlos de las suscripciones activas (#458)
 - Base de avisos al administrador de plataforma: preferencias propias (`GET` y `PUT /api/v2/admin/notification-preferences/me`), avisos sin empresa con textos fijos, encolado que no bloquea la operacion origen y despacho que respeta categorias y horas de silencio salvo en avisos criticos; el correo de estos avisos muestra "Ver en el panel" (#467)
+- Edicion en la interfaz del importe de cada plus (`extras`) en la tarifa de un miembro, con importe y modo por unidad, en el perfil, la ficha del miembro del manager y el dialogo del administrador de plataforma; respeta los permisos de edicion de tarifas (#477)
 
 ### Corregido
 
+- Guardar la tarifa desde la interfaz ya no borra los `extras` que el miembro tenia (#477)
 - Las horas de los turnos del feed iCal ya no salen desplazadas al importarlo: `DTSTART` y `DTEND` con hora llevan `TZID=Europe/Madrid`, y el calendario incluye `VTIMEZONE` y `X-WR-TIMEZONE` (#465)
 
 ## [1.1.1] - 2026-12-13

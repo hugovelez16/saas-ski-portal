@@ -36,3 +36,71 @@ export function normalizeTaxOverridesChange(
 
     return normalized;
 }
+
+/** Valor de un plus en el formulario: importe (texto o numero mientras se edita) y modo por unidad. */
+export interface ExtraFormEntry {
+    value: number | "";
+    per_unit: boolean;
+}
+
+/** Pluses del formulario: tipo de turno -> nombre de la opcion -> valor. */
+export type ExtrasFormValues = Record<string, Record<string, ExtraFormEntry>>;
+
+type RatesConfigLike = Record<string, any> | null | undefined;
+type DefinitionsLike = Record<string, { options?: string[] | null } | undefined> | null | undefined;
+
+/**
+ * Construye los valores iniciales de los pluses: una entrada por cada `option`
+ * de cada tipo de turno, con el valor guardado en `extras` del miembro o 0.
+ */
+export function buildExtrasFormValues(
+    definitions: DefinitionsLike,
+    ratesConfig: RatesConfigLike
+): ExtrasFormValues {
+    const result: ExtrasFormValues = {};
+    for (const [key, def] of Object.entries(definitions || {})) {
+        const options = def?.options ?? [];
+        if (options.length === 0) continue;
+        const stored = ratesConfig?.[key]?.extras;
+        result[key] = {};
+        for (const option of options) {
+            const entry = stored && typeof stored === "object" ? stored[option] : undefined;
+            result[key][option] = {
+                value: Number(entry?.value) || 0,
+                per_unit: entry?.per_unit === true,
+            };
+        }
+    }
+    return result;
+}
+
+/**
+ * Construye la entrada de tarifa de un tipo de turno conservando lo que el
+ * miembro ya tenia (en particular `extras`). Los pluses del formulario se
+ * superponen a los existentes; un plus sin valor y sin existir antes no se escribe.
+ */
+export function buildRateEntry(params: {
+    existingEntry?: Record<string, any> | null;
+    baseRate: number;
+    taxOverrides: Record<string, number | null>;
+    formExtras?: Record<string, ExtraFormEntry> | null;
+}): Record<string, any> {
+    const { existingEntry, baseRate, taxOverrides, formExtras } = params;
+    const existingExtras =
+        existingEntry && typeof existingEntry.extras === "object" && existingEntry.extras !== null
+            ? (existingEntry.extras as Record<string, any>)
+            : {};
+    const extras: Record<string, any> = { ...existingExtras };
+    for (const [option, entry] of Object.entries(formExtras || {})) {
+        const value = Number(entry.value) || 0;
+        const perUnit = entry.per_unit === true;
+        if (value === 0 && !perUnit && !(option in existingExtras)) continue;
+        extras[option] = { value, per_unit: perUnit };
+    }
+    return {
+        ...(existingEntry || {}),
+        base_rate: baseRate,
+        tax_overrides: taxOverrides,
+        extras,
+    };
+}
