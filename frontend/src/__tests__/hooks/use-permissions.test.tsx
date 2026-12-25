@@ -241,4 +241,115 @@ describe('usePermissions', () => {
             expect(result.current.hasActiveWorkLogTypes).toBe(false);
         });
     });
+
+    // Issue #466: edicion de tipos de turno y pluses. Reglas de referencia: R-ACC-71 (empresa autonoma)
+    // y R-ACC-72 (el manager edita worklog_definitions de su empresa activa).
+    describe('canEditWorklogDefinitions (#466)', () => {
+        const withFlags = (over: Record<string, unknown>) =>
+            company(over as Partial<CompanyResponse>);
+
+        it('manager puede editar los tipos de turno', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            const { result } = renderHook(() => usePermissions(withFlags({ isManaged: true })), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.canEditWorklogDefinitions).toBe(true);
+        });
+
+        it('PA actuando puede editar los tipos de turno', () => {
+            authState.user = { ...baseUser, role: 'admin', isPlatformAdmin: true, activeRole: null };
+            const { result } = renderHook(() => usePermissions(withFlags({ isManaged: true })), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.canEditWorklogDefinitions).toBe(true);
+        });
+
+        // R-ACC-71 + #466: worker de empresa autonoma unico miembro activo
+        it('worker en empresa autonoma con un unico miembro activo puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canEditWorklogDefinitions).toBe(true);
+        });
+
+        // #466: con mas de un miembro activo el worker autonomo no edita los tipos
+        it('worker en empresa autonoma con varios miembros activos no puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: false })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        // #466: indicador ausente o desconocido (undefined o null) cuenta como no confirmado
+        it('worker con hasSingleActiveMember undefined no puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(() => usePermissions(withFlags({ isManaged: false })), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        it('worker con hasSingleActiveMember null no puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: null })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        // R-ACC-70: en empresa gestionada el worker es espectador aunque sea unico miembro
+        it('worker en empresa gestionada no puede editar aunque sea unico miembro activo', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: true, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        it('worker sin empresa pasada no puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(() => usePermissions(null), { wrapper: makeWrapper() });
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        // Vista de solo lectura: ningun can* activo
+        it('manager en vista de solo lectura no puede editar', () => {
+            authState.user = { ...baseUser, activeRole: 'manager', isReadOnlyView: true };
+            const { result } = renderHook(() => usePermissions(withFlags({ isManaged: false })), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+
+        it('PA en vista de solo lectura no puede editar', () => {
+            authState.user = {
+                ...baseUser,
+                role: 'admin',
+                isPlatformAdmin: true,
+                activeRole: 'worker',
+                isReadOnlyView: true,
+            };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canEditWorklogDefinitions).toBe(false);
+        });
+    });
 });

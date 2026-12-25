@@ -215,7 +215,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                             </Button>
                         </div>
 
-                        <CardHeader className="pb-3 pr-44">
+                        <CardHeader className="pb-3 pt-14 sm:pt-6 sm:pr-44">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-1">
                                     <Label htmlFor={`type-key-${index}`} className="text-xs text-muted-foreground">
@@ -343,11 +343,11 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                 );
             })}
 
-            <div className="flex gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
                 <Button type="button" onClick={handleAddType} variant="outline" className="w-full border-dashed">
                     <Plus className="mr-2 h-4 w-4" /> Añadir Tipo de Turno
                 </Button>
-                <Button type="button" onClick={handleSaveClick} className="min-w-[180px]">
+                <Button type="button" onClick={handleSaveClick} className="w-full sm:w-auto sm:min-w-[180px]">
                     <Save className="mr-2 h-4 w-4" /> Guardar Tipos de Turno
                 </Button>
             </div>

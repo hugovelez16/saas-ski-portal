@@ -8,6 +8,7 @@ import {
     CompanyManagerSettingsUpdate,
     CompanyReduced,
     CompanyUpdateV2,
+    CompanyWorklogDefinitions,
     ListCompaniesParams,
     MyCompanyItem,
     Page,
@@ -84,5 +85,16 @@ export const getWorklogDefinitionsUsage = async (
         ? `/v2/admin/companies/${companyId}/worklog-definitions/usage`
         : `/v2/companies/${companyId}/worklog-definitions/usage`;
     const response = await api.get<Record<string, WorklogDefinitionUsage>>(url);
+    return response.data;
+};
+
+/** PUT /v2/companies/{companyId}/worklog-definitions (manager de la empresa activa o worker autonomo unico, #466). */
+export const updateWorklogDefinitions = async (
+    companyId: string,
+    worklogDefinitions: Record<string, any>,
+): Promise<CompanyWorklogDefinitions> => {
+    const response = await api.put<CompanyWorklogDefinitions>(`/v2/companies/${companyId}/worklog-definitions`, {
+        worklog_definitions: worklogDefinitions,
+    });
     return response.data;
 };

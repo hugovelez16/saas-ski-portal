@@ -108,6 +108,13 @@ export interface CompanyReduced {
     is_gross: boolean | null;
     worklog_definitions: Record<string, any>;
     tax_config: Record<string, number>;
+    /** Solo se informa para el worker de una empresa autonoma (#466). */
+    has_single_active_member?: boolean | null;
+}
+
+/** Respuesta de PUT /v2/companies/{companyId}/worklog-definitions (#466). */
+export interface CompanyWorklogDefinitions {
+    worklog_definitions: Record<string, any>;
 }
 
 export interface CompanyManagerSettings {

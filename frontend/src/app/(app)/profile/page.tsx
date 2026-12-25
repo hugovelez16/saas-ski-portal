@@ -47,6 +47,7 @@ import { Company, CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
 import { ExtrasFields } from "@/components/rates/extras-fields";
+import { WorklogDefinitionsCard } from "@/components/profile/worklog-definitions-card";
 
 // User Info Form
 const userFormSchema = z.object({
@@ -567,6 +568,14 @@ export default function ProfilePage() {
               )}
 
               <CalendarFeedSettings companyName={currentCompany?.name} />
+
+              {currentCompany && permissions.canEditWorklogDefinitions && (
+                <WorklogDefinitionsCard
+                  key={currentCompany.id}
+                  companyId={currentCompany.id}
+                  worklogDefinitions={worklogDefinitions}
+                />
+              )}
 
               {/* Rates Section */}
               <Card>
