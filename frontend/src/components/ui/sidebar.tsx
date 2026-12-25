@@ -172,7 +172,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             <div className="p-4 flex items-center justify-between border-b border-slate-800">
                                 <div>
                                     <h2 className="font-bold">Menu</h2>
-                                    <p className="text-xs text-slate-400">Hola, {user?.firstName}</p>
+                                    <p className="text-xs text-slate-400">Hola, <span data-sensitive>{user?.firstName}</span></p>
                                 </div>
                                 <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="text-white">
                                     <X size={20} />
@@ -197,12 +197,12 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                             <div className="p-4 border-t border-slate-800">
                                 <Link href="/profile" onClick={() => setMobileOpen(false)} className="flex items-center space-x-3 mb-4 px-3 py-2 rounded-md hover:bg-slate-800 transition-colors">
-                                    <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0">
+                                    <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0" data-sensitive>
                                         {user?.firstName?.[0]}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-medium truncate">{user?.firstName}</p>
-                                        <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                                        <p className="text-sm font-medium truncate" data-sensitive>{user?.firstName}</p>
+                                        <p className="text-xs text-slate-400 truncate" data-sensitive>{user?.email}</p>
                                     </div>
                                 </Link>
 
@@ -371,17 +371,17 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                     <Link href="/profile" data-tutorial="context" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
                         {!expanded ? (
-                            <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold">
+                            <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold" data-sensitive>
                                 {user?.firstName?.[0]}
                             </div>
                         ) : (
                             <>
-                                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0" data-sensitive>
                                     {user?.firstName?.[0]}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium truncate">{user?.firstName}</p>
-                                    <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+                                    <p className="text-sm font-medium truncate" data-sensitive>{user?.firstName}</p>
+                                    <p className="text-xs text-slate-500 truncate" data-sensitive>{user?.email}</p>
                                 </div>
                             </>
                         )}

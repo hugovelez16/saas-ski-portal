@@ -170,14 +170,14 @@ export function DashboardTeamTable({
                                         <div className="flex items-center gap-2.5">
                                             <Avatar className="h-7 w-7 border border-slate-200 dark:border-slate-700">
                                                 <AvatarFallback className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800">
-                                                    {row.initials}
+                                                    <span data-sensitive>{row.initials}</span>
                                                 </AvatarFallback>
                                             </Avatar>
                                             <div className="min-w-0">
-                                                <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                                                <div className="font-medium text-slate-900 dark:text-slate-100 truncate" data-sensitive>
                                                     {row.fullName}
                                                 </div>
-                                                <div className="text-[11px] text-muted-foreground truncate">
+                                                <div className="text-[11px] text-muted-foreground truncate" data-sensitive>
                                                     {row.email}
                                                 </div>
                                             </div>
@@ -204,7 +204,7 @@ export function DashboardTeamTable({
                                     <TableCell className="text-right text-muted-foreground">
                                         {row.totalLogs}
                                     </TableCell>
-                                    <TableCell className="text-right font-semibold text-slate-900 dark:text-slate-100">
+                                    <TableCell className="text-right font-semibold text-slate-900 dark:text-slate-100" data-sensitive>
                                         {formatCurrency(row.totalAmount)}
                                     </TableCell>
                                     <TableCell className="text-right pr-3">

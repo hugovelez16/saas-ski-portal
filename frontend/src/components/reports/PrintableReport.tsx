@@ -117,7 +117,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                     <div className="p-4 border border-slate-200 rounded bg-slate-50 print:bg-slate-50 print:border-slate-300 shadow-sm relative overflow-hidden">
                         <div className="absolute top-0 right-0 p-2 opacity-10"><Banknote size={48} /></div>
                         <p className="text-xs text-slate-500 font-bold uppercase mb-1">Total Ingresos</p>
-                        <p className="text-3xl font-bold text-slate-900">{formatCurrency(stats.income)}</p>
+                        <p className="text-3xl font-bold text-slate-900" data-sensitive>{formatCurrency(stats.income)}</p>
                     </div>
                     {/* Days */}
                     <div className="p-4 border border-slate-200 rounded bg-slate-50 print:bg-slate-50 print:border-slate-300 shadow-sm relative overflow-hidden">
@@ -149,7 +149,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                     <p className="text-xs text-slate-500 font-bold uppercase mb-1">{block.label}</p>
                                     <p className="text-2xl font-bold text-slate-900">{valueText}</p>
                                     <p className="text-xs text-slate-500 mt-1">
-                                        {block.logsCount} turnos · {formatCurrency(block.net)}
+                                        {block.logsCount} turnos · <span data-sensitive>{formatCurrency(block.net)}</span>
                                     </p>
                                 </div>
                             );
@@ -188,7 +188,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                         <TableCell className="capitalize py-2 text-xs text-slate-600">{log.type}</TableCell>
                                         <TableCell className="py-2 text-xs flex items-center gap-1 text-slate-600">
                                             {(log.extraData?.client || log.description) && <UserIcon className="w-3 h-3 text-slate-400" />}
-                                            {log.extraData?.client || log.description || '-'}
+                                            <span data-sensitive>{log.extraData?.client || log.description || '-'}</span>
                                         </TableCell>
                                         <TableCell className="text-[10px] py-2 hidden md:table-cell print:table-cell">
                                             <div className="flex gap-1">
@@ -196,7 +196,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                                 {log.hasNight && <span className="px-1.5 py-px bg-indigo-100 text-indigo-800 rounded-sm font-semibold border border-indigo-200">Noct</span>}
                                             </div>
                                         </TableCell>
-                                        <TableCell className="text-right font-bold py-2 text-xs text-slate-800">
+                                        <TableCell className="text-right font-bold py-2 text-xs text-slate-800" data-sensitive>
                                             {formatCurrency(Number(log.netAmount ?? log.grossAmount ?? log.amount ?? 0))}
                                         </TableCell>
                                     </TableRow>
@@ -204,7 +204,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                 {/* Monthly Subtotal (suma de los totales diarios del resumen) */}
                                 <TableRow className="bg-slate-100 font-bold border-t-2 border-slate-900">
                                     <TableCell colSpan={4} className="text-right py-2 text-xs uppercase">Total {month}</TableCell>
-                                    <TableCell className="text-right py-2 text-xs">
+                                    <TableCell className="text-right py-2 text-xs" data-sensitive>
                                         {formatCurrency(monthlyNet.get(month) ?? 0)}
                                     </TableCell>
                                 </TableRow>

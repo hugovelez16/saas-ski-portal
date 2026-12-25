@@ -167,7 +167,7 @@ export function BroadcastForm({ companyId }: FormularioBroadcastProps) {
             <div className="space-y-2 rounded-md border p-4">
               {cargandoMiembros && <p className="text-sm text-muted-foreground">Cargando miembros...</p>}
               {errorMiembros && (
-                <p className="text-sm text-destructive">
+                <p className="text-sm text-destructive" data-sensitive>
                   {describeLoadError(errorMiembros, "No se pudieron cargar los miembros.")}
                 </p>
               )}
@@ -189,7 +189,7 @@ export function BroadcastForm({ companyId }: FormularioBroadcastProps) {
                       checked={seleccionados.includes(userId)}
                       onCheckedChange={(marcado) => alternarMiembro(userId, marcado === true)}
                     />
-                    <Label htmlFor={`broadcast-miembro-${userId}`}>{etiqueta}</Label>
+                    <Label htmlFor={`broadcast-miembro-${userId}`} data-sensitive>{etiqueta}</Label>
                   </div>
                 );
               })}
@@ -200,7 +200,7 @@ export function BroadcastForm({ companyId }: FormularioBroadcastProps) {
 
         {errorEnvio && (
           <Alert variant="destructive">
-            <AlertDescription>{errorEnvio}</AlertDescription>
+            <AlertDescription data-sensitive>{errorEnvio}</AlertDescription>
           </Alert>
         )}
         {exito && (
@@ -221,8 +221,8 @@ export function BroadcastForm({ companyId }: FormularioBroadcastProps) {
         </CardHeader>
         <CardContent>
           <div data-testid="broadcast-preview" className="rounded-md border bg-slate-50 p-4 dark:bg-slate-900">
-            <p className="font-medium text-slate-900 dark:text-slate-100 break-words">{tituloVista}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 break-words whitespace-pre-line">{cuerpoVista}</p>
+            <p className="font-medium text-slate-900 dark:text-slate-100 break-words" data-sensitive>{tituloVista}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 break-words whitespace-pre-line" data-sensitive>{cuerpoVista}</p>
           </div>
         </CardContent>
       </Card>

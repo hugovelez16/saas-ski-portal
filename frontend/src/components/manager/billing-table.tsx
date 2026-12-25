@@ -24,7 +24,7 @@ export function BillingTable({ data, worklogDefs, isLoading }: BillingTableProps
                 cell: ({ row }) => (
                     <div className="flex flex-col">
                         <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100" data-sensitive>
                                 {row.original.userName}
                             </span>
                             {row.original.isActive === false && (
@@ -33,7 +33,7 @@ export function BillingTable({ data, worklogDefs, isLoading }: BillingTableProps
                                 </Badge>
                             )}
                         </div>
-                        <span className="text-xs text-muted-foreground">{row.original.userEmail}</span>
+                        <span className="text-xs text-muted-foreground" data-sensitive>{row.original.userEmail}</span>
                     </div>
                 ),
             },
@@ -71,7 +71,7 @@ export function BillingTable({ data, worklogDefs, isLoading }: BillingTableProps
                 header: () => <div className="text-right">Total Bruto</div>,
                 meta: { label: 'Total Bruto' },
                 cell: ({ row }) => (
-                    <div className="text-right font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="text-right font-bold text-emerald-600 dark:text-emerald-400" data-sensitive>
                         {new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
                             .format(row.original.totalGross ?? row.original.totalNet ?? 0)}
                     </div>

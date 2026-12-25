@@ -42,6 +42,7 @@ function LegendChip({
             type="button"
             aria-pressed={pressed}
             title={member.name}
+            data-sensitive
             onClick={() => onToggle(member.id)}
             className="work-log-legend-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         >

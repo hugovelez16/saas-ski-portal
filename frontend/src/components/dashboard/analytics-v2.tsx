@@ -227,6 +227,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                         {/* Weekly Chart */}
                         <div className="w-full lg:flex-1 h-[250px] min-w-0">
                             <h4 className="text-sm font-semibold mb-4 text-muted-foreground">Tendencia de Ingresos Semanales</h4>
+                            <div className="h-full w-full" data-sensitive>
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
                                     <defs>
@@ -262,6 +263,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                     <Area type="monotone" dataKey="income" stroke="#10b981" strokeWidth={3} fill="url(#colorIncomeLong)" />
                                 </AreaChart>
                             </ResponsiveContainer>
+                            </div>
                         </div>
 
                         {/* Separator */}
@@ -282,7 +284,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                         {monthlyData.map((data) => (
                                             <TableRow key={data.name}>
                                                 <TableCell className="font-medium text-xs capitalize">{data.name}</TableCell>
-                                                <TableCell className="text-right font-bold text-slate-700 text-xs">
+                                                <TableCell className="text-right font-bold text-slate-700 text-xs" data-sensitive>
                                                     {formatCurrency(data.income)}
                                                 </TableCell>
                                             </TableRow>
@@ -378,7 +380,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                             <TableCell className="text-right font-bold text-slate-800 text-xs">
                                                 {item.unit === "hours" ? `${item.quantity.toFixed(1)} h` : item.unit === "days" ? `${item.quantity} dias` : `${item.quantity} serv.`}
                                             </TableCell>
-                                            <TableCell className="text-right font-bold text-emerald-700 text-xs">
+                                            <TableCell className="text-right font-bold text-emerald-700 text-xs" data-sensitive>
                                                 {formatCurrency(item.totalAmount)}
                                             </TableCell>
                                         </TableRow>

@@ -533,7 +533,7 @@ export default function ReportsPage() {
                                     <SelectItem value="me">Mí mismo (Mis registros)</SelectItem>
                                     {userOptions.map(m => (
                                         <SelectItem key={m.id} value={m.id}>
-                                            {m.name} ({m.role || 'Usuario'})
+                                            <span data-sensitive>{m.name}</span> ({m.role || 'Usuario'})
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -654,7 +654,7 @@ export default function ReportsPage() {
                     {error && (
                         <div className="flex items-center gap-2 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-md border border-red-100 dark:border-red-900/50">
                             <AlertCircle size={16} />
-                            {error}
+                            <span data-sensitive>{error}</span>
                         </div>
                     )}
                 </CardContent>

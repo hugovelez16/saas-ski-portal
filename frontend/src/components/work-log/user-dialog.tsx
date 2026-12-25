@@ -360,7 +360,7 @@ export function UserCreateWorkLogDialog({
                         {logToEdit
                             ? "Modify the details of this work log."
                             : user.firstName
-                                ? `Add a new work log for ${user.firstName} ${user.lastName || ''}.`
+                                ? <>Add a new work log for <span data-sensitive>{user.firstName} {user.lastName || ''}</span>.</>
                                 : "Add a new work log to your history."}
                     </DialogDescription>
                     {/* Shared Form */}

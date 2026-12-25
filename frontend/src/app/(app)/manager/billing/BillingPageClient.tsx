@@ -248,7 +248,7 @@ export default function ManagerBillingPage() {
                                 <Coins className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
                                     {new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(summaryStats.totalGross)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">Coste real consolidado</p>
@@ -261,7 +261,7 @@ export default function ManagerBillingPage() {
                                 <Wallet className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
                                     {new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(summaryStats.totalNet)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">Suma líquida percibida</p>

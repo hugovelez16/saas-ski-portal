@@ -248,6 +248,7 @@ export function TaxOverridesFields({
                         <div key={key} className="space-y-1.5">
                             <Label htmlFor={`tax-override-${key}`}>{key} (%)</Label>
                             <Input
+                                data-sensitive
                                 id={`tax-override-${key}`}
                                 type="text"
                                 inputMode="decimal"
@@ -276,7 +277,7 @@ export function TaxOverridesFields({
             <div className="space-y-1 pt-1">
                 <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Suma efectiva de impuestos</span>
-                    <span className={exceedsLimit ? "font-semibold text-destructive" : "font-medium"}>
+                    <span className={exceedsLimit ? "font-semibold text-destructive" : "font-medium"} data-sensitive>
                         {effectivePercent}%
                     </span>
                 </div>

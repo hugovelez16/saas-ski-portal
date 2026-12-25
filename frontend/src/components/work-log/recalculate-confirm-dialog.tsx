@@ -56,17 +56,17 @@ export function RecalculateConfirmDialog({
                     <div className="grid grid-cols-2 gap-3 rounded-md border bg-slate-50 p-3 dark:bg-slate-900/50">
                         <div>
                             <p className="text-xs font-medium text-muted-foreground">Importe actual</p>
-                            <p className="text-base font-semibold">{formatCurrency(preview.currentNetAmount)} neto</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-base font-semibold" data-sensitive>{formatCurrency(preview.currentNetAmount)} neto</p>
+                            <p className="text-xs text-muted-foreground" data-sensitive>
                                 {formatCurrency(preview.currentGrossAmount)} bruto
                             </p>
                         </div>
                         <div>
                             <p className="text-xs font-medium text-muted-foreground">Nuevo importe</p>
-                            <p className="text-base font-semibold text-slate-900">
+                            <p className="text-base font-semibold text-slate-900" data-sensitive>
                                 {formatCurrency(preview.newNetAmount)} neto
                             </p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-muted-foreground" data-sensitive>
                                 {formatCurrency(preview.newGrossAmount)} bruto
                             </p>
                         </div>
@@ -80,9 +80,9 @@ export function RecalculateConfirmDialog({
                                     <p className="text-xs font-medium text-muted-foreground">
                                         Grupo actual ({preview.groupCount} turnos)
                                     </p>
-                                    <p className="font-semibold">{formatCurrency(preview.currentGroupNetAmount)} neto</p>
+                                    <p className="font-semibold" data-sensitive>{formatCurrency(preview.currentGroupNetAmount)} neto</p>
                                     {preview.currentGroupGrossAmount != null && (
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground" data-sensitive>
                                             {formatCurrency(preview.currentGroupGrossAmount)} bruto
                                         </p>
                                     )}
@@ -91,11 +91,11 @@ export function RecalculateConfirmDialog({
                                     <p className="text-xs font-medium text-muted-foreground">
                                         Nuevo total del grupo
                                     </p>
-                                    <p className="font-semibold text-slate-900">
+                                    <p className="font-semibold text-slate-900" data-sensitive>
                                         {formatCurrency(preview.newGroupNetAmount)} neto
                                     </p>
                                     {preview.newGroupGrossAmount != null && (
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground" data-sensitive>
                                             {formatCurrency(preview.newGroupGrossAmount)} bruto
                                         </p>
                                     )}
