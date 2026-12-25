@@ -128,4 +128,140 @@ describe('WorklogDefinitionBuilder', () => {
         expect(payload.cursillo).toBeDefined();
         expect(payload.nuevo_turno_2).toBeUndefined();
     });
+
+    // R-TAR-17: cada plus muestra su nombre y un switch "por unidad" con el modo actual
+    it('muestra cada plus con un switch por unidad marcado segun per_unit', () => {
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [
+                            { name: 'Nocturnidad', per_unit: true },
+                            { name: 'Festivo', per_unit: false },
+                        ],
+                        is_active: true,
+                    },
+                }}
+                onSave={vi.fn()}
+            />
+        );
+
+        expect(screen.getByRole('switch', { name: 'Nocturnidad por unidad' })).toBeChecked();
+        expect(screen.getByRole('switch', { name: 'Festivo por unidad' })).not.toBeChecked();
+        expect(screen.getByRole('button', { name: 'Quitar opcion Nocturnidad' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Quitar opcion Festivo' })).toBeInTheDocument();
+    });
+
+    // R-TAR-17: las cadenas iniciales (formato antiguo) se muestran y guardan como per_unit false
+    it('convierte las cadenas iniciales a per_unit false al guardar', () => {
+        const onSave = vi.fn();
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{ particular: { label: 'Particular', unit: 'hours', options: ['Festivo'], is_active: true } }}
+                onSave={onSave}
+            />
+        );
+
+        expect(screen.getByRole('switch', { name: 'Festivo por unidad' })).not.toBeChecked();
+        fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
+
+        expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Festivo', per_unit: false }]);
+    });
+
+    // R-TAR-17: onSave emite options como [{ name, per_unit }] tras alternar el switch
+    it('emite options como objetos con per_unit al alternar el switch', () => {
+        const onSave = vi.fn();
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [{ name: 'Nocturnidad', per_unit: false }],
+                        is_active: true,
+                    },
+                }}
+                onSave={onSave}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('switch', { name: 'Nocturnidad por unidad' }));
+        fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
+
+        expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Nocturnidad', per_unit: true }]);
+    });
+
+    // R-TAR-17: un plus nuevo nace con per_unit false
+    it('un plus nuevo se guarda con per_unit false', () => {
+        const onSave = vi.fn();
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{ particular: { label: 'Particular', unit: 'hours', options: [], is_active: true } }}
+                onSave={onSave}
+            />
+        );
+
+        const input = screen.getByPlaceholderText('Ej: Nocturnidad');
+        fireEvent.change(input, { target: { value: 'Transporte' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(screen.getByRole('switch', { name: 'Transporte por unidad' })).not.toBeChecked();
+        fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
+
+        expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Transporte', per_unit: false }]);
+    });
+
+    // R-TAR-17: anadir un nombre repetido no duplica el plus ni cambia su modo
+    it('anadir un nombre repetido no duplica el plus ni cambia su per_unit', () => {
+        const onSave = vi.fn();
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [{ name: 'Festivo', per_unit: true }],
+                        is_active: true,
+                    },
+                }}
+                onSave={onSave}
+            />
+        );
+
+        const input = screen.getByPlaceholderText('Ej: Nocturnidad');
+        fireEvent.change(input, { target: { value: 'Festivo' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(screen.getAllByRole('button', { name: 'Quitar opcion Festivo' })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
+
+        expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Festivo', per_unit: true }]);
+    });
+
+    // R-TAR-17: quitar un plus lo elimina de options; los demas conservan su per_unit
+    it('quitar un plus lo elimina de options y conserva el per_unit de los demas', () => {
+        const onSave = vi.fn();
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [
+                            { name: 'Festivo', per_unit: false },
+                            { name: 'Nocturnidad', per_unit: true },
+                        ],
+                        is_active: true,
+                    },
+                }}
+                onSave={onSave}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Quitar opcion Festivo' }));
+        expect(screen.queryByRole('switch', { name: 'Festivo por unidad' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
+
+        expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Nocturnidad', per_unit: true }]);
+    });
 });

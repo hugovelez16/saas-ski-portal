@@ -21,7 +21,8 @@ R-EMP-47) y no se copia. Quien escribe turnos y tarifas segun el modo de empresa
 | `base_rate` | numerico | Si | Precio por hora, por dia o fijo, segun la unidad del tipo; >= 0 y finito |
 | `company_members.is_gross` | bool | Si | Bruto o neto del miembro, uno para todos sus tipos (R-TAR-05); por defecto `false` |
 | `tax_overrides` | JSON | No | Nombre de impuesto -> tasa 0 a 1, o `null` (no sustituye); hoy por tipo, dentro de cada entrada |
-| `extras` | JSON | No | Plus -> `value` (>= 0) y `per_unit` (bool), solo para `options` del tipo; hoy por tipo, dentro de cada entrada |
+| `extras` | JSON | No | Plus -> `value` (>= 0), solo el importe, para las `options` del tipo; hoy por tipo, dentro de cada entrada. El modo de calculo no va aqui (R-TAR-17) |
+| `companies.worklog_definitions[tipo].options` | JSON | No | Lista de pluses del tipo: `{ name, per_unit }`, con `name` de 1 a 50 caracteres y `per_unit` (bool, por defecto `false`) |
 | `companies.settings.default_is_gross` | bool | No | Valor de `is_gross` que se copia a los miembros nuevos (R-EMP-46) |
 | `work_logs.gross_amount`, `net_amount` | numerico | Si | Importes guardados de cada turno (R-TUR-16) |
 | `work_logs.calculation_snapshot` | JSON | No | Tarifas, extras e impuestos usados al calcular (R-TAR-15) |
@@ -71,9 +72,9 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-TAR-17 | Un plus es una opcion (`options`) del tipo de turno con valor en `extras` de la tarifa del miembro: importe fijo, o por unidad (valor x duracion) si `per_unit` es true | Cerrado | S5 | `work_log_calculation_service.py:_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`) |
+| R-TAR-17 | Un plus es una opcion (`options`) del tipo de turno con su modo de calculo, igual para todos los miembros: importe fijo por turno, o por unidad del tipo (valor x duracion) si `per_unit` es true. El miembro solo fija el importe (`extras[plus].value`); un `per_unit` en sus `extras` se ignora. Un plus activado en el turno que ya no esta en las `options` del tipo se suma como fijo. Los turnos ya guardados conservan el calculo con el que se hicieron (R-TAR-15), tambien al editar sus horas o fechas: si su `calculation_snapshot` es anterior a este cambio, el modo sale de los `extras` del propio snapshot (R-TUR-19). Hasta que se retire la compatibilidad, una opcion guardada como cadena se lee con `per_unit` false | Cerrado | S5, decision 2026-12-25 (#484) | `backend/contracts.py:WorklogOption`; `work_log_calculation_service.py:per_unit_options`, `snapshot_type_def` y `_liquidate` (lo comparten `calculate_work_log` y `WorkLogCalculationService.calculate`); `backend/migrations/versions/b7e1a0d1001f_worklog_options_per_unit.py` |
 | R-TAR-18 | Solo se suman los pluses que el turno tiene activados en sus opciones | Cerrado | S5 | `work_log_calculation_service.py:calculate_work_log` (`opciones`) |
-| R-TAR-19 | Guardar tarifas nunca borra lo que la pantalla de edicion no toca (extras y overrides de otros tipos); la pantalla lleva valor y "fijo / por unidad" | Cerrado | S5 | pendiente de implementar (issue de seguimiento): `set_member_rates.py` guarda el `rates_config` recibido completo |
+| R-TAR-19 | Guardar tarifas nunca borra lo que la pantalla de edicion no toca (extras y overrides de otros tipos); la pantalla del miembro lleva solo el importe de cada plus e indica su modo de calculo, que se edita en el tipo de turno (R-TAR-17) | Cerrado | S5, decision 2026-12-25 (#484) | `frontend/src/components/rates/extras-fields.tsx`; en el servidor, pendiente de implementar (issue de seguimiento): `set_member_rates.py` guarda el `rates_config` recibido completo |
 | R-TAR-20 | Cantidad editable de cada plus por turno (nocturnidad = dias - 1, "2 festivos"): aplazada hasta que un cliente lo pida | Cerrado (aplazado) | S5, O24, Repaso 2026-11-25 | sin implementar |
 
 ### Retiradas

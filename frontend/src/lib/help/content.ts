@@ -345,7 +345,7 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         summary:
             "Configuración de la empresa activa: tipos de turno, impuestos por defecto, ajustes generales y módulos.",
         actions: [
-            "Definir los tipos de turno: pulsa \"Añadir Tipo de Turno\", pon nombre, elige el modo de cálculo (Por Horas, Por Días o Precio Fijo), añade pluses si hacen falta y pulsa \"Guardar Tipos de Turno\".",
+            "Definir los tipos de turno: pulsa \"Añadir Tipo de Turno\", pon nombre, elige el modo de cálculo (Por Horas, Por Días o Precio Fijo), añade pluses si hacen falta (cada plus es fijo por turno o por unidad, con su interruptor) y pulsa \"Guardar Tipos de Turno\".",
             "Dejar de usar un tipo sin borrarlo con su interruptor Activo/Desactivado.",
             "Definir los impuestos por defecto: \"Anadir impuesto\", rellena nombre y porcentaje, y guarda.",
             "Marcar \"Tarifa bruta por defecto para miembros nuevos\" y pulsar \"Guardar Ajustes\".",

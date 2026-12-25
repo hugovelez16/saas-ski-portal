@@ -39,3 +39,40 @@ export function hasActiveHoursWorklogType(defs: WorklogDefinitionMap | null | un
     const active = getActiveWorklogDefinitions(defs);
     return Object.values(active).some((def) => def?.unit === "hours");
 }
+
+/** Plus de un tipo de turno: nombre y modo de calculo (`per_unit` true = por unidad, false = fijo por turno). */
+export interface WorklogOption {
+    name: string;
+    per_unit: boolean;
+}
+
+/**
+ * Normaliza las `options` de un tipo de turno. La API puede devolver cadenas (formato antiguo)
+ * u objetos `{ name, per_unit }`. Una cadena se toma como fija (`per_unit` false); un objeto
+ * solo es por unidad si `per_unit === true`. Se ignora lo que no tenga un nombre no vacio.
+ */
+export function normalizeWorklogOptions(options: unknown): WorklogOption[] {
+    if (!Array.isArray(options)) return [];
+    const result: WorklogOption[] = [];
+    for (const item of options) {
+        if (typeof item === "string") {
+            if (item.trim() !== "") result.push({ name: item, per_unit: false });
+            continue;
+        }
+        if (item && typeof item === "object") {
+            const name = (item as { name?: unknown }).name;
+            if (typeof name === "string" && name.trim() !== "") {
+                result.push({ name, per_unit: (item as { per_unit?: unknown }).per_unit === true });
+            }
+        }
+    }
+    return result;
+}
+
+/** Texto visible del modo de calculo de un plus, segun la unidad del tipo de turno. */
+export function perUnitLabel(unit: string | undefined, perUnit: boolean): string {
+    if (!perUnit) return "Fijo por turno";
+    if (unit === "hours") return "Por hora";
+    if (unit === "days") return "Por día";
+    return "Por unidad";
+}

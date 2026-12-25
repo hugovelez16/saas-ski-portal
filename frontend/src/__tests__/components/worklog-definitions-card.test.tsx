@@ -67,7 +67,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
             expect(mockedUpdate).toHaveBeenCalledWith(
                 "c-1",
                 expect.objectContaining({
-                    particular: expect.objectContaining({ options: ["Nocturnidad"] }),
+                    particular: expect.objectContaining({ options: [{ name: "Nocturnidad", per_unit: false }] }),
                 }),
             ),
         );

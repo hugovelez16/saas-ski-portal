@@ -255,6 +255,23 @@ class PlatformSettings(BaseModel):
         return _tolerant_build(cls, raw, "platform_settings")
 
 
+class WorklogOption(BaseModel):
+    """Plus de un tipo de turno (R-TAR-17). `per_unit` False: importe fijo; True: valor x duracion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    per_unit: Annotated[bool, Strict()] = False
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        clean = value.strip()
+        if not 1 <= len(clean) <= WORKLOG_KEY_MAX:
+            raise ValueError(f"Cada opcion debe tener entre 1 y {WORKLOG_KEY_MAX} caracteres")
+        return clean
+
+
 class WorklogDefinition(BaseModel):
     """Definicion de un tipo de turno (valor de `companies.worklog_definitions`)."""
 
@@ -262,24 +279,29 @@ class WorklogDefinition(BaseModel):
 
     unit: Literal["hours", "days", "fixed"]
     label: str = Field(min_length=1, max_length=60)
-    options: list[str] = Field(default_factory=list)
+    options: list[WorklogOption] = Field(default_factory=list)
     is_active: Annotated[bool, Strict()] = True
 
-    @field_validator("options")
+    @field_validator("options", mode="before")
     @classmethod
-    def _validate_options(cls, value: list[str]) -> list[str]:
-        cleaned: list[str] = []
-        seen: set[str] = set()
-        for raw in value:
-            if not isinstance(raw, str):
-                raise ValueError("Cada opcion debe ser texto")
-            opt = raw.strip()
-            if not 1 <= len(opt) <= WORKLOG_KEY_MAX:
-                raise ValueError(f"Cada opcion debe tener entre 1 y {WORKLOG_KEY_MAX} caracteres")
-            if opt not in seen:
-                seen.add(opt)
-                cleaned.append(opt)
-        return cleaned
+    def _coerce_legacy_options(cls, value: Any) -> Any:
+        # Compatibilidad transitoria de #484: una cadena antigua se lee como plus fijo.
+        # Cuando la migracion b7e1a0d1001f este aplicada en todos los entornos, se puede retirar.
+        if isinstance(value, list):
+            return [{"name": item, "per_unit": False} if isinstance(item, str) else item for item in value]
+        return value
+
+    @field_validator("options", mode="after")
+    @classmethod
+    def _merge_duplicate_options(cls, value: list[WorklogOption]) -> list[WorklogOption]:
+        merged: dict[str, WorklogOption] = {}
+        for option in value:
+            current = merged.get(option.name)
+            if current is None:
+                merged[option.name] = option
+            elif current.per_unit != option.per_unit:
+                raise ValueError(f"La opcion '{option.name}' tiene dos modos de calculo distintos")
+        return list(merged.values())
 
 
 class WorklogDefinitions(RootModel[dict[str, WorklogDefinition]]):
@@ -295,13 +317,13 @@ class WorklogDefinitions(RootModel[dict[str, WorklogDefinition]]):
 
 
 class ExtraEntry(BaseModel):
-    """Extra de una tarifa (valor de `RateEntry.extras`)."""
+    """Extra de una tarifa (valor de `RateEntry.extras`). El modo de calculo lo fija el tipo de turno (R-TAR-17)."""
+
+    # Un `per_unit` recibido en la tarifa se ignora: no se guarda ni cambia el calculo.
+    model_config = ConfigDict(extra="ignore")
 
     value: NonNegativeFiniteFloat
     """Tipo: float >= 0, finito, no booleano. Sin default: obligatorio."""
-
-    per_unit: bool = False
-    """Tipo: bool. Default False. Si es True, el extra se aplica por unidad."""
 
 
 class RateEntry(BaseModel):

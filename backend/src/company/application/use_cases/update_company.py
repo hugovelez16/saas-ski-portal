@@ -12,6 +12,15 @@ from src.company.domain.ports.company_repository_port import CompanyRepositoryPo
 from src.shared.domain.domain_exceptions import ConflictException, EntityNotFoundException
 
 
+def _normalize_option(option: Any) -> Any:
+    """Forma comparable de un plus: cadena -> {name, per_unit: False}; objeto sin per_unit -> per_unit False (R-TAR-17)."""
+    if isinstance(option, str):
+        return {"name": option, "per_unit": False}
+    if isinstance(option, dict) and "per_unit" not in option:
+        return {**option, "per_unit": False}
+    return option
+
+
 def _normalize_for_diff(field_name: str, value: Any) -> Any:
     """Normaliza defaults de campos JSON para detectar guardados sin cambios reales (R-EMP-16)."""
     if field_name == "settings":
@@ -27,6 +36,8 @@ def _normalize_for_diff(field_name: str, value: Any) -> Any:
             item = dict(raw_def)
             item.setdefault("options", [])
             item.setdefault("is_active", True)
+            if isinstance(item["options"], list):
+                item["options"] = [_normalize_option(option) for option in item["options"]]
             normalized[key] = item
         return normalized
     return value

@@ -3,6 +3,7 @@
  * billing-summary) y del parte diario de `/api/v2/companies/{id}/daily-report`.
  * Se convierten a los tipos camelCase de `lib/types` en `./work-log-query-adapters.ts`.
  */
+import type { WorklogOption } from "@/lib/worklog-definitions";
 import type { WorkLogV2 } from "./types";
 
 export interface WorkLogTotalsV2 {
@@ -107,7 +108,7 @@ export interface DailyReportLogV2 {
 export interface DailyReportWorkTypeV2 {
     label: string;
     unit: string;
-    options?: string[];
+    options?: Array<string | WorklogOption>;
     is_active?: boolean;
     [key: string]: unknown;
 }

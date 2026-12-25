@@ -69,7 +69,7 @@ const rateFormSchema = z.object({
   isGross: z.boolean().default(true),
   // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
   taxOverrides: z.record(z.number().min(0).max(1).nullable()).default({}),
-  extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({}),
+  extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]) }))).default({}),
 });
 
 type RateFormValues = z.infer<typeof rateFormSchema>;
@@ -666,6 +666,7 @@ export default function ProfilePage() {
                                     <ExtrasFields
                                       idPrefix={key}
                                       options={def.options}
+                                      unit={def.unit}
                                       value={field.value}
                                       onChange={field.onChange}
                                       disabled={!canEditRates}

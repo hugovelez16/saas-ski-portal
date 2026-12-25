@@ -139,16 +139,40 @@ ENTRADAS: list[dict] = [_desde_grid(caso) for caso in GRID] + CASOS_LIMITE
 IDS: list[str] = [entrada["id"] for entrada in ENTRADAS]
 
 
+def _definicion(entrada: dict) -> dict:
+    """Definicion del tipo de turno usada en la llamada.
+
+    R-TAR-17: las options salen de rate.extras con el valor crudo de per_unit (solo True cuenta como
+    por unidad; "true" o 1 no). Sin extras, la definicion no lleva clave options, como antes.
+    """
+    definicion = {"unit": entrada["unidad"], "label": entrada["unidad"], "fields": []}
+    extras = entrada["rate"].get("extras")
+    if extras:
+        definicion["options"] = [
+            {"name": nombre, "per_unit": valor.get("per_unit", False)} for nombre, valor in extras.items()
+        ]
+    return definicion
+
+
 def invocar(funcion, entrada: dict) -> dict:
     """Llama a `funcion` con la firma de crud, con copias de la entrada."""
-    definicion = {"unit": entrada["unidad"], "label": entrada["unidad"], "fields": []}
     return funcion(
         copy.deepcopy(entrada["log"]),
-        definicion,
+        _definicion(entrada),
         copy.deepcopy(entrada["rate"]),
         copy.deepcopy(entrada["tax"]),
         is_gross=entrada["is_gross"],
     )
+
+
+def _esperado(dorado: dict, entrada: dict) -> str:
+    """Dorado serializado, con snapshot.definition sustituida por la definicion usada (R-TAR-15).
+
+    El dorado se genero con la definicion antigua (sin options); el resto de la salida se compara byte a byte.
+    """
+    esperado = copy.deepcopy(dorado[entrada["id"]])
+    esperado["snapshot"]["definition"] = _definicion(entrada)
+    return json.dumps(esperado)
 
 
 def _servicio():
@@ -180,14 +204,14 @@ def test_dorado_contiene_exactamente_los_ids_de_entrada(dorado):
 def test_dominio_reproduce_el_dorado(entrada, dorado):
     # #230: sin cambio de comportamiento; comparacion de cadena (tipos, orden de claves, etiquetas)
     obtenido = invocar(_servicio().calculate_work_log, entrada)
-    assert json.dumps(obtenido) == json.dumps(dorado[entrada["id"]])
+    assert json.dumps(obtenido) == _esperado(dorado, entrada)
 
 
 @pytest.mark.parametrize("entrada", ENTRADAS, ids=IDS)
 def test_crud_reproduce_el_dorado(entrada, dorado):
     # #230: la referencia actual sigue reproduciendo el dorado (red de seguridad del refactor)
     obtenido = invocar(calculate_work_log, entrada)
-    assert json.dumps(obtenido) == json.dumps(dorado[entrada["id"]])
+    assert json.dumps(obtenido) == _esperado(dorado, entrada)
 
 
 def test_definicion_sin_unit_lanza_error_de_unidad():

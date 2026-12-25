@@ -15,7 +15,7 @@ import { parseDate } from "@internationalized/date";
 import type { DateValue } from "react-aria-components";
 import type { WorkLogCreate } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { getActiveWorklogDefinitions } from "@/lib/worklog-definitions";
+import { getActiveWorklogDefinitions, normalizeWorklogOptions } from "@/lib/worklog-definitions";
 
 import {
     Select,
@@ -113,10 +113,8 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
         setFormData(prev => ({ ...prev, [name]: checked }));
     };
 
-    // Helper features check based on current definition array
-    const hasOption = (opt: string) => {
-        return currentDefinition?.options?.includes(opt) || false;
-    };
+    // Pluses del tipo de turno; la API puede devolver cadenas u objetos { name, per_unit }.
+    const pluses = normalizeWorklogOptions(currentDefinition?.options);
 
     const isRange = currentDefinition?.unit === "days"; // unidad en dias: el turno es un rango de fechas
     const isFixed = currentDefinition?.unit === "fixed";
@@ -236,11 +234,11 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                 />
             </div>
 
-            {currentDefinition?.options?.length > 0 && (
+            {pluses.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-4 items-start gap-2 sm:gap-4">
                     <Label className="text-left sm:text-right pt-0 sm:pt-2">Opciones</Label>
                     <div className="sm:col-span-3 space-y-2">
-                        {currentDefinition.options.map((optionName: string) => (
+                        {pluses.map(({ name: optionName }) => (
                             <div key={optionName} className="flex items-center space-x-2">
                                 <Switch
                                     id={`opt_${optionName}`}

@@ -41,6 +41,56 @@ def get_worklog_unit(type_def: dict) -> str:
     return unit
 
 
+def per_unit_options(type_def: dict) -> frozenset[str]:
+    """Nombres de los plus del tipo de turno con modo por unidad (R-TAR-17).
+
+    Tolera cadenas antiguas (fijas), None, ausencia de options y elementos que no son objetos validos.
+    """
+    options = type_def.get("options") if isinstance(type_def, dict) else None
+    if not isinstance(options, list):
+        return frozenset()
+    return frozenset(
+        option["name"]
+        for option in options
+        if isinstance(option, dict) and isinstance(option.get("name"), str) and option.get("per_unit") is True
+    )
+
+
+def snapshot_type_def(definition: dict, rate_applied: Any) -> dict:
+    """Definicion de tipo para recalcular un turno con su snapshot guardado (R-TUR-19, R-TAR-17).
+
+    Los snapshots anteriores a #484 guardan las opciones como cadenas y el modo por unidad en
+    rate_applied["extras"][plus]["per_unit"]. Si la definicion ya usa objetos o rate_applied no trae
+    per_unit, devuelve definition tal cual. Si no, devuelve una copia con options como objetos
+    {"name", "per_unit"}; la entrada no se muta.
+    """
+    if not isinstance(definition, dict):
+        return definition
+    options = definition.get("options")
+    if isinstance(options, list) and any(isinstance(option, dict) for option in options):
+        return definition
+    extras = rate_applied.get("extras") if isinstance(rate_applied, dict) else None
+    if not isinstance(extras, dict):
+        extras = {}
+    if not any(isinstance(extra, dict) and "per_unit" in extra for extra in extras.values()):
+        return definition
+
+    def modo(nombre: str) -> bool:
+        extra = extras.get(nombre)
+        return isinstance(extra, dict) and extra.get("per_unit") is True
+
+    nuevas: list[dict[str, Any]] = []
+    if isinstance(options, list):
+        nuevas = [{"name": option, "per_unit": modo(option)} for option in options if isinstance(option, str)]
+    nombres = {option["name"] for option in nuevas}
+    nuevas.extend(
+        {"name": nombre, "per_unit": modo(nombre)}
+        for nombre, extra in extras.items()
+        if nombre not in nombres and isinstance(extra, dict) and "per_unit" in extra
+    )
+    return {**definition, "options": nuevas}
+
+
 @dataclass(frozen=True)
 class _Liquidacion:
     amount_base: Decimal
@@ -148,9 +198,11 @@ def calculate_work_log(
     }
     duration = compute_duration(unit, log_data)
 
+    # El modo por unidad sale del tipo de turno; un per_unit de la tarifa no se usa.
+    por_unidad = per_unit_options(company_def)
     opciones = log_data.get("extra_data", {}).get("opciones", {})
     extras = (
-        (clave, safe_decimal(valor.get("value", 0)), valor.get("per_unit") is True)
+        (clave, safe_decimal(valor.get("value", 0)), clave in por_unidad)
         for clave, valor in user_rate.get("extras", {}).items()
         if opciones.get(clave) is True
     )
@@ -190,11 +242,13 @@ class WorkLogCalculationService:
         rate_definition: RateDefinition,
         tax_configuration: TaxConfiguration,
         options: Optional[dict[str, bool]] = None,
+        per_unit_options: frozenset[str] = frozenset(),
     ) -> CalculationSnapshot:
+        # `per_unit_options` es el parametro (nombres con modo por unidad del tipo); no se llama a la funcion del modulo.
         unit = duration.unit.value
         opciones = options or {}
         extras = [
-            (clave, extra.value, extra.per_unit)
+            (clave, extra.value, clave in per_unit_options)
             for clave, extra in rate_definition.extras.items()
             if opciones.get(clave) is True
         ]

@@ -2,12 +2,14 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { parseRateInputValue, type ExtraFormEntry } from "@/lib/utils/rate-form";
+import { normalizeWorklogOptions, perUnitLabel } from "@/lib/worklog-definitions";
 
 interface ExtrasFieldsProps {
-    /** Opciones (pluses) definidas en el tipo de turno. Sin opciones no se muestra nada. */
-    options: string[] | null | undefined;
+    /** Opciones (pluses) del tipo de turno: cadenas u objetos `{ name, per_unit }`. Sin opciones no se muestra nada. */
+    options: unknown;
+    /** Unidad del tipo de turno (`hours`, `days`, `fixed`). Solo afecta al texto del modo por unidad. */
+    unit?: string;
     value: Record<string, ExtraFormEntry> | undefined;
     onChange: (next: Record<string, ExtraFormEntry>) => void;
     disabled?: boolean;
@@ -15,25 +17,29 @@ interface ExtrasFieldsProps {
     idPrefix: string;
 }
 
-/** Importe de cada plus de un tipo de turno en la tarifa de un miembro (R-TAR-17). */
-export function ExtrasFields({ options, value, onChange, disabled = false, idPrefix }: ExtrasFieldsProps) {
-    if (!options || options.length === 0) return null;
+/**
+ * Importe de cada plus de un tipo de turno en la tarifa de un miembro (R-TAR-17).
+ * El modo de calculo se define en el tipo de turno y aqui solo se muestra como texto.
+ */
+export function ExtrasFields({ options, unit, value, onChange, disabled = false, idPrefix }: ExtrasFieldsProps) {
+    const normalized = normalizeWorklogOptions(options);
+    if (normalized.length === 0) return null;
     const current = value ?? {};
 
     function update(option: string, patch: Partial<ExtraFormEntry>) {
-        const base: ExtraFormEntry = current[option] ?? { value: 0, per_unit: false };
+        const base: ExtraFormEntry = current[option] ?? { value: 0 };
         onChange({ ...current, [option]: { ...base, ...patch } });
     }
 
     return (
         <div className="space-y-2 rounded-md border p-3" data-testid={`extras-${idPrefix}`}>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pluses</p>
-            {options.map((option) => {
-                const entry = current[option] ?? { value: 0, per_unit: false };
-                const inputId = `extra-${idPrefix}-${option}`;
+            {normalized.map((option) => {
+                const entry = current[option.name] ?? { value: 0 };
+                const inputId = `extra-${idPrefix}-${option.name}`;
                 return (
-                    <div key={option} className="flex flex-wrap items-center gap-3">
-                        <Label htmlFor={inputId} className="min-w-24 flex-1 text-sm">{option} (€)</Label>
+                    <div key={option.name} className="flex flex-wrap items-center gap-3">
+                        <Label htmlFor={inputId} className="min-w-24 flex-1 text-sm">{option.name} (€)</Label>
                         <Input
                             id={inputId}
                             type="number"
@@ -42,18 +48,9 @@ export function ExtrasFields({ options, value, onChange, disabled = false, idPre
                             className="h-9 w-28"
                             disabled={disabled}
                             value={entry.value ?? ""}
-                            onChange={(e) => update(option, { value: parseRateInputValue(e.target.value, "") as number | "" })}
+                            onChange={(e) => update(option.name, { value: parseRateInputValue(e.target.value, "") as number | "" })}
                         />
-                        <div className="flex items-center gap-2">
-                            <Switch
-                                id={`${inputId}-per-unit`}
-                                aria-label={`${option} por unidad`}
-                                checked={entry.per_unit}
-                                disabled={disabled}
-                                onCheckedChange={(checked) => update(option, { per_unit: checked })}
-                            />
-                            <Label htmlFor={`${inputId}-per-unit`} className="text-xs text-muted-foreground">Por unidad</Label>
-                        </div>
+                        <span className="text-xs text-muted-foreground">{perUnitLabel(unit, option.per_unit)}</span>
                     </div>
                 );
             })}

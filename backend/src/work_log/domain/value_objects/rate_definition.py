@@ -11,9 +11,10 @@ from src.work_log.domain.value_objects.money import safe_decimal
 
 @dataclass(frozen=True)
 class RateExtra:
+    """Extra de la tarifa de un miembro. El modo por unidad lo fija el tipo de turno (R-TAR-17)."""
+
     name: str
     value: Decimal
-    per_unit: bool
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,7 @@ class RateDefinition:
             for k, v in raw_extras.items():
                 if isinstance(v, dict):
                     val = safe_decimal(v.get("value", 0))
-                    per_unit = v.get("per_unit") is True
-                    extras_dict[k] = RateExtra(name=k, value=val, per_unit=per_unit)
+                    extras_dict[k] = RateExtra(name=k, value=val)
 
         return cls(
             base_rate=base_rate,

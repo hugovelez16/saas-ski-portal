@@ -300,6 +300,122 @@ def test_recalculate_flag_uses_current_rate_and_definition(client, db, role):
     assert snapshot["definition"]["unit"] == "fixed"
 
 
+# --- Modo por unidad de los pluses con snapshot antiguo (R-TUR-19, R-TAR-17) ---
+
+
+def _plus_definitions(plus_per_unit):
+    """Tipo vigente de la empresa con el plus en formato nuevo (objeto con per_unit)."""
+    return {
+        "particular": {
+            "unit": "hours",
+            "label": "Particular",
+            "fields": [],
+            "options": [{"name": "plus", "per_unit": plus_per_unit}],
+        },
+        "tutorial": {"unit": "days", "label": "Tutorial", "fields": []},
+    }
+
+
+def _legacy_plus_snapshot(db, log_id, *, per_unit):
+    """Snapshot en formato antiguo: definition.options en cadenas y el modo solo en rate_applied.extras."""
+    snapshot = _snapshot(db, log_id)
+    snapshot["definition"]["options"] = ["plus"]
+    snapshot["rate_applied"]["base_rate"] = 10.0
+    snapshot["rate_applied"]["is_gross"] = False
+    snapshot["rate_applied"]["extras"] = {"plus": {"value": 5, "per_unit": per_unit}}
+    _set_snapshot(db, log_id, snapshot)
+
+
+def _set_plus_on(db, log_id):
+    """Activa el plus en el turno (extra_data.opciones)."""
+    log = db.get(models.WorkLog, log_id)
+    log.extra_data = {**(log.extra_data or {}), "opciones": {"plus": True}}
+    db.commit()
+
+
+def test_legacy_snapshot_plus_per_unit_true_multiplies_on_end_time_change(client, db):
+    # R-TUR-19, R-TAR-17: el snapshot manda; el tipo vigente tiene el plus fijo y no debe alterar el recalculo
+    company = make_company(db, worklog_definitions=_plus_definitions(plus_per_unit=False))
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=False)
+    log_id = _create(client, db, manager, company, worker)
+    _legacy_plus_snapshot(db, log_id, per_unit=True)
+    _set_plus_on(db, log_id)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "13:00:00"})
+
+    assert resp.status_code == 200, resp.text
+    # 4 h x 10 EUR = 40 de base; plus 5 EUR/h x 4 h = 20; neto 60 (no 45)
+    assert _amounts(db, log_id)["duration"] == pytest.approx(4.0)
+    assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
+
+
+def test_legacy_snapshot_plus_per_unit_false_stays_fixed_on_end_time_change(client, db):
+    # R-TUR-19, R-TAR-17: per_unit false en el snapshot da importe fijo aunque el tipo vigente lo tenga fijo
+    company = make_company(db, worklog_definitions=_plus_definitions(plus_per_unit=False))
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=False)
+    log_id = _create(client, db, manager, company, worker)
+    _legacy_plus_snapshot(db, log_id, per_unit=False)
+    _set_plus_on(db, log_id)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "13:00:00"})
+
+    assert resp.status_code == 200, resp.text
+    # 4 h x 10 EUR = 40 de base; plus fijo 5 EUR; neto 45
+    assert _amounts(db, log_id)["net"] == pytest.approx(45.0, abs=0.01)
+
+
+def test_legacy_snapshot_plus_per_unit_survives_second_edit(client, db):
+    # R-TUR-19, R-TAR-17: una segunda edicion del mismo turno sigue calculando el plus por unidad
+    company = make_company(db, worklog_definitions=_plus_definitions(plus_per_unit=False))
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=False)
+    log_id = _create(client, db, manager, company, worker)
+    _legacy_plus_snapshot(db, log_id, per_unit=True)
+    _set_plus_on(db, log_id)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    first = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "13:00:00"})
+    assert first.status_code == 200, first.text
+    assert _amounts(db, log_id)["net"] == pytest.approx(60.0, abs=0.01)
+
+    second = client.put(f"/v2/work-logs/{log_id}", json={"end_time": "14:00:00"})
+
+    assert second.status_code == 200, second.text
+    # 5 h x 10 EUR = 50 de base; plus 5 EUR/h x 5 h = 25; neto 75
+    assert _amounts(db, log_id)["duration"] == pytest.approx(5.0)
+    assert _amounts(db, log_id)["net"] == pytest.approx(75.0, abs=0.01)
+
+
+def test_recalculate_with_current_rates_ignores_member_rate_per_unit(client, db):
+    # R-TAR-17, R-TUR-19: con ?recalculate_with_current_rates el modo lo da el tipo vigente, no la tarifa del miembro
+    company = make_company(db, worklog_definitions=_plus_definitions(plus_per_unit=False))
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company, is_gross=False)
+    log_id = _create(client, db, manager, company, worker)
+    _set_member_rates(
+        db,
+        worker,
+        company,
+        {"particular": {"base_rate": 10.0, "tax_overrides": {}, "extras": {"plus": {"value": 5, "per_unit": True}}}},
+    )
+    _set_plus_on(db, log_id)
+    as_user(client, manager, company, claims=MANAGER_CLAIMS)
+
+    resp = client.put(
+        f"/v2/work-logs/{log_id}",
+        params={"recalculate_with_current_rates": "true"},
+        json={"description": "Recalculo con tarifa vigente"},
+    )
+
+    assert resp.status_code == 200, resp.text
+    # Duracion 2 h (09:00-11:00): base 2 x 10 = 20; plus fijo del tipo vigente 5; neto 25 (no 30)
+    assert _amounts(db, log_id)["net"] == pytest.approx(25.0, abs=0.01)
+
+
 # --- is_gross por miembro (R-TAR-05, R-TUR-19) ---
 
 

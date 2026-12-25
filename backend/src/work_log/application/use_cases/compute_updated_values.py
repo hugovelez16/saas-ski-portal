@@ -13,7 +13,11 @@ from src.work_log.application.use_cases.write_common import (
     owner_name,
 )
 from src.work_log.domain.entities.work_log import WorkLog
-from src.work_log.domain.services.work_log_calculation_service import calculate_work_log, resolve_worklog_type_def
+from src.work_log.domain.services.work_log_calculation_service import (
+    calculate_work_log,
+    resolve_worklog_type_def,
+    snapshot_type_def,
+)
 
 
 def check_update_dates(log: WorkLog, new_data: dict) -> None:
@@ -99,8 +103,9 @@ async def compute_updated_values(
         # Un snapshot sin esos datos (turno antiguo) cae a los vigentes.
         member = await member_repo.get_membership(owner_id, str(company_id)) if company_id else None
         snap_def = snapshot.get("definition")
+        # R-TAR-17: en snapshots anteriores a #484 el modo por unidad sale de rate_applied, no de la definicion
         type_def = (
-            snap_def
+            snapshot_type_def(snap_def, snapshot.get("rate_applied"))
             if isinstance(snap_def, dict)
             else resolve_worklog_type_def(defs, work_type, require_active=False)
         )

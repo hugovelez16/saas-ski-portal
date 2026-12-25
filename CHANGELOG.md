@@ -31,6 +31,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- El modo de calculo de cada plus (fijo por turno o por unidad) se define en el tipo de turno y es igual para todos los miembros; la tarifa del miembro lleva solo el importe. La migracion `b7e1a0d1001f` convierte los pluses existentes a importe fijo; los turnos ya guardados no se recalculan (#484)
 - PostHog recibe también el nombre de la empresa activa en el identify (`company_name`), obtenido en silencio al identificar la sesión; si la empresa conserva el nombre por defecto `Empresa de <Nombre> <Apellido>`, se envía el valor genérico `usuario` en lugar del nombre (#480)
 
 ### Corregido
