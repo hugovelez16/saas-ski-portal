@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Acceso a ayuda por WhatsApp en el panel de ayuda, el menú Más y el sidebar, con el nombre del usuario y la empresa activa en el mensaje prefijado (#497)
 - Contador "Miembros con avisos activos" en `/admin/notifications`: miembros activos con los avisos activados y al menos un dispositivo suscrito, para distinguirlos de las suscripciones activas (#458)
 - Base de avisos al administrador de plataforma: preferencias propias (`GET` y `PUT /api/v2/admin/notification-preferences/me`), avisos sin empresa con textos fijos, encolado que no bloquea la operacion origen y despacho que respeta categorias y horas de silencio salvo en avisos criticos; el correo de estos avisos muestra "Ver en el panel" (#467)
 - Edicion en la interfaz del importe de cada plus (`extras`) en la tarifa de un miembro, con importe y modo por unidad, en el perfil, la ficha del miembro del manager y el dialogo del administrador de plataforma; respeta los permisos de edicion de tarifas (#477)

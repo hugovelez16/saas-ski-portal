@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { HelpCircle } from "lucide-react"
+import { HelpCircle, MessageCircle } from "lucide-react"
 
 import { useAuth } from "@/context/AuthContext"
 import { getHelpContent, resolveHelpRole } from "@/lib/help"
+import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
@@ -32,6 +33,7 @@ export function HelpButton() {
     const { start } = useTutorial()
     const isMobileLayout = useMobileLayout()
     const { keyboardOpen } = useVisualViewport()
+    const whatsAppUrl = useSupportWhatsAppUrl()
     // Issue #327: con otro dialogo abierto (p. ej. la hoja "Más") el boton flotante se oculta.
     const [overlayOpen, setOverlayOpen] = useState(false)
 
@@ -130,6 +132,17 @@ export function HelpButton() {
                                 </Link>
                             </Button>
                         )}
+                        <Button asChild variant="outline">
+                            <a
+                                href={whatsAppUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ph-no-capture"
+                            >
+                                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                                Escribir por WhatsApp
+                            </a>
+                        </Button>
                         <Button
                             type="button"
                             variant="outline"

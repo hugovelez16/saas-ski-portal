@@ -22,6 +22,7 @@ import {
     Building2,
     Scale,
     LifeBuoy,
+    MessageCircle,
     Sparkles
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -30,6 +31,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
+import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
 
 
 // Sidebar Context for global state if needed
@@ -62,6 +64,7 @@ export type NavGroup = {
 export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { expanded, setExpanded } = useContext(SidebarContext);
     const { user, logout, stopImpersonation } = useAuth();
+    const whatsAppUrl = useSupportWhatsAppUrl();
     const { openSupportReport } = useSupportReport();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -239,6 +242,17 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     <span>Soporte</span>
                                 </button>
 
+                                <a
+                                    href={whatsAppUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="ph-no-capture flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <MessageCircle size={18} className="flex-shrink-0" />
+                                    <span>WhatsApp</span>
+                                </a>
+
                                 <Link
                                     href="/aviso-legal"
                                     onClick={() => setMobileOpen(false)}
@@ -413,6 +427,21 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         <LifeBuoy size={18} className="flex-shrink-0" />
                         {expanded && <span>Soporte</span>}
                     </button>
+
+                    <a
+                        href={whatsAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="WhatsApp"
+                        title="WhatsApp"
+                        className={cn(
+                            "ph-no-capture flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <MessageCircle size={18} className="flex-shrink-0" />
+                        {expanded && <span>WhatsApp</span>}
+                    </a>
 
                     <Link
                         href="/aviso-legal"
