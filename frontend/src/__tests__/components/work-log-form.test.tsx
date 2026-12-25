@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { WorkLogForm } from '@/components/work-log/work-log-form';
 
 // Issue #338: el formulario de turno no ofrece tipo, fechas ni horas si la empresa no tiene
@@ -17,7 +17,10 @@ const days = { label: 'Viaje de grupo', unit: 'days', options: [], is_active: tr
 const fixed = { label: 'Jornada completa', unit: 'fixed', options: [], is_active: true };
 const inactive = { label: 'Tipo antiguo', unit: 'hours', options: [], is_active: false };
 
-const renderForm = (worklogDefinitions: Record<string, any> | undefined | null) => {
+const renderForm = (
+    worklogDefinitions: Record<string, any> | undefined | null,
+    opciones: Record<string, boolean> = {},
+) => {
     const setLogType = vi.fn();
     const setFormData = vi.fn();
     const companies = [{ id: COMPANY_ID, name: 'Escuela Norte', worklogDefinitions }];
@@ -25,7 +28,7 @@ const renderForm = (worklogDefinitions: Record<string, any> | undefined | null) 
     const selectedType = Object.keys(worklogDefinitions ?? {})[0] ?? '';
     render(
         <WorkLogForm
-            formData={{ companyId: COMPANY_ID, extraData: { datos: {}, opciones: {} } }}
+            formData={{ companyId: COMPANY_ID, extraData: { datos: {}, opciones } }}
             setFormData={setFormData}
             logType={selectedType}
             setLogType={setLogType}
@@ -90,6 +93,53 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
         expect(screen.getByRole('radio', { name: 'Clase particular' })).toBeInTheDocument();
         expect(screen.queryByRole('radio', { name: 'Tipo antiguo' })).not.toBeInTheDocument();
         expect(screen.getAllByRole('radio')).toHaveLength(1);
+    });
+
+    // R-TAR-17: un plus (option) se pinta como switch con su nombre, en cadenas (formato antiguo)
+    it('con options en cadenas pinta un switch por plus', () => {
+        renderForm({ clase: { ...hours, options: ['Nocturnidad', 'Festivo'] } });
+
+        expect(screen.getByRole('switch', { name: 'Nocturnidad' })).toBeInTheDocument();
+        expect(screen.getByRole('switch', { name: 'Festivo' })).toBeInTheDocument();
+    });
+
+    // R-TAR-17: un plus en objeto {name, per_unit} se pinta igual que una cadena
+    it('con options en objetos pinta un switch por plus con su nombre', () => {
+        renderForm({
+            clase: {
+                ...hours,
+                options: [
+                    { name: 'Nocturnidad', per_unit: true },
+                    { name: 'Festivo', per_unit: false },
+                ],
+            },
+        });
+
+        expect(screen.getByRole('switch', { name: 'Nocturnidad' })).toBeInTheDocument();
+        expect(screen.getByRole('switch', { name: 'Festivo' })).toBeInTheDocument();
+    });
+
+    // R-TAR-17: el turno guarda el plus marcado en extraData.opciones con su nombre
+    it('al activar un plus guarda extraData.opciones[name] = true', () => {
+        const { setFormData } = renderForm({
+            clase: { ...hours, options: [{ name: 'Nocturnidad', per_unit: true }] },
+        });
+
+        // El formulario ya llama a setFormData al montar: solo interesa la llamada del plus.
+        setFormData.mockClear();
+        fireEvent.click(screen.getByRole('switch', { name: 'Nocturnidad' }));
+
+        expect(setFormData).toHaveBeenCalledTimes(1);
+        const updater = setFormData.mock.calls[0][0];
+        const next = updater({ extraData: { datos: {}, opciones: {} } });
+        expect(next.extraData.opciones).toEqual({ Nocturnidad: true });
+    });
+
+    // R-TAR-17: un plus ya marcado en el formulario aparece activado
+    it('refleja en el switch el valor guardado en extraData.opciones', () => {
+        renderForm({ clase: { ...hours, options: [{ name: 'Nocturnidad', per_unit: true }] } }, { Nocturnidad: true });
+
+        expect(screen.getByRole('switch', { name: 'Nocturnidad' })).toBeChecked();
     });
 
     // Regresion: con un tipo de unidad hours activo el formulario se comporta como antes

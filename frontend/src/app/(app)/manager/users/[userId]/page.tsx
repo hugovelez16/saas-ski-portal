@@ -62,7 +62,7 @@ const memberConfigSchema = z.object({
     rates: z.record(numericSchema),
     // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
     taxOverrides: z.record(z.number().min(0).max(1).nullable()),
-    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({})
+    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]) }))).default({})
 });
 
 type MemberConfigValues = z.infer<typeof memberConfigSchema>;
@@ -299,6 +299,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                                     <ExtrasFields
                                                         idPrefix={key}
                                                         options={def.options}
+                                                        unit={def.unit}
                                                         value={field.value}
                                                         onChange={field.onChange}
                                                     />

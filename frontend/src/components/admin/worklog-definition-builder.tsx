@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { WorklogDefinitionUsage } from "@/lib/api/v2/types";
+import { normalizeWorklogOptions, perUnitLabel, type WorklogOption } from "@/lib/worklog-definitions";
 
 interface WorklogDefinitionItem {
     key: string;
@@ -33,7 +34,7 @@ interface WorklogDefinitionItem {
     data: {
         label: string;
         unit: "hours" | "days" | "fixed";
-        options: string[];
+        options: WorklogOption[];
         is_active: boolean;
     };
 }
@@ -53,7 +54,7 @@ function toItems(initialValue: Record<string, any>): WorklogDefinitionItem[] {
             data: {
                 label: typeof def.label === "string" ? def.label : key,
                 unit: def.unit === "days" || def.unit === "fixed" ? def.unit : "hours",
-                options: Array.isArray(def.options) ? def.options.filter((o: unknown) => typeof o === "string") : [],
+                options: normalizeWorklogOptions(def.options),
                 is_active: def.is_active !== false,
             },
         };
@@ -68,7 +69,7 @@ function serializeItems(items: WorklogDefinitionItem[]): Record<string, any> {
         out[cleanKey] = {
             label: item.data.label.trim() || cleanKey,
             unit: item.data.unit || "hours",
-            options: item.data.options || [],
+            options: (item.data.options || []).map((opt) => ({ name: opt.name, per_unit: opt.per_unit === true })),
             is_active: item.data.is_active !== false,
         };
     });
@@ -141,14 +142,16 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
         setTypes((prev) => {
             const currentItem = prev[index];
             const currentArray = currentItem.data.options || [];
-            if (currentArray.includes(clean)) return prev;
+            if (currentArray.some((opt) => opt.name === clean)) return prev;
             return prev.map((t, i) =>
-                i === index ? { ...t, data: { ...t.data, options: [...currentArray, clean] } } : t,
+                i === index
+                    ? { ...t, data: { ...t.data, options: [...currentArray, { name: clean, per_unit: false }] } }
+                    : t,
             );
         });
     };
 
-    const handleRemoveOption = (index: number, itemToRemove: string) => {
+    const handleRemoveOption = (index: number, nameToRemove: string) => {
         setTypes((prev) =>
             prev.map((t, i) =>
                 i === index
@@ -156,7 +159,25 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                           ...t,
                           data: {
                               ...t.data,
-                              options: (t.data.options || []).filter((item) => item !== itemToRemove),
+                              options: (t.data.options || []).filter((opt) => opt.name !== nameToRemove),
+                          },
+                      }
+                    : t,
+            ),
+        );
+    };
+
+    const handleOptionPerUnitChange = (index: number, name: string, perUnit: boolean) => {
+        setTypes((prev) =>
+            prev.map((t, i) =>
+                i === index
+                    ? {
+                          ...t,
+                          data: {
+                              ...t.data,
+                              options: (t.data.options || []).map((opt) =>
+                                  opt.name === name ? { ...opt, per_unit: perUnit } : opt,
+                              ),
                           },
                       }
                     : t,
@@ -288,22 +309,37 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                     Opciones Extra (Pluses)
                                 </Label>
                                 <div className="space-y-2">
-                                    <div className="flex flex-wrap gap-2 mb-2">
-                                        {(typeObj.data.options || []).map((opt) => (
-                                            <span
-                                                key={opt}
-                                                className="inline-flex items-center gap-1 px-2 py-1 bg-secondary text-secondary-foreground text-xs rounded-full"
+                                    <div className="space-y-2 mb-2">
+                                        {(typeObj.data.options || []).map((opt, optIndex) => (
+                                            <div
+                                                key={`${opt.name}-${optIndex}`}
+                                                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border bg-white px-2 py-1.5 dark:bg-slate-950"
                                             >
-                                                {opt}
+                                                <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                                                    {opt.name}
+                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <Switch
+                                                        id={`opt-per-unit-${index}-${optIndex}`}
+                                                        aria-label={`${opt.name} por unidad`}
+                                                        checked={opt.per_unit}
+                                                        onCheckedChange={(checked) =>
+                                                            handleOptionPerUnitChange(index, opt.name, checked)
+                                                        }
+                                                    />
+                                                    <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                                        {perUnitLabel(typeObj.data.unit, opt.per_unit)}
+                                                    </span>
+                                                </div>
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleRemoveOption(index, opt)}
-                                                    className="hover:text-foreground/50"
-                                                    aria-label={`Quitar opcion ${opt}`}
+                                                    onClick={() => handleRemoveOption(index, opt.name)}
+                                                    className="px-1 text-base leading-none text-muted-foreground hover:text-foreground"
+                                                    aria-label={`Quitar opcion ${opt.name}`}
                                                 >
                                                     &times;
                                                 </button>
-                                            </span>
+                                            </div>
                                         ))}
                                     </div>
                                     <div className="flex gap-2">

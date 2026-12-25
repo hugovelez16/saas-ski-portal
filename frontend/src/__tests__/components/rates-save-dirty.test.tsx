@@ -195,7 +195,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
                 name: "Escuela Norte",
                 isManaged,
                 worklogDefinitions: {
-                    particular: { label: "Particular", unit: "hours", options: ["festivo"] },
+                    particular: { label: "Particular", unit: "hours", options: [{ name: "festivo", per_unit: true }] },
                     tutorial: { label: "Tutorial", unit: "hours" },
                 },
                 taxConfig: {},
@@ -212,6 +212,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
                         particular: {
                             base_rate: 30,
                             tax_overrides: {},
+                            // R-TAR-17: datos antiguos con per_unit dentro de extras; el formulario no lo usa
                             extras: { festivo: { value: 5, per_unit: true } },
                         },
                         tutorial: { base_rate: 10, tax_overrides: {} },
@@ -220,7 +221,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             ]);
         }
 
-        // R-TAR-17, R-ACC-70: empresa gestionada, el worker ve los pluses en solo lectura
+        // R-TAR-17, R-ACC-70: empresa gestionada, el worker ve el importe y el modo en solo lectura
         it("muestra los pluses en solo lectura al worker de empresa gestionada (R-ACC-70)", async () => {
             setupExtrasMocks(true);
             renderWithQuery(<ProfilePage />);
@@ -228,12 +229,14 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             const input = await screen.findByLabelText("festivo (€)");
             expect((input as HTMLInputElement).value).toBe("5");
             expect(input).toBeDisabled();
-            expect(screen.getByRole("switch", { name: "festivo por unidad" })).toBeDisabled();
+            // R-TAR-17: el modo de calculo es texto, no un switch
+            expect(screen.getByText("Por hora")).toBeInTheDocument();
+            expect(screen.queryByRole("switch", { name: "festivo por unidad" })).not.toBeInTheDocument();
             expect(screen.queryByText("Pluses de Tutorial")).not.toBeInTheDocument();
         });
 
-        // R-TAR-17, R-ACC-71: en empresa autonoma edita y guarda extras dentro de ratesConfig
-        it("guarda el importe del plus editado en ratesConfig (R-TAR-17, R-ACC-71)", async () => {
+        // R-TAR-17, R-ACC-71: en empresa autonoma edita el importe; se guarda { value } sin per_unit
+        it("guarda el importe del plus editado en ratesConfig sin per_unit (R-TAR-17, R-ACC-71)", async () => {
             setupExtrasMocks(false);
             renderWithQuery(<ProfilePage />);
 
@@ -245,10 +248,11 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
             await waitFor(() => expect(mocks.updateUserRates).toHaveBeenCalledTimes(1));
             const ratesConfig = mocks.updateUserRates.mock.calls[0][2].ratesConfig;
-            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 9, per_unit: true } });
+            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 9 } });
         });
 
-        it("conserva los extras al guardar sin tocar los pluses", async () => {
+        // R-TAR-17, R-TAR-19: al guardar sin tocar pluses se conservan sus importes, sin per_unit heredado
+        it("conserva los importes de los extras al guardar sin tocar los pluses", async () => {
             setupExtrasMocks(false);
             renderWithQuery(<ProfilePage />);
 
@@ -261,7 +265,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             await waitFor(() => expect(mocks.updateUserRates).toHaveBeenCalledTimes(1));
             const ratesConfig = mocks.updateUserRates.mock.calls[0][2].ratesConfig;
             expect(ratesConfig.particular.base_rate).toBe(31);
-            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 5, per_unit: true } });
+            expect(ratesConfig.particular.extras).toEqual({ festivo: { value: 5 } });
         });
 
         it("deshabilita Guardar Tarifas al cargar y se habilita/deshabilita al editar o revertir tarifa", async () => {

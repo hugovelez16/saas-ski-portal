@@ -41,7 +41,7 @@ const rateFormSchema = z.object({
     isGross: z.boolean().default(false),
     // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
     taxOverrides: z.record(z.number().min(0).max(1).nullable()).default({}),
-    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]), per_unit: z.boolean() }))).default({}),
+    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]) }))).default({}),
 });
 
 type RateFormValues = z.infer<typeof rateFormSchema>;
@@ -235,6 +235,7 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                                                     <ExtrasFields
                                                         idPrefix={key}
                                                         options={worklogDefs[key].options}
+                                                        unit={worklogDefs[key].unit}
                                                         value={field.value}
                                                         onChange={field.onChange}
                                                     />
