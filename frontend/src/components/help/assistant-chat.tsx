@@ -134,12 +134,12 @@ export function AssistantChat() {
                                 : "max-w-[85%] self-start rounded-lg bg-slate-100 px-3 py-2 text-slate-900"
                         }
                     >
-                        <p className="whitespace-pre-wrap text-sm">{turn.content}</p>
+                        <p className="whitespace-pre-wrap text-sm" data-sensitive>{turn.content}</p>
                     </div>
                 ))}
                 {pending !== null && (
                     <div data-role="user" className="max-w-[85%] self-end rounded-lg bg-slate-900 px-3 py-2 text-slate-50">
-                        <p className="whitespace-pre-wrap text-sm">{pending}</p>
+                        <p className="whitespace-pre-wrap text-sm" data-sensitive>{pending}</p>
                     </div>
                 )}
                 {loading && (
@@ -149,7 +149,7 @@ export function AssistantChat() {
                 )}
             </div>
             {error !== null && (
-                <div role="alert" className="text-sm text-red-700">
+                <div role="alert" data-sensitive className="text-sm text-red-700">
                     {error}
                 </div>
             )}

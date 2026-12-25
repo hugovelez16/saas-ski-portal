@@ -79,7 +79,7 @@ El Encargado impondrá a cada subencargado obligaciones de protección de datos 
 | --- | --- |
 | Proveedor de hosting y servidores para alojar y operar la plataforma | **[PENDIENTE_DE_RELLENAR: nombre, domicilio y contacto del proveedor de hosting y servidores]** |
 | Proveedor de correo SMTP para el envío de correos transaccionales | **[PENDIENTE_DE_RELLENAR: nombre, domicilio y contacto del proveedor de correo SMTP]** |
-| PostHog Inc., analítica de uso y grabación de sesiones, con servidor en la Unión Europea; la grabación enmascara textos y campos si esta función está activada | **[PENDIENTE_DE_RELLENAR: datos de contacto y entidad contractual de PostHog aplicables al servicio]** |
+| PostHog Inc., analítica de uso y grabación de sesiones, con servidor en la Unión Europea; la grabación, si esta función está activada, enmascara los campos de formulario y los datos personales e importes mostrados | **[PENDIENTE_DE_RELLENAR: datos de contacto y entidad contractual de PostHog aplicables al servicio]** |
 
 ## 9. Transferencias internacionales
 

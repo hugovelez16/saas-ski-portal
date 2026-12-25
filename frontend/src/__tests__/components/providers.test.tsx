@@ -7,12 +7,19 @@ import {
   stripUrl,
 } from "@/components/providers";
 import posthog from "posthog-js";
+import { maskSensitiveAttribute, stripRequestUrl } from "@/lib/posthog";
 import type { ErrorNotification } from "@/lib/api";
 import { ToastAction, ToastProvider, ToastViewport } from "@/components/ui/toast";
 
-const { toastMock, setErrorNotifierMock } = vi.hoisted(() => ({
+const { toastMock, setErrorNotifierMock, pathnameState } = vi.hoisted(() => ({
   toastMock: vi.fn(),
   setErrorNotifierMock: vi.fn(),
+  pathnameState: { current: "/" },
+}));
+
+// La ruta actual se controla desde pathnameState para simular navegaciones.
+vi.mock("next/navigation", () => ({
+  usePathname: () => pathnameState.current,
 }));
 
 vi.mock("@/hooks/use-toast", () => ({
@@ -37,6 +44,8 @@ vi.mock("posthog-js", () => ({
     init: vi.fn(),
     identify: vi.fn(),
     reset: vi.fn(),
+    startSessionRecording: vi.fn(),
+    stopSessionRecording: vi.fn(),
     __loaded: false,
   },
 }));
@@ -263,6 +272,7 @@ describe("shouldRetryQuery", () => {
 describe("PostHogInit component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pathnameState.current = "/";
     Object.defineProperty(posthog, "__loaded", {
       value: false,
       writable: true,
@@ -306,11 +316,71 @@ describe("PostHogInit component", () => {
         disable_session_recording: expect.any(Boolean),
         session_recording: expect.objectContaining({
           maskAllInputs: true,
-          maskTextSelector: "*",
+          maskTextSelector: "[data-sensitive]",
         }),
         before_send: expect.any(Function),
       })
     );
+  });
+
+  // #479 contrato 1: la grabacion usa la funcion de enmascarado de atributos sensibles.
+  it("registra maskAttributeFn como maskSensitiveAttribute en session_recording", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    const config = vi.mocked(posthog.init).mock.calls[0][1] as {
+      session_recording: { maskAttributeFn?: unknown };
+    };
+    expect(typeof config.session_recording.maskAttributeFn).toBe("function");
+    expect(config.session_recording.maskAttributeFn).toBe(maskSensitiveAttribute);
+  });
+
+  // #479 contrato 3 (CLAUDE.md regla 9, RGPD): la grabacion no captura consola ni cabeceras ni cuerpos,
+  // y las URLs de red se limpian de query y hash con stripRequestUrl.
+  it("desactiva consola, cabeceras y cuerpo, y limpia las URLs de red en session_recording", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    const config = vi.mocked(posthog.init).mock.calls[0][1] as {
+      enable_recording_console_log?: unknown;
+      session_recording: {
+        maskCapturedNetworkRequestFn?: unknown;
+        recordHeaders?: unknown;
+        recordBody?: unknown;
+      };
+    };
+    expect(config.enable_recording_console_log).toBe(false);
+    expect(typeof config.session_recording.maskCapturedNetworkRequestFn).toBe("function");
+    expect(config.session_recording.maskCapturedNetworkRequestFn).toBe(stripRequestUrl);
+    expect(config.session_recording.recordHeaders).toBe(false);
+    expect(config.session_recording.recordBody).toBe(false);
+  });
+
+  // #479 contrato 2: el selector de enmascarado es el atributo data-sensitive.
+  it("usa el selector [data-sensitive] para enmascarar texto", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    const config = vi.mocked(posthog.init).mock.calls[0][1] as {
+      session_recording: { maskTextSelector: string; maskAllInputs: boolean };
+    };
+    expect(config.session_recording.maskTextSelector).toBe("[data-sensitive]");
+    expect(config.session_recording.maskAllInputs).toBe(true);
   });
 
   it("should not reinitialize when posthog.__loaded is already true", () => {
@@ -348,39 +418,42 @@ describe("PostHogInit component", () => {
     );
   });
 
-  it("should disable session recording on reset-password page", () => {
+  // #479 contrato 2: la grabacion se desactiva al iniciar en una ruta excluida.
+  it.each([
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/force-change-password",
+    "/profile",
+    "/admin",
+    "/invitations/accept",
+  ])("desactiva la grabacion al iniciar en %s", (pathname) => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    pathnameState.current = pathname;
 
-    const originalLocation = window.location;
-    delete (window as any).location;
-    (window as any).location = { ...originalLocation, pathname: "/reset-password" };
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
 
-    try {
-      render(
-        <Providers>
-          <div>Test</div>
-        </Providers>
-      );
-
-      expect(posthog.init).toHaveBeenCalledWith(
-        "phc_test",
-        expect.objectContaining({
-          disable_session_recording: true,
-        })
-      );
-    } finally {
-      (window as any).location = originalLocation;
-    }
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({
+        disable_session_recording: true,
+      })
+    );
   });
 
-  it("should enable session recording on non-reset-password page", () => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+  // #479 contrato 2: rutas no excluidas (incluidas las que solo comparten prefijo) graban.
+  it.each(["/dashboard", "/administracion", "/manager/users", "/"])(
+    "habilita la grabacion al iniciar en %s",
+    (pathname) => {
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      pathnameState.current = pathname;
 
-    const originalLocation = window.location;
-    delete (window as any).location;
-    (window as any).location = { ...originalLocation, pathname: "/dashboard" };
-
-    try {
       render(
         <Providers>
           <div>Test</div>
@@ -393,9 +466,108 @@ describe("PostHogInit component", () => {
           disable_session_recording: false,
         })
       );
-    } finally {
-      (window as any).location = originalLocation;
     }
+  );
+
+  // #479 contrato 2: al entrar en una ruta excluida se detiene la grabacion.
+  it("detiene la grabacion al navegar a una ruta excluida", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    pathnameState.current = "/dashboard";
+
+    const { rerender } = render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    // Solo se cuentan las llamadas posteriores a la navegacion.
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+    vi.mocked(posthog.startSessionRecording).mockClear();
+
+    pathnameState.current = "/reset-password/abc";
+    rerender(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(1);
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+  });
+
+  // #479 contrato 2: al salir de una ruta excluida se reanuda la grabacion.
+  it("reanuda la grabacion al navegar desde una ruta excluida a una no excluida", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    pathnameState.current = "/login";
+
+    const { rerender } = render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+    vi.mocked(posthog.startSessionRecording).mockClear();
+
+    pathnameState.current = "/dashboard";
+    rerender(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+    expect(posthog.stopSessionRecording).not.toHaveBeenCalled();
+  });
+
+  // #479 contrato 2: en cada cambio de ruta se aplica la decision segun la ruta nueva.
+  it("alterna stop y start en las navegaciones sucesivas", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    pathnameState.current = "/dashboard";
+
+    const { rerender } = render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    const navigate = (pathname: string) => {
+      pathnameState.current = pathname;
+      rerender(
+        <Providers>
+          <div>Test</div>
+        </Providers>
+      );
+    };
+
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+    vi.mocked(posthog.startSessionRecording).mockClear();
+    navigate("/profile");
+    navigate("/manager/users");
+    navigate("/admin/companies");
+
+    expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(2);
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
+  // #479 contrato 2: sin NEXT_PUBLIC_POSTHOG_KEY no se controla la grabacion.
+  it("no detiene ni reanuda la grabacion sin NEXT_PUBLIC_POSTHOG_KEY", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
+    pathnameState.current = "/login";
+
+    const { rerender } = render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    pathnameState.current = "/dashboard";
+    rerender(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.stopSessionRecording).not.toHaveBeenCalled();
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
   });
 
   it("should render PostHogProvider when NEXT_PUBLIC_POSTHOG_KEY is set", () => {

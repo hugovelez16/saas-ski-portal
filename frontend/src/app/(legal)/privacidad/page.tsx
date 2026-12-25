@@ -44,7 +44,7 @@ export default function PrivacyPolicyPage() {
             <ul>
                 <li>Alojamiento de la aplicación y de la base de datos: {LEGAL_PROVIDERS.hosting}.</li>
                 <li>Envío de correos de restablecimiento de contraseña: {LEGAL_PROVIDERS.email}.</li>
-                <li>PostHog, con servidor en la Unión Europea (eu.i.posthog.com), para analítica de uso y grabación de sesiones, únicamente si esta función está activada. PostHog identifica al usuario mediante su id interno, enmascara textos y campos de formulario y no graba el flujo de restablecimiento de contraseña. Usa persistencia en memoria: no instala cookies ni utiliza almacenamiento local del dispositivo.</li>
+                <li>PostHog, con servidor en la Unión Europea (eu.i.posthog.com), para analítica de uso y grabación de sesiones, únicamente si esta función está activada. PostHog identifica al usuario mediante su id interno, enmascara los campos de formulario y los datos personales e importes que muestra la aplicación, y no graba las pantallas de acceso, registro, recuperación de contraseña, verificación de correo, invitaciones, perfil ni administración de la plataforma. Usa persistencia en memoria: no instala cookies ni utiliza almacenamiento local del dispositivo.</li>
             </ul>
             <p>No se ceden datos a terceros, salvo cuando exista una obligación legal. Los datos de las distintas escuelas se mantienen separados.</p>
 

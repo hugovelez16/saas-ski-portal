@@ -40,6 +40,7 @@ export function ReadOnlyJsonButton({ title, value, description }: ReadOnlyJsonBu
                 </DialogHeader>
                 <pre
                     tabIndex={0}
+                    data-sensitive
                     aria-label={`JSON de ${title}`}
                     className="mt-2 max-h-[60vh] overflow-auto rounded-md border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-100"
                 >

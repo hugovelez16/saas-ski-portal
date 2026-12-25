@@ -225,7 +225,7 @@ function FacetFilter({
                             }}
                         >
                             {option.icon && <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />}
-                            {option.label}
+                            <span data-sensitive>{option.label}</span>
                         </DropdownMenuCheckboxItem>
                     );
                 })}

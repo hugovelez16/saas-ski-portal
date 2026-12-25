@@ -19,7 +19,7 @@ export function ViewAsBanner() {
                 role="status"
                 className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-900"
             >
-                <span className="flex items-center gap-2 font-medium">
+                <span className="flex items-center gap-2 font-medium" data-sensitive>
                     <Eye className="h-4 w-4 shrink-0" />
                     Suplantando a {user.firstName || user.email} (solo lectura)
                 </span>

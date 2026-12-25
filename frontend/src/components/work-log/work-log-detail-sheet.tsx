@@ -73,7 +73,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                         {!isManaged && (
                             <div className="min-w-0">
                                 <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Importe</h4>
-                                <p className="whitespace-nowrap font-medium">{formatCurrency(amount)}</p>
+                                <p className="whitespace-nowrap font-medium" data-sensitive>{formatCurrency(amount)}</p>
                             </div>
                         )}
                     </div>
@@ -87,7 +87,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                                     return (
                                         <div key={field} className="min-w-0">
                                             <h5 className="text-xs font-medium capitalize text-muted-foreground">{field}</h5>
-                                            <p className="truncate">{value ? String(value) : "-"}</p>
+                                            <p className="truncate" data-sensitive>{value ? String(value) : "-"}</p>
                                         </div>
                                     );
                                 })}
@@ -111,7 +111,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                     {log.description && (
                         <div className="space-y-1">
                             <h5 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Descripción</h5>
-                            <p className="rounded border bg-slate-50 p-3">{log.description}</p>
+                            <p className="rounded border bg-slate-50 p-3" data-sensitive>{log.description}</p>
                         </div>
                     )}
                 </div>

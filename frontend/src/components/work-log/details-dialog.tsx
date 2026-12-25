@@ -186,7 +186,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                 {definition.fields.map((field: string) => (
                                     <div key={field}>
                                         <h5 className="text-xs font-medium text-muted-foreground capitalize">{field}</h5>
-                                        <p>{log.extraData?.datos?.[field] || '-'}</p>
+                                        <p data-sensitive>{log.extraData?.datos?.[field] || '-'}</p>
                                     </div>
                                 ))}
                             </div>
@@ -196,7 +196,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                     {log.description && (
                         <div className="space-y-1">
                             <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Descripción</h5>
-                            <p className="text-sm bg-slate-50 dark:bg-slate-900/30 p-3 rounded border italic">
+                            <p className="text-sm bg-slate-50 dark:bg-slate-900/30 p-3 rounded border italic" data-sensitive>
                                 {log.description}
                             </p>
                         </div>
@@ -221,14 +221,14 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                                 {isSubtotal && <div className="h-px bg-slate-200 my-2" />}
                                                 {isTotal && <div className="h-[2px] bg-slate-200 my-2" />}
                                                 <div className={`flex justify-between items-center ${isTotal ? 'text-lg font-bold text-green-600' : isSubtotal ? 'font-bold' : ''}`}>
-                                                    <span className={cn(
+                                                    <span data-sensitive className={cn(
                                                         "text-sm",
                                                         isTax && "text-red-500 text-xs italic pl-2",
                                                         isSubtotal && "text-slate-700"
                                                     )}>
                                                         {line.label}
                                                     </span>
-                                                    <span className={cn(
+                                                    <span data-sensitive className={cn(
                                                         "font-mono",
                                                         isTax && "text-red-500 text-xs",
                                                         isTotal && "text-green-600"
@@ -245,7 +245,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                     No hay snapshot de cálculo disponible para este registro histórico.
                                     <div className="mt-2 text-sm not-italic font-bold text-foreground flex justify-between">
                                         <span>Total Cobrado:</span>
-                                        <span>{formatCurrency(log.netAmount || log.amount || 0)}</span>
+                                        <span data-sensitive>{formatCurrency(log.netAmount || log.amount || 0)}</span>
                                     </div>
                                 </div>
                             )}

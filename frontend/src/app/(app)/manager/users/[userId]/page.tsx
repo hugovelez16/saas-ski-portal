@@ -611,8 +611,8 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
     if (isLoadingUser) return <div className="p-8">Loading user details...</div>;
     if (isErrorUser) return (
         <div className="p-8 text-red-500">
-            Error loading user details: {errorUser?.message || "Unknown Error"}
-            <pre className="mt-2 text-xs bg-slate-100 p-2 rounded text-slate-800">
+            Error loading user details: <span data-sensitive>{errorUser?.message || "Unknown Error"}</span>
+            <pre className="mt-2 text-xs bg-slate-100 p-2 rounded text-slate-800" data-sensitive>
                 {JSON.stringify(errorUser, null, 2)}
             </pre>
         </div>
@@ -650,14 +650,14 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                         <UserIcon size={32} />
                     </div>
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">{user.firstName} {user.lastName}</h1>
+                        <h1 className="text-3xl font-bold tracking-tight" data-sensitive>{user.firstName} {user.lastName}</h1>
                         <div className="flex items-center gap-2 text-muted-foreground">
-                            <span>{user.email}</span>
+                            <span data-sensitive>{user.email}</span>
                             <span>•</span>
                             <Badge variant={user.isActive ? "default" : "destructive"}>
                                 {user.isActive ? "Active" : "Inactive"}
                             </Badge>
-                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground">{user.id}</Badge>
+                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive>{user.id}</Badge>
                         </div>
                         <div className="flex gap-2 mt-1">
                             {user.isActiveWorker && <Badge variant="secondary" className="text-xs border-green-200 bg-green-50 text-green-700">Worker</Badge>}
@@ -726,7 +726,7 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                 <TabsContent value="work-logs" className="space-y-4">
                     {isLogsError && (
                         <div className="bg-red-50 text-red-600 p-4 rounded-md border border-red-200">
-                            Error loading work logs: {(logsError as any)?.message || "Unknown error"}
+                            Error loading work logs: <span data-sensitive>{(logsError as any)?.message || "Unknown error"}</span>
                         </div>
                     )}
                     <FilterBar config={filterConfig} onFilterChange={setFilters} />

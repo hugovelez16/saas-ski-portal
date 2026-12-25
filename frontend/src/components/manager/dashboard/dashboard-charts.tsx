@@ -114,7 +114,7 @@ export function DashboardCharts({
                 </CardHeader>
 
                 <CardContent className="pt-4 pl-0 pr-4">
-                    <div className="h-[280px] w-full">
+                    <div className="h-[280px] w-full" data-sensitive>
                         {timeSeriesData.length === 0 ? (
                             <div className="h-full flex items-center justify-center text-xs text-muted-foreground italic">
                                 No hay datos de actividad para graficar en este período.

@@ -248,7 +248,7 @@ export default function ManagerCalendarPage() {
                                 <SelectItem value="all">Todos los miembros</SelectItem>
                                 {companyMembers.map((m: any) => (
                                     <SelectItem key={m.id} value={m.id}>
-                                        {m.firstName} {m.lastName}
+                                        <span data-sensitive>{m.firstName} {m.lastName}</span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>
