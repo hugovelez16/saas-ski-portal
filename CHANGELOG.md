@@ -28,6 +28,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Base de avisos al administrador de plataforma: preferencias propias (`GET` y `PUT /api/v2/admin/notification-preferences/me`), avisos sin empresa con textos fijos, encolado que no bloquea la operacion origen y despacho que respeta categorias y horas de silencio salvo en avisos criticos; el correo de estos avisos muestra "Ver en el panel" (#467)
 - Edicion en la interfaz del importe de cada plus (`extras`) en la tarifa de un miembro, con importe y modo por unidad, en el perfil, la ficha del miembro del manager y el dialogo del administrador de plataforma; respeta los permisos de edicion de tarifas (#477)
 
+### Cambiado
+
+- PostHog recibe también el nombre de la empresa activa en el identify (`company_name`), obtenido en silencio al identificar la sesión; si la empresa conserva el nombre por defecto `Empresa de <Nombre> <Apellido>`, se envía el valor genérico `usuario` en lugar del nombre (#480)
+
 ### Corregido
 
 - Guardar la tarifa desde la interfaz ya no borra los `extras` que el miembro tenia (#477)
