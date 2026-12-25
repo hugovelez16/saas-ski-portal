@@ -30,6 +30,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Las grabaciones de sesion de PostHog enmascaran solo los datos privados (`data-sensitive`) y los campos, en lugar de todo el texto, y no graban las pantallas de acceso, invitaciones, perfil ni `/admin`; se actualiza la politica de privacidad (#479)
 - Guardar la tarifa desde la interfaz ya no borra los `extras` que el miembro tenia (#477)
 - Las horas de los turnos del feed iCal ya no salen desplazadas al importarlo: `DTSTART` y `DTEND` con hora llevan `TZID=Europe/Madrid`, y el calendario incluye `VTIMEZONE` y `X-WR-TIMEZONE` (#465)
 
