@@ -1,3 +1,5 @@
+import type { WorklogOption } from "@/lib/worklog-definitions";
+
 /**
  * User Profile Interface.
  */
@@ -67,6 +69,8 @@ export interface Company {
     ratesConfig?: DynamicRateConfig | null;
     isGross?: boolean | null;
     isManaged?: boolean;
+    /** Solo se informa para el worker de una empresa autonoma (#466). */
+    hasSingleActiveMember?: boolean | null;
     isActive?: boolean;
 }
 
@@ -167,7 +171,8 @@ export interface DailyReportLog {
 export interface DailyReportWorkType {
     label: string;
     unit: string;
-    options?: string[];
+    /** Pluses: cadenas (formato antiguo) u objetos { name, per_unit }. Normalizar con normalizeWorklogOptions. */
+    options?: Array<string | WorklogOption>;
     is_active?: boolean;
     [key: string]: unknown;
 }

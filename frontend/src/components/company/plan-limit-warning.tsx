@@ -41,16 +41,16 @@ function ConfirmationBody({ limit }: { limit: PlanLimitConfirmationRequired }) {
             <div className="grid grid-cols-2 gap-3 rounded-md border bg-slate-50 p-3 dark:bg-slate-900/50">
                 <div>
                     <p className="text-xs font-medium text-muted-foreground">Coste adicional del mes</p>
-                    <p className="text-base font-semibold text-indigo-600 dark:text-indigo-400">
+                    <p className="text-base font-semibold text-indigo-600 dark:text-indigo-400" data-sensitive>
                         {formatCurrency(limit.extra_cost)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        {limit.extra_members} {roleLabel} extra a {formatCurrency(limit.unit_price)} cada uno
+                        {limit.extra_members} {roleLabel} extra a <span data-sensitive>{formatCurrency(limit.unit_price)}</span> cada uno
                     </p>
                 </div>
                 <div>
                     <p className="text-xs font-medium text-muted-foreground">Total previsto del mes</p>
-                    <p className="text-base font-semibold">{formatCurrency(limit.monthly_total)}</p>
+                    <p className="text-base font-semibold" data-sensitive>{formatCurrency(limit.monthly_total)}</p>
                     <p className="text-xs text-muted-foreground">Plan {planName(limit.plan)}</p>
                 </div>
             </div>
@@ -68,8 +68,8 @@ function ConfirmationBody({ limit }: { limit: PlanLimitConfirmationRequired }) {
             {limit.upgrade_suggestion && (
                 <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-800">
                     Te sale más barato {planName(limit.upgrade_suggestion.plan)}:{" "}
-                    {formatCurrency(limit.upgrade_suggestion.upgrade_total)}/mes frente a{" "}
-                    {formatCurrency(limit.upgrade_suggestion.current_total)}/mes con adicionales. Contacta con
+                    <span data-sensitive>{formatCurrency(limit.upgrade_suggestion.upgrade_total)}</span>/mes frente a{" "}
+                    <span data-sensitive>{formatCurrency(limit.upgrade_suggestion.current_total)}</span>/mes con adicionales. Contacta con
                     soporte para cambiar de plan.
                 </p>
             )}
@@ -95,7 +95,7 @@ export function PlanLimitWarning({ limit, message, isSubmitting = false, onConfi
             <DialogContent className="sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>{message}</DialogDescription>
+                    <DialogDescription data-sensitive>{message}</DialogDescription>
                 </DialogHeader>
 
                 {limit.code === "plan_limit_confirmation_required" ? (

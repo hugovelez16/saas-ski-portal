@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
 import { Toaster as SonnerToaster } from "sonner";
 import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
@@ -11,6 +12,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { SupportReportProvider, useSupportReport } from "@/components/support/support-report-context";
 import { useToast } from "@/hooks/use-toast";
 import { setErrorNotifier, type ErrorNotification } from "@/lib/api";
+import { SENSITIVE_ATTR, isRecordingExcluded, maskSensitiveAttribute, stripRequestUrl } from "@/lib/posthog";
 
 type CaptureResult = {
   uuid: string;
@@ -124,31 +126,45 @@ function getQueryClient() {
 }
 
 function PostHogInit({ children }: { children: React.ReactNode }) {
-  useEffect(() => {
+  const pathname = usePathname();
+
+  // Layout effect para parar antes de que rrweb (MutationObserver, microtarea) serialice la pantalla excluida.
+  useLayoutEffect(() => {
     const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
-    if (!apiKey || posthog.__loaded) {
+    if (!apiKey) {
       return;
     }
 
-    const isResetPasswordPage =
-      typeof window !== "undefined" &&
-      (window.location.pathname.startsWith("/reset-password") ||
-        window.location.pathname.startsWith("/verify-email"));
+    const excluded = isRecordingExcluded(pathname);
 
-    posthog.init(apiKey, {
-      api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
-      person_profiles: "identified_only",
-      capture_pageview: "history_change",
-      persistence: "memory",
-      session_recording: {
-        maskAllInputs: true,
-        maskTextSelector: "*",
-      },
-      disable_session_recording: isResetPasswordPage,
-      before_send: (event) => sanitizeEvent(event),
-    });
-  }, []);
+    if (!posthog.__loaded) {
+      posthog.init(apiKey, {
+        api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
+        person_profiles: "identified_only",
+        capture_pageview: "history_change",
+        persistence: "memory",
+        session_recording: {
+          maskAllInputs: true,
+          maskTextSelector: `[${SENSITIVE_ATTR}]`,
+          maskAttributeFn: maskSensitiveAttribute,
+          // La captura de red se puede activar desde el proyecto de PostHog: sin query, cabeceras ni cuerpo.
+          maskCapturedNetworkRequestFn: stripRequestUrl,
+          recordHeaders: false,
+          recordBody: false,
+        },
+        enable_recording_console_log: false,
+        disable_session_recording: excluded,
+        before_send: (event) => sanitizeEvent(event),
+      });
+    }
+
+    if (excluded) {
+      posthog.stopSessionRecording();
+    } else {
+      posthog.startSessionRecording();
+    }
+  }, [pathname]);
 
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 

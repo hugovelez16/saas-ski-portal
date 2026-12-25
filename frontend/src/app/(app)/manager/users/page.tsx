@@ -58,8 +58,8 @@ function SortableUserItem({ user }: { user: any }) {
                 <GripVertical size={20} />
             </div>
             <div className="flex-1">
-                <div className="font-medium text-sm">{user.firstName || ""} {user.lastName || ""}</div>
-                <div className="text-xs text-muted-foreground">{user.email}</div>
+                <div className="font-medium text-sm" data-sensitive>{user.firstName || ""} {user.lastName || ""}</div>
+                <div className="text-xs text-muted-foreground" data-sensitive>{user.email}</div>
             </div>
             <div className="text-xs text-muted-foreground">
                 {user._role}
@@ -207,11 +207,12 @@ export default function ManagerUsersPage() {
         {
             accessorKey: "firstName",
             header: "Nombre",
-            cell: ({ row }) => `${row.original.firstName || ""} ${row.original.lastName || ""}`.trim(),
+            cell: ({ row }) => <span data-sensitive>{`${row.original.firstName || ""} ${row.original.lastName || ""}`.trim()}</span>,
         },
         {
             accessorKey: "email",
             header: "Email",
+            cell: ({ row }) => <span data-sensitive>{row.original.email}</span>,
         },
         {
             accessorKey: "_role",

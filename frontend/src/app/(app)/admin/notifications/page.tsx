@@ -15,14 +15,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 interface CounterProps {
     label: string;
-    value: number;
+    value: number | string;
+    help?: string;
 }
 
-function Counter({ label, value }: CounterProps) {
+function Counter({ label, value, help }: CounterProps) {
     return (
         <div className="rounded-md border p-4">
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className="text-2xl font-bold">{value}</p>
+            {help && <p className="text-xs text-muted-foreground">{help}</p>}
         </div>
     );
 }
@@ -150,13 +152,18 @@ export default function NotificationStatsPage() {
                                 <Counter label="Pendientes" value={stats.pending} />
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                                 <div className="rounded-md border p-4">
                                     <p className="text-sm text-muted-foreground">Tasa de entrega</p>
                                     <p className="text-2xl font-bold">{deliveryRate}</p>
                                 </div>
                                 <Counter label="Suscripciones activas" value={stats.subscriptions.active} />
                                 <Counter label="Suscripciones deshabilitadas" value={stats.subscriptions.disabled} />
+                                <Counter
+                                    label="Miembros con avisos activos"
+                                    value={`${stats.membersWithActivePush} de ${stats.activeMembers}`}
+                                    help="Miembros con los avisos activados y al menos un dispositivo suscrito. Se distingue de Suscripciones activas, que cuenta dispositivos aunque su miembro no tenga los avisos activados."
+                                />
                             </div>
 
                             {periodEmpty && (

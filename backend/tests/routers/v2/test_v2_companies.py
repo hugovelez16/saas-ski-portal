@@ -71,6 +71,7 @@ REDUCED_KEYS = {
     "is_gross",
     "worklog_definitions",
     "tax_config",
+    "has_single_active_member",
 }
 MEMBER_KEYS = {
     "user_id",
@@ -1626,8 +1627,64 @@ def test_manager_can_read_and_update_own_company_settings(client, db, world):
     body = updated.json()
     assert body["settings"] == {"default_is_gross": True}
     assert body["tax_config"] == {"social_security": 0.08}
-    assert body["worklog_definitions"]["particular"]["options"] == ["extra"]
+    # R-TAR-17: una cadena se guarda y devuelve como objeto con per_unit False
+    assert body["worklog_definitions"]["particular"]["options"] == [{"name": "extra", "per_unit": False}]
     assert _audit_count(db) == before_audit + 3
+
+
+def test_worklog_option_per_unit_true_is_saved_and_returned_as_sent(client, db, world):
+    # R-TAR-17: el modo por unidad del plus se guarda y se devuelve tal cual
+    cid = world.company.id
+    as_user(client, world.manager, world.company)
+    definitions = {
+        "particular": {
+            "unit": "hours",
+            "label": "Particular",
+            "options": [{"name": "nocturno", "per_unit": True}, {"name": "dieta", "per_unit": False}],
+            "is_active": True,
+        }
+    }
+
+    resp = client.put(f"{BASE}/{cid}/settings", json={"worklog_definitions": definitions})
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["worklog_definitions"] == definitions
+    get_resp = client.get(f"{BASE}/{cid}/settings")
+    assert get_resp.status_code == 200, get_resp.text
+    assert get_resp.json()["worklog_definitions"] == definitions
+
+
+def test_resending_equivalent_options_does_not_audit_but_changing_per_unit_does(client, db, world):
+    # R-EMP-16 y R-TAR-17: cadenas equivalentes a lo guardado no son cambio; cambiar per_unit si lo es
+    cid = world.company.id
+    as_user(client, world.manager, world.company)
+
+    def _definitions(options):
+        return {"particular": {"unit": "hours", "label": "Particular", "options": options, "is_active": True}}
+
+    first = client.put(f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions(["extra"])})
+    assert first.status_code == 200, first.text
+    assert first.json()["worklog_definitions"]["particular"]["options"] == [{"name": "extra", "per_unit": False}]
+    audit_after_first = _audit_count(db)
+
+    same_as_string = client.put(f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions(["extra"])})
+    same_as_object = client.put(
+        f"{BASE}/{cid}/settings",
+        json={"worklog_definitions": _definitions([{"name": "extra", "per_unit": False}])},
+    )
+
+    assert same_as_string.status_code == 200, same_as_string.text
+    assert same_as_object.status_code == 200, same_as_object.text
+    assert _audit_count(db) == audit_after_first
+
+    changed = client.put(
+        f"{BASE}/{cid}/settings",
+        json={"worklog_definitions": _definitions([{"name": "extra", "per_unit": True}])},
+    )
+
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["worklog_definitions"]["particular"]["options"] == [{"name": "extra", "per_unit": True}]
+    assert _audit_count(db) == audit_after_first + 1
 
 
 @pytest.mark.parametrize(

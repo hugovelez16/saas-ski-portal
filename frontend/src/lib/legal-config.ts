@@ -35,7 +35,7 @@ export const LEGAL_PROVIDERS = {
 export const LEGAL_JURISDICTION = "los juzgados y tribunales que correspondan conforme a la ley";
 
 /** Fecha de ultima actualizacion mostrada en las cuatro paginas. */
-export const LEGAL_LAST_UPDATED = "3 de noviembre de 2026";
+export const LEGAL_LAST_UPDATED = "25 de diciembre de 2026";
 
 export const LEGAL_LINKS = [
     { href: "/aviso-legal", label: "Aviso legal" },

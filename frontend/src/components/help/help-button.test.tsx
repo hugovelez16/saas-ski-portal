@@ -3,7 +3,9 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HelpButton } from "@/components/help/help-button";
+import { WHATSAPP_NUMBER } from "@/lib/landing-contact";
 
 let mockPathname = "/dashboard";
 let mockMobileLayout = false;
@@ -28,12 +30,27 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
 }));
 
+// Issue #497: HelpButton consulta las empresas del usuario para el enlace de WhatsApp.
+vi.mock("@/lib/api/companies", () => ({
+  getMyCompanies: vi.fn(async () => []),
+}));
+
 vi.mock("@/hooks/use-mobile-layout", () => ({
   useMobileLayout: () => mockMobileLayout,
 }));
 
 const OPEN_BUTTON = { name: "Ayuda de esta página" };
 const ASK_LINK = { name: "Preguntar al asistente" };
+
+// Issue #497: el render necesita QueryClientProvider porque el hook usa useQuery.
+function renderHelpButton() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <HelpButton />
+    </QueryClientProvider>,
+  );
+}
 
 describe("HelpButton: enlace al asistente de ayuda (#310)", () => {
   beforeEach(() => {
@@ -43,7 +60,7 @@ describe("HelpButton: enlace al asistente de ayuda (#310)", () => {
 
   // Seccion #310: el panel contiene el enlace al asistente y el boton de tutorial
   it("al abrir el panel muestra el enlace 'Preguntar al asistente' hacia /help y 'Ver tutorial'", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
 
     fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
 
@@ -54,7 +71,7 @@ describe("HelpButton: enlace al asistente de ayuda (#310)", () => {
   // Seccion #310: dentro de /help no se ofrece el enlace al mismo asistente
   it("en /help el panel no muestra el enlace 'Preguntar al asistente'", async () => {
     mockPathname = "/help";
-    render(<HelpButton />);
+    renderHelpButton();
 
     fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
 
@@ -89,7 +106,7 @@ describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => 
 
   // Issue #327: un dialogo abierto oculta el boton flotante a la tecnologia de apoyo.
   it("oculta el boton flotante con aria-hidden, tabIndex -1 y clase invisible mientras hay un dialogo abierto", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
     expect(button).not.toBeNull();
 
@@ -103,7 +120,7 @@ describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => 
 
   // Issue #327: al cerrarse el dialogo (retirado del DOM) el boton vuelve a ser accesible.
   it("vuelve a ser accesible cuando el dialogo abierto se retira del DOM", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
 
     const element = appendDialog("open");
@@ -119,7 +136,7 @@ describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => 
 
   // Issue #327: un dialogo cerrado (data-state="closed") no oculta el boton.
   it("un dialogo con data-state closed no oculta el boton flotante", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
 
     appendDialog("closed");
@@ -132,7 +149,7 @@ describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => 
 
   // Issue #327: tambien se oculta cuando hay un alertdialog abierto.
   it("oculta el boton flotante cuando hay un alertdialog abierto", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
 
     appendDialog("open", "alertdialog");
@@ -152,7 +169,7 @@ describe("HelpButton: separacion de botones en el panel de ayuda (#369)", () => 
   });
 
   it("los botones 'Preguntar al asistente' y 'Ver tutorial' comparten un contenedor con clases de separacion", async () => {
-    render(<HelpButton />);
+    renderHelpButton();
 
     fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
 
@@ -165,9 +182,9 @@ describe("HelpButton: separacion de botones en el panel de ayuda (#369)", () => 
     expect(container).toHaveClass("flex", "flex-col", "gap-3", "pt-4");
   });
 
-  it("en /help el contenedor de botones solo contiene 'Ver tutorial' y conserva la separacion", async () => {
+  it("en /help el contenedor de botones contiene 'Ver tutorial' y el enlace de WhatsApp y conserva la separacion", async () => {
     mockPathname = "/help";
-    render(<HelpButton />);
+    renderHelpButton();
 
     fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
 
@@ -176,9 +193,36 @@ describe("HelpButton: separacion de botones en el panel de ayuda (#369)", () => 
 
     expect(container).not.toBeNull();
     expect(container).toHaveClass("flex", "flex-col", "gap-3", "pt-4");
-    expect(container?.children).toHaveLength(1);
+    expect(container?.children).toHaveLength(2);
     expect(container).toContainElement(tutorialButton);
     expect(screen.queryByRole("link", ASK_LINK)).toBeNull();
+  });
+});
+
+// Issue #497: el panel de ayuda ofrece un acceso a WhatsApp de soporte con el nombre del usuario.
+describe("HelpButton: acceso WhatsApp de soporte (#497)", () => {
+  beforeEach(() => {
+    mockPathname = "/dashboard";
+    mockMobileLayout = false;
+  });
+
+  it("el panel muestra 'Escribir por WhatsApp' con href wa.me, target, rel y clase ph-no-capture", async () => {
+    renderHelpButton();
+
+    fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
+
+    const link = await screen.findByRole("link", { name: "Escribir por WhatsApp" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveClass("ph-no-capture");
+    // Usuario de prueba sin apellido ni empresas cargadas: el mensaje solo lleva el nombre.
+    const message = "Hola, necesito ayuda con Vesotel Jornadas. Soy Ana.";
+    await waitFor(() =>
+      expect(link).toHaveAttribute(
+        "href",
+        `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
+      ),
+    );
   });
 });
 
@@ -240,7 +284,7 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
   });
 
   it("en movil y /help se oculta con el teclado abierto (incluido PWA iOS) y vuelve al cerrarse", () => {
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
     expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
 
@@ -268,7 +312,7 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
 
   it("en escritorio no se oculta cuando se reduce visualViewport", () => {
     mockMobileLayout = false;
-    render(<HelpButton />);
+    renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
 
     act(() => {

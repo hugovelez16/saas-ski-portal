@@ -222,14 +222,222 @@ def test_worklog_definition_rejects_invalid_definitions(payload):
         _definition(payload)
 
 
+def _options_json(definition):
+    return definition.model_dump(mode="json")["options"]
+
+
 def test_worklog_definition_accepts_options_and_is_active_false():
+    # R-TAR-17: options son objetos {name, per_unit}; una cadena se lee como per_unit False (compatibilidad)
     definition = _definition(
-        {"unit": "hours", "label": "x" * LABEL_MAX, "options": ["coordinacion", "extra"], "is_active": False}
+        {
+            "unit": "hours",
+            "label": "x" * LABEL_MAX,
+            "options": ["coordinacion", {"name": "extra", "per_unit": True}],
+            "is_active": False,
+        }
     )
 
     assert len(definition.label) == LABEL_MAX
-    assert definition.options == ["coordinacion", "extra"]
+    assert _options_json(definition) == [
+        {"name": "coordinacion", "per_unit": False},
+        {"name": "extra", "per_unit": True},
+    ]
     assert definition.is_active is False
+
+
+def test_worklog_definition_options_serialize_as_objects_in_json_dump():
+    # R-TAR-17: el contrato de salida siempre devuelve objetos, tambien si entraron cadenas
+    definition = _definition({"unit": "days", "label": "Dias", "options": ["dieta"]})
+
+    assert _options_json(definition) == [{"name": "dieta", "per_unit": False}]
+
+
+def test_worklog_definition_option_per_unit_defaults_to_false():
+    # R-TAR-17: per_unit es estricto y por defecto False
+    definition = _definition({"unit": "hours", "label": "Turno", "options": [{"name": "nocturno"}]})
+
+    assert _options_json(definition) == [{"name": "nocturno", "per_unit": False}]
+
+
+def test_worklog_definition_option_name_is_trimmed():
+    # R-TAR-17: name se recorta antes de validar la longitud
+    definition = _definition(
+        {"unit": "hours", "label": "Turno", "options": ["  nocturno  ", {"name": " dieta ", "per_unit": True}]}
+    )
+
+    assert _options_json(definition) == [
+        {"name": "nocturno", "per_unit": False},
+        {"name": "dieta", "per_unit": True},
+    ]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["a", "n" * KEY_MAX],
+    ids=["un-caracter", "50-caracteres"],
+)
+def test_worklog_definition_option_name_accepts_1_to_50_characters(name):
+    # R-TAR-17: name mide 1..50 (WORKLOG_KEY_MAX)
+    definition = _definition({"unit": "hours", "label": "Turno", "options": [{"name": name, "per_unit": True}]})
+
+    assert _options_json(definition) == [{"name": name, "per_unit": True}]
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        pytest.param("", id="cadena_vacia"),
+        pytest.param("   ", id="solo_espacios_tras_recortar"),
+        pytest.param("n" * (KEY_MAX + 1), id="cadena_51_caracteres"),
+        pytest.param({"name": "", "per_unit": True}, id="objeto_name_vacio"),
+        pytest.param({"name": "   ", "per_unit": False}, id="objeto_name_solo_espacios"),
+        pytest.param({"name": "n" * (KEY_MAX + 1), "per_unit": False}, id="objeto_name_51_caracteres"),
+        pytest.param({"name": 5, "per_unit": True}, id="name_no_texto"),
+        pytest.param({"per_unit": True}, id="name_ausente"),
+    ],
+)
+def test_worklog_definition_rejects_option_name_outside_1_to_50(option):
+    # R-TAR-17: name fuera de 1..50 tras recortar
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": [option]})
+
+
+@pytest.mark.parametrize(
+    "per_unit",
+    ["si", 1, 0, None, "true"],
+    ids=["texto", "uno", "cero", "null", "cadena-true"],
+)
+def test_worklog_definition_rejects_non_strict_bool_per_unit(per_unit):
+    # R-TAR-17: per_unit es bool estricto; "si", 1 o null no cuentan como booleano
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": [{"name": "nocturno", "per_unit": per_unit}]})
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        pytest.param(1, id="entero"),
+        pytest.param(None, id="null"),
+        pytest.param(True, id="bool"),
+        pytest.param(["nocturno"], id="lista"),
+        pytest.param({"nombre": "nocturno"}, id="objeto_sin_name"),
+    ],
+)
+def test_worklog_definition_rejects_options_that_are_not_string_or_object(option):
+    # R-TAR-17: un elemento de options debe ser cadena u objeto {name, per_unit}
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": [option]})
+
+
+def test_worklog_definition_rejects_extra_keys_in_option_object():
+    # R-TAR-17: el objeto de opcion no admite claves de mas
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": [{"name": "a", "per_unit": True, "value": 5}]})
+
+
+def test_worklog_definition_merges_identical_duplicate_options_keeping_order():
+    # R-TAR-17: duplicados identicos se fusionan conservando el orden de primera aparicion
+    definition = _definition(
+        {
+            "unit": "hours",
+            "label": "Turno",
+            "options": ["a", {"name": "b", "per_unit": True}, "a", {"name": "b", "per_unit": True}, {"name": "c"}],
+        }
+    )
+
+    assert _options_json(definition) == [
+        {"name": "a", "per_unit": False},
+        {"name": "b", "per_unit": True},
+        {"name": "c", "per_unit": False},
+    ]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        pytest.param(["a", {"name": "a", "per_unit": True}], id="cadena_y_objeto_true"),
+        pytest.param([{"name": "a", "per_unit": True}, {"name": "a", "per_unit": False}], id="objetos_opuestos"),
+        pytest.param(["a", "b", {"name": "a", "per_unit": True}], id="tercer_elemento_contradice"),
+    ],
+)
+def test_worklog_definition_rejects_same_option_name_with_different_per_unit(options):
+    # R-TAR-17: el mismo nombre con distinto per_unit es contradictorio
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": options})
+
+
+def test_worklog_definition_option_model_is_importable_and_strict():
+    # R-TAR-17: el contrato expone WorklogOption; un nombre no textual o extra falla
+    assert contracts.WorklogOption(name="nocturno", per_unit=True).per_unit is True
+    with pytest.raises(ValidationError):
+        contracts.WorklogOption(name="nocturno", per_unit=1)
+    with pytest.raises(ValidationError):
+        contracts.WorklogOption(name="nocturno", per_unit=False, extra=True)
+
+
+# --- per_unit_options: pluses por unidad del tipo de turno (R-TAR-17) ---
+
+
+def _per_unit_options(type_def):
+    from src.work_log.domain.services.work_log_calculation_service import per_unit_options
+
+    return per_unit_options(type_def)
+
+
+def test_per_unit_options_returns_only_names_with_per_unit_true():
+    # R-TAR-17: solo cuentan los pluses con per_unit True
+    type_def = {
+        "unit": "hours",
+        "options": [{"name": "nocturno", "per_unit": True}, {"name": "dieta", "per_unit": False}],
+    }
+
+    result = _per_unit_options(type_def)
+
+    assert isinstance(result, frozenset)
+    assert result == frozenset({"nocturno"})
+
+
+@pytest.mark.parametrize(
+    "type_def",
+    [
+        pytest.param({"unit": "hours", "options": ["nocturno", "dieta"]}, id="cadenas_antiguas"),
+        pytest.param({"unit": "hours"}, id="options_ausente"),
+        pytest.param({"unit": "hours", "options": None}, id="options_null"),
+        pytest.param({"unit": "hours", "options": []}, id="options_vacia"),
+        pytest.param({}, id="tipo_vacio"),
+        pytest.param({"unit": "hours", "options": [{"name": "x", "per_unit": "true"}]}, id="per_unit_texto"),
+        pytest.param({"unit": "hours", "options": [{"name": "x", "per_unit": 1}]}, id="per_unit_entero"),
+    ],
+)
+def test_per_unit_options_is_empty_without_per_unit_true_options(type_def):
+    # R-TAR-17: cadenas antiguas, options ausente o null y valores no booleanos no cuentan como por unidad
+    assert _per_unit_options(type_def) == frozenset()
+
+
+def test_per_unit_options_ignores_malformed_elements_without_raising():
+    # R-TAR-17: elementos raros no lanzan excepcion y no aportan nombres
+    type_def = {
+        "unit": "hours",
+        "options": [
+            1,
+            None,
+            ["nocturno"],
+            {"name": 5, "per_unit": True},
+            {"per_unit": True},
+            {"name": "c", "per_unit": "true"},
+            {"name": "d", "per_unit": 1},
+            {"name": "e", "per_unit": True},
+        ],
+    }
+
+    assert _per_unit_options(type_def) == frozenset({"e"})
+
+
+def test_per_unit_options_with_mixed_strings_and_objects():
+    # R-TAR-17: las cadenas no cuentan aunque convivan con objetos per_unit True
+    type_def = {"unit": "hours", "options": ["dieta", {"name": "nocturno", "per_unit": True}]}
+
+    assert _per_unit_options(type_def) == frozenset({"nocturno"})
 
 
 # --- WorklogDefinitions (mapa de tipos) ---
@@ -318,17 +526,27 @@ def test_rate_entry_rejects_invalid_tax_override_values(value):
         _rate({"base_rate": 1.0, "tax_overrides": {"irpf": value}})
 
 
-def test_rate_entry_accepts_extras_with_value_and_per_unit():
-    entry = _rate({"base_rate": 1.0, "extras": {"noche": {"value": 5, "per_unit": True}}})
-
-    assert entry.extras["noche"].value == 5
-    assert entry.extras["noche"].per_unit is True
-
-
-def test_rate_entry_extra_per_unit_defaults_to_false():
+def test_rate_entry_extra_keeps_only_value():
+    # R-TAR-17: el importe vive en extras de la tarifa; el modo por unidad lo fija el tipo de turno
     entry = _rate({"base_rate": 1.0, "extras": {"noche": {"value": 5}}})
 
-    assert entry.extras["noche"].per_unit is False
+    assert entry.extras["noche"].value == 5
+    assert entry.extras["noche"].model_dump() == {"value": 5}
+    assert not hasattr(entry.extras["noche"], "per_unit")
+
+
+@pytest.mark.parametrize(
+    "per_unit",
+    [True, False, "si", 1, None, "true"],
+    ids=["true", "false", "texto", "entero", "null", "cadena-true"],
+)
+def test_rate_entry_ignores_per_unit_in_extras_whatever_its_value(per_unit):
+    # R-TAR-17: un per_unit recibido en la tarifa se ignora: no falla ni aparece en el dump
+    entry = _rate({"base_rate": 1.0, "extras": {"noche": {"value": 5, "per_unit": per_unit}}})
+
+    assert entry.extras["noche"].value == 5
+    assert "per_unit" not in entry.extras["noche"].model_dump()
+    assert not hasattr(entry.extras["noche"], "per_unit")
 
 
 @pytest.mark.parametrize(
@@ -338,7 +556,6 @@ def test_rate_entry_extra_per_unit_defaults_to_false():
         pytest.param({"value": float("nan")}, id="value_nan"),
         pytest.param({"value": "x"}, id="value_texto"),
         pytest.param({"per_unit": True}, id="value_ausente"),
-        pytest.param({"value": 5, "per_unit": "si"}, id="per_unit_no_bool"),
     ],
 )
 def test_rate_entry_rejects_invalid_extras(extra):

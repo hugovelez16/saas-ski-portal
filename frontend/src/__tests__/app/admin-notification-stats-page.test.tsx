@@ -55,6 +55,8 @@ function buildStats(overrides: Record<string, unknown> = {}) {
             recordatorio: { sent: 3, failed: 1 },
         },
         subscriptions: { active: 12, disabled: 3 },
+        membersWithActivePush: 3,
+        activeMembers: 10,
         ...overrides,
     };
 }
@@ -165,5 +167,45 @@ describe("NotificationStatsPage (admin/notifications)", () => {
         const reservaRow = screen.getByText("reserva").closest("tr") ?? screen.getByText("reserva").parentElement;
         expect(reservaRow).toHaveTextContent("5");
         expect(reservaRow).toHaveTextContent("1");
+    });
+
+    // R-458 (contador de miembros con avisos push): tarjeta "Miembros con avisos activos" con "X de Y".
+    // X = membersWithActivePush, Y = activeMembers (contrato snake_case del backend mapeado a camelCase).
+    it("muestra la tarjeta 'Miembros con avisos activos' con el valor 'X de Y'", async () => {
+        renderPage();
+
+        expect(await screen.findByText("Miembros con avisos activos")).toBeInTheDocument();
+        expect(screen.getByText("Miembros con avisos activos").parentElement).toHaveTextContent("3 de 10");
+    });
+
+    // R-458: sin miembros con avisos activos la tarjeta muestra "0 de Y", no oculta el contador.
+    it("muestra '0 de 5' cuando ningun miembro tiene avisos activos y hay 5 activos", async () => {
+        getNotificationStats.mockResolvedValue(
+            buildStats({ membersWithActivePush: 0, activeMembers: 5 })
+        );
+        renderPage();
+
+        expect(await screen.findByText("Miembros con avisos activos")).toBeInTheDocument();
+        expect(screen.getByText("Miembros con avisos activos").parentElement).toHaveTextContent("0 de 5");
+    });
+
+    // R-458: el texto de ayuda explica que se cuentan miembros (no dispositivos) con avisos activados,
+    // distinto de "Suscripciones activas" que cuenta dispositivos.
+    it("incluye un texto de ayuda que distingue miembros de dispositivos y menciona 'avisos activados'", async () => {
+        renderPage();
+
+        expect(await screen.findByText("Miembros con avisos activos")).toBeInTheDocument();
+        const card = screen.getByText("Miembros con avisos activos").parentElement as HTMLElement;
+        expect(card).toHaveTextContent(/dispositivos/i);
+        expect(card).toHaveTextContent(/avisos activados/i);
+    });
+
+    // R-458: las tarjetas de suscripciones no cambian al anadir el contador de miembros.
+    it("mantiene 'Suscripciones activas' en 12 y 'Suscripciones deshabilitadas' en 3", async () => {
+        renderPage();
+
+        expect(await screen.findByText("Suscripciones activas")).toBeInTheDocument();
+        expect(screen.getByText("Suscripciones activas").parentElement).toHaveTextContent("12");
+        expect(screen.getByText("Suscripciones deshabilitadas").parentElement).toHaveTextContent("3");
     });
 });

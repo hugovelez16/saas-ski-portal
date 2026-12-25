@@ -25,6 +25,15 @@ class SubscriptionCounts:
     disabled: int
 
 
+@dataclass(frozen=True)
+class PushMemberCounts:
+    """Miembros (no dispositivos) de la empresa: `active_members` activos; `with_active_push` de ellos con push
+    habilitado en la empresa (#458) y al menos una suscripcion sin `disabled_at`."""
+
+    active_members: int
+    with_active_push: int
+
+
 class NotificationStatsPort(ABC):
     @abstractmethod
     async def count_events_by_status_and_kind(
@@ -35,3 +44,7 @@ class NotificationStatsPort(ABC):
     @abstractmethod
     async def count_subscriptions(self, company_id: str, start: datetime, end: datetime) -> SubscriptionCounts:
         """Suscripciones de miembros activos de la empresa; `disabled` cuenta `disabled_at` en [start, end)."""
+
+    @abstractmethod
+    async def count_push_members(self, company_id: str) -> PushMemberCounts:
+        """Miembros activos de la empresa y los que tienen push activo en ella (estado actual, sin periodo)."""

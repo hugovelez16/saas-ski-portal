@@ -17,7 +17,7 @@ export function MobileHeader({ title }: { title: string }) {
                     aria-label="Perfil"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-slate-50"
                 >
-                    {initial}
+                    <span data-sensitive>{initial}</span>
                 </Link>
             </div>
         </header>

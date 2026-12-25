@@ -22,6 +22,32 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
+### Tipo de Cambio SemVer
+
+MINOR: acceso a ayuda por WhatsApp, avisos al administrador de plataforma, edicion de pluses y tipos de turno desde la interfaz, modo de calculo de pluses por tipo de turno, correcciones del feed iCal y de PostHog, y documentacion de buffers de proxies.
+
+### Anadido
+
+- Acceso a ayuda por WhatsApp en el panel de ayuda, el menú Más y el sidebar, con el nombre del usuario y la empresa activa en el mensaje prefijado (#497)
+- Contador "Miembros con avisos activos" en `/admin/notifications`: miembros activos con los avisos activados y al menos un dispositivo suscrito, para distinguirlos de las suscripciones activas (#458)
+- Base de avisos al administrador de plataforma: preferencias propias (`GET` y `PUT /api/v2/admin/notification-preferences/me`), avisos sin empresa con textos fijos, encolado que no bloquea la operacion origen y despacho que respeta categorias y horas de silencio salvo en avisos criticos; el correo de estos avisos muestra "Ver en el panel" (#467)
+- Edicion en la interfaz del importe de cada plus (`extras`) en la tarifa de un miembro, con importe y modo por unidad, en el perfil, la ficha del miembro del manager y el dialogo del administrador de plataforma; respeta los permisos de edicion de tarifas (#477)
+- El worker que es el unico miembro activo de su empresa autonoma crea y edita desde su perfil los tipos de turno y los pluses de la empresa (`PUT /api/v2/companies/{id}/worklog-definitions`), sin rol de manager ni acceso a impuestos o ajustes (#466)
+- Documentacion de los buffers de cabeceras que necesitan los proxies delante del gateway para que la suplantacion de usuario no responda 502 (#498)
+
+### Cambiado
+
+- El modo de calculo de cada plus (fijo por turno o por unidad) se define en el tipo de turno y es igual para todos los miembros; la tarifa del miembro lleva solo el importe. La migracion `b7e1a0d1001f` convierte los pluses existentes a importe fijo; los turnos ya guardados no se recalculan (#484)
+- PostHog recibe también el nombre de la empresa activa en el identify (`company_name`), obtenido en silencio al identificar la sesión; si la empresa conserva el nombre por defecto `Empresa de <Nombre> <Apellido>`, se envía el valor genérico `usuario` en lugar del nombre (#480)
+
+### Corregido
+
+- Las grabaciones de sesion de PostHog enmascaran solo los datos privados (`data-sensitive`) y los campos, en lugar de todo el texto, y no graban las pantallas de acceso, invitaciones, perfil ni `/admin`; se actualiza la politica de privacidad (#479)
+- Guardar la tarifa desde la interfaz ya no borra los `extras` que el miembro tenia (#477)
+- Las horas de los turnos del feed iCal ya no salen desplazadas al importarlo: `DTSTART` y `DTEND` con hora llevan `TZID=Europe/Madrid`, y el calendario incluye `VTIMEZONE` y `X-WR-TIMEZONE` (#465)
+
 ## [1.1.1] - 2026-12-13
 
 ### Tipo de Cambio SemVer

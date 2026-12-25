@@ -20,6 +20,7 @@ export interface Permissions {
     canToggleMemberStatus: (targetRole?: string | null) => boolean;
     canEditCompany: boolean;
     canEditRates: (targetUserId: string) => boolean;
+    canEditWorklogDefinitions: boolean;
 }
 
 /**
@@ -74,5 +75,11 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
         canEditCompany: canWrite && isPlatformAdmin,
         canEditRates: (targetUserId) =>
             canWrite && (isManagerLike || (isAutonomousWorker && targetUserId === userId)),
+        canEditWorklogDefinitions:
+            canWrite &&
+            (isManagerLike ||
+                (role === 'worker' &&
+                    activeCompany?.isManaged === false &&
+                    activeCompany?.hasSingleActiveMember === true)),
     };
 }

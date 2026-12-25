@@ -313,10 +313,10 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Ingresos del mes</p>
-                        <p className="whitespace-nowrap text-lg font-bold text-slate-900">{formatCurrency(monthStats.monthNet)}</p>
+                        <p className="whitespace-nowrap text-lg font-bold text-slate-900" data-sensitive>{formatCurrency(monthStats.monthNet)}</p>
                         <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
                             <span>Bruto</span>
-                            <span className="whitespace-nowrap">{formatCurrency(monthStats.monthGross)}</span>
+                            <span className="whitespace-nowrap" data-sensitive>{formatCurrency(monthStats.monthGross)}</span>
                         </div>
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
@@ -370,14 +370,14 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                         </div>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-slate-900 mb-1">{formatCurrency(stats.income)}</div>
+                        <div className="text-3xl font-bold text-slate-900 mb-1" data-sensitive>{formatCurrency(stats.income)}</div>
                         <p className="text-xs text-muted-foreground flex items-center">
                             {stats.percentChange >= 0 ? (
                                 <ArrowUpRight className="h-4 w-4 text-emerald-600 mr-1" />
                             ) : (
                                 <ArrowDownRight className="h-4 w-4 text-rose-600 mr-1" />
                             )}
-                            <span className={stats.percentChange >= 0 ? "text-emerald-600 font-medium" : "text-rose-600 font-medium"}>
+                            <span className={stats.percentChange >= 0 ? "text-emerald-600 font-medium" : "text-rose-600 font-medium"} data-sensitive>
                                 {Math.abs(stats.percentChange).toFixed(1)}%
                             </span>
                             <span className="ml-1">respecto al mes anterior</span>
@@ -472,7 +472,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                         <CardTitle className="text-sm font-medium text-muted-foreground">Tendencia de Ingresos</CardTitle>
                         <CardDescription className="text-xs">Ultimos 6 Meses</CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[100px] pt-0">
+                    <CardContent className="h-[100px] pt-0" data-sensitive>
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={chartData}>
                                 <defs>
@@ -574,7 +574,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                                         </Badge>
                                                     </TableCell>
                                                     <TableCell className="py-2">
-                                                        <div className="max-w-[150px] md:max-w-[200px] truncate" title={log.description || ""}>
+                                                        <div className="max-w-[150px] md:max-w-[200px] truncate" title={log.description || ""} data-sensitive>
                                                             <span className="truncate block">{log.description || "-"}</span>
                                                         </div>
                                                     </TableCell>
@@ -604,7 +604,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
 
                                                         const displayVal = typeof val === "boolean" ? "Si" : String(val);
                                                         return (
-                                                            <TableCell key={field} className="py-2 hidden lg:table-cell truncate max-w-[100px]" title={displayVal}>
+                                                            <TableCell key={field} className="py-2 hidden lg:table-cell truncate max-w-[100px]" title={displayVal} data-sensitive>
                                                                 {displayVal}
                                                             </TableCell>
                                                         );
@@ -623,7 +623,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                                             )}
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="py-2 font-medium">
+                                                    <TableCell className="py-2 font-medium" data-sensitive>
                                                         {(log.netAmount || log.grossAmount || log.amount)
                                                             ? formatCurrency(Number(log.netAmount || log.grossAmount || log.amount))
                                                             : "-"}

@@ -151,11 +151,11 @@ export function WorkLogsTable({
                 header: "Usuario",
                 cell: ({ row }) => (
                     <div className="flex flex-col">
-                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                        <span className="font-medium text-slate-900 dark:text-slate-100" data-sensitive>
                             {row.original.userName || (row.original.user ? `${row.original.user.firstName} ${row.original.user.lastName}` : "-")}
                         </span>
                         {row.original.userEmail && (
-                            <span className="text-xs text-muted-foreground truncate max-w-[150px]">{row.original.userEmail}</span>
+                            <span className="text-xs text-muted-foreground truncate max-w-[150px]" data-sensitive>{row.original.userEmail}</span>
                         )}
                     </div>
                 )
@@ -201,7 +201,7 @@ export function WorkLogsTable({
             accessorKey: "description",
             header: "Descripción",
             cell: ({ row }) => (
-                <div className="max-w-[200px] truncate" title={row.original.description || ""}>
+                <div className="max-w-[200px] truncate" title={row.original.description || ""} data-sensitive>
                     <span className="text-sm text-slate-600 dark:text-slate-400">
                         {row.original.description || "-"}
                     </span>
@@ -241,10 +241,10 @@ export function WorkLogsTable({
                     }
                     
                     if (typeof val === 'object') {
-                        return <span className="text-sm">{JSON.stringify(val)}</span>;
+                        return <span className="text-sm" data-sensitive>{JSON.stringify(val)}</span>;
                     }
-                    
-                    return <span className="text-sm">{String(val)}</span>;
+
+                    return <span className="text-sm" data-sensitive>{String(val)}</span>;
                 }
             });
         });
@@ -254,7 +254,7 @@ export function WorkLogsTable({
             accessorKey: "amount",
             header: () => <div className="text-right">Importe</div>,
             cell: ({ row }) => (
-                <div className="text-right font-bold text-slate-900 dark:text-slate-100">
+                <div className="text-right font-bold text-slate-900 dark:text-slate-100" data-sensitive>
                     €{Number(row.original.netAmount || row.original.grossAmount || row.original.amount || 0).toFixed(2)}
                 </div>
             )
@@ -312,7 +312,7 @@ export function WorkLogsTable({
 
             {/* Standard Data Table */}
             {error ? (
-                <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
+                <p role="alert" data-sensitive className="rounded-md border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
                     {error}
                 </p>
             ) : (

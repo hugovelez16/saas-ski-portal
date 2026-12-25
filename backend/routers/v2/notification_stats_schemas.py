@@ -32,6 +32,8 @@ class NotificationStatsOut(V2Model):
     pending: int
     by_kind: dict[str, KindCountsOut]
     subscriptions: SubscriptionStatsOut
+    members_with_active_push: int
+    active_members: int
 
 
 def notification_stats_out(stats: NotificationStats) -> NotificationStatsOut:
@@ -45,4 +47,6 @@ def notification_stats_out(stats: NotificationStats) -> NotificationStatsOut:
         pending=stats.pending,
         by_kind={kind: KindCountsOut(sent=c.sent, failed=c.failed) for kind, c in stats.by_kind.items()},
         subscriptions=SubscriptionStatsOut(active=stats.subscriptions.active, disabled=stats.subscriptions.disabled),
+        members_with_active_push=stats.members_with_active_push,
+        active_members=stats.active_members,
     )

@@ -16,6 +16,9 @@ from src.push.application.use_cases.dispatch_notification import DispatchNotific
 from src.push.application.use_cases.generate_work_log_reminders import GenerateWorkLogRemindersUseCase
 from src.push.domain.notification_policy import CLEANUP_BATCH_SIZE
 from src.push.domain.ports.notification_queue_port import NotificationQueuePort
+from src.push.infrastructure.admin_notification_preferences_repository import (
+    SqlAlchemyAdminNotificationPreferencesRepository,
+)
 from src.push.infrastructure.backup_email_sender import EmailBackupSender
 from src.push.infrastructure.broadcast_adapters import SqlAlchemyPushModuleGuard
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
@@ -47,6 +50,7 @@ async def dispatch_notifications_job(event_ids: list[str]) -> None:
             sender=WebPushSender(),
             backup_email=EmailBackupSender(db),
             preferences=SqlAlchemyPushPreferencesRepository(db),
+            admin_preferences=SqlAlchemyAdminNotificationPreferencesRepository(db),
             now=lambda: datetime.now(UTC),
             sleep=asyncio.sleep,
         )

@@ -14,7 +14,7 @@ from src.shared.infrastructure.persistence.transaction import commit_or_rollback
 def _to_domain(orm: models.NotificationEvent) -> NotificationEvent:
     return NotificationEvent(
         id=str(orm.id),
-        company_id=str(orm.company_id),
+        company_id=str(orm.company_id) if orm.company_id is not None else None,
         kind=orm.kind,
         target_user_id=str(orm.target_user_id),
         title=orm.title,
@@ -39,7 +39,7 @@ class SqlAlchemyNotificationEventRepository(NotificationEventRepositoryPort):
             self.db.add(
                 models.NotificationEvent(
                     id=uuid.UUID(event.id),
-                    company_id=uuid.UUID(event.company_id),
+                    company_id=uuid.UUID(event.company_id) if event.company_id else None,
                     kind=event.kind,
                     target_user_id=uuid.UUID(event.target_user_id),
                     title=event.title,

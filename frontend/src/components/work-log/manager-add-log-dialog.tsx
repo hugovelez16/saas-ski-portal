@@ -365,7 +365,7 @@ export function ManagerAddWorkLogDialog({
                                     const name = u ? `${u.firstName} ${u.lastName}` : `Usuario ${userId}`;
                                     return (
                                         <Badge key={userId} variant="secondary" className="flex items-center gap-1 py-1">
-                                            {name}
+                                            <span data-sensitive>{name}</span>
                                             <X
                                                 className="h-3 w-3 cursor-pointer hover:text-destructive"
                                                 onClick={() => toggleUser(userId)}
@@ -398,6 +398,7 @@ export function ManagerAddWorkLogDialog({
                                             htmlFor={`user-${u.id}`}
                                             className="text-xs cursor-pointer flex-1 truncate"
                                             title={`${u.firstName} ${u.lastName}`}
+                                            data-sensitive
                                         >
                                             {u.firstName} {u.lastName}
                                         </Label>

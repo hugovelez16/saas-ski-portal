@@ -20,7 +20,7 @@ from src.company.application.use_cases.list_user_companies import ListUserCompan
 from src.company.application.use_cases.update_company import UpdateCompanyUseCase
 
 from routers import deps
-from routers.v2 import company_deps, schemas
+from routers.v2 import company_deps, schemas, worklog_definition_schemas
 from routers.v2 import deps as v2_deps
 
 router = APIRouter(tags=["v2-companies"])
@@ -174,13 +174,33 @@ async def update_company_manager_settings(
     return schemas.company_manager_settings_out(company)
 
 
+@router.put(
+    "/companies/{company_id}/worklog-definitions",
+    response_model=worklog_definition_schemas.CompanyWorklogDefinitionsOut,
+)
+async def update_worklog_definitions(
+    company_id: UUID,
+    body: worklog_definition_schemas.CompanyWorklogDefinitionsIn,
+    ctx: deps.AccessContext = Depends(company_deps.require_worklog_definitions_editor),
+    company_repo=Depends(v2_deps.get_company_repository),
+    audit_log=Depends(v2_deps.get_audit_log),
+):
+    """Tipos de turno: PA, manager y worker unico de una empresa autonoma (#466). Sin otros campos de empresa."""
+    company = await UpdateCompanyUseCase(company_repo, audit_log).execute(
+        actor_id=str(ctx.user.id),
+        company_id=str(company_id),
+        changes=body.model_dump(mode="json"),
+    )
+    return worklog_definition_schemas.CompanyWorklogDefinitionsOut(worklog_definitions=company.worklog_definitions or {})
+
+
 @router.get(
     "/companies/{company_id}/worklog-definitions/usage",
     response_model=dict[str, schemas.WorklogDefinitionUsageOut],
 )
 async def read_worklog_definition_usage(
     company_id: UUID,
-    ctx: deps.AccessContext = Depends(deps.require_company(access_policy.ROLE_MANAGER)),
+    ctx: deps.AccessContext = Depends(company_deps.require_worklog_definitions_editor),
     company_repo=Depends(v2_deps.get_company_repository),
 ):
     """Uso de cada tipo de turno (turnos y tarifas) para habilitar borrado seguro o desactivacion (R-EMP-41)."""

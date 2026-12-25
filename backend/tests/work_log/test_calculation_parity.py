@@ -57,10 +57,16 @@ FORMAS: dict[str, tuple[str, dict[str, Any], float]] = {
 
 TARIFA_BASE = {"hours": 12.5, "days": 80.0, "fixed": 150.0}
 
+# `per_unit` se mantiene en EXTRAS_DEF porque es la forma antigua de la tarifa congelada en el dorado
+# (fixtures/calculation_golden.json, generado antes de R-TAR-17). El motor la ignora: el modo por unidad
+# sale de las options del tipo de turno, derivadas de aqui en OPCIONES_DEF.
 EXTRAS_DEF = {
     "dieta": {"value": 10.0, "per_unit": False},
     "nocturno": {"value": 1.5, "per_unit": True},
 }
+
+# R-TAR-17: options del tipo de turno con su modo de calculo; la fuente del modo es el tipo, no la tarifa.
+OPCIONES_DEF = [{"name": nombre, "per_unit": extra["per_unit"]} for nombre, extra in EXTRAS_DEF.items()]
 
 # Variante de extras: (extras definidos en la tarifa del miembro, opciones en extra_data).
 EXTRAS_VARIANTES: dict[str, tuple[dict[str, Any], dict[str, bool]]] = {
@@ -101,6 +107,7 @@ class Case:
     log_data: dict[str, Any]
     user_rate: dict[str, Any]
     company_tax_config: dict[str, float]
+    tipo: dict[str, Any]  # definicion del tipo de turno con options (R-TAR-17)
     is_gross: bool = False  # R-TAR-05: lo decide el miembro, no la entrada de tarifa
 
 
@@ -144,7 +151,15 @@ def _caso(forma_id: str, is_gross: bool, n_impuestos: int, override_kind: str, e
         log_data=log_data,
         user_rate=user_rate,
         company_tax_config=dict(empresa),
+        tipo={"unit": unidad, "label": unidad, "options": copy.deepcopy(OPCIONES_DEF)},
         is_gross=is_gross,
+    )
+
+
+def _modo_por_unidad(case: Case) -> frozenset[str]:
+    """Nombres de pluses con per_unit True en las options del tipo (R-TAR-17)."""
+    return frozenset(
+        opcion["name"] for opcion in case.tipo["options"] if isinstance(opcion, dict) and opcion["per_unit"] is True
     )
 
 
@@ -168,7 +183,7 @@ def run_crud(case: Case) -> dict[str, Any]:
     """Ejecuta la referencia `calculate_work_log` y devuelve los campos comparados."""
     snap = calculate_work_log(
         dict(case.log_data),
-        {"unit": case.unidad, "label": case.unidad, "fields": []},
+        copy.deepcopy(case.tipo),
         dict(case.user_rate),
         dict(case.company_tax_config),
         is_gross=case.is_gross,
@@ -205,6 +220,7 @@ def run_src(case: Case) -> dict[str, Any]:
         rate_definition=rate,
         tax_configuration=tax_config,
         options=log.get("extra_data", {}).get("opciones", {}),
+        per_unit_options=_modo_por_unidad(case),
     )
     tax_applied = getattr(snap, "tax_applied", None)
     return {
@@ -222,11 +238,12 @@ def esperado(case: Case) -> dict[str, Any]:
     base = tarifa if case.unidad == "fixed" else duracion * tarifa
 
     opciones = case.log_data["extra_data"]["opciones"]
+    por_unidad = _modo_por_unidad(case)  # R-TAR-17: el modo lo fija el tipo, no la tarifa
     extras = Decimal("0")
     for nombre, extra in case.user_rate.get("extras", {}).items():
         if opciones.get(nombre) is True:
             valor = Decimal(str(extra["value"]))
-            extras += valor * duracion if extra["per_unit"] else valor
+            extras += valor * duracion if nombre in por_unidad else valor
 
     overrides = {k: v for k, v in (case.user_rate.get("tax_overrides") or {}).items() if v is not None}
     impuestos = {k: Decimal(str(v)) for k, v in {**case.company_tax_config, **overrides}.items()}

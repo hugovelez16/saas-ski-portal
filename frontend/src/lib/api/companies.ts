@@ -7,6 +7,7 @@ import type {
     CompanyManagerSettings,
     CompanyManagerSettingsUpdate,
     CompanyUpdateV2,
+    CompanyWorklogDefinitions,
     WorklogDefinitionUsage,
 } from "@/lib/api/v2/types";
 
@@ -56,6 +57,14 @@ export const getWorklogDefinitionsUsage = async (
     options?: { asAdmin?: boolean },
 ): Promise<Record<string, WorklogDefinitionUsage>> => {
     return v2Companies.getWorklogDefinitionsUsage(companyId, options);
+};
+
+/** Edicion de tipos de turno y pluses (`PUT /v2/companies/:id/worklog-definitions`, #466). */
+export const updateWorklogDefinitions = async (
+    companyId: string,
+    worklogDefinitions: Record<string, any>,
+): Promise<CompanyWorklogDefinitions> => {
+    return v2Companies.updateWorklogDefinitions(companyId, worklogDefinitions);
 };
 
 // Solo platform admin. Los demas roles deben usar getMyCompanies.

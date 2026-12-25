@@ -22,6 +22,7 @@ import {
     Building2,
     Scale,
     LifeBuoy,
+    MessageCircle,
     Sparkles
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -30,6 +31,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
+import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
 
 
 // Sidebar Context for global state if needed
@@ -62,6 +64,7 @@ export type NavGroup = {
 export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { expanded, setExpanded } = useContext(SidebarContext);
     const { user, logout, stopImpersonation } = useAuth();
+    const whatsAppUrl = useSupportWhatsAppUrl();
     const { openSupportReport } = useSupportReport();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -172,7 +175,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             <div className="p-4 flex items-center justify-between border-b border-slate-800">
                                 <div>
                                     <h2 className="font-bold">Menu</h2>
-                                    <p className="text-xs text-slate-400">Hola, {user?.firstName}</p>
+                                    <p className="text-xs text-slate-400">Hola, <span data-sensitive>{user?.firstName}</span></p>
                                 </div>
                                 <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="text-white">
                                     <X size={20} />
@@ -197,12 +200,12 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                             <div className="p-4 border-t border-slate-800">
                                 <Link href="/profile" onClick={() => setMobileOpen(false)} className="flex items-center space-x-3 mb-4 px-3 py-2 rounded-md hover:bg-slate-800 transition-colors">
-                                    <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0">
+                                    <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0" data-sensitive>
                                         {user?.firstName?.[0]}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-medium truncate">{user?.firstName}</p>
-                                        <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                                        <p className="text-sm font-medium truncate" data-sensitive>{user?.firstName}</p>
+                                        <p className="text-xs text-slate-400 truncate" data-sensitive>{user?.email}</p>
                                     </div>
                                 </Link>
 
@@ -238,6 +241,17 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     <LifeBuoy size={18} className="flex-shrink-0" />
                                     <span>Soporte</span>
                                 </button>
+
+                                <a
+                                    href={whatsAppUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="ph-no-capture flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <MessageCircle size={18} className="flex-shrink-0" />
+                                    <span>WhatsApp</span>
+                                </a>
 
                                 <Link
                                     href="/aviso-legal"
@@ -371,17 +385,17 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                     <Link href="/profile" data-tutorial="context" className="flex items-center space-x-3 mb-2 px-3 hover:bg-slate-800 rounded-md py-2 transition-colors cursor-pointer block">
                         {!expanded ? (
-                            <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold">
+                            <div className="w-8 h-8 rounded-full bg-slate-700 mx-auto flex items-center justify-center font-bold" data-sensitive>
                                 {user?.firstName?.[0]}
                             </div>
                         ) : (
                             <>
-                                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold flex-shrink-0" data-sensitive>
                                     {user?.firstName?.[0]}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium truncate">{user?.firstName}</p>
-                                    <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+                                    <p className="text-sm font-medium truncate" data-sensitive>{user?.firstName}</p>
+                                    <p className="text-xs text-slate-500 truncate" data-sensitive>{user?.email}</p>
                                 </div>
                             </>
                         )}
@@ -413,6 +427,21 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         <LifeBuoy size={18} className="flex-shrink-0" />
                         {expanded && <span>Soporte</span>}
                     </button>
+
+                    <a
+                        href={whatsAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="WhatsApp"
+                        title="WhatsApp"
+                        className={cn(
+                            "ph-no-capture flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <MessageCircle size={18} className="flex-shrink-0" />
+                        {expanded && <span>WhatsApp</span>}
+                    </a>
 
                     <Link
                         href="/aviso-legal"

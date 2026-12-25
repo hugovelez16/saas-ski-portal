@@ -103,6 +103,7 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-41 | Con `cid`, quien no es PA recibe 403 en otra empresa hasta cambiar a ella, sea cual sea el rol exigido | Cerrado | 3.3 | `backend/routers/deps.py:authorize` |
 | R-ACC-42 | Al suplantar se entra en la primera empresa del suplantado (mismo criterio que su login, R-ACC-34) y `switch-scope` permite cambiar entre las empresas activas de ese usuario, siempre en solo lectura y dentro de los 10 min | Cerrado | Repaso 2026-11-25 (D3) | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/access/application/use_cases/auth/switch_scope.py:SwitchScopeUseCase` |
 | R-ACC-43 | La ultima empresa la guarda el navegador en `localStorage` (`lastCompanyId`) y se envia en el login; nada se guarda en servidor | Cerrado | 3.3 | `frontend/src/lib/last-company.ts`, `frontend/src/context/AuthContext.tsx` |
+| R-ACC-105 | Como el PA no tiene empresa activa (R-ACC-26, R-ACC-37), sus preferencias de avisos viven en `admin_notification_preferences` (una fila por PA, sin `company_id`), no en `push_preferences`. Solo las lee y escribe el propio PA actuando con `GET` y `PUT /api/v2/admin/notification-preferences/me`; en "ver como" y en suplantacion responde 403, y manager y worker reciben 403. Sin fila: push apagado y categorias y correo activos. Los avisos de plataforma (`kind` `pa_*`) se guardan en `notification_events` con `company_id` NULL y no cuentan en los contadores por empresa | Cerrado | #467 | `backend/routers/v2/admin/notification_preferences.py`, `backend/src/push/domain/admin_notification_policy.py`, `backend/src/push/application/use_cases/enqueue_platform_admin_notification.py` |
 
 ### Ver como
 
@@ -140,7 +141,7 @@ suplantacion de solo lectura (R-ACC-66 a 68) y los usuarios demo (R-ACC-69).
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-ACC-54 | La vista completa de la empresa solo la recibe el PA (desde `/api/v2/admin/...`); manager y worker reciben la reducida en `GET /companies/{id}` (para el selector de empresas rige R-ACC-81) | Cerrado | 9, O5, P4, Repaso 2026-11-25 (D1, D9) | `backend/routers/v2/companies.py:read_company` |
-| R-ACC-55 | La vista reducida lleva `id`, `name`, `is_managed` y, en solo lectura, `worklog_definitions` y `tax_config`; no lleva `settings` (O19) ni ajustes de interfaz (S9) | Cerrado | 9, O5, S9, O19, Repaso 2026-11-25 | `backend/routers/v2/schemas.py:CompanyReduced` |
+| R-ACC-55 | La vista reducida lleva `id`, `name`, `is_managed` y, en solo lectura, `worklog_definitions` y `tax_config`; no lleva `settings` (O19) ni ajustes de interfaz (S9). Para el worker de una empresa autonoma informa `has_single_active_member` (si es el unico miembro activo, R-ACC-72); en los demas casos es nulo | Cerrado | 9, O5, S9, O19, Repaso 2026-11-25, #466 | `backend/routers/v2/schemas.py:CompanyReduced` |
 | R-ACC-56 | `is_active` de la empresa solo lo ve el PA; manager y worker no lo ven | Cerrado | 9, O14 | la vista reducida (`backend/routers/v2/schemas.py:CompanyReduced`) no lo expone |
 | R-ACC-57 | `fiscal_id` no existe en ninguna respuesta | Cerrado | 9 | columna borrada (PR-23, `backend/scripts/repair_fiscal_id.py`) |
 | R-ACC-58 | Las tarifas de todos los miembros las ven PA y manager; el worker recibe 403 | Cerrado | 9 | `backend/routers/v2/members.py:list_rates` |
@@ -165,8 +166,8 @@ hay modo "personal". Detalle en la seccion 8 de
 |---|---|---|---|---|
 | R-ACC-70 | En una empresa gestionada el worker es espectador en todo: no crea, edita ni borra turnos y no edita su tarifa, su bruto/neto ni sus impuestos (403) | Cerrado | S7, T1, P7 | `backend/access_policy.py:can_write_work_log` (llamado desde `backend/routers/v2/work_logs.py`), `can_edit_member_rates` |
 | R-ACC-71 | En una empresa autonoma el worker crea, edita y borra sus propios turnos y edita su tarifa, su bruto/neto y sus impuestos propios; no toca los de otros | Cerrado | S7, T1, P7 | `backend/access_policy.py:can_write_work_log` (llamado desde `backend/routers/v2/work_logs.py`), `can_edit_member_rates` |
-| R-ACC-72 | El manager edita los tipos de turno, los impuestos (`worklog_definitions`, `tax_config`) y los ajustes de empresa (`settings`) de su empresa activa mediante un endpoint propio. El PA los crea en el alta | Cerrado | S1, Repaso 2026-11-25 (ronda 2 2.8) | `backend/routers/v2/companies.py:update_company_manager_settings` |
-| R-ACC-73 | El endpoint de R-ACC-72 no acepta `is_active`, `is_managed` ni ajustes de plataforma: solo el PA los cambia | Cerrado | S1, Repaso 2026-11-25 (ronda 2 2.8) | `backend/routers/v2/companies.py:update_company_manager_settings` |
+| R-ACC-72 | El manager edita los tipos de turno, los impuestos (`worklog_definitions`, `tax_config`) y los ajustes de empresa (`settings`) de su empresa activa mediante un endpoint propio. El PA los crea en el alta. Ademas, el worker de una empresa autonoma edita solo `worklog_definitions` (tipos de turno y pluses) de su empresa activa, y consulta su uso, si es el unico miembro activo; si la empresa es gestionada o tiene mas miembros activos recibe 403. Sigue siendo `worker` (R-ACC-77) | Cerrado | S1, Repaso 2026-11-25 (ronda 2 2.8), #466 | `backend/routers/v2/companies.py:update_company_manager_settings`, `update_worklog_definitions`, `backend/access_policy.py:can_edit_worklog_definitions` |
+| R-ACC-73 | Los endpoints de R-ACC-72 no aceptan `is_active`, `is_managed` ni ajustes de plataforma: solo el PA los cambia. El de tipos de turno (`PUT /companies/{id}/worklog-definitions`) solo acepta `worklog_definitions`; cualquier otro campo da 422 | Cerrado | S1, Repaso 2026-11-25 (ronda 2 2.8), #466 | `backend/routers/v2/companies.py:update_company_manager_settings`, `backend/routers/v2/worklog_definition_schemas.py:CompanyWorklogDefinitionsIn` |
 | R-ACC-74 | En empresa gestionada el miembro no toca impuestos y el servidor rechaza un override con nombre que no exista en `tax_config` de la empresa; al quitar un impuesto de la empresa se limpian los overrides huerfanos. En empresa autonoma el miembro puede cambiar porcentajes y crear impuestos propios con nombre nuevo (solo aplican a sus turnos). Si una empresa pasa de autonoma a gestionada, los impuestos propios se conservan pero dejan de ser editables por los miembros; el manager decide si los quita | Cerrado | S4, Repaso 2026-11-25 (D5) | objetivo (`backend/contracts.py:validate_tax_overrides` acepta hoy cualquier nombre en cualquier modo) |
 
 ### Alta publica B2C
@@ -209,6 +210,8 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | Manager intenta cambiar el rol de una membresia | 403 | R-ACC-64 |
 | Worker de empresa gestionada intenta editar su tarifa | 403 | R-ACC-70 |
 | Worker de empresa autonoma edita su tarifa | 2xx | R-ACC-71 |
+| Worker, unico miembro activo de su empresa autonoma, edita los tipos de turno y pluses | 200 y evento de auditoria | R-ACC-72 |
+| Worker de empresa gestionada, o de autonoma con mas de un miembro activo, edita los tipos de turno | 403 | R-ACC-72 |
 | Membresia degradada a worker | Efecto en la siguiente peticion (se invalida su cache de acceso en Redis) | R-ACC-22 |
 | Unico PA activo se desactiva | 403 (a si mismo) | R-ACC-31 |
 | Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |

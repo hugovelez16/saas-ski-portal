@@ -3,6 +3,8 @@ import {
     getActiveWorklogDefinitions,
     hasActiveWorklogTypes,
     hasActiveHoursWorklogType,
+    normalizeWorklogOptions,
+    perUnitLabel,
 } from '@/lib/worklog-definitions';
 
 // Issue #338: una empresa sin tipos de turno activos no debe ofrecer alta de turnos.
@@ -137,5 +139,97 @@ describe('hasActiveHoursWorklogType (#340)', () => {
         expect(
             hasActiveHoursWorklogType({ antiguo: inactiveHours, viaje: days } as any),
         ).toBe(false);
+    });
+});
+
+// R-TAR-17: un plus es una option con modo de calculo per_unit (fijo o por unidad).
+describe('normalizeWorklogOptions (R-TAR-17)', () => {
+    // R-TAR-17: valores que no son una lista no producen pluses
+    it.each([
+        ['undefined', undefined],
+        ['null', null],
+        ['cadena sola', 'festivo'],
+        ['objeto', { name: 'festivo', per_unit: true }],
+    ])('devuelve [] cuando options es %s', (_label, options) => {
+        expect(normalizeWorklogOptions(options)).toEqual([]);
+    });
+
+    // R-TAR-17: una cadena (formato antiguo) es un plus fijo por turno
+    it('convierte una cadena en un plus fijo por turno', () => {
+        expect(normalizeWorklogOptions(['festivo'])).toEqual([{ name: 'festivo', per_unit: false }]);
+    });
+
+    // R-TAR-17: un objeto conserva per_unit solo si es true
+    it('conserva per_unit true y normaliza el resto a false', () => {
+        expect(
+            normalizeWorklogOptions([
+                { name: 'nocturno', per_unit: true },
+                { name: 'festivo', per_unit: false },
+                { name: 'sin_flag' },
+                { name: 'texto', per_unit: 'true' },
+            ]),
+        ).toEqual([
+            { name: 'nocturno', per_unit: true },
+            { name: 'festivo', per_unit: false },
+            { name: 'sin_flag', per_unit: false },
+            { name: 'texto', per_unit: false },
+        ]);
+    });
+
+    // R-TAR-17: se ignoran las entradas sin nombre valido
+    it('ignora entradas sin name cadena no vacia', () => {
+        expect(
+            normalizeWorklogOptions([
+                { per_unit: true },
+                { name: '', per_unit: true },
+                { name: 42, per_unit: true },
+                null,
+                7,
+                'valida',
+            ]),
+        ).toEqual([{ name: 'valida', per_unit: false }]);
+    });
+
+    // R-TAR-17: mezcla de cadenas y objetos en el orden original
+    it('mantiene el orden de cadenas y objetos mezclados', () => {
+        expect(
+            normalizeWorklogOptions(['a', { name: 'b', per_unit: true }, 'c']),
+        ).toEqual([
+            { name: 'a', per_unit: false },
+            { name: 'b', per_unit: true },
+            { name: 'c', per_unit: false },
+        ]);
+    });
+});
+
+// R-TAR-17: el texto del modo de calculo que se muestra en la pantalla del miembro.
+describe('perUnitLabel (R-TAR-17)', () => {
+    // R-TAR-17: un plus fijo por turno no depende de la unidad del tipo
+    it.each([
+        ['hours', 'Fijo por turno'],
+        ['days', 'Fijo por turno'],
+        ['fixed', 'Fijo por turno'],
+        [undefined, 'Fijo por turno'],
+    ])('con unidad %s y per_unit false devuelve "Fijo por turno"', (unit, expected) => {
+        expect(perUnitLabel(unit, false)).toBe(expected);
+    });
+
+    // R-TAR-17: por unidad en tipo de horas
+    it('con per_unit true y unidad hours devuelve "Por hora"', () => {
+        expect(perUnitLabel('hours', true)).toBe('Por hora');
+    });
+
+    // R-TAR-17: por unidad en tipo de dias
+    it('con per_unit true y unidad days devuelve "Por día"', () => {
+        expect(perUnitLabel('days', true)).toBe('Por día');
+    });
+
+    // R-TAR-17: por unidad en tipo fijo o sin unidad conocida
+    it.each([
+        ['fixed', 'Por unidad'],
+        ['otra', 'Por unidad'],
+        [undefined, 'Por unidad'],
+    ])('con per_unit true y unidad %s devuelve "Por unidad"', (unit, expected) => {
+        expect(perUnitLabel(unit, true)).toBe(expected);
     });
 });

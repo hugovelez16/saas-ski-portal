@@ -63,7 +63,7 @@ function UsageDetail({ data }: { data: UsagePanelData }) {
             </p>
             {isCommercial &&
                 extrasLines(data).map((line) => <p key={line}>{line}</p>)}
-            <p>{importeText(data)}</p>
+            <p data-sensitive>{importeText(data)}</p>
         </div>
     );
 }

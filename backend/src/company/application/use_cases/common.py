@@ -8,6 +8,7 @@ from audit import AuditAction
 from src.access.domain.entities.user import User
 from src.company.domain.entities.company import Company
 from src.membership.domain.entities.company_member import CompanyMember
+from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
 
 # Mensajes compartidos por las reglas de acceso a la empresa.
 MSG_COMPANY_NOT_FOUND = "Empresa no encontrada"
@@ -47,13 +48,22 @@ def member_snapshot(member: CompanyMember) -> Dict[str, Any]:
     return {"is_active": bool(member.is_active), "role": member.role.value}
 
 
+async def has_single_active_member(member_repo: CompanyMemberRepositoryPort, company_id: str) -> bool:
+    """Indica si la empresa tiene exactamente un miembro activo (solo miembros activos cuentan)."""
+    return len(await member_repo.list_members_by_company(company_id, is_active=True)) == 1
+
+
 @dataclass(frozen=True)
 class CompanyView:
-    """Empresa con la membresia del usuario que la consulta (si la hay) y el rol efectivo."""
+    """Empresa con la membresia del usuario que la consulta (si la hay) y el rol efectivo.
+
+    `has_single_active_member` solo se informa para el worker de una empresa autonoma (R-ACC-72, #466).
+    """
 
     company: Company
     member: Optional[CompanyMember]
     role: Optional[str]
+    has_single_active_member: Optional[bool] = None
 
 
 @dataclass(frozen=True)

@@ -469,6 +469,7 @@ export function DayTimeline({
                           <button
                             type="button"
                             aria-label={active ? name : `${name} (inactivo)`}
+                            data-sensitive
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 sm:hidden"
                           >
                             <span
@@ -478,12 +479,12 @@ export function DayTimeline({
                                 !active && "opacity-60"
                               )}
                             >
-                              {name.trim().charAt(0).toUpperCase()}
+                              <span data-sensitive>{name.trim().charAt(0).toUpperCase()}</span>
                             </span>
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto max-w-[16rem] p-3" align="start">
-                          <p className="text-sm font-medium text-slate-900">{name}</p>
+                          <p className="text-sm font-medium text-slate-900" data-sensitive>{name}</p>
                           {!active && (
                             <span className="mt-1 inline-flex w-fit rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                               Inactivo
@@ -493,7 +494,7 @@ export function DayTimeline({
                       </Popover>
                       <div className="hidden items-center gap-2 min-w-0 sm:flex">
                         <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", palette.dot)} />
-                        <span className="truncate text-sm font-medium text-slate-900" title={name}>
+                        <span className="truncate text-sm font-medium text-slate-900" title={name} data-sensitive>
                           {name}
                         </span>
                       </div>
@@ -523,6 +524,7 @@ export function DayTimeline({
                                 data-log-id={log.id}
                                 data-color={color}
                                 title={titleParts.join(" · ")}
+                                data-sensitive
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   onEventClick?.(log);
@@ -557,6 +559,7 @@ export function DayTimeline({
                                 type="button"
                                 data-testid={`day-timeline-slot-${member.id}-${h}`}
                                 aria-label={`Añadir turno para ${name} a las ${hourLabel}`}
+                                data-sensitive
                                 onClick={() => {
                                   const slotDate = new Date(
                                     date.getFullYear(),
@@ -590,6 +593,7 @@ export function DayTimeline({
                               data-color={color}
                               data-lane={String(lane)}
                               title={titleParts.join(" · ")}
+                              data-sensitive
                               style={{
                                 left: `${bar.leftPct}%`,
                                 width: `${bar.widthPct}%`,

@@ -3,10 +3,11 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Ghost, HelpCircle, LifeBuoy, LogOut, Scale, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
+import { Building2, Ghost, HelpCircle, LifeBuoy, LogOut, MessageCircle, Scale, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
 import { getMyCompanies } from "@/lib/api/companies";
+import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useTutorial } from "@/components/help/tutorial";
@@ -58,6 +59,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
         getServerInstallVariant,
     );
     const showInstallButton = installVariant !== null;
+    const whatsAppUrl = useSupportWhatsAppUrl();
     const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
 
     const { data: companies = [] } = useQuery({
@@ -192,6 +194,17 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 <LifeBuoy className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Soporte</span>
                             </button>
+
+                            <a
+                                href={whatsAppUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={close}
+                                className={cn(rowClass, "ph-no-capture")}
+                            >
+                                <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                <span>WhatsApp</span>
+                            </a>
 
                             <Link href="/aviso-legal" onClick={close} className={rowClass}>
                                 <Scale className="h-5 w-5 shrink-0" aria-hidden="true" />

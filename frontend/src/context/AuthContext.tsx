@@ -6,6 +6,7 @@ import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
 import type { UserV2 } from "@/lib/api/v2/users";
 import { devLoginV2, loginWithPasswordV2, logoutV2, stopImpersonationV2, switchScopeV2, verify2faV2 } from "@/lib/api/v2/auth";
+import { getCompany } from "@/lib/api/v2/companies";
 import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
@@ -43,15 +44,34 @@ export const useAuth = () => useContext(AuthContext);
 
 const analyticsEnabled = () => Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY) && posthog.__loaded;
 
-function identifyUser(u: UserProfile) {
+// Issue #480: contador de secuencia. Cada identifyUser y cada resetAnalytics lo incrementan; una
+// respuesta obsoleta (logout o cambio de empresa durante la peticion) no vuelve a identificar.
+let secuenciaAnalytics = 0;
+
+// Issue #480: no bloquea fetchUser (se llama con void). Si getCompany falla, identifica sin company_name.
+async function identifyUser(u: UserProfile) {
+  const secuencia = ++secuenciaAnalytics;
   if (!analyticsEnabled() || !u?.id) return;
-  posthog.identify(String(u.id), {
-    role: u.role,
-    company_id: u.activeCompanyId ?? null,
-  });
+  const companyId = u.activeCompanyId ?? null;
+  const propiedades: Record<string, string | null> = { role: u.role, company_id: companyId };
+  if (!companyId) {
+    propiedades.company_name = null;
+  } else {
+    try {
+      const empresa = await getCompany(companyId, { meta: { silent: true } });
+      // Empresa unipersonal con el nombre por defecto ("Empresa de <Nombre> <Apellido>"): no se envia el nombre real.
+      // El prefijo lo fija build_autonomous_company_name en el backend (R-ACC-75); si cambia, hay que cambiar este filtro.
+      propiedades.company_name = empresa.name.startsWith("Empresa de ") ? "usuario" : empresa.name;
+    } catch {
+      // Sin company_name: el identify se envia igualmente
+    }
+  }
+  if (secuencia !== secuenciaAnalytics) return;
+  posthog.identify(String(u.id), propiedades);
 }
 
 function resetAnalytics() {
+  secuenciaAnalytics++;
   if (!analyticsEnabled()) return;
   posthog.reset();
 }
@@ -139,7 +159,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage, skipSessionExpired: true } });
             const profile = fromV2User(response.data);
             setUser(profile);
-            identifyUser(profile);
+            void identifyUser(profile);
             rememberActiveCompany(profile);
             return profile;
         } catch (error: any) {
@@ -164,6 +184,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 } else {
                     setAuthToken(null);
                     setUser(null);
+                    // Issue #480: invalida una identificacion pendiente de la sesion anterior (sin posthog.reset).
+                    secuenciaAnalytics++;
                 }
             }
             return null;
@@ -291,6 +313,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
                 setAuthToken(null);
                 setUser(null);
+                // Issue #480: invalida una identificacion pendiente de la sesion anterior (sin posthog.reset).
+                secuenciaAnalytics++;
             }
         });
         return () => setSessionExpiredHandler(null);

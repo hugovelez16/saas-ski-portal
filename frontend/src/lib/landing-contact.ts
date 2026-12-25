@@ -8,6 +8,21 @@ export function buildWhatsAppUrl(message: string): string {
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
+/** Mensaje prefijado de soporte (#497): incluye nombre y empresa solo si se conocen. */
+export function buildSupportWhatsAppMessage({
+    userName,
+    companyName,
+}: {
+    userName?: string;
+    companyName?: string;
+}): string {
+    const base = "Hola, necesito ayuda con Vesotel Jornadas";
+    if (userName && companyName) return `${base}. Soy ${userName} de ${companyName}.`;
+    if (userName) return `${base}. Soy ${userName}.`;
+    if (companyName) return `${base}. Mi empresa es ${companyName}.`;
+    return `${base}.`;
+}
+
 /** Los clientes de correo esperan saltos CRLF en el cuerpo del mailto. */
 export function buildMailtoUrl(subject: string, message: string): string {
     const body = message.replace(/\n/g, "\r\n");
