@@ -170,6 +170,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
                             variant="ghost"
                             size="icon"
                             aria-label={`Quitar impuesto ${row.key || index + 1}`}
+                            data-sensitive
                             className="mt-6 h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
                             onClick={() => removeRow(index)}
                         >
@@ -192,7 +193,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
                     <div className="space-y-1">
                         <div className="flex items-center justify-between text-sm px-1">
                             <span className="text-muted-foreground">Suma total de impuestos</span>
-                            <span className={exceedsLimit ? "font-semibold text-destructive" : "font-medium"}>
+                            <span className={exceedsLimit ? "font-semibold text-destructive" : "font-medium"} data-sensitive>
                                 {totalPercent}%
                             </span>
                         </div>

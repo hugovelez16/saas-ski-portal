@@ -193,12 +193,12 @@ function renderEventContent(arg: EventContentArg, showAmounts: boolean, isMobile
       : Boolean(typeText);
     return (
       <div className="work-log-event work-log-event-list">
-        {monitorName ? <span className="work-log-event-monitor">{monitorName}</span> : null}
+        {monitorName ? <span className="work-log-event-monitor" data-sensitive>{monitorName}</span> : null}
         {showType ? <span className="work-log-event-type">{typeText}</span> : null}
         {showAmounts && typeof amount === "number" ? (
-          <span className="work-log-event-amount">{formatCurrency(amount)}</span>
+          <span className="work-log-event-amount" data-sensitive>{formatCurrency(amount)}</span>
         ) : null}
-        <span className="work-log-event-title" title={arg.event.title}>{description}</span>
+        <span className="work-log-event-title" title={arg.event.title} data-sensitive>{description}</span>
       </div>
     );
   }
@@ -206,7 +206,7 @@ function renderEventContent(arg: EventContentArg, showAmounts: boolean, isMobile
   return (
     <div className="work-log-event">
       {showTime ? <span className="work-log-event-time">{arg.timeText}</span> : null}
-      <span className="work-log-event-title" title={arg.event.title}>{arg.event.title}</span>
+      <span className="work-log-event-title" title={arg.event.title} data-sensitive>{arg.event.title}</span>
     </div>
   );
 }

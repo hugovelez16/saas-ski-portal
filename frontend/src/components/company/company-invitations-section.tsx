@@ -186,12 +186,17 @@ export function CompanyInvitationsSection({
                                     >
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="font-medium text-sm">{inv.email}</span>
+                                                <span className="font-medium text-sm" data-sensitive>{inv.email}</span>
                                                 <StatusBadge status={inv.status} />
                                             </div>
                                             <p className="text-xs text-muted-foreground">
                                                 Caduca: {formatExpiration(inv.expires_at)}
-                                                {inv.invited_by_name ? ` · Invitada por ${inv.invited_by_name}` : ""}
+                                                {inv.invited_by_name ? (
+                                                    <>
+                                                        {" · Invitada por "}
+                                                        <span data-sensitive>{inv.invited_by_name}</span>
+                                                    </>
+                                                ) : null}
                                             </p>
                                         </div>
                                         {canInvite && (

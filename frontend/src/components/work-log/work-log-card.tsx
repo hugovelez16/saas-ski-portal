@@ -70,12 +70,12 @@ export function WorkLogCard({ log, variant, leading, typeLabel, now, onSelect }:
 
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-900">{typeLabel}</p>
-                {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
+                {subtitle && <p className="truncate text-xs text-muted-foreground" data-sensitive>{subtitle}</p>}
             </div>
 
             <div className="flex shrink-0 flex-col items-end gap-1">
                 {variant === "autonomous" && (
-                    <span className="whitespace-nowrap text-sm font-semibold text-slate-900">
+                    <span className="whitespace-nowrap text-sm font-semibold text-slate-900" data-sensitive>
                         {formatCurrency(Number(log.netAmount ?? log.grossAmount ?? log.amount) || 0)}
                     </span>
                 )}

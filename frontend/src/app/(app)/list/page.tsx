@@ -487,7 +487,7 @@ export default function ListPage() {
             <Loader2 className="h-8 w-8 animate-spin text-slate-900" />
           </div>
         ) : loadError ? (
-          <p role="alert" className="rounded-[14px] border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
+          <p role="alert" data-sensitive className="rounded-[14px] border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
             {loadError}
           </p>
         ) : sortedWorkLogs.length === 0 ? (
@@ -639,7 +639,7 @@ export default function ListPage() {
               </TableRow>
             ) : loadError ? (
               <TableRow>
-                <TableCell colSpan={totalCols} className="text-center py-12 text-destructive" role="alert">
+                <TableCell colSpan={totalCols} className="text-center py-12 text-destructive" role="alert" data-sensitive>
                   {loadError}
                 </TableCell>
               </TableRow>
@@ -708,7 +708,7 @@ export default function ListPage() {
                       })()}
                     </TableCell>
                     <TableCell className="py-2">
-                      <div className="flex items-center gap-2 max-w-[200px] truncate" title={log.description || ''}>
+                      <div className="flex items-center gap-2 max-w-[200px] truncate" title={log.description || ''} data-sensitive>
                         <span className="truncate">{log.description || '-'}</span>
                       </div>
                     </TableCell>
@@ -723,7 +723,7 @@ export default function ListPage() {
 
                       const displayVal = typeof val === 'boolean' ? 'Sí' : String(val);
                       return (
-                        <TableCell key={field} className="py-2 hidden lg:table-cell truncate max-w-[100px]" title={displayVal}>
+                        <TableCell key={field} className="py-2 hidden lg:table-cell truncate max-w-[100px]" title={displayVal} data-sensitive>
                           {displayVal}
                         </TableCell>
                       );
@@ -788,7 +788,7 @@ export default function ListPage() {
                         return '-';
                       })()}
                     </TableCell>
-                    <TableCell className="py-2">
+                    <TableCell className="py-2" data-sensitive>
                       {(() => {
                         const rate = userRates.find((r: any) => r.companyId === log.companyId);
                         if (!rate) return (log.netAmount || log.grossAmount) ? `€${Number(log.netAmount || log.grossAmount).toFixed(2)}` : '-';

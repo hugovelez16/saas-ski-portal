@@ -43,8 +43,8 @@ export function BillingBreakdownDialog({ open, onOpenChange, row, worklogDefs }:
 
                 <div className="space-y-4 py-4">
                     <div className="flex flex-col gap-1">
-                        <span className="font-semibold text-lg">{row.userName}</span>
-                        <span className="text-sm text-muted-foreground">{row.userEmail}</span>
+                        <span className="font-semibold text-lg" data-sensitive>{row.userName}</span>
+                        <span className="text-sm text-muted-foreground" data-sensitive>{row.userEmail}</span>
                     </div>
 
                     <div className="border rounded-md">
@@ -73,14 +73,14 @@ export function BillingBreakdownDialog({ open, onOpenChange, row, worklogDefs }:
                                             <TableRow key={typeKey}>
                                                 <TableCell className="font-medium">{label}</TableCell>
                                                 <TableCell className="text-right">{qtyStr}</TableCell>
-                                                <TableCell className="text-right">{formatCurrency(amount)}</TableCell>
+                                                <TableCell className="text-right" data-sensitive>{formatCurrency(amount)}</TableCell>
                                             </TableRow>
                                         );
                                     })
                                 }
                                 <TableRow className="bg-muted/50 font-bold">
                                     <TableCell colSpan={2}>Total</TableCell>
-                                    <TableCell className="text-right text-emerald-600">{formatCurrency(row.totalGross ?? row.totalNet ?? 0)}</TableCell>
+                                    <TableCell className="text-right text-emerald-600" data-sensitive>{formatCurrency(row.totalGross ?? row.totalNet ?? 0)}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

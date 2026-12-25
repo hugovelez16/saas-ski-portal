@@ -202,14 +202,14 @@ export function DashboardTodayCard({
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <Avatar className="h-7 w-7 border border-slate-200 dark:border-slate-700">
                                                 <AvatarFallback className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800">
-                                                    {log.initials}
+                                                    <span data-sensitive>{log.initials}</span>
                                                 </AvatarFallback>
                                             </Avatar>
                                             <div className="min-w-0">
-                                                <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                                                <p className="font-medium text-slate-900 dark:text-slate-100 truncate" data-sensitive>
                                                     {log.fullName}
                                                 </p>
-                                                <p className="text-[11px] text-muted-foreground truncate">
+                                                <p className="text-[11px] text-muted-foreground truncate" data-sensitive>
                                                     {log.description || log.extraData?.client || 'Sin notas adicionales'}
                                                 </p>
                                             </div>
