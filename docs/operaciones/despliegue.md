@@ -100,6 +100,25 @@ graph LR
 2. **Tunel SSH reverso y Nginx Proxy Manager**: conecta el VPS con un LXC de Proxmox en la red privada, que conserva `X-Forwarded-For` y reenvia al puerto publicado del contenedor `gateway`.
 3. **Gateway Nginx del stack**: obtiene la IP real del cliente descartando los saltos definidos en `TRUSTED_PROXIES`, aplica los limites de tasa (`limit_req`) y enruta `/api/` al backend y `/` al frontend. El detalle de cabeceras, zonas y verificacion esta en [gateway-ip-real.md](gateway-ip-real.md).
 
+### Buffers de cabeceras en los proxies
+
+Los proxies situados delante del gateway necesitan buffers de cabeceras mayores que los de por defecto (`proxy_buffer_size` de 4k u 8k). La suplantacion de usuario (`POST /api/v2/admin/impersonate/<id>`) devuelve cinco `Set-Cookie`, cuatro de ellos con JWT RS256, y la respuesta no cabe en ellos.
+
+- **Sintoma**: el navegador recibe `502` al suplantar y el gateway registra la misma peticion con `200`.
+- **Causa**: el proxy rechaza las cabeceras de la respuesta y escribe en su log de error `upstream sent too big header while reading response header from upstream`.
+- **Configuracion requerida**:
+
+  ```nginx
+  proxy_buffer_size 16k;
+  proxy_buffers 4 16k;
+  proxy_busy_buffers_size 32k;
+  ```
+
+- **Donde se aplica** (a mano, fuera del repositorio):
+  - Nginx Proxy Manager: configuracion avanzada del proxy host de cada entorno (`clases.vesotel.com` en produccion, `clases.home.internal` en dev).
+  - Nginx del VPS publico: en el sitio de `clases.vesotel.com`.
+- **Verificacion**: entra como administrador de plataforma y suplanta un usuario desde `/admin/users`; debe cargar el dashboard. Si falla, revisa `proxy-host-<n>_error.log` en Nginx Proxy Manager y el log de error del Nginx del VPS.
+
 ## Ver las versiones publicadas
 
 - Tags git: `git ls-remote --tags origin 'refs/tags/v*'` o la lista de tags del repositorio en GitHub. Los de produccion son `vX.Y.Z`; los de dev, `vX.Y.Z-dev.N`.
