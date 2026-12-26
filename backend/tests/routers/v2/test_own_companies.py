@@ -490,3 +490,35 @@ def test_worker_sigue_sin_edicion_completa_ni_alta_de_empresas(client, db, worke
     body = {"name": "Otro nombre", "tax_config": {}}
     assert client.put(f"{COMPANIES}/{company.id}", json=body).status_code == 403
     assert client.post(COMPANIES, json=body).status_code == 403
+
+
+# --- C. Caracteres de control Cc en el nombre (#534) ---
+
+CONTROL_EN_NOMBRE = [
+    "Escuela\x00Sierra",
+    "Escuela\nSierra",
+    "Escuela\x1bSierra",
+    "\x7fEscuela",
+    "Escuela\x00",
+]
+CONTROL_IDS = ["nul_medio", "lf_medio", "esc_medio", "del_inicio", "nul_final"]
+
+
+@pytest.mark.parametrize("name", CONTROL_EN_NOMBRE, ids=CONTROL_IDS)
+def test_alta_propia_rechaza_caracteres_de_control(client, db, name):
+    # R-EMP-01 y R-EMP-06 (#534): un caracter Cc en el nombre da 422 sin efectos (ni empresa, ni membresia, ni auditoria).
+    as_user(client, make_user(db))
+    before = _counts(db)
+    assert _create(client, name=name).status_code == 422
+    assert _counts(db) == before
+
+
+@pytest.mark.parametrize("name", CONTROL_EN_NOMBRE, ids=CONTROL_IDS)
+def test_renombrado_rechaza_caracteres_de_control(client, db, worker_unico, name):
+    # R-EMP-01 y R-EMP-07 (#534): un caracter Cc en el nombre da 422 sin cambiar el nombre ni auditar.
+    company = worker_unico.company
+    as_user(client, worker_unico.user, company)
+    before = company.name
+    assert _rename(client, company.id, name).status_code == 422
+    assert _company_row(db, company.id).name == before
+    assert _rows(db, AuditAction.COMPANY_UPDATED, company_id=company.id) == []

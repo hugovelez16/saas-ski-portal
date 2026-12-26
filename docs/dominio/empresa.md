@@ -25,7 +25,7 @@ cada rol (R-ACC-54 a R-ACC-57), que puede hacer el worker en cada modo
 | Campo | Tipo | Obligatorio | Descripcion y restricciones |
 |---|---|---|---|
 | `id` | UUID | Si | Identificador |
-| `name` | texto | Si | 1 a 120 caracteres, sin espacios sobrantes, no unico (R-EMP-01) |
+| `name` | texto | Si | 1 a 120 caracteres, sin espacios sobrantes ni caracteres de control, no unico (R-EMP-01) |
 | `is_active` | bool | Si | `true` por defecto. `false` = empresa suspendida (R-EMP-24) |
 | `is_managed` | bool | Si | `false` por defecto. `true` = gestionada, `false` = autonoma (R-EMP-28) |
 | `tax_config` | JSONB | Si en el alta | Impuestos `nombre: fraccion`; `{}` es valido (R-EMP-36) |
@@ -42,7 +42,7 @@ cada rol (R-ACC-54 a R-ACC-57), que puede hacer el worker en cada modo
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-EMP-01 | `name` es obligatorio, de 1 a 120 caracteres tras quitar espacios sobrantes, y no es unico; `null` o cadena vacia se rechazan (422) | Cerrado | 4.1 | `backend/schemas.py:normalize_company_name` |
+| R-EMP-01 | `name` es obligatorio, de 1 a 120 caracteres tras quitar espacios sobrantes, y no es unico; `null` o cadena vacia se rechazan (422), igual que cualquier caracter de control (categoria Unicode `Cc`: NUL, CR, LF, tabulador...) que quede tras el recorte; los de formato (`Cf`) se admiten porque los emojis compuestos usan U+200D | Cerrado | 4.1, #534 | `backend/routers/v2/company_fields.py:normalize_company_name` |
 | R-EMP-02 | `is_active` decide el acceso a la empresa; solo el PA lo ve (R-ACC-56) y lo cambia | Cerrado | 4.1, O14 | `backend/routers/v2/schemas.py:CompanyReduced` no lo expone |
 | R-EMP-03 | `is_managed` fija el modo de la empresa (R-EMP-28); solo el PA lo cambia | Cerrado | 4.1, S7 | `backend/routers/v2/companies.py:update_company` |
 | R-EMP-04 | `updated_at` lo actualiza el ORM; no hay trigger de PostgreSQL | Cerrado | 4.1 (P-16) | `backend/models.py` (`Company.updated_at`, `onupdate`) |
@@ -140,6 +140,7 @@ Todo JSONB con estructura fija lleva un modelo Pydantic con tipos, rangos y
 | Caso | Resultado esperado | Regla |
 |---|---|---|
 | `POST /companies` con `name` vacio o solo espacios | 422 | R-EMP-01 |
+| Alta o renombrado con un caracter de control dentro de `name` (p. ej. `"A\nB"`) | 422 | R-EMP-01 |
 | `POST /companies` sin `tax_config` | 422 | R-EMP-14 |
 | `POST /companies` con `tax_config: {}` | 201 | R-EMP-14, R-EMP-36 |
 | Manager pide `PUT /companies/{id}` para renombrar | 403 | R-EMP-07 |

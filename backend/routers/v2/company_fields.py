@@ -4,6 +4,7 @@ Se extraen de los antiguos schemas.py de v1 sin cambios de comportamiento.
 """
 
 import json
+import unicodedata
 from typing import Any
 
 from contracts import MEMBER_SETTINGS_ALLOWED_KEYS, CompanySettings, PlatformSettings
@@ -12,12 +13,19 @@ COMPANY_NAME_MAX = 120
 
 
 def normalize_company_name(v: str | None) -> str:
-    """Quita los espacios sobrantes y exige entre 1 y COMPANY_NAME_MAX caracteres."""
+    """Quita los espacios sobrantes, exige entre 1 y COMPANY_NAME_MAX caracteres y rechaza caracteres de control.
+
+    Los caracteres de categoria Unicode "Cc" (controles, p. ej. tabuladores o saltos de linea
+    incrustados) se rechazan. Los de categoria "Cf" (p. ej. U+200D de las secuencias de emojis)
+    se admiten.
+    """
     if v is None:
         raise ValueError("El nombre de la empresa es obligatorio")
     name = v.strip()
     if not 1 <= len(name) <= COMPANY_NAME_MAX:
         raise ValueError(f"El nombre debe tener entre 1 y {COMPANY_NAME_MAX} caracteres")
+    if any(unicodedata.category(c) == "Cc" for c in name):
+        raise ValueError("El nombre no admite caracteres de control")
     return name
 
 
