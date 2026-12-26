@@ -27,7 +27,10 @@ reset, hasher, correo).
   `TotpServicePort`, `ResetTokenPort`, `DevAuthPort`, `PasswordHasherPort`,
   `UserMailerPort`, `EmailVerificationMailerPort`, `TwoFactorFailureStorePort`,
   `PublicRegistrationNotifierPort` (aviso al PA tras un alta publica, #469; adaptador
-  `infrastructure/public_registration_notifier.py`, que delega en el caso de uso de push).
+  `infrastructure/public_registration_notifier.py`, que delega en el caso de uso de push),
+  `RegistrationAbuseSignalPort` (avisos al PA por abuso del registro publico, #470: `disposable_blocked`,
+  `rate_limited`, `verification_failed`; nunca lanza; adaptador `infrastructure/registration_abuse_signal.py`,
+  que delega en `NotifyRegistrationAbuseUseCase` de push).
 - Consume de otros contextos: `CompanyRepositoryPort` y `Company` (company),
   `CompanyMemberRepositoryPort` y `CompanyMember` (membership), `AuditLogPort`
   (audit), excepciones y `commit_or_rollback` (shared).

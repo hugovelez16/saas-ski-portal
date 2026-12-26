@@ -75,6 +75,10 @@ class ValidationDomainException(DomainException):
     pass
 
 
+class DisposableEmailException(ValidationDomainException):
+    """Correo de dominio desechable en registro o reenvio (R-ACC-92). La ruta HTTP lo responde con 422 de validacion."""
+
+
 class BadRequestException(DomainException):
     """Lanzada ante una peticion incorrecta que no es un fallo de validacion de esquema (HTTP 400)."""
 
