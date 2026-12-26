@@ -318,18 +318,31 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                                 <span className="min-w-0 flex-1 break-words text-sm font-medium">
                                                     {opt.name}
                                                 </span>
-                                                <div className="flex items-center gap-2">
-                                                    <Switch
-                                                        id={`opt-per-unit-${index}-${optIndex}`}
-                                                        aria-label={`${opt.name} por unidad`}
-                                                        checked={opt.per_unit}
-                                                        onCheckedChange={(checked) =>
-                                                            handleOptionPerUnitChange(index, opt.name, checked)
-                                                        }
-                                                    />
-                                                    <span className="whitespace-nowrap text-xs text-muted-foreground">
-                                                        {perUnitLabel(typeObj.data.unit, opt.per_unit)}
-                                                    </span>
+                                                <div
+                                                    role="group"
+                                                    aria-label={`Modo de cálculo de ${opt.name}`}
+                                                    className="flex flex-wrap items-center gap-2"
+                                                >
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={!opt.per_unit ? "default" : "outline"}
+                                                        aria-pressed={!opt.per_unit}
+                                                        onClick={() => handleOptionPerUnitChange(index, opt.name, false)}
+                                                        className="min-h-11 sm:min-h-9"
+                                                    >
+                                                        {perUnitLabel(typeObj.data.unit, false)}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={opt.per_unit ? "default" : "outline"}
+                                                        aria-pressed={opt.per_unit}
+                                                        onClick={() => handleOptionPerUnitChange(index, opt.name, true)}
+                                                        className="min-h-11 sm:min-h-9"
+                                                    >
+                                                        {perUnitLabel(typeObj.data.unit, true)}
+                                                    </Button>
                                                 </div>
                                                 <button
                                                     type="button"
