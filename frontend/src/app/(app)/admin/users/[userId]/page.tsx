@@ -51,6 +51,7 @@ import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/com
 import { RateModeField } from "@/components/rate-mode-field";
 import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
 import { ExtrasFields } from "@/components/rates/extras-fields";
+import { MissingExtrasRecalcDialog } from "@/components/rates/missing-extras-recalc-dialog";
 
 const LOGS_PAGE_SIZE = 50;
 
@@ -229,6 +230,15 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 </div>
             </CardHeader>
             <CardContent className="pt-6">
+                {user?.id && (
+                    <div className="mb-6">
+                        <MissingExtrasRecalcDialog
+                            companyId={company.id}
+                            userId={user.id}
+                            worklogDefinitions={worklogDefinitions}
+                        />
+                    </div>
+                )}
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-8">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

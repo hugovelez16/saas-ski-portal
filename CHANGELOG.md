@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Tarifas: accion para recalcular, por trabajador y rango de fechas, los turnos que quedaron sin sumar un plus porque no tenia importe, con vista previa de los importes y registro en auditoria (#564)
 - Turnos: cada plus por unidad activado admite una cantidad propia (p. ej. 2 noches en un tutorial de 3 dias), prellenada con la duracion y editable en el formulario; el desglose guarda y muestra el modo, el precio unitario y la cantidad de cada plus (#548)
 
 ### Cambiado
