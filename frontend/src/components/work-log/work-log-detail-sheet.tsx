@@ -46,6 +46,10 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
         .filter(([, value]) => Boolean(value))
         .map(([key]) => key);
     const canEdit = canEditWorkLog(log);
+    // Issue #554: plus marcado que no se sumo al turno por no tener importe en la tarifa.
+    const missingExtras: string[] = Array.isArray(log.calculationSnapshot?.missing_extras)
+        ? log.calculationSnapshot.missing_extras
+        : [];
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -106,6 +110,16 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                                     </span>
                                 ))}
                             </div>
+                        </div>
+                    )}
+
+                    {missingExtras.length > 0 && (
+                        <div className="space-y-1">
+                            {missingExtras.map((extra) => (
+                                <p key={extra} className="text-xs text-amber-700">
+                                    {`El plus ${extra} no tiene importe en la tarifa y no se ha sumado al turno`}
+                                </p>
+                            ))}
                         </div>
                     )}
 

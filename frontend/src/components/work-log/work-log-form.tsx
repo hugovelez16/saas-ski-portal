@@ -33,9 +33,12 @@ interface WorkLogFormProps {
     companies: any[];
     hideCompanySelector?: boolean;
     editingType?: string;
+    // Issue #554 (R-TAR-18): rates_config del miembro, por tipo: { base_rate, extras: { [plus]: { value } } }.
+    // Sin dato (undefined o null) no se avisa de plus sin importe.
+    ratesConfig?: Record<string, any> | null;
 }
 
-export function WorkLogForm({ formData, setFormData, logType, setLogType, companies, hideCompanySelector, editingType }: WorkLogFormProps) {
+export function WorkLogForm({ formData, setFormData, logType, setLogType, companies, hideCompanySelector, editingType, ratesConfig }: WorkLogFormProps) {
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
     const { user } = useAuth();
 
@@ -238,27 +241,38 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                 <div className="grid grid-cols-1 sm:grid-cols-4 items-start gap-2 sm:gap-4">
                     <Label className="text-left sm:text-right pt-0 sm:pt-2">Opciones</Label>
                     <div className="sm:col-span-3 space-y-2">
-                        {pluses.map(({ name: optionName }) => (
-                            <div key={optionName} className="flex items-center space-x-2">
-                                <Switch
-                                    id={`opt_${optionName}`}
-                                    checked={formData.extraData?.opciones?.[optionName] || false}
-                                    onCheckedChange={(checked) => {
-                                        setFormData(prev => ({
-                                            ...prev,
-                                            extraData: {
-                                                ...(prev.extraData || {}),
-                                                opciones: {
-                                                    ...(prev.extraData?.opciones || {}),
-                                                    [optionName]: checked
+                        {pluses.map(({ name: optionName }) => {
+                            // Issue #554 (R-TAR-18): plus marcado sin importe en la tarifa del tipo; no se suma al turno.
+                            const sinImporte = ratesConfig != null
+                                && formData.extraData?.opciones?.[optionName] === true
+                                && ratesConfig[logType]?.extras?.[optionName]?.value == null;
+                            return (
+                                <div key={optionName} className="flex items-center space-x-2">
+                                    <Switch
+                                        id={`opt_${optionName}`}
+                                        checked={formData.extraData?.opciones?.[optionName] || false}
+                                        onCheckedChange={(checked) => {
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                extraData: {
+                                                    ...(prev.extraData || {}),
+                                                    opciones: {
+                                                        ...(prev.extraData?.opciones || {}),
+                                                        [optionName]: checked
+                                                    }
                                                 }
-                                            }
-                                        }));
-                                    }}
-                                />
-                                <Label htmlFor={`opt_${optionName}`}>{optionName}</Label>
-                            </div>
-                        ))}
+                                            }));
+                                        }}
+                                    />
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                        <Label htmlFor={`opt_${optionName}`}>{optionName}</Label>
+                                        {sinImporte && (
+                                            <p className="text-xs text-amber-700">este plus no tiene importe en tu tarifa</p>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             )}

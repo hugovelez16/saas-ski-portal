@@ -190,4 +190,52 @@ describe('WorkLogDetailSheet', () => {
         expect(screen.queryByText('Grupo infantil')).toBeNull();
         expect(screen.queryByText('Clase particular')).toBeNull();
     });
+
+    // Issue #554: el aviso de plus sin importe se guarda en calculationSnapshot.missing_extras
+    // y se muestra por cada plus afectado en el detalle del turno.
+    it('muestra un aviso por cada plus en calculationSnapshot.missing_extras', () => {
+        setPermissions({ isManaged: false, canEdit: false });
+        const log = makeLog({
+            calculationSnapshot: { missing_extras: ['Idioma', 'Nocturnidad'] },
+        });
+        render(<WorkLogDetailSheet log={log} open onOpenChange={vi.fn()} company={company} />);
+
+        expect(
+            screen.getByText('El plus Idioma no tiene importe en la tarifa y no se ha sumado al turno'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('El plus Nocturnidad no tiene importe en la tarifa y no se ha sumado al turno'),
+        ).toBeInTheDocument();
+    });
+
+    // Issue #554: un turno con un solo plus afectado muestra solo su aviso.
+    it('con un unico plus afectado muestra el aviso de ese plus', () => {
+        setPermissions({ isManaged: false, canEdit: false });
+        const log = makeLog({ calculationSnapshot: { missing_extras: ['Idioma'] } });
+        render(<WorkLogDetailSheet log={log} open onOpenChange={vi.fn()} company={company} />);
+
+        expect(
+            screen.getByText('El plus Idioma no tiene importe en la tarifa y no se ha sumado al turno'),
+        ).toBeInTheDocument();
+        expect(screen.getAllByText(/no tiene importe en la tarifa/)).toHaveLength(1);
+    });
+
+    // Issue #554: sin missing_extras en el snapshot no hay aviso.
+    it('sin missing_extras en el snapshot no muestra el aviso', () => {
+        setPermissions({ isManaged: false, canEdit: false });
+        const log = makeLog({ calculationSnapshot: { rate_applied: 27 } });
+        render(<WorkLogDetailSheet log={log} open onOpenChange={vi.fn()} company={company} />);
+
+        expect(screen.queryByText(/no tiene importe en la tarifa/)).toBeNull();
+        expect(screen.queryByText(/no se ha sumado al turno/)).toBeNull();
+    });
+
+    // Issue #554: missing_extras vacio no genera aviso.
+    it('con missing_extras vacio no muestra el aviso', () => {
+        setPermissions({ isManaged: false, canEdit: false });
+        const log = makeLog({ calculationSnapshot: { missing_extras: [] } });
+        render(<WorkLogDetailSheet log={log} open onOpenChange={vi.fn()} company={company} />);
+
+        expect(screen.queryByText(/no se ha sumado al turno/)).toBeNull();
+    });
 });
