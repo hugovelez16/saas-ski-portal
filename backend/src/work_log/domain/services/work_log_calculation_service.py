@@ -56,6 +56,23 @@ def per_unit_options(type_def: dict) -> frozenset[str]:
     )
 
 
+def missing_extra_rates(opciones: dict, extras: dict) -> list[str]:
+    """Plus marcados en el turno (`opciones[nombre] is True`) sin importe usable en la tarifa (R-TAR-18, #554).
+
+    Falta si no hay entrada en `extras`, si la entrada no es un dict, si no tiene "value" o si su value es None.
+    Devuelve los nombres ordenados. Tolera opciones y extras None o no dict.
+    """
+    if not isinstance(opciones, dict):
+        return []
+    if not isinstance(extras, dict):
+        extras = {}
+    return sorted(
+        nombre
+        for nombre, marcado in opciones.items()
+        if marcado is True and not (isinstance(extras.get(nombre), dict) and extras[nombre].get("value") is not None)
+    )
+
+
 def snapshot_type_def(definition: dict, rate_applied: Any) -> dict:
     """Definicion de tipo para recalcular un turno con su snapshot guardado (R-TUR-19, R-TAR-17).
 
@@ -201,10 +218,12 @@ def calculate_work_log(
     # El modo por unidad sale del tipo de turno; un per_unit de la tarifa no se usa.
     por_unidad = per_unit_options(company_def)
     opciones = log_data.get("extra_data", {}).get("opciones", {})
+    tarifa_extras = user_rate.get("extras") or {}
+    faltantes = missing_extra_rates(opciones, tarifa_extras)
     extras = (
-        (clave, safe_decimal(valor.get("value", 0)), clave in por_unidad)
-        for clave, valor in user_rate.get("extras", {}).items()
-        if opciones.get(clave) is True
+        (clave, safe_decimal(valor["value"]), clave in por_unidad)
+        for clave, valor in tarifa_extras.items()
+        if opciones.get(clave) is True and clave not in faltantes
     )
     nucleo = _liquidate(unit, duration, base_rate, extras, taxes, is_gross)
 
@@ -223,6 +242,8 @@ def calculate_work_log(
         "tax_applied": {nombre: float(tasa) for nombre, tasa in taxes.items()},
         "version": "2.3-free-taxes",
     }
+    if faltantes:
+        snapshot["missing_extras"] = faltantes
 
     return {
         "net_amount": float(nucleo.net_total),
