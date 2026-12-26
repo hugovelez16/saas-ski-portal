@@ -359,57 +359,41 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         ],
     },
 
-    // Compartidas: varían según el rol activo
-    "/reports": {
-        admin: {
-            title: "Informes",
-            summary:
-                "Genera informes de horas e importes de cualquier empresa de la plataforma, por persona o de toda la empresa.",
-            actions: [
-                "Elegir la empresa en \"Configuración de Reporte\".",
-                "Elegir el \"Tipo de Informe\", individual o de empresa, y, si es individual, el empleado.",
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
-            ],
-            notes: [
-                "Si hay una empresa activa en el menú, el selector de empresa queda fijado a ella.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
-        manager: {
-            title: "Informes",
-            summary:
-                "Genera informes de horas e importes de tu empresa, de un empleado o de ti mismo.",
-            actions: [
-                "Elegir el \"Tipo de Informe\": individual o de empresa.",
-                "En individual, elegir el empleado, o \"Mí mismo (Mis registros)\" para el tuyo.",
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
-            ],
-            notes: [
-                "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo.",
-                "El selector de empresa queda fijado a la empresa activa del menú.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
-        worker: {
-            title: "Mis informes",
-            summary:
-                "Genera un informe de tus propios turnos e importes para el periodo que elijas.",
-            actions: [
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar tu informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto de tus turnos.",
-            ],
-            notes: [
-                "Solo incluye tus registros; no puedes elegir a otros empleados.",
-                "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo: contacta con tu administrador.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
+    "/manager/reports": {
+        title: "Informes",
+        summary:
+            "Genera informes de horas e importes de toda la empresa o de un empleado.",
+        actions: [
+            "Elegir el \"Tipo de Informe\": \"Empresa\" o \"Individual\".",
+            "En individual, elegir el empleado.",
+            "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
+            "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
+            "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
+        ],
+        notes: [
+            "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo.",
+            "Si hay una empresa activa en el menú, el selector de empresa queda fijado a ella.",
+            "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
+        ],
     },
+
+    // Informe propio: igual para todos los roles
+    "/reports": {
+        title: "Mis informes",
+        summary:
+            "Genera un informe de tus propios turnos e importes para el periodo que elijas.",
+        actions: [
+            "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
+            "Descargar tu informe con \"Descargar PDF\" o \"Descargar CSV\".",
+            "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto de tus turnos.",
+        ],
+        notes: [
+            "Solo incluye tus propios registros.",
+            "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
+        ],
+    },
+
+    // Compartidas: varían según el rol activo
     "/profile": {
         admin: {
             title: "Mi perfil",

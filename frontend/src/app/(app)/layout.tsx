@@ -47,10 +47,10 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
         allowedRoles: ["worker"],
     },
     "reports": {
-        href: "/reports",
+        href: "/manager/reports",
         label: "Informes",
         icon: FileText,
-        allowedRoles: ["manager", "worker"],
+        allowedRoles: ["manager"],
     },
     "push_notifications": {
         href: "/manager/notifications",
@@ -126,6 +126,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     // Issue #493: tarifas y tipos de turno del usuario, fuera de /profile.
     const myRatesNavItem: SidebarNavItem = { href: "/my-rates", label: "Mis tarifas", icon: Euro };
 
+    // Issue #496: informe propio, gratis y sin depender de modulos.
+    const myReportsNavItem: SidebarNavItem = { href: "/reports", label: "Informes Personales", icon: FileText };
+
     // (commonNavItems removed as we move Informes to specific sections)
 
     // Company Selection Guard (Legacy removed as we now use context switching)
@@ -158,7 +161,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
                 return {
                     href: config.href,
-                    label: role === "worker" && mod.codeName === "reports" ? "Informes Personales" : config.label,
+                    label: config.label,
                     icon: config.icon,
                     codeName: mod.codeName
                 };
@@ -216,13 +219,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 items: managerItems
             });
         } else if (activeRole === 'worker') {
-            const activeModuleItems = getActiveModuleItems("worker");
-            const items = [...workerNavItems, myRatesNavItem];
-
-            const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
-            if (reportsItem) {
-                items.push(reportsItem);
-            }
+            const items = [...workerNavItems, myRatesNavItem, myReportsNavItem];
 
             navGroups.push({
                 label: "Mi trabajo",
@@ -240,10 +237,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 items.push(dailyReportItem);
             }
 
-            const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
-            if (reportsItem) {
-                items.push(reportsItem);
-            }
+            items.push(myReportsNavItem);
 
             navGroups.push({
                 label: "Perfil de Trabajador",

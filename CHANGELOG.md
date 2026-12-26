@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- El informe propio (`/reports`, "Informes Personales") es gratis para todos y solo incluye los turnos propios; los informes de empresa y de empleado pasan a `/manager/reports`, con el módulo `reports` (#496)
+
 ### Añadido
 
 - Aviso agrupado al PA por abuso de registro, reenvio y verificacion (correo desechable, limite por correo o token invalido repetidos): umbral por tipo en 15 minutos y cooldown de 60 minutos (#470)

@@ -41,7 +41,7 @@ const SENSITIVE_FILES = [
   "app/(app)/manager/users/page.tsx",
   "app/(app)/manager/users/[userId]/page.tsx",
   "components/push/broadcast-form.tsx",
-  "app/(app)/reports/page.tsx",
+  "components/reports/ReportsView.tsx",
   "components/reports/PrintableReport.tsx",
   "components/admin/readonly-json-dialog.tsx",
   "components/admin/tax-config-builder.tsx",
