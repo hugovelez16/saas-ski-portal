@@ -30,7 +30,11 @@ Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Infor
 
 ### Perfil y contrasena (ruta /profile)
 
-Como llegar: en escritorio, pulsa tu nombre abajo del menu lateral; en movil, "Más" y "Perfil". Sirve para cambiar la contrasena, activar la verificacion en dos pasos y editar tus datos. Dos bloques. "Mi cuenta" (todas tus empresas): datos personales ("Datos personales"), cambio de contrasena ("Cambiar contraseña"), verificacion en dos pasos ("Verificación en dos pasos") y "Notificaciones". "En <nombre de la empresa activa>" (solo esa empresa, no se muestra sin ella): "Preferencias de avisos", "Calendario de turnos" (enlace iCal privado) y "Tarifas de la Empresa". En empresa gestionada las tarifas no se editan; en autonoma, si.
+Como llegar: en escritorio, pulsa tu nombre abajo del menu lateral; en movil, "Más" y "Perfil". Sirve para cambiar la contrasena, activar la verificacion en dos pasos y editar tus datos. Dos bloques. "Mi cuenta" (todas tus empresas): datos personales ("Datos personales"), cambio de contrasena ("Cambiar contraseña"), verificacion en dos pasos ("Verificación en dos pasos") y "Notificaciones". "En <nombre de la empresa activa>" (solo esa empresa, no se muestra sin ella): "Preferencias de avisos", "Calendario de turnos" (enlace iCal privado). Las tarifas y los tipos de turno estan en "Mis tarifas".
+
+### Mis tarifas (ruta /my-rates)
+
+Como llegar: menu "Mis tarifas" en escritorio; en movil, "Más" y "Mis tarifas". La ven el trabajador y el gestor, para la empresa activa. Tarjeta "Tarifas de la empresa": importe por tipo de turno, pluses, bruta o neta, impuestos y "Guardar tarifas". El trabajador de empresa gestionada solo las consulta; en autonoma las edita. La tarjeta "Tipos de turno y pluses" la ve el gestor, y el trabajador de empresa autonoma si es el unico miembro activo.
 
 ## Gestor (manager)
 
@@ -110,4 +114,4 @@ Como llegar: menu "Informe de uso" en escritorio; en movil, "Más" y "Informe de
 
 ### Diferencias entre empresa gestionada y autonoma
 
-En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos y sus importes en "Turnos" (`/list`); en movil, "Inicio" (`/dashboard`) no muestra importes en empresa gestionada. El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Perfil".
+En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos y sus importes en "Turnos" (`/list`); en movil, "Inicio" (`/dashboard`) no muestra importes en empresa gestionada. El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Mis tarifas".
