@@ -22,9 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
-### Anadido
+### Añadido
 
 - Aviso push al PA por cada reporte de soporte, con correo a los PA activos que tienen activado el correo de soporte, y aviso por alta publica (registro o acceso con Google) con resumen agrupado si hay mas de 10 altas en una hora (#469)
+- El administrador de plataforma configura en su perfil ("Avisos de plataforma") los avisos push y por correo de soporte, registros y alertas operativas, y sus horas de silencio (#468)
 
 ### Cambiado
 
