@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Añadido
 
+- `GET /health` incluye `push_loop` (último latido del bucle de avisos y si está a tiempo) para que una sonda externa detecte si se ha parado (#472)
 - Aviso push al PA por cada reporte de soporte, con correo a los PA activos que tienen activado el correo de soporte, y aviso por alta publica (registro o acceso con Google) con resumen agrupado si hay mas de 10 altas en una hora (#469)
 - El administrador de plataforma configura en su perfil ("Avisos de plataforma") los avisos push y por correo de soporte, registros y alertas operativas, y sus horas de silencio (#468)
 

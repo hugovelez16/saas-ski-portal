@@ -14,7 +14,7 @@ from fastapi import BackgroundTasks
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.push.application.use_cases.dispatch_notification import DispatchNotificationUseCase
 from src.push.application.use_cases.generate_work_log_reminders import GenerateWorkLogRemindersUseCase
-from src.push.domain.notification_policy import CLEANUP_BATCH_SIZE
+from src.push.domain.notification_policy import CLEANUP_BATCH_SIZE, PUSH_HEARTBEAT_MAX_AGE_SECONDS
 from src.push.domain.ports.notification_queue_port import NotificationQueuePort
 from src.push.infrastructure.admin_notification_preferences_repository import (
     SqlAlchemyAdminNotificationPreferencesRepository,
@@ -29,6 +29,39 @@ from src.push.infrastructure.webpush_sender import WebPushSender
 from src.push.infrastructure.work_log_reminder_source import SqlAlchemyWorkLogReminderSource
 
 logger = logging.getLogger(__name__)
+
+# Latido del bucle de avisos en memoria del proceso (issue #472). Lo escribe `push_notifications_loop` tras
+# cada ciclo completado y lo lee `/health`. No se comparte entre procesos. Indica solo que el bucle sigue
+# vivo: `process_pending_notifications_job` captura los errores de sus pasos, asi que el latido no garantiza
+# que los avisos se procesaran bien.
+_push_loop_last_heartbeat: datetime | None = None
+
+
+def record_push_loop_heartbeat(now: datetime | None = None) -> None:
+    """Registra el instante del ultimo ciclo completado del bucle de avisos.
+
+    Un ciclo completado no implica avisos enviados sin errores: los errores de los pasos se capturan dentro del job.
+    """
+    global _push_loop_last_heartbeat
+    _push_loop_last_heartbeat = now if now is not None else datetime.now(UTC)
+
+
+def reset_push_loop_heartbeat() -> None:
+    """Borra el latido registrado (uso en tests)."""
+    global _push_loop_last_heartbeat
+    _push_loop_last_heartbeat = None
+
+
+def push_loop_status(now: datetime | None = None) -> dict:
+    """Estado del latido para `/health`: instante ISO 8601 UTC del ultimo ciclo y si esta dentro del limite."""
+    if _push_loop_last_heartbeat is None:
+        return {"last_heartbeat": None, "on_time": False}
+    current = now if now is not None else datetime.now(UTC)
+    age_seconds = (current - _push_loop_last_heartbeat).total_seconds()
+    return {
+        "last_heartbeat": _push_loop_last_heartbeat.astimezone(UTC).isoformat(),
+        "on_time": age_seconds <= PUSH_HEARTBEAT_MAX_AGE_SECONDS,
+    }
 
 
 class BackgroundTasksQueue(NotificationQueuePort):
