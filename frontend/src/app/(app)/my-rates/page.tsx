@@ -242,15 +242,6 @@ export default function MyRatesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6">
-          {/* Tipos de turno y pluses (#466) */}
-          {currentCompany && permissions.canEditWorklogDefinitions && (
-            <WorklogDefinitionsCard
-              key={currentCompany.id}
-              companyId={currentCompany.id}
-              worklogDefinitions={worklogDefinitions}
-            />
-          )}
-
           {/* Rates Section */}
           <Card>
             <CardHeader>
@@ -417,6 +408,15 @@ export default function MyRatesPage() {
               </Form>
             </CardContent>
           </Card>
+
+          {/* Tipos de turno y pluses (#466, #556): despues de las tarifas, en un desplegable */}
+          {currentCompany && permissions.canEditWorklogDefinitions && (
+            <WorklogDefinitionsCard
+              key={currentCompany.id}
+              companyId={currentCompany.id}
+              worklogDefinitions={worklogDefinitions}
+            />
+          )}
         </div>
       )}
     </div>
