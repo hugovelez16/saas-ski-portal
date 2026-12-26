@@ -134,10 +134,10 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     // Company Selection Guard (Legacy removed as we now use context switching)
 
     // Fetch My Companies (Used for both Manager and Worker special access)
-    const { data: myCompanies = [] } = useQuery<MyCompany[]>({
+    const { data: myCompanies = [], isLoading: loadingCompanies } = useQuery<MyCompany[]>({
         queryFn: getMyCompanies,
         queryKey: ['myCompanies'],
-        enabled: !!user
+        enabled: !!user && !user.mustChangePassword
     });
 
     // ... (managedCompanies removed as legacy switcher is gone)
@@ -337,11 +337,23 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         }
     }, [user, loading, router, pathname]);
 
-    if (loading || loadingModules) {
+    if (loading || loadingModules || loadingCompanies) {
         return <AppSplash />;
     }
 
     if (!user) return null;
+
+    // Issue #535 (R-ACC-107): con el cambio pendiente la API responde 403 al resto de rutas; va antes del aviso "sin empresa".
+    if (user.mustChangePassword) {
+        if (pathname !== '/force-change-password') return <AppSplash />;
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+                <main className="w-full max-w-md">
+                    {children}
+                </main>
+            </div>
+        );
+    }
 
     // "No Company" Warning Screen
     if (user.role !== 'admin' && myCompanies.length === 0 && !loading) {
@@ -382,21 +394,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     // ... (showCompanySwitcher removed)
 
     // ... (previous logic)
-
-
-
-
-
-
-    if (user?.mustChangePassword && pathname === '/force-change-password') {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-                <main className="w-full max-w-md">
-                    {children}
-                </main>
-            </div>
-        );
-    }
 
     if (isMobileLayout) {
         return (
