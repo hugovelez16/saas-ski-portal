@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DashboardPage from '@/app/(app)/dashboard/page';
 import { getCompany } from '@/lib/api/companies';
 
-// Issue #338: el dashboard no ofrece alta de turno (boton "Add Work Log" ni el dialogo)
+// Issue #338: el dashboard no ofrece alta de turno (boton "Añadir registro" ni el dialogo)
 // si la empresa activa no tiene tipos de turno activos. R-EMP-41: tipos desactivados no salen.
 
 vi.mock('@/context/AuthContext', () => ({
@@ -44,11 +44,11 @@ vi.mock('@/lib/api/v2/work-logs', () => ({
 }));
 
 // El dialogo real se sustituye: el test solo comprueba si el dashboard lo monta y si
-// muestra su boton de cabecera. Sin hijos, imita el boton "Add Work Log" del original.
+// muestra su boton de cabecera. Sin hijos, imita el boton "Añadir registro" del original.
 vi.mock('@/components/work-log/user-dialog', () => ({
     UserCreateWorkLogDialog: ({ children }: { children?: React.ReactNode }) => (
         <div data-testid="user-create-dialog">
-            {children ?? <button type="button">Add Work Log</button>}
+            {children ?? <button type="button">Añadir registro</button>}
         </div>
     ),
 }));
@@ -106,35 +106,35 @@ describe('Dashboard y alta de turno segun tipos activos (#338)', () => {
     });
 
     // #338: sin tipos activos no hay boton de alta ni se monta el dialogo
-    it('sin tipos de turno activos no muestra "Add Work Log" ni monta el dialogo de alta', async () => {
+    it('sin tipos de turno activos no muestra "Añadir registro" ni monta el dialogo de alta', async () => {
         mockedGetCompany.mockResolvedValue(companyWith({}));
         renderPage();
         await waitForCompanyLoaded();
 
-        expect(screen.queryByRole('button', { name: 'Add Work Log' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Añadir registro' })).not.toBeInTheDocument();
         expect(screen.queryByTestId('user-create-dialog')).not.toBeInTheDocument();
     });
 
     // #338: todas las definiciones inactivas equivale a no tener tipos
-    it('con todas las definiciones inactivas no muestra "Add Work Log"', async () => {
+    it('con todas las definiciones inactivas no muestra "Añadir registro"', async () => {
         mockedGetCompany.mockResolvedValue(
             companyWith({ antiguo: { label: 'Antiguo', unit: 'hours', options: [], is_active: false } }),
         );
         renderPage();
         await waitForCompanyLoaded();
 
-        expect(screen.queryByRole('button', { name: 'Add Work Log' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Añadir registro' })).not.toBeInTheDocument();
         expect(screen.queryByTestId('user-create-dialog')).not.toBeInTheDocument();
     });
 
     // Regresion: con un tipo activo el boton de alta sigue visible
-    it('con un tipo de turno activo muestra "Add Work Log"', async () => {
+    it('con un tipo de turno activo muestra "Añadir registro"', async () => {
         mockedGetCompany.mockResolvedValue(
             companyWith({ clase: { label: 'Clase particular', unit: 'hours', options: [], is_active: true } }),
         );
         renderPage();
 
-        expect(await screen.findByRole('button', { name: 'Add Work Log' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Añadir registro' })).toBeInTheDocument();
         expect(screen.getAllByTestId('user-create-dialog').length).toBeGreaterThan(0);
     });
 });

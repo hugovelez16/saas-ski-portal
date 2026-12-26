@@ -72,7 +72,7 @@ function openDrawer(): HTMLElement {
     const header = document.querySelector("div.md\\:hidden") as HTMLElement;
     expect(header).not.toBeNull();
     fireEvent.click(within(header).getByRole("button"));
-    return screen.getByRole("heading", { name: "Menu" }).closest("div.fixed") as HTMLElement;
+    return screen.getByRole("heading", { name: "Menú" }).closest("div.fixed") as HTMLElement;
 }
 
 describe("Sidebar de escritorio: acceso WhatsApp (#497)", () => {

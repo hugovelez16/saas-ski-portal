@@ -172,7 +172,9 @@ describe("DayTimeline", () => {
             <DayTimeline date={DAY} members={members} logs={[log]} viewer={managerViewer} />,
         );
         const bar = container.querySelector('[data-log-id="log-type"]') as HTMLElement;
-        expect(bar.textContent).toContain("colectivo");
+        // #491: sin label en las definiciones se muestra la clave humanizada.
+        expect(bar.textContent).toContain("Colectivo");
+        expect(bar.textContent).not.toContain("colectivo");
     });
 
     it("apila turnos solapados en subfilas distintas y mantiene contiguos en la misma subfila (R-TUR-23)", () => {

@@ -25,7 +25,7 @@ export default function AppError({
           onClick={() =>
             openSupportReport(
               { message: error.message.slice(0, 1000) },
-              "Error de la aplicacion",
+              "Error de la aplicación",
             )
           }
         >

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Building2, User, ShieldCheck, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getRoleLabel } from "@/lib/roles";
 
 interface ScopeSelectionDialogProps {
     open: boolean;
@@ -46,10 +47,10 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[500px]">
                 <DialogHeader>
-                    <DialogTitle>Cambiar Contexto de Trabajo</DialogTitle>
+                    <DialogTitle>Cambiar contexto de trabajo</DialogTitle>
                     <DialogDescription>
                         {isPlatformAdmin
-                            ? "Como Administrador, puedes gestionar cualquier empresa, verla en modo solo lectura como manager o worker, o volver al modo principal."
+                            ? "Como Administrador, puedes gestionar cualquier empresa, verla en modo solo lectura como gestor o trabajador, o volver al modo principal."
                             : "Selecciona la empresa con la que deseas operar ahora."}
                     </DialogDescription>
                 </DialogHeader>
@@ -89,7 +90,6 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                     ) : (
                         companies.map((company: any) => {
                             const isCurrentCompany = user?.activeCompanyId === company.id;
-                            const dbRole = (company.role || 'N/A').toLowerCase();
                             const isReadOnlyManager = isCurrentCompany && user?.viewAs === 'manager';
                             const isReadOnlyWorker = isCurrentCompany && user?.viewAs === 'worker';
 
@@ -104,8 +104,8 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-slate-900">{company.name}</h3>
-                                            {!isPlatformAdmin && <p className="text-xs text-slate-500 uppercase tracking-wider">Tu Rol: {dbRole}</p>}
-                                            {isPlatformAdmin && <p className="text-xs text-indigo-600 font-bold uppercase tracking-wider">Acceso Administrativo</p>}
+                                            {!isPlatformAdmin && <p className="text-xs text-slate-500 uppercase tracking-wider">Tu rol: {getRoleLabel(company.role) || "Sin rol"}</p>}
+                                            {isPlatformAdmin && <p className="text-xs text-indigo-600 font-bold uppercase tracking-wider">Acceso administrativo</p>}
                                         </div>
                                         {isCurrentCompany && (
                                             <div className="ml-auto bg-primary text-primary-foreground px-2 py-0.5 rounded text-[10px] font-bold uppercase">
@@ -138,7 +138,7 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                             >
                                                 <ShieldCheck className="mr-2 h-4 w-4 opacity-70" />
                                                 <div className="flex flex-col items-start">
-                                                    <span className="text-xs font-semibold">Ver como manager</span>
+                                                    <span className="text-xs font-semibold">Ver como gestor</span>
                                                     <span className="text-[10px] opacity-70">Solo lectura</span>
                                                 </div>
                                                 {isReadOnlyManager && (
@@ -154,7 +154,7 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                             >
                                                 <User className="mr-2 h-4 w-4 opacity-70" />
                                                 <div className="flex flex-col items-start">
-                                                    <span className="text-xs font-semibold">Ver como worker</span>
+                                                    <span className="text-xs font-semibold">Ver como trabajador</span>
                                                     <span className="text-[10px] opacity-70">Solo lectura</span>
                                                 </div>
                                                 {isReadOnlyWorker && (

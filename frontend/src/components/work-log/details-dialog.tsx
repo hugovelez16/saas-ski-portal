@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Loader2, RefreshCw } from "lucide-react";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 interface WorkLogDetailsDialogProps {
     log: WorkLog | null;
@@ -118,7 +119,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
     // Resolve Definition
     const company = logCompany;
     const definition = company?.worklogDefinitions?.[log.type];
-    const typeLabel = definition?.label || log.type;
+    const typeLabel = getWorklogTypeLabel(company?.worklogDefinitions, log.type);
 
     // Logic for Date/Time display
     const isRange = definition?.unit === 'days' || (log.type === 'tutorial' && log.endDate);
@@ -169,7 +170,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                     {log.startDate && log.endDate ? differenceInCalendarDays(parseISO(log.endDate), parseISO(log.startDate)) + 1 : 0} días
                                 </p>
                             ) : isFixed ? (
-                                <p className="font-medium">Precio Fijo / Jornada</p>
+                                <p className="font-medium">Precio fijo / jornada</p>
                             ) : (
                                 <p className="font-medium">{log.startTime} - {log.endTime} ({Number(log.duration ?? log.durationHours ?? 0).toFixed(2)}h)</p>
                             )}
@@ -180,7 +181,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                     {definition?.fields && definition.fields.length > 0 && (
                         <div className="space-y-3">
                             <h4 className="font-bold border-b pb-1 flex items-center gap-2">
-                                Datos del Servicio
+                                Datos del servicio
                             </h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
                                 {definition.fields.map((field: string) => (
@@ -205,8 +206,8 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                     {/* Price Breakdown Section (The "Ticket") */}
                     <div className="border rounded-lg overflow-hidden shadow-sm">
                         <div className="bg-slate-900 text-white px-4 py-2 flex justify-between items-center">
-                            <h4 className="font-semibold text-xs uppercase tracking-widest">Desglose de Pago</h4>
-                            <span className="text-[10px] opacity-70">Snapshot v{snapshot?.version || 'Legacy'}</span>
+                            <h4 className="font-semibold text-xs uppercase tracking-widest">Desglose de pago</h4>
+                            <span className="text-[10px] opacity-70">{snapshot?.version ? `Cálculo v${snapshot.version}` : 'Registro antiguo'}</span>
                         </div>
                         <div className="p-4 space-y-2 bg-white dark:bg-slate-950">
                             {hasSnapshot ? (
@@ -244,7 +245,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                 <div className="text-center py-4 text-muted-foreground italic text-xs">
                                     No hay snapshot de cálculo disponible para este registro histórico.
                                     <div className="mt-2 text-sm not-italic font-bold text-foreground flex justify-between">
-                                        <span>Total Cobrado:</span>
+                                        <span>Total cobrado:</span>
                                         <span data-sensitive>{formatCurrency(log.netAmount || log.amount || 0)}</span>
                                     </div>
                                 </div>
@@ -254,8 +255,8 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
 
                     {/* ID and Metadata */}
                     <div className="flex justify-between items-center text-[10px] text-muted-foreground pt-2 border-t border-dashed">
-                        <span>Log ID: {log.id}</span>
-                        {log.groupId && <span>Group ID: {log.groupId}</span>}
+                        <span>ID del registro: {log.id}</span>
+                        {log.groupId && <span>ID del grupo: {log.groupId}</span>}
                     </div>
 
                     {/* Group Action Checkbox - Only for Managers/Admins */}

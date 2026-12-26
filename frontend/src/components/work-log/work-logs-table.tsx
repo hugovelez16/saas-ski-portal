@@ -14,6 +14,8 @@ import { Pencil, Trash2, Sparkles, Moon } from "lucide-react";
 import type { WorkLog, Company } from "@/lib/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { formatCurrency } from "@/lib/utils";
 
 interface WorkLogsTableProps {
     data: WorkLog[];
@@ -91,7 +93,7 @@ export function WorkLogsTable({
         companies.forEach(c => {
             if (c.worklogDefinitions) {
                 Object.entries(c.worklogDefinitions).forEach(([key, val]: [string, any]) => {
-                    defs[key] = { label: val.label || key };
+                    defs[key] = { label: getWorklogTypeLabel(c.worklogDefinitions, key) };
                 });
             }
         });
@@ -186,12 +188,14 @@ export function WorkLogsTable({
         });
 
         // Type Column
+        // La columna filtra por la etiqueta visible (accessorFn), no por la clave interna
         columns.push({
-            accessorKey: "type",
+            id: "type",
+            accessorFn: (row) => getWorklogTypeLabel(companies.find(c => c.id === row.companyId)?.worklogDefinitions, row.type),
             header: "Tipo",
             cell: ({ row }) => (
                 <Badge variant={row.original.type === 'tutorial' ? 'secondary' : 'outline'} className="capitalize">
-                    {row.original.type}
+                    {getWorklogTypeLabel(companies.find(c => c.id === row.original.companyId)?.worklogDefinitions, row.original.type)}
                 </Badge>
             )
         });
@@ -255,7 +259,7 @@ export function WorkLogsTable({
             header: () => <div className="text-right">Importe</div>,
             cell: ({ row }) => (
                 <div className="text-right font-bold text-slate-900 dark:text-slate-100" data-sensitive>
-                    €{Number(row.original.netAmount || row.original.grossAmount || row.original.amount || 0).toFixed(2)}
+                    {formatCurrency(Number(row.original.netAmount || row.original.grossAmount || row.original.amount || 0))}
                 </div>
             )
         });

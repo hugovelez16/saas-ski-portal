@@ -124,8 +124,8 @@ describe("CompanyConfigurationTab", () => {
             </QueryClientProvider>
         );
 
-        const monitorsInput = screen.getByLabelText("Limite de monitores") as HTMLInputElement;
-        const managersInput = screen.getByLabelText("Limite de responsables") as HTMLInputElement;
+        const monitorsInput = screen.getByLabelText("Límite de monitores") as HTMLInputElement;
+        const managersInput = screen.getByLabelText("Límite de responsables") as HTMLInputElement;
         expect(monitorsInput).not.toBeDisabled();
         expect(managersInput).not.toBeDisabled();
 
@@ -151,8 +151,8 @@ describe("CompanyConfigurationTab", () => {
             </QueryClientProvider>
         );
 
-        const monitorsInput = screen.getByLabelText("Limite de monitores") as HTMLInputElement;
-        const managersInput = screen.getByLabelText("Limite de responsables") as HTMLInputElement;
+        const monitorsInput = screen.getByLabelText("Límite de monitores") as HTMLInputElement;
+        const managersInput = screen.getByLabelText("Límite de responsables") as HTMLInputElement;
         expect(monitorsInput).toBeDisabled();
         expect(managersInput).toBeDisabled();
         expect(monitorsInput.value).toBe("10");

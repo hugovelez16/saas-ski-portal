@@ -10,6 +10,7 @@ vi.mock("@/lib/api/v2/usage", () => ({
 
 import { UsagePanel } from "@/components/manager/usage-panel";
 import { getCompanyUsage, type UsagePanel as UsagePanelData } from "@/lib/api/v2/usage";
+import { formatCurrency } from "@/lib/utils";
 
 const COMPANY_ID = "c-1";
 
@@ -53,7 +54,8 @@ describe("UsagePanel", () => {
         expect(screen.getByText("Monitores: 12 (incluidos 10)")).toBeInTheDocument();
         expect(screen.getByText("Responsables: 1 (incluidos 1)")).toBeInTheDocument();
         expect(screen.getByText("Adicionales: 2 monitores")).toBeInTheDocument();
-        expect(screen.getByText("Importe previsto: 147 EUR (sin IVA)")).toBeInTheDocument();
+        // formatCurrency usa espacio no separable (U+00A0); el normalizador de Testing Library solo se aplica al DOM.
+        expect(screen.getByText(`Importe previsto: ${formatCurrency(147)} (sin IVA)`.replace(/\s/g, " "))).toBeInTheDocument();
         expect(getCompanyUsage).toHaveBeenCalledWith(COMPANY_ID);
     });
 

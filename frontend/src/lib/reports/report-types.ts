@@ -1,4 +1,5 @@
 import { WorkLogTypeTotals } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 export type WorklogUnit = "hours" | "days" | "fixed";
 
@@ -27,9 +28,9 @@ export function resolveUnit(def: any): WorklogUnit {
     return "hours";
 }
 
-/** Etiqueta de un tipo: la de la definicion, o el type con la inicial en mayuscula. */
+/** Etiqueta de un tipo: la de la definicion, o la clave humanizada. */
 export function resolveLabel(type: string, def: any): string {
-    return def?.label || type.charAt(0).toUpperCase() + type.slice(1);
+    return getWorklogTypeLabel({ [type]: def }, type);
 }
 
 /** Un bloque por cada tipo presente en byType (etiqueta y unidad de la definicion). */

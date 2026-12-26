@@ -15,7 +15,7 @@ import { parseDate } from "@internationalized/date";
 import type { DateValue } from "react-aria-components";
 import type { WorkLogCreate } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { getActiveWorklogDefinitions, normalizeWorklogOptions } from "@/lib/worklog-definitions";
+import { getActiveWorklogDefinitions, getWorklogTypeLabel, normalizeWorklogOptions } from "@/lib/worklog-definitions";
 
 import {
     Select,
@@ -151,7 +151,7 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                         {Object.entries(worklogDefinitions).map(([key, def]: [string, any]) => (
                             <div key={key} className="flex items-center space-x-2">
                                 <RadioGroupItem value={key} id={`type_${key}`} />
-                                <Label htmlFor={`type_${key}`}>{def.label || key}</Label>
+                                <Label htmlFor={`type_${key}`}>{getWorklogTypeLabel(worklogDefinitions, key)}</Label>
                             </div>
                         ))}
                     </RadioGroup>
@@ -182,11 +182,11 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                     {!isFixed && (
                         <>
                             <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                                <Label htmlFor="startTime" className="text-left sm:text-right">Hora Inicio</Label>
+                                <Label htmlFor="startTime" className="text-left sm:text-right">Hora de inicio</Label>
                                 <Input id="startTime" name="startTime" type="time" className="w-full sm:col-span-3" value={formData.startTime || ''} onChange={handleInputChange} />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                                <Label htmlFor="endTime" className="text-left sm:text-right">Hora Fin</Label>
+                                <Label htmlFor="endTime" className="text-left sm:text-right">Hora de fin</Label>
                                 <Input id="endTime" name="endTime" type="time" className="w-full sm:col-span-3" value={formData.endTime || ''} onChange={handleInputChange} />
                             </div>
                         </>
@@ -194,7 +194,7 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                 </>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label className="text-left sm:text-right">Rango de Fechas</Label>
+                    <Label className="text-left sm:text-right">Rango de fechas</Label>
                     <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
                         <PopoverTrigger asChild>
                             <Button

@@ -49,8 +49,8 @@ class ResizeObserverStub {
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const EDITABLE_TEXT = "Gestiona tus tarifas para la empresa activa.";
-const READ_ONLY_TEXT = "Consulta las tarifas fijadas por la dirección (Modo Gestionado).";
-const SAVE_BUTTON = "Guardar Tarifas";
+const READ_ONLY_TEXT = "Consulta las tarifas fijadas por la dirección (Modo gestionado).";
+const SAVE_BUTTON = "Guardar tarifas";
 
 function renderProfile() {
     const queryClient = new QueryClient({

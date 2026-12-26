@@ -14,25 +14,29 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Download } from "lucide-react";
-import { WorkLog } from "@/lib/types";
+import type { Company, WorkLog } from "@/lib/types";
 import { format } from "date-fns";
 import { mkConfig, generateCsv, download } from "export-to-csv";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
 
 interface ExportLogsDialogProps {
     workLogs: WorkLog[];
+    /** Empresas con sus definiciones de turno, para mostrar el tipo con su etiqueta. */
+    companies?: Company[];
 }
 
 const COLUMNS = [
-    { id: 'date', label: 'Date' },
-    { id: 'type', label: 'Type' },
-    { id: 'description', label: 'Description' },
-    { id: 'duration', label: 'Duration (Hours)' },
-    { id: 'amount', label: 'Amount' },
-    { id: 'rate', label: 'Hourly Rate' },
-    { id: 'companyName', label: 'Company' }
+    { id: 'date', label: 'Fecha' },
+    { id: 'type', label: 'Tipo' },
+    { id: 'description', label: 'Descripción' },
+    { id: 'duration', label: 'Duración (horas)' },
+    { id: 'amount', label: 'Importe' },
+    { id: 'rate', label: 'Tarifa por hora' },
+    { id: 'companyName', label: 'Empresa' }
 ];
 
-export function ExportLogsDialog({ workLogs }: ExportLogsDialogProps) {
+export function ExportLogsDialog({ workLogs, companies = [] }: ExportLogsDialogProps) {
     const [selectedColumns, setSelectedColumns] = useState<string[]>(COLUMNS.map(c => c.id));
     const [isOpen, setIsOpen] = useState(false);
 
@@ -43,17 +47,23 @@ export function ExportLogsDialog({ workLogs }: ExportLogsDialogProps) {
     };
 
     const handleExport = () => {
-        const csvConfig = mkConfig({ useKeysAsHeaders: true, filename: `work-logs-${format(new Date(), 'yyyy-MM-dd')}` });
+        // Decimales con coma: el separador de campos es ";" para que Excel en espanol separe bien las columnas
+        const csvConfig = mkConfig({
+            useKeysAsHeaders: true,
+            fieldSeparator: ";",
+            filename: `partes-de-trabajo-${format(new Date(), 'yyyy-MM-dd')}`,
+        });
 
         const data = workLogs.map(log => {
             const row: any = {};
-            if (selectedColumns.includes('date')) row.Date = log.date || `${log.startDate} - ${log.endDate}`;
-            if (selectedColumns.includes('type')) row.Type = log.type;
-            if (selectedColumns.includes('description')) row.Description = log.description;
-            if (selectedColumns.includes('duration')) row.Duration = log.durationHours;
-            if (selectedColumns.includes('amount')) row.Amount = log.amount;
-            if (selectedColumns.includes('rate')) row['Hourly Rate'] = log.calculationSnapshot?.rate_applied || 0;
-            if (selectedColumns.includes('companyName')) row.Company = log.companyId || 'Unknown';
+            const logCompany = companies.find(c => c.id === log.companyId);
+            if (selectedColumns.includes('date')) row.Fecha = sanitizeCsvText(log.date || `${log.startDate} - ${log.endDate}`);
+            if (selectedColumns.includes('type')) row.Tipo = sanitizeCsvText(getWorklogTypeLabel(logCompany?.worklogDefinitions, log.type));
+            if (selectedColumns.includes('description')) row['Descripción'] = sanitizeCsvText(log.description);
+            if (selectedColumns.includes('duration')) row['Duración (horas)'] = log.durationHours == null ? '' : toDecimalComma(Number(log.durationHours));
+            if (selectedColumns.includes('amount')) row.Importe = log.amount == null ? '' : toDecimalComma(Number(log.amount));
+            if (selectedColumns.includes('rate')) row['Tarifa por hora'] = toDecimalComma(Number(log.calculationSnapshot?.rate_applied) || 0);
+            if (selectedColumns.includes('companyName')) row.Empresa = sanitizeCsvText(log.companyId || 'Desconocida');
             return row;
         });
 
@@ -67,14 +77,14 @@ export function ExportLogsDialog({ workLogs }: ExportLogsDialogProps) {
             <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
                     <Download className="mr-2 h-4 w-4" />
-                    Export CSV
+                    Exportar CSV
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>Export Work Logs</DialogTitle>
+                    <DialogTitle>Exportar turnos</DialogTitle>
                     <DialogDescription>
-                        Select the columns you want to include in the CSV export.
+                        Selecciona las columnas que quieres incluir en la exportación CSV.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
@@ -92,7 +102,7 @@ export function ExportLogsDialog({ workLogs }: ExportLogsDialogProps) {
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button onClick={handleExport}>Download CSV</Button>
+                    <Button onClick={handleExport}>Descargar CSV</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -12,6 +12,7 @@ import {
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatCurrency } from "@/lib/utils";
 import type { Company, WorkLog } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 // Issue #302: hoja inferior con el detalle de un turno para el dashboard movil.
 // El importe solo se muestra en empresas autonomas. Editar y eliminar exigen callback y permiso.
@@ -37,7 +38,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
     if (!log) return null;
 
     const definition = company?.worklogDefinitions?.[log.type];
-    const typeLabel = definition?.label || log.type;
+    const typeLabel = getWorklogTypeLabel(company?.worklogDefinitions, log.type);
     const isRange = definition?.unit === "days" || definition?.is_range === true || log.startDate !== log.endDate;
     const amount = Number(log.netAmount ?? log.grossAmount ?? log.amount) || 0;
     const fields: string[] = Array.isArray(definition?.fields) ? definition.fields : [];

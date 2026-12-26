@@ -188,13 +188,13 @@ function PlatformSettingsBuilder({
                 </div>
                 <div className="space-y-1.5">
                     <Label htmlFor="platform-max-monitors" className="text-xs text-muted-foreground">
-                        Limite de monitores
+                        Límite de monitores
                     </Label>
                     <Input
                         id="platform-max-monitors"
                         type="number"
                         min={0}
-                        placeholder="Sin limite"
+                        placeholder="Sin límite"
                         value={maxMonitors}
                         disabled={!isCustomOrUnassigned}
                         onChange={(e) => setMaxMonitors(e.target.value)}
@@ -202,13 +202,13 @@ function PlatformSettingsBuilder({
                 </div>
                 <div className="space-y-1.5">
                     <Label htmlFor="platform-max-managers" className="text-xs text-muted-foreground">
-                        Limite de responsables
+                        Límite de responsables
                     </Label>
                     <Input
                         id="platform-max-managers"
                         type="number"
                         min={0}
-                        placeholder="Sin limite"
+                        placeholder="Sin límite"
                         value={maxManagers}
                         disabled={!isCustomOrUnassigned}
                         onChange={(e) => setMaxManagers(e.target.value)}
@@ -217,7 +217,7 @@ function PlatformSettingsBuilder({
             </div>
             {hasPreset && (
                 <p className="text-xs text-muted-foreground">
-                    Los limites de este plan comercial son fijos; selecciona &quot;Personalizado&quot; para fijar otros numeros.
+                    Los límites de este plan comercial son fijos; selecciona &quot;Personalizado&quot; para fijar otros números.
                 </p>
             )}
             <div className="flex justify-end">
@@ -360,7 +360,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                             <hr />
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between gap-4">
-                                    <h3 className="text-lg font-bold">Tasas de Impuestos (Default)</h3>
+                                    <h3 className="text-lg font-bold">Tasas de impuestos (por defecto)</h3>
                                     {isPlatformAdmin && (
                                         <ReadOnlyJsonButton title="tax_config.json" value={effectiveTaxConfig} />
                                     )}
@@ -382,7 +382,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                         <div>
                             <CardTitle className="text-xl">Ajustes de Plataforma</CardTitle>
                             <CardDescription>
-                                Plan comercial, limites y configuracion de plataforma (solo administrador de plataforma).
+                                Plan comercial, límites y configuración de plataforma (solo administrador de plataforma).
                             </CardDescription>
                         </div>
                         <ReadOnlyJsonButton title="platform_settings.json" value={company.platformSettings || {}} />

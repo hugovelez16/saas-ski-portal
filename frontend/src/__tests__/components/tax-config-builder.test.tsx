@@ -96,7 +96,7 @@ describe("TaxConfigBuilder", () => {
     it("anade una fila vacia, valida y no guarda hasta ser correcta", () => {
         const onSave = vi.fn();
         render(<TaxConfigBuilder initialValue={{}} onSave={onSave} />);
-        fireEvent.click(screen.getByRole("button", { name: /Anadir impuesto/i }));
+        fireEvent.click(screen.getByRole("button", { name: /Añadir impuesto/i }));
         const name = screen.getByLabelText(/Nombre del impuesto/i) as HTMLInputElement;
         const value = screen.getByLabelText(/Valor/i) as HTMLInputElement;
         expect(name.value).toBe("");
@@ -104,7 +104,7 @@ describe("TaxConfigBuilder", () => {
 
         fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
         expect(onSave).not.toHaveBeenCalled();
-        expect(screen.getByText(/nombre no puede estar vacio/i)).toBeInTheDocument();
+        expect(screen.getByText(/nombre no puede estar vacío/i)).toBeInTheDocument();
 
         fireEvent.change(name, { target: { value: "IRPF" } });
         fireEvent.change(value, { target: { value: "0" } });
@@ -153,7 +153,7 @@ describe("TaxConfigBuilder", () => {
     it("acepta coma decimal en los porcentajes y calcula correctamente la fraccion 0..1", () => {
         const onSave = vi.fn();
         render(<TaxConfigBuilder initialValue={{}} onSave={onSave} />);
-        fireEvent.click(screen.getByRole("button", { name: /Anadir impuesto/i }));
+        fireEvent.click(screen.getByRole("button", { name: /Añadir impuesto/i }));
         const name = screen.getByLabelText(/Nombre del impuesto/i) as HTMLInputElement;
         const value = screen.getByLabelText(/Valor/i) as HTMLInputElement;
 

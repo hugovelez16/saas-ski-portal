@@ -24,6 +24,8 @@ import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { getCompany, getCompaniesDetailed } from "@/lib/api/companies";
 import { getCompanyDashboardSummary } from "@/lib/api/v2/dashboard";
 import { getDashboardPeriod, setDashboardPeriod } from "@/lib/dashboard-period";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
 
 // Modular Dashboard Components
 import { DashboardHeaderActions } from "./dashboard/dashboard-header-actions";
@@ -195,8 +197,10 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
 
     const typeDistribution = useMemo<TypeDistributionPoint[]>(() => {
         return (summary?.typeBreakdown ?? []).map(item => {
-            const def = worklogDefs[item.type];
-            const name = def?.label || item.label || (item.type.charAt(0).toUpperCase() + item.type.slice(1));
+            // Sin definicion, el backend devuelve la clave capitalizada como label: esa no sirve
+            const backendLabel = item.label?.toLowerCase() === item.type.toLowerCase() ? undefined : item.label;
+            const label = worklogDefs[item.type]?.label?.trim() || backendLabel;
+            const name = getWorklogTypeLabel({ [item.type]: { label } }, item.type);
             return {
                 typeKey: item.type,
                 name,
@@ -249,8 +253,8 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
         if (!exportRows.length) return;
 
         const csvConfig = mkConfig({
-            fieldSeparator: ",",
-            decimalSeparator: ".",
+            fieldSeparator: ";",
+            decimalSeparator: ",",
             useKeysAsHeaders: true,
             filename: `resumen_actividad_${companyName.toLowerCase().replace(/\s+/g, '_')}_${startDateStr}_${endDateStr}`
         });
@@ -258,18 +262,18 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
         const exportData = exportRows.map(log => {
             const member = members.find((m: any) => m.userId === log.userId || m.user?.id === log.userId);
             const userName = member ? `${member.user?.firstName || ''} ${member.user?.lastName || ''}`.trim() : log.userId;
-            const typeLabel = worklogDefs[log.type]?.label || log.type;
+            const typeLabel = getWorklogTypeLabel(worklogDefs, log.type);
 
             return {
-                Fecha: log.startDate ? log.startDate.split('T')[0] : '',
-                Monitor: userName,
-                Tipo: typeLabel,
-                Hora_Inicio: log.startTime || '',
-                Hora_Fin: log.endTime || '',
-                Horas: log.duration || '',
-                Importe_Bruto: log.grossAmount || '',
-                Importe_Neto: log.netAmount || '',
-                Descripcion: log.description || ''
+                Fecha: sanitizeCsvText(log.startDate ? log.startDate.split('T')[0] : ''),
+                Monitor: sanitizeCsvText(userName),
+                Tipo: sanitizeCsvText(typeLabel),
+                Hora_Inicio: sanitizeCsvText(log.startTime || ''),
+                Hora_Fin: sanitizeCsvText(log.endTime || ''),
+                Horas: log.duration ? toDecimalComma(Number(log.duration)) : '',
+                Importe_Bruto: log.grossAmount ? toDecimalComma(Number(log.grossAmount)) : '',
+                Importe_Neto: log.netAmount ? toDecimalComma(Number(log.netAmount)) : '',
+                Descripción: sanitizeCsvText(log.description || '')
             };
         });
 

@@ -93,7 +93,7 @@ export function MemberLegend({ members, selectedId, onSelect, maxVisible = 12 }:
                     ) : null}
                 </div>
                 {expanded && hidden.length > 0 ? (
-                    <div role="group" aria-label="Mas monitores" className="mt-2 flex flex-wrap items-center gap-2">
+                    <div role="group" aria-label="Más monitores" className="mt-2 flex flex-wrap items-center gap-2">
                         {hidden.map((m) => (
                             <LegendChip
                                 key={m.id}

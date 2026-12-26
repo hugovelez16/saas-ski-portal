@@ -152,7 +152,7 @@ export function PushSettings() {
         const p256dh = json.keys?.p256dh;
         const auth = json.keys?.auth;
         if (!suscripcion.endpoint || !p256dh || !auth) {
-          throw new Error("La suscripcion del navegador no trae claves");
+          throw new Error("La suscripción del navegador no trae claves");
         }
         const { id } = await subscribePush({ endpoint: suscripcion.endpoint, p256dh, auth });
         localStorage.setItem(STORAGE_KEY, id);

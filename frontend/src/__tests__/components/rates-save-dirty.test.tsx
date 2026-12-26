@@ -242,7 +242,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
             const input = await screen.findByLabelText("festivo (€)");
             fireEvent.change(input, { target: { value: "9" } });
-            const saveButton = screen.getByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => expect(saveButton).toBeEnabled());
             fireEvent.click(saveButton);
 
@@ -258,7 +258,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
             const rateInput = await screen.findByLabelText(/Tarifa para Particular/i);
             fireEvent.change(rateInput, { target: { value: "31" } });
-            const saveButton = screen.getByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => expect(saveButton).toBeEnabled());
             fireEvent.click(saveButton);
 
@@ -272,7 +272,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<ProfilePage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
@@ -293,7 +293,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<ProfilePage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
@@ -314,7 +314,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<ProfilePage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
@@ -340,7 +340,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             mocks.updateUserRates.mockRejectedValueOnce(new Error("Network error"));
             renderWithQuery(<ProfilePage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar Tarifas" });
+            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
@@ -560,7 +560,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
                 );
             });
 
-            fireEvent.click(await screen.findByRole("button", { name: "Rates" }));
+            fireEvent.click(await screen.findByRole("button", { name: "Tarifas" }));
         }
 
         it("deshabilita Actualizar Configuracion al abrir y responde a editar, revertir y guardar", async () => {

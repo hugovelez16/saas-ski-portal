@@ -96,7 +96,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
             {
                 key: `nuevo_turno_${prev.length + 1}`,
                 isNew: true,
-                data: { label: "Nuevo Turno", unit: "hours", options: [], is_active: true },
+                data: { label: "Nuevo turno", unit: "hours", options: [], is_active: true },
             },
         ]);
     };
@@ -286,9 +286,9 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                             <SelectValue placeholder="Seleccionar modo" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="hours">Por Horas (Requiere Hora Inicio/Fin)</SelectItem>
-                                            <SelectItem value="days">Por Días (Requiere Rango de Fechas)</SelectItem>
-                                            <SelectItem value="fixed">Precio Fijo (Solo Fecha, sin horas)</SelectItem>
+                                            <SelectItem value="hours">Por horas (requiere hora de inicio y fin)</SelectItem>
+                                            <SelectItem value="days">Por días (requiere rango de fechas)</SelectItem>
+                                            <SelectItem value="fixed">Precio fijo (solo fecha, sin horas)</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -306,7 +306,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                             {/* Opciones Extra (pluses) */}
                             <div className="space-y-3">
                                 <Label className="flex items-center text-sm font-semibold border-b pb-1">
-                                    Opciones Extra (Pluses)
+                                    Opciones extra (pluses)
                                 </Label>
                                 <div className="space-y-2">
                                     <div className="space-y-2 mb-2">
@@ -335,7 +335,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                                     type="button"
                                                     onClick={() => handleRemoveOption(index, opt.name)}
                                                     className="px-1 text-base leading-none text-muted-foreground hover:text-foreground"
-                                                    aria-label={`Quitar opcion ${opt.name}`}
+                                                    aria-label={`Quitar opción ${opt.name}`}
                                                 >
                                                     &times;
                                                 </button>
@@ -398,8 +398,8 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                         <DialogDescription>
                             Vas a eliminar permanentemente el tipo de turno <strong>{pendingDelete?.label}</strong>.
                             {pendingDelete && pendingDelete.memberRatesCount > 0
-                                ? ` Tiene tarifas asociadas en ${pendingDelete.memberRatesCount} miembro(s) que tambien se eliminaran de forma definitiva.`
-                                : " Si tiene tarifas asociadas en algun miembro, se eliminaran tambien junto con el."}
+                                ? ` Tiene tarifas asociadas en ${pendingDelete.memberRatesCount} miembro(s) que también se eliminarán de forma definitiva.`
+                                : " Si tiene tarifas asociadas en algún miembro, se eliminarán también junto con el."}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

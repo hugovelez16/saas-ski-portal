@@ -11,9 +11,9 @@ import type { AssistantMessage } from "@/lib/api/v2/types";
 
 export { ASSISTANT_NAME } from "@/lib/assistant-name";
 
-const GENERIC_ERROR = "No se ha podido obtener respuesta. Intentalo de nuevo.";
-const RATE_LIMIT_LATER = "Has alcanzado el limite de preguntas. Vuelve a intentarlo mas tarde.";
-const UNAVAILABLE = "El asistente no esta disponible en este momento. Intentalo mas tarde.";
+const GENERIC_ERROR = "No se ha podido obtener respuesta. Inténtalo de nuevo.";
+const RATE_LIMIT_LATER = "Has alcanzado el límite de preguntas. Vuelve a intentarlo más tarde.";
+const UNAVAILABLE = "El asistente no está disponible en este momento. Inténtalo más tarde.";
 const WELCOME = "¿En qué puedo ayudarte?";
 const EXAMPLE_QUESTIONS = [
     "¿Cómo registro una jornada?",
@@ -32,7 +32,7 @@ function errorMessage(error: unknown): string {
         const raw = response.headers?.["retry-after"];
         const seconds = raw?.trim() ? Number(raw) : NaN;
         if (Number.isFinite(seconds) && seconds >= 0) {
-            return `Has alcanzado el limite de preguntas. Vuelve a intentarlo en ${seconds} segundos.`;
+            return `Has alcanzado el límite de preguntas. Vuelve a intentarlo en ${seconds} segundos.`;
         }
         return RATE_LIMIT_LATER;
     }
@@ -40,7 +40,7 @@ function errorMessage(error: unknown): string {
     return GENERIC_ERROR;
 }
 
-/** Chat de ayuda. El estado vive solo en memoria: al salir de la pagina se pierde. */
+/** Chat de ayuda. El estado vive solo en memoria: al salir de la página se pierde. */
 export function AssistantChat() {
     // Solo intercambios completados: es el historial que se envia al backend.
     const [history, setHistory] = useState<AssistantMessage[]>([]);

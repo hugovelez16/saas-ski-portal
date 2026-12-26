@@ -11,6 +11,7 @@ import {
   DateInput,
   DateSegment,
   Heading,
+  I18nProvider,
   RangeCalendar,
 } from "react-aria-components";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -21,6 +22,7 @@ const _Calendar = ({
   ...props
 }: any) => {
   return (
+    <I18nProvider locale="es-ES">
     <Calendar
       className={twMerge(
         "w-fit rounded-md border bg-background p-3 text-popover-foreground shadow-md",
@@ -61,6 +63,7 @@ const _Calendar = ({
         </CalendarGridBody>
       </CalendarGrid>
     </Calendar>
+    </I18nProvider>
   );
 };
 
@@ -69,6 +72,7 @@ const _RangeCalendar = ({
   ...props
 }: any) => {
   return (
+    <I18nProvider locale="es-ES">
     <RangeCalendar
       className={twMerge(
         "w-fit rounded-md border bg-background p-3 text-popover-foreground shadow-md",
@@ -109,6 +113,7 @@ const _RangeCalendar = ({
         </CalendarGridBody>
       </CalendarGrid>
     </RangeCalendar>
+    </I18nProvider>
   );
 };
 

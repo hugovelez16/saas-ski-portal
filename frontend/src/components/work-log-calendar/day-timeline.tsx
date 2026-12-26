@@ -12,6 +12,7 @@ import {
   type CalendarHoursRange,
 } from "@/lib/calendar-preferences";
 import { cn, formatCurrency } from "@/lib/utils";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { CalendarDatePicker } from "./calendar-date-picker";
 import { CalendarHoursSelector } from "./calendar-hours-selector";
 import { colorForMember } from "./monitor-colors";
@@ -63,6 +64,8 @@ export interface DayTimelineProps {
   onDateChange?: (date: Date) => void;
   onEventClick?: (log: DayTimelineLog) => void;
   onSlotClick?: (info: DayTimelineSlotClick) => void;
+  /** Definiciones de tipos de turno de la empresa, para mostrar la etiqueta del tipo. */
+  worklogDefinitions?: Record<string, any> | null;
   className?: string;
 }
 
@@ -252,6 +255,7 @@ export function DayTimeline({
   onDateChange,
   onEventClick,
   onSlotClick,
+  worklogDefinitions,
   className,
 }: DayTimelineProps) {
   const [liveNow, setLiveNow] = useState<Date>(() => now ?? new Date());
@@ -514,7 +518,7 @@ export function DayTimeline({
                         >
                           <span className="text-[11px] font-medium text-slate-500">Todo el día</span>
                           {allDayLogs.map((log) => {
-                            const label = log.description || log.type;
+                            const label = log.description || getWorklogTypeLabel(worklogDefinitions, log.type);
                             const formattedAmount = showAmounts ? formatLogAmount(log) : null;
                             const titleParts = [name, label, "Todo el día", formattedAmount].filter(Boolean);
                             return (
@@ -581,7 +585,7 @@ export function DayTimeline({
                         {/* Barras de turnos */}
                         {positionedBars.map((bar, idx) => {
                           const lane = lanes[idx];
-                          const label = bar.log.description || bar.log.type;
+                          const label = bar.log.description || getWorklogTypeLabel(worklogDefinitions, bar.log.type);
                           const formattedAmount = showAmounts ? formatLogAmount(bar.log) : null;
                           const titleParts = [name, label, bar.timeLabel, formattedAmount].filter(Boolean);
 

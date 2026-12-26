@@ -16,9 +16,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FileText, AlertCircle, Loader2 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, setMonth, setYear } from "date-fns";
+import { es } from "date-fns/locale";
 import { mkConfig, generateCsv, download } from "export-to-csv";
 import { getAllWorkLogs } from "@/lib/api/v2/work-log-queries";
 import { Company } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
 
 interface ReportGenerationDialogProps {
     companies?: Company[];
@@ -85,7 +88,7 @@ export function ReportGenerationDialog({ companies = [], children, open, onOpenC
         if (mode === "month") {
             start = startOfMonth(setMonth(setYear(new Date(), parseInt(selectedYear)), parseInt(selectedMonth)));
             end = endOfMonth(start);
-            filename = `Report_${format(start, 'MMMM_yyyy')}`;
+            filename = `Report_${format(start, 'MMMM_yyyy', { locale: es })}`;
         } else {
             const range = getSeasonRange(selectedSeason);
             start = range.start;
@@ -109,6 +112,7 @@ export function ReportGenerationDialog({ companies = [], children, open, onOpenC
 
             // Generate CSV
             const csvConfig = mkConfig({
+                fieldSeparator: ';',
                 useKeysAsHeaders: true,
                 filename: filename
             });
@@ -122,17 +126,18 @@ export function ReportGenerationDialog({ companies = [], children, open, onOpenC
 
             const data = logs.map(log => {
                 const dateStr = log.date || (log.startDate ? format(new Date(log.startDate), 'yyyy-MM-dd') : '') || '';
-                const companyName = companies.find(c => c.id === log.companyId)?.name || log.companyId || 'N/A';
+                const company = companies.find(c => c.id === log.companyId);
+                const companyName = company?.name || log.companyId || 'N/A';
 
                 return {
-                    Date: dateStr,
-                    Type: log.type,
-                    Description: log.description || '',
-                    Hours: log.durationHours || 0,
-                    Rate: log.calculationSnapshot?.rate_applied || 0,
-                    Total: log.amount || 0,
-                    Client: log.extraData?.client || 'N/A',
-                    Company: companyName
+                    Fecha: sanitizeCsvText(dateStr),
+                    Tipo: sanitizeCsvText(getWorklogTypeLabel(company?.worklogDefinitions, log.type)),
+                    Descripción: sanitizeCsvText(log.description || ''),
+                    Horas: toDecimalComma(Number(log.durationHours || 0)),
+                    Tarifa: toDecimalComma(Number(log.calculationSnapshot?.rate_applied || 0)),
+                    Total: toDecimalComma(Number(log.amount || 0)),
+                    Cliente: sanitizeCsvText(log.extraData?.client || 'N/A'),
+                    Empresa: sanitizeCsvText(companyName)
                 };
             });
 
@@ -201,7 +206,7 @@ export function ReportGenerationDialog({ companies = [], children, open, onOpenC
                                     <SelectContent>
                                         {Array.from({ length: 12 }).map((_, i) => (
                                             <SelectItem key={i} value={i.toString()}>
-                                                {format(new Date(2000, i, 1), 'MMMM')}
+                                                {format(new Date(2000, i, 1), 'MMMM', { locale: es })}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>

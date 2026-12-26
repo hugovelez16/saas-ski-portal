@@ -20,6 +20,7 @@ import { isPlatformAdminUser, useAuth } from "@/context/AuthContext";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { NO_ACCESS_MESSAGE, isForbiddenError } from "@/lib/api";
 import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 const MODULE_INACTIVE_MESSAGE = "El módulo Parte diario no está activo para tu empresa";
 
@@ -62,9 +63,10 @@ export default function DailyReportPage() {
         date: null,
         notes: null,
       };
-      const label = log.description || log.type;
+      const typeLabel = getWorklogTypeLabel(dailyReport.workTypes, log.type);
       return workLogToEvent(safeLog, {
-        title: `${names.get(log.userId) ?? "Desconocido"}: ${label}`,
+        title: `${names.get(log.userId) ?? "Desconocido"}: ${log.description || typeLabel}`,
+        typeLabel,
         color: colorForMember(log.userId, orderedIds),
       });
     });

@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 
 export interface TimeSeriesPoint {
     date: string;
@@ -148,11 +149,11 @@ export function DashboardCharts({
                                         tickLine={false}
                                         axisLine={false}
                                         tick={{ fontSize: 11, fill: "#64748b" }}
-                                        tickFormatter={(v) => (trendMetric === "hours" ? `${v}h` : `${v}€`)}
+                                        tickFormatter={(v) => (trendMetric === "hours" ? `${v}h` : formatCurrency(Number(v)))}
                                     />
                                     <Tooltip
                                         formatter={(val: number) => [
-                                            trendMetric === "hours" ? `${Number(val).toFixed(1)} horas` : `${Number(val).toFixed(2)} €`,
+                                            trendMetric === "hours" ? `${Number(val).toFixed(1)} horas` : formatCurrency(Number(val)),
                                             trendMetric === "hours" ? "Horas" : "Importe"
                                         ]}
                                         labelFormatter={(l) => `Fecha: ${l}`}
