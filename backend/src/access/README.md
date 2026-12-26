@@ -35,8 +35,8 @@ reset, hasher, correo).
   `CompanyMemberRepositoryPort` y `CompanyMember` (membership), `AuditLogPort`
   (audit), excepciones y `commit_or_rollback` (shared).
 - Dependencias directas entre contextos (se documentan, no se corrigen aqui):
-  `auth/register_user` importa `DEFAULT_MEMBER_SORT_ORDER` de
-  `company/application/use_cases/common.py`; `user/get_my_profile` importa
+  `auth/register_user` importa las piezas de `company/application/use_cases/autonomous_company.py`
+  (empresa y membresia autonomas); `user/get_my_profile` importa
   `get_user_membership_flags` de membership.
 
 ## Endpoints
