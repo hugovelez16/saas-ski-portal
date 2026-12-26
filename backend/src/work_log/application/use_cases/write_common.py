@@ -15,6 +15,8 @@ from src.work_log.domain.value_objects.money import safe_decimal
 MSG_NO_ACTIVE_MEMBERSHIP = "El usuario no tiene una membresia activa en esta empresa"
 MSG_WORK_LOG_NOT_FOUND = "Work log not found"
 
+MISSING_EXTRA_RATE_CODE = "missing_extra_rate"
+
 _OVERLAP_FIELDS = ("id", "start_date", "end_date", "start_time", "end_time")
 _CALCULATED_KEYS = ("net_amount", "gross_amount", "rate_applied", "duration")
 
@@ -65,6 +67,23 @@ async def overlap_warnings(repo: WorkLogRepositoryPort, log: WorkLog, *, with_us
             "conflicting_log_ids": conflicting,
             "user_id": log.user_id if with_user_id else None,
         }
+    ]
+
+
+def missing_extra_warnings(log: WorkLog, *, with_user_id: bool = False) -> list[dict]:
+    """Avisos de plus marcado sin importe en la tarifa (R-TAR-18, #554), leidos del snapshot guardado."""
+    snapshot = log.calculation_snapshot if isinstance(log.calculation_snapshot, dict) else {}
+    faltantes = snapshot.get("missing_extras")
+    if not isinstance(faltantes, list):
+        return []
+    return [
+        {
+            "code": MISSING_EXTRA_RATE_CODE,
+            "message": f"El plus '{nombre}' no tiene importe en la tarifa y no se ha sumado al turno",
+            "conflicting_log_ids": [],
+            "user_id": log.user_id if with_user_id else None,
+        }
+        for nombre in faltantes
     ]
 
 

@@ -10,6 +10,7 @@ from src.work_log.application.use_cases.write_common import (
     adjust_end_date_for_midnight,
     drop_calculated_keys,
     ensure_rate,
+    missing_extra_warnings,
     overlap_warnings,
 )
 from src.work_log.domain.entities.work_log import WorkLog
@@ -83,4 +84,6 @@ class CreateWorkLogUseCase:
         )
         saved = await self.work_log_repo.add(log)
         self.cache.invalidate_company(company_id)
-        return WorkLogWriteResult(saved, await overlap_warnings(self.work_log_repo, saved))
+        return WorkLogWriteResult(
+            saved, await overlap_warnings(self.work_log_repo, saved) + missing_extra_warnings(saved)
+        )
