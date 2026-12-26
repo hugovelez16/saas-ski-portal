@@ -375,24 +375,18 @@ export function PushInvitation({ companyId, userId }: PushInvitationProps) {
   };
 
   return (
-    <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-4 space-y-3">
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-indigo-900">Avisos de turno en este dispositivo</p>
-        <p className="text-sm text-indigo-800">
-          Recibe un aviso una hora antes de cada turno y las difusiones del equipo. Para recibirlos en
-          este navegador, actívalos también en la sección Notificaciones de tu perfil.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => void activar()} disabled={guardando}>
+    <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-xs leading-4 text-indigo-900 sm:text-sm">Avisos de turno. Actívalos aquí y en tu Perfil.</p>
+        <Button className="min-h-11 shrink-0 px-3" onClick={() => void activar()} disabled={guardando}>
           {guardando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Activar
         </Button>
-        <Button variant="outline" onClick={descartar} disabled={guardando}>
+        <Button variant="ghost" className="min-h-11 shrink-0 px-2" onClick={descartar} disabled={guardando}>
           Ahora no
         </Button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     </div>
   );
 }
