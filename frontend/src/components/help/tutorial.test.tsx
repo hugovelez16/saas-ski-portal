@@ -274,4 +274,62 @@ describe("TutorialProvider", () => {
 
     expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
   });
+
+  // Issue #447: en modo "ver como" (isReadOnlyView) no hay arranque automatico ni se marca nada como visto.
+  describe("modo solo lectura (isReadOnlyView, #447)", () => {
+    it("con isReadOnlyView no se autoarranca el tutorial de un usuario que no lo ha visto", () => {
+      mockUser = { ...mockUser, isReadOnlyView: true };
+      renderProvider();
+
+      expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
+    });
+
+    it("con isReadOnlyView no se autoarranca la guia de instalacion en iOS", () => {
+      mockMobile = true;
+      mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
+      markTutorialSeen(mockUser!.id as string);
+      mockUser = { ...mockUser, isReadOnlyView: true };
+      renderProvider();
+
+      expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
+      expect(screen.queryByText("Instala la aplicación en tu iPhone")).not.toBeInTheDocument();
+    });
+
+    it("con isReadOnlyView no marca el tutorial ni la guia de instalacion como vistos", () => {
+      mockMobile = true;
+      mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
+      mockUser = { ...mockUser, isReadOnlyView: true };
+      renderProvider();
+
+      expect(hasSeenTutorial(mockUser!.id as string)).toBe(false);
+      expect(hasSeenInstallGuide(mockUser!.id as string)).toBe(false);
+    });
+
+    it("al salir del modo solo lectura se autoarranca el tutorial pendiente", () => {
+      mockUser = { ...mockUser, isReadOnlyView: true };
+      const { rerender } = renderProvider();
+      expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
+
+      mockUser = { ...mockUser, isReadOnlyView: false };
+      rerender(
+        <TutorialProvider>
+          <StartButton />
+        </TutorialProvider>,
+      );
+
+      expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
+      expect(screen.getByText("Paso 1 de 6")).toBeInTheDocument();
+    });
+
+    it("start() sigue abriendo el tutorial manualmente con isReadOnlyView", () => {
+      // Visto de antemano para aislar start(): el autoarranque no debe interferir.
+      markTutorialSeen(mockUser!.id as string);
+      mockUser = { ...mockUser, isReadOnlyView: true };
+      renderProvider();
+      expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Iniciar" }));
+      expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
+    });
+  });
 });

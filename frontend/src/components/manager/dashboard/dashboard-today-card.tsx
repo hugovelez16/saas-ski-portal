@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WorkLog } from "@/lib/types";
 import { Users, Clock, ArrowRight, Activity, CalendarCheck2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 interface DashboardTodayCardProps {
     companyId: string;
@@ -27,6 +28,8 @@ export function DashboardTodayCard({
     isLoading,
     onAddShiftClick
 }: DashboardTodayCardProps) {
+    const { user } = useAuth();
+    const soloLectura = Boolean(user?.isReadOnlyView);
     const todayFormatted = format(new Date(), "EEEE, d 'de' MMMM 'de' yyyy", { locale: es });
 
     // Map logs with member details
@@ -174,9 +177,11 @@ export function DashboardTodayCard({
                             No hay turnos programados para la jornada de hoy.
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 mb-3">
-                            Puedes registrar los partes de hoy o acceder al planning interactivo.
+                            {soloLectura
+                                ? "Puedes acceder al planning interactivo."
+                                : "Puedes registrar los partes de hoy o acceder al planning interactivo."}
                         </p>
-                        {onAddShiftClick && (
+                        {onAddShiftClick && !soloLectura && (
                             <Button size="sm" variant="outline" onClick={onAddShiftClick} className="text-xs h-8">
                                 Añadir Registro
                             </Button>
