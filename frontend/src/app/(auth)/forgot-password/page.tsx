@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
             onClick={() => router.push("/login")}
             className="text-xs text-muted-foreground gap-2 hover:bg-slate-100"
           >
-            <ArrowLeft className="h-3 w-3" /> Volver al Login
+            <ArrowLeft className="h-3 w-3" /> Volver a iniciar sesión
           </Button>
           <LegalFooter />
         </>

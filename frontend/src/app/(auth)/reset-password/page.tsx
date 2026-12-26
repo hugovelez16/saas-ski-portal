@@ -134,7 +134,7 @@ export default function ResetPasswordPage() {
       description="Introduce tu nueva contraseña de acceso."
       footer={
         <>
-          <span>Vesotel Work Management © 2026</span>
+          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
       }

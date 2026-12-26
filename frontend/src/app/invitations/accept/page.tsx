@@ -214,7 +214,7 @@ export default function AcceptInvitationPage() {
                     <div className="flex justify-center mb-4">
                         <Image
                             src="/logo.webp"
-                            alt="Vesotel Logo"
+                            alt="Logo de Vesotel"
                             width={80}
                             height={80}
                             priority
@@ -239,7 +239,7 @@ export default function AcceptInvitationPage() {
                     </Suspense>
                 </CardContent>
                 <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-                    <span>Vesotel Work Management 2026</span>
+                    <span>Vesotel Jornadas 2026</span>
                     <LegalFooter />
                 </CardFooter>
             </Card>

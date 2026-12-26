@@ -28,6 +28,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
+vi.mock("@/lib/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config")>()),
+  CONTACT_EMAIL: "contacto@vesotel.com",
+}));
+
 vi.mock("next/image", () => ({
   default: ({ alt, priority: _priority, ...props }: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => (
     // eslint-disable-next-line @next/next/no-img-element
@@ -52,9 +57,9 @@ describe("LoginPage", () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "suspendido@vesotel.com" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secreta123" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "suspendido@vesotel.com" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "secreta123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith("/api/v2/auth/dev-status");
@@ -69,9 +74,9 @@ describe("LoginPage", () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "mal@vesotel.com" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "incorrecta" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "mal@vesotel.com" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "incorrecta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 
     await waitFor(() => {
       expect(
@@ -100,9 +105,9 @@ describe("LoginPage", () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: crypto.randomUUID() } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: crypto.randomUUID() } });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 
     expect(await screen.findByText("Tu cuenta aún no está verificada")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reenviar correo de verificación" }));
@@ -121,9 +126,9 @@ describe("LoginPage", () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "suspendido@vesotel.com" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: crypto.randomUUID() } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "suspendido@vesotel.com" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: crypto.randomUUID() } });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 
     expect(await screen.findByText("Tu cuenta ha sido suspendida. Contacta con soporte")).toBeInTheDocument();
     expect(screen.queryByText("Tu cuenta aún no está verificada")).not.toBeInTheDocument();
@@ -149,7 +154,7 @@ describe("LoginPage", () => {
     const secret = crypto.randomUUID();
     render(<LoginPage />);
 
-    const passwordInput = screen.getByLabelText("Password");
+    const passwordInput = screen.getByLabelText("Contraseña");
     expect(passwordInput).toHaveAttribute("type", "password");
 
     fireEvent.change(passwordInput, { target: { value: secret } });
@@ -203,6 +208,43 @@ describe("LoginPage", () => {
       render(<LoginPage />);
 
       expect(await screen.findByText("Código de Verificación")).toBeInTheDocument();
+    });
+  });
+
+  // #560: textos visibles del login en espanol (labels, enlace, boton, titulo, pie y dialogo)
+  describe("textos visibles en espanol (#560)", () => {
+    it("muestra los labels Correo electrónico y Contraseña", () => {
+      render(<LoginPage />);
+
+      expect(screen.getByLabelText("Correo electrónico")).toBeInTheDocument();
+      expect(screen.getByLabelText("Contraseña")).toBeInTheDocument();
+    });
+
+    it("muestra el enlace ¿Olvidaste tu contraseña?", () => {
+      render(<LoginPage />);
+
+      expect(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" })).toBeInTheDocument();
+    });
+
+    it("muestra el boton Iniciar sesión y el titulo Vesotel Jornadas", () => {
+      render(<LoginPage />);
+
+      expect(screen.getByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
+      expect(screen.getByText("Vesotel Jornadas")).toBeInTheDocument();
+      expect(screen.getByText("Vesotel Jornadas © 2026")).toBeInTheDocument();
+    });
+
+    it("el boton Solicitar acceso abre el dialogo con titulo, descripcion y correo de contacto", async () => {
+      render(<LoginPage />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Solicitar acceso" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Solicitar acceso")).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(/Contacta con el administrador para solicitar acceso a la plataforma\./)
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText(/Correo: contacto@vesotel\.com/)).toBeInTheDocument();
     });
   });
 });
