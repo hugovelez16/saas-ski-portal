@@ -10,6 +10,7 @@ from src.access.application.use_cases.auth.models import AuthTokensResult
 from src.access.domain.entities.user import User as DomainUser
 from src.access.domain.entities.user import UserRole
 from src.shared.domain.domain_exceptions import AuthenticationException
+from starlette.background import BackgroundTask
 
 from routers.v2 import auth_deps, auth_schemas
 from routers.v2.auth_cookies import apply_auth_cookies, delete_auth_cookie, delete_session_hint
@@ -42,7 +43,9 @@ async def register(data: auth_schemas.RegisterIn, background_tasks: BackgroundTa
         email=str(data.email), password=data.password, first_name=data.first_name, last_name=data.last_name
     )
     if pending is not None:
-        background_tasks.add_task(use_case.send_verification_email, pending)
+        # Las tareas de fondo corren en serie y `execute` ya registro el despacho push del aviso al PA (#469):
+        # el correo va al principio para que no espere a los reintentos del push.
+        background_tasks.tasks.insert(0, BackgroundTask(use_case.send_verification_email, pending))
     return {"message": auth_schemas.MSG_REGISTER_ACCEPTED}
 
 

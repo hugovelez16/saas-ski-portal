@@ -1,8 +1,10 @@
 """Fabricas de casos de uso de autenticacion para el router `/v2/auth` (#198)."""
 
+from datetime import UTC, datetime
+
 import auth
 from database import get_db
-from fastapi import Depends, Request
+from fastapi import BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 from src.access.application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
 from src.access.application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
@@ -28,6 +30,7 @@ from src.access.application.use_cases.auth.verify_two_factor import VerifyTwoFac
 from src.access.domain.ports.oauth_provider_port import GoogleOAuthProviderPort
 from src.access.infrastructure.email_verification_repository import SqlAlchemyEmailVerificationRepository
 from src.access.infrastructure.google_oauth_provider import AuthlibGoogleOAuthProvider
+from src.access.infrastructure.public_registration_notifier import PushPublicRegistrationNotifier
 from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
 from src.access.infrastructure.security.auth_adapters import (
     AuthPasswordHasher,
@@ -46,6 +49,10 @@ from src.access.infrastructure.user_session_repository import SqlAlchemyUserSess
 from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.push.application.use_cases.notify_public_registration import NotifyPublicRegistrationUseCase
+from src.push.infrastructure.registration_activity import SqlAlchemyRegistrationActivity
+
+from routers.v2.push_deps import get_enqueue_platform_admin_notification_use_case
 
 
 def get_issue_auth_session_use_case(db: Session = Depends(get_db)) -> IssueAuthSessionUseCase:
@@ -168,7 +175,20 @@ async def require_stop_impersonation_auth(request: Request, db: Session = Depend
     await auth.get_current_user(token=access_token, db=db)
 
 
-def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUseCase:
+def get_public_registration_notifier(background_tasks: BackgroundTasks, db: Session) -> PushPublicRegistrationNotifier:
+    """Aviso al PA por alta publica (#469): caso de uso de rafagas sobre la cola de fondo de la peticion."""
+    use_case = NotifyPublicRegistrationUseCase(
+        activity=SqlAlchemyRegistrationActivity(db),
+        enqueue=get_enqueue_platform_admin_notification_use_case(background_tasks, db),
+        now=lambda: datetime.now(UTC),
+    )
+    return PushPublicRegistrationNotifier(db, use_case)
+
+
+def get_register_user_use_case(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> RegisterUserUseCase:
     return RegisterUserUseCase(
         SqlAlchemyUserRepository(db),
         SqlAlchemyCompanyRepository(db),
@@ -178,6 +198,7 @@ def get_register_user_use_case(db: Session = Depends(get_db)) -> RegisterUserUse
         EmailVerificationMailer(),
         SqlAlchemyAuditLog(db),
         RedisRateLimiter(),
+        registration_notifier=get_public_registration_notifier(background_tasks, db),
     )
 
 
@@ -185,7 +206,10 @@ def get_google_oauth_provider() -> GoogleOAuthProviderPort:
     return AuthlibGoogleOAuthProvider()
 
 
-def get_google_sign_in_use_case(db: Session = Depends(get_db)) -> GoogleSignInUseCase:
+def get_google_sign_in_use_case(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> GoogleSignInUseCase:
     return GoogleSignInUseCase(
         SqlAlchemyUserRepository(db),
         SqlAlchemyCompanyRepository(db),
@@ -194,6 +218,7 @@ def get_google_sign_in_use_case(db: Session = Depends(get_db)) -> GoogleSignInUs
         AuthPasswordHasher(),
         get_issue_auth_session_use_case(db),
         SqlAlchemyEmailVerificationRepository(db),
+        registration_notifier=get_public_registration_notifier(background_tasks, db),
     )
 
 

@@ -154,6 +154,15 @@ Avisos al administrador de plataforma (issue #467, base; los avisos concretos ll
 - Endpoint: `backend/routers/v2/admin/notification_preferences.py`, `GET` y `PUT /v2/admin/notification-preferences/me`
   (`require_platform_admin`; 403 en "ver como", suplantacion, manager y worker). Regla R-ACC-105.
 
+Altas publicas (issue #469):
+
+- `domain/registration_burst_policy.py`: `BURST_LIMIT` (10) y `BURST_WINDOW` (60 min), y `decide_registration_notice`.
+  Hasta 10 altas en la ventana, aviso individual; por encima, un unico resumen por ventana.
+- `domain/ports/registration_activity_port.py` y `infrastructure/registration_activity.py`
+  (`SqlAlchemyRegistrationActivity`): cuentan `user.registered` de la auditoria y detectan el resumen ya enviado.
+- `application/use_cases/notify_public_registration.py`: `NotifyPublicRegistrationUseCase`. Encola como mucho un
+  `pa_user_registered`. Lo invoca `PushPublicRegistrationNotifier` (contexto access) tras el commit del alta.
+
 ## Puertos
 
 - Expone: `POST/GET /v2/push/subscriptions`, `DELETE /v2/push/subscriptions/{id}`,

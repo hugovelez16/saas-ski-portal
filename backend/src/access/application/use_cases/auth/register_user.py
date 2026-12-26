@@ -13,6 +13,7 @@ from src.access.domain.entities.email_verification import EmailVerificationToken
 from src.access.domain.entities.user import User
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
+from src.access.domain.ports.public_registration_notifier_port import PublicRegistrationNotifierPort
 from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
@@ -118,6 +119,16 @@ async def create_autonomous_account(
     return user, company
 
 
+async def notify_public_registration(notifier: PublicRegistrationNotifierPort | None) -> None:
+    """Avisa al PA tras el commit de un alta nueva (#469). Un fallo se registra y no se propaga."""
+    if notifier is None:
+        return
+    try:
+        await notifier.notify()
+    except Exception:
+        logger.exception("No se pudo avisar al PA del alta publica")
+
+
 class RegisterUserUseCase:
     def __init__(
         self,
@@ -129,6 +140,7 @@ class RegisterUserUseCase:
         mailer: EmailVerificationMailerPort,
         audit_log: AuditLogPort,
         rate_limiter: RateLimiterPort,
+        registration_notifier: PublicRegistrationNotifierPort | None = None,
     ):
         self.user_repo = user_repo
         self.company_repo = company_repo
@@ -138,6 +150,7 @@ class RegisterUserUseCase:
         self.mailer = mailer
         self.audit_log = audit_log
         self.rate_limiter = rate_limiter
+        self.registration_notifier = registration_notifier
 
     async def execute(
         self, *, email: str, password: str, first_name: str, last_name: str
@@ -183,7 +196,7 @@ class RegisterUserUseCase:
             )
             await self.verification_repo.create_token(token_entity, commit=False)
             await self.verification_repo.commit()
-            return VerificationEmailTask(
+            task = VerificationEmailTask(
                 user_id=user.id,
                 email=user.email,
                 first_name=user.first_name,
@@ -192,6 +205,8 @@ class RegisterUserUseCase:
         except Exception:
             await self.verification_repo.rollback()
             raise
+        await notify_public_registration(self.registration_notifier)
+        return task
 
     async def send_verification_email(self, task: VerificationEmailTask) -> None:
         """Envia el enlace tras el commit; ante fallo solo registra el id de usuario sin correo ni token."""

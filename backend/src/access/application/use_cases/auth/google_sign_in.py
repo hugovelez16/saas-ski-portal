@@ -9,10 +9,14 @@ from typing import Optional
 
 from src.access.application.use_cases.auth.issue_session import IssueAuthSessionUseCase
 from src.access.application.use_cases.auth.models import AuthTokensResult
-from src.access.application.use_cases.auth.register_user import create_autonomous_account
+from src.access.application.use_cases.auth.register_user import (
+    create_autonomous_account,
+    notify_public_registration,
+)
 from src.access.domain.entities.user import User
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
 from src.access.domain.ports.oauth_provider_port import GoogleIdentity
+from src.access.domain.ports.public_registration_notifier_port import PublicRegistrationNotifierPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.audit.domain.ports.audit_port import AuditLogPort
@@ -45,6 +49,7 @@ class GoogleSignInUseCase:
         hasher: PasswordHasherPort,
         issue_session: IssueAuthSessionUseCase,
         verification_repo: EmailVerificationRepositoryPort,
+        registration_notifier: PublicRegistrationNotifierPort | None = None,
     ):
         self.user_repo = user_repo
         self.company_repo = company_repo
@@ -54,6 +59,7 @@ class GoogleSignInUseCase:
         self.issue_session = issue_session
         # Mismo mecanismo de transaccion que RegisterUserUseCase: commit y rollback de la sesion compartida.
         self.verification_repo = verification_repo
+        self.registration_notifier = registration_notifier
 
     async def execute(
         self,
@@ -125,6 +131,7 @@ class GoogleSignInUseCase:
         except Exception:
             await self.verification_repo.rollback()
             raise
+        await notify_public_registration(self.registration_notifier)
         user = created[0]
         user.google_sub = subject
         return user
