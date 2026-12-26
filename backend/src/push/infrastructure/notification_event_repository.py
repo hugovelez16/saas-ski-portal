@@ -1,12 +1,14 @@
 """Repositorio SQLAlchemy de `notification_events` (adaptador de `NotificationEventRepositoryPort`, issue #97)."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import models
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from src.push.domain.entities.notification_event import KIND_WORK_LOG_REMINDER, STATUS_PENDING, NotificationEvent
+from src.push.domain.notification_policy import ORPHAN_GRACE_MINUTES
 from src.push.domain.ports.notification_event_repository_port import NotificationEventRepositoryPort
 from src.shared.infrastructure.persistence.transaction import commit_or_rollback
 
@@ -101,18 +103,31 @@ class SqlAlchemyNotificationEventRepository(NotificationEventRepositoryPort):
         commit_or_rollback(self.db)
 
     async def list_due_pending_ids(self, now: datetime, limit: int) -> list[str]:
+        # Huerfanos (sin deliver_after): solo tras el margen, para no pisar el despacho inmediato del alta (#531).
+        due_order = func.coalesce(models.NotificationEvent.deliver_after, models.NotificationEvent.created_at)
         rows = (
             self.db.query(models.NotificationEvent.id)
             .filter(
                 models.NotificationEvent.status == STATUS_PENDING,
-                models.NotificationEvent.deliver_after.isnot(None),
-                models.NotificationEvent.deliver_after <= now,
+                or_(
+                    and_(
+                        models.NotificationEvent.deliver_after.isnot(None),
+                        models.NotificationEvent.deliver_after <= now,
+                    ),
+                    and_(
+                        models.NotificationEvent.deliver_after.is_(None),
+                        models.NotificationEvent.created_at <= now - timedelta(minutes=ORPHAN_GRACE_MINUTES),
+                    ),
+                ),
             )
-            .order_by(models.NotificationEvent.deliver_after.asc())
+            .order_by(due_order.asc())
             .limit(limit)
             .all()
         )
         return [str(row_id) for (row_id,) in rows]
+
+    async def rollback(self) -> None:
+        self.db.rollback()
 
     async def reminder_exists(self, company_id: str, user_id: str, expires_at: datetime) -> bool:
         found = (
