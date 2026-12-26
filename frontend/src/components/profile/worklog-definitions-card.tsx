@@ -47,7 +47,7 @@ export function WorklogDefinitionsCard({ companyId, worklogDefinitions }: Worklo
             <CardHeader>
                 <CardTitle>Tipos de turno y pluses</CardTitle>
                 <CardDescription>
-                    Crea o adapta los tipos de turno de tu empresa y sus pluses. El importe de cada plus se fija en tus tarifas.
+                    Crea o adapta los tipos de turno de tu empresa y sus pluses. El importe de cada plus se fija en Tarifas de la empresa, mas abajo; si falta, se avisa alli.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
