@@ -322,6 +322,78 @@ describe('WorklogDefinitionBuilder', () => {
         }
     });
 
+    // Issue #538: en movil el nombre del plus ocupa su linea y los botones pasan debajo; desde sm, una sola fila con el nombre a la izquierda
+    it('el nombre del plus ocupa linea propia en movil y comparte fila desde sm', () => {
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [{ name: 'Nocturnidad', per_unit: true }],
+                        is_active: true,
+                    },
+                }}
+                onSave={vi.fn()}
+            />
+        );
+
+        const name = screen.getByText('Nocturnidad', { selector: 'span' });
+        for (const cls of ['basis-full', 'break-words', 'sm:basis-0', 'sm:flex-1', 'sm:min-w-32']) {
+            expect(name.classList.contains(cls), `falta la clase ${cls}`).toBe(true);
+        }
+        expect(name.classList.contains('flex-1'), 'no debe tener flex-1 sin prefijo').toBe(false);
+    });
+
+    // Issue #538: un nombre de plus largo sin espacios no debe desbordar la tarjeta en 390px
+    it('el nombre del plus puede encogerse y partir palabras largas', () => {
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [{ name: 'Nocturnidad', per_unit: true }],
+                        is_active: true,
+                    },
+                }}
+                onSave={vi.fn()}
+            />
+        );
+
+        const name = screen.getByText('Nocturnidad', { selector: 'span' });
+        expect(name).toHaveClass('min-w-0');
+        expect(name).toHaveClass('[overflow-wrap:anywhere]');
+        // se conservan las clases existentes
+        expect(name).toHaveClass('sm:min-w-32');
+        expect(name).toHaveClass('break-words');
+    });
+
+    // Issue #538: el grupo de modo puede encogerse en movil y ocupa el resto de la fila desde sm
+    it('el grupo de modo del plus tiene min-w-0, flex-1 y sm:flex-none', () => {
+        render(
+            <WorklogDefinitionBuilder
+                initialValue={{
+                    particular: {
+                        label: 'Particular',
+                        unit: 'hours',
+                        options: [{ name: 'Nocturnidad', per_unit: true }],
+                        is_active: true,
+                    },
+                }}
+                onSave={vi.fn()}
+            />
+        );
+
+        const group = screen.getByRole('group', { name: 'Modo de cálculo de Nocturnidad' });
+        expect(group).toHaveClass('min-w-0');
+        expect(group).toHaveClass('flex-1');
+        expect(group).toHaveClass('sm:flex-none');
+        // los dos botones siguen presentes dentro del grupo
+        expect(modeGroup('Nocturnidad').getByRole('button', { name: 'Fijo por turno' })).toBeInTheDocument();
+        expect(modeGroup('Nocturnidad').getByRole('button', { name: 'Por hora' })).toBeInTheDocument();
+    });
+
     // R-TAR-17: un plus nuevo nace con per_unit false
     it('un plus nuevo se guarda con per_unit false', () => {
         const onSave = vi.fn();
