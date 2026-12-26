@@ -4,6 +4,8 @@ Implementacion de WorkLogRepositoryPort utilizando SQLAlchemy.
 Toda consulta de escritura filtra por empresa. `add*` y `update*` confirman; ante un error hacen rollback.
 """
 
+from datetime import date
+
 import models
 from sqlalchemy.orm import Session
 
@@ -39,6 +41,21 @@ class SqlAlchemyWorkLogRepository(WorkLogRepositoryPort):
             .all()
         )
         return [SqlAlchemyWorkLogMapper.to_domain(log) for log in orm_logs]
+
+    async def list_member_range(
+        self, company_id: str, user_id: str, start_date: date, end_date: date, *, for_update: bool = False
+    ) -> list[WorkLog]:
+        query = self.db.query(models.WorkLog).filter(
+            models.WorkLog.company_id == company_id,
+            models.WorkLog.user_id == user_id,
+            models.WorkLog.end_date >= start_date,
+            models.WorkLog.start_date <= end_date,
+        )
+        if for_update:
+            # Bloquea las filas y refresca el estado ya leido en la sesion (mismo patron que la membresia).
+            query = query.with_for_update().populate_existing()
+        orm_logs = query.order_by(models.WorkLog.start_date, models.WorkLog.start_time, models.WorkLog.id).all()
+        return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
 
     async def list_overlap_candidates(self, log: WorkLog) -> list[WorkLog]:
         orm_logs = (

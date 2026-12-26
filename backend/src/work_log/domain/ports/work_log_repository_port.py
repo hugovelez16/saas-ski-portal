@@ -4,6 +4,7 @@ Los puertos de Company y CompanyMember viven en sus propios contextos.
 """
 
 from abc import ABC, abstractmethod
+from datetime import date
 
 from src.work_log.domain.entities.work_log import WorkLog
 
@@ -20,6 +21,16 @@ class WorkLogRepositoryPort(ABC):
     @abstractmethod
     async def list_group(self, company_id: str | None, group_id: str) -> list[WorkLog]:
         """Turnos de la misma empresa con ese `group_id` en extra_data."""
+
+    @abstractmethod
+    async def list_member_range(
+        self, company_id: str, user_id: str, start_date: date, end_date: date, *, for_update: bool = False
+    ) -> list[WorkLog]:
+        """Turnos del usuario en la empresa que solapan el rango (end_date >= desde, start_date <= hasta),
+        ordenados por start_date, start_time e id.
+
+        `for_update=True` bloquea las filas hasta el fin de la transaccion, para no pisar ediciones concurrentes
+        ni auditar dos veces el mismo turno (R-TAR-31)."""
 
     @abstractmethod
     async def list_overlap_candidates(self, log: WorkLog) -> list[WorkLog]:
