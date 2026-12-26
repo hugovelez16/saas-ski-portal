@@ -1,11 +1,123 @@
 #!/usr/bin/env bash
-# Hook de Orca (scripts.archive): libera contenedores y volumenes del worktree
-# antes de que Orca lo archive o lo elimine.
+# Hook de Orca (scripts.archive): libera el stack Docker del worktree antes de
+# archivarlo o eliminarlo. Borra los contenedores, volumenes y redes cuya
+# etiqueta com.docker.compose.project coincide con el proyecto del worktree.
+# No usa docker compose ni lee .env, asi que funciona aunque la carpeta ya no
+# exista. Es idempotente.
+# Uso: bin/orca-archive [ruta-del-worktree]. Sin argumento usa
+# ORCA_WORKTREE_PATH o el directorio actual.
+# Sale 0 si no queda ningun recurso del proyecto. Sale 1 si queda alguno o si
+# falla un listado (motor caido o docker no instalado).
 set -euo pipefail
 
-cd "${ORCA_WORKTREE_PATH:-$(pwd)}"
+# shellcheck source=project-name.sh
+source "$(dirname "${BASH_SOURCE[0]}")/project-name.sh"
 
-if [ -f .env ] && [ -f docker-compose.dev.yml ]; then
-    docker compose -f docker-compose.dev.yml down -v --remove-orphans || true
-    echo "[INFO] Stack de desarrollo del worktree detenido y volumenes eliminados."
+ruta="${1:-${ORCA_WORKTREE_PATH:-$(pwd)}}"
+# Resuelve "." y ".." (la carpeta puede no existir); no sigue enlaces.
+ruta="$(realpath -ms -- "${ruta}")"
+proyecto="$(project_name "${ruta}")"
+filtro="label=com.docker.compose.project=${proyecto}"
+errores=""
+
+# Ejecuta un listado de docker. Si falla, avisa y termina el script; los
+# llamadores lo invocan dentro de $(...) con "|| exit 1".
+listar() {
+    local salida
+    # stderr no se captura: podman-docker escribe avisos ahi y se leerian como ids.
+    if ! salida="$(docker "$@")"; then
+        echo "[WARNING] No se pudo ejecutar 'docker $*' (proyecto ${proyecto})." >&2
+        exit 1
+    fi
+    printf '%s' "${salida}"
+}
+
+# Convierte la salida de un listado (un id por linea) en el array LISTA.
+a_lista() {
+    local plano="${1//$'\n'/ }"
+    LISTA=()
+    read -r -a LISTA <<< "${plano}"
+}
+
+# Borra contenedores uno a uno. Con --depend (solo si docker rm lo ofrece) se
+# llevan tambien sus dependientes, por lo que el listado puede cambiar entre
+# borrados. Sin --depend, un contenedor enlazado falla hasta que se borre su
+# dependiente: se repite pasadas mientras cada una reduzca el numero.
+borrar_contenedores() {
+    local ayuda ids id msg anterior=-1
+    local -a depend=()
+    ayuda="$(docker rm --help 2>&1)" || ayuda=""
+    case "${ayuda}" in
+        *--depend*) depend=(--depend) ;;
+    esac
+    while :; do
+        ids="$(listar ps -aq --filter "${filtro}")" || exit 1
+        a_lista "${ids}"
+        if [ "${#LISTA[@]}" -eq 0 ]; then
+            return 0
+        fi
+        if [ "${anterior}" -ge 0 ] && [ "${#LISTA[@]}" -ge "${anterior}" ]; then
+            return 0
+        fi
+        anterior="${#LISTA[@]}"
+        for id in "${LISTA[@]}"; do
+            if ! msg="$(docker rm -f -v "${depend[@]}" "${id}" 2>&1)"; then
+                errores+="${msg}"$'\n'
+            fi
+        done
+    done
+}
+
+borrar_volumenes() {
+    local ids v msg
+    ids="$(listar volume ls -q --filter "${filtro}")" || exit 1
+    a_lista "${ids}"
+    for v in "${LISTA[@]}"; do
+        if ! msg="$(docker volume rm -f "${v}" 2>&1)"; then
+            errores+="${msg}"$'\n'
+        fi
+    done
+}
+
+borrar_redes() {
+    local ids n msg
+    ids="$(listar network ls -q --filter "${filtro}")" || exit 1
+    a_lista "${ids}"
+    for n in "${LISTA[@]}"; do
+        if ! msg="$(docker network rm "${n}" 2>&1)"; then
+            errores+="${msg}"$'\n'
+        fi
+    done
+}
+
+borrar_contenedores
+borrar_volumenes
+borrar_redes
+
+# Veredicto: lo que siga existiendo tras el borrado, no el resultado de cada rm.
+restos_c="$(listar ps -aq --filter "${filtro}")" || exit 1
+restos_v="$(listar volume ls -q --filter "${filtro}")" || exit 1
+restos_n="$(listar network ls -q --filter "${filtro}")" || exit 1
+
+if [ -n "${restos_c}${restos_v}${restos_n}" ]; then
+    echo "[WARNING] Quedan recursos del proyecto ${proyecto} tras el borrado:" >&2
+    if [ -n "${restos_c}" ]; then
+        echo "[WARNING] contenedores: ${restos_c//$'\n'/ }" >&2
+    fi
+    if [ -n "${restos_v}" ]; then
+        echo "[WARNING] volumenes: ${restos_v//$'\n'/ }" >&2
+    fi
+    if [ -n "${restos_n}" ]; then
+        echo "[WARNING] redes: ${restos_n//$'\n'/ }" >&2
+    fi
+    if [ -n "${errores}" ]; then
+        while IFS= read -r linea; do
+            if [ -n "${linea}" ]; then
+                echo "[WARNING] motor: ${linea}" >&2
+            fi
+        done <<< "${errores}"
+    fi
+    exit 1
 fi
+
+echo "[INFO] Recursos Docker del proyecto ${proyecto} liberados (contenedores, volumenes y redes)."

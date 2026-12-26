@@ -4,6 +4,9 @@
 # worktrees puedan levantar su stack Docker en paralelo sin colisiones.
 set -euo pipefail
 
+# Se resuelve antes del cd: el script puede invocarse como ./bin/orca-setup
+source "$(dirname "${BASH_SOURCE[0]}")/project-name.sh"
+
 WT="${ORCA_WORKTREE_PATH:-$(pwd)}"
 ROOT="${ORCA_ROOT_PATH:-$WT}"
 cd "${WT}"
@@ -35,7 +38,7 @@ while ! port_free $((8080 + offset)) || ! port_free $((5432 + offset)) || ! port
     offset=$(( offset % 499 + 1 ))
 done
 
-name="ski_$(basename "${WT}" | tr -c 'a-zA-Z0-9\n' '_' | tr 'A-Z' 'a-z')"
+name="$(project_name "${WT}")"
 
 set_var COMPOSE_PROJECT_NAME "${name}"
 set_var GATEWAY_PORT "$((8080 + offset))"
