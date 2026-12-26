@@ -23,6 +23,7 @@ from src.push.infrastructure.backup_email_sender import EmailBackupSender
 from src.push.infrastructure.broadcast_adapters import SqlAlchemyPushModuleGuard
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
 from src.push.infrastructure.notification_settings_repository import SqlAlchemyNotificationSettingsRepository
+from src.push.infrastructure.operational_alerts import evaluate_operational_alerts
 from src.push.infrastructure.push_preferences_repository import SqlAlchemyPushPreferencesRepository
 from src.push.infrastructure.push_subscription_repository import SqlAlchemyPushSubscriptionRepository
 from src.push.infrastructure.webpush_sender import WebPushSender
@@ -114,15 +115,24 @@ async def process_pending_notifications_job() -> None:
     """Pasada periodica (#99): genera los recordatorios de turno y despacha los avisos aplazados que toca enviar.
 
     Usa una sesion propia por paso. Registra los fallos y no los propaga, para que el bucle siga vivo.
+    Al final evalua los avisos operativos al PA (#471); un fallo de esa evaluacion no interrumpe nada.
     """
     created_ids = await _generate_reminders_job()
     due_ids = await _list_due_ids_job()
-    ids = list(dict.fromkeys([*created_ids, *due_ids]))
+    cycle_failed = created_ids is None or due_ids is None
+    ids = list(dict.fromkeys([*(created_ids or []), *(due_ids or [])]))
     if ids:
         await dispatch_notifications_job(ids)
+    try:
+        alert_ids = await evaluate_operational_alerts(cycle_failed=cycle_failed)
+        if alert_ids:
+            await dispatch_notifications_job(alert_ids)
+    except Exception:
+        logger.exception("Fallo la evaluacion de avisos operativos al administrador de plataforma")
 
 
-async def _generate_reminders_job() -> list[str]:
+async def _generate_reminders_job() -> list[str] | None:
+    """Ids de los recordatorios creados, o None si el paso fallo."""
     db = database.SessionLocal()
     try:
         use_case = GenerateWorkLogRemindersUseCase(
@@ -137,12 +147,13 @@ async def _generate_reminders_job() -> list[str]:
         return await use_case.execute()
     except Exception:
         logger.exception("Fallo la generacion de recordatorios de turno")
-        return []
+        return None
     finally:
         db.close()
 
 
-async def _list_due_ids_job() -> list[str]:
+async def _list_due_ids_job() -> list[str] | None:
+    """Ids de los avisos aplazados vencidos, o None si la consulta fallo."""
     db = database.SessionLocal()
     try:
         return await SqlAlchemyNotificationEventRepository(db).list_due_pending_ids(
@@ -150,6 +161,6 @@ async def _list_due_ids_job() -> list[str]:
         )
     except Exception:
         logger.exception("Fallo la consulta de avisos aplazados pendientes")
-        return []
+        return None
     finally:
         db.close()

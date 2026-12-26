@@ -167,3 +167,35 @@ def admin_email_wanted(prefs: AdminNotificationPreferences | None, kind: str, *,
     if KIND_CATEGORY.get(kind) != CATEGORY_OPERATIONAL or not prefs.email_operational_alerts:
         return False
     return KIND_PRIORITY.get(kind) == PRIORITY_P1 or not push_delivered
+
+
+# Avisos operativos (#471). Sin I/O: los contadores y las consultas viven en push/infrastructure/operational_alerts.
+OPERATIONAL_ALERT_COOLDOWN_MINUTES = 30
+COMPANY_FAILURE_ALERT_COOLDOWN_MINUTES = 60
+COMPANY_FAILURE_WINDOW_MINUTES = 60
+COMPANY_FAILURE_CHECK_MINUTES = 5
+LOOP_FAILURES_THRESHOLD = 3
+REDIS_FAILURES_THRESHOLD = 2
+COMPANY_FAILURES_ABSOLUTE = 10
+COMPANY_FAILURES_RELATIVE_MIN = 5
+COMPANY_FAILURES_RATIO_PERCENT = 30
+QUEUE_OVERDUE_MINUTES = 10
+QUEUE_SEVERE_MINUTES = 15
+QUEUE_OVERDUE_THRESHOLD = 20
+QUEUE_SEVERE_THRESHOLD = 5
+
+
+def company_push_failures_exceeded(sent: int, failed: int) -> bool:
+    """Fallos push de una empresa en la ventana: failed >= 10, o failed >= 5 con al menos el 30% de los envios.
+
+    Se compara con enteros (failed * 100 >= 30 * (sent + failed)) para no depender de decimales.
+    """
+    if failed >= COMPANY_FAILURES_ABSOLUTE:
+        return True
+    total = sent + failed
+    return failed >= COMPANY_FAILURES_RELATIVE_MIN and failed * 100 >= COMPANY_FAILURES_RATIO_PERCENT * total
+
+
+def queue_backlog_exceeded(overdue: int, severely_overdue: int) -> bool:
+    """Cola acumulada: >= 20 avisos vencidos hace 10 min o mas, o >= 5 vencidos hace mas de 15 min."""
+    return overdue >= QUEUE_OVERDUE_THRESHOLD or severely_overdue >= QUEUE_SEVERE_THRESHOLD
