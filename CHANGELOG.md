@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
 - Los CSV de turnos llevan duracion, importe bruto y neto, y el de la lista muestra el nombre de la empresa (#512)
 - **Ficha de usuario del administrador**: guardar la configuracion de una empresa ya no borra los pluses del miembro, la tarjeta muestra y permite editar su importe, y el boton y los titulos usan los colores de la aplicacion (#566)
 - Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)

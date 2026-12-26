@@ -1,10 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { AuthShell } from "@/components/auth/auth-shell"
 import { Loader2, ArrowLeft, MailCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { forgotPassword } from "@/lib/api/users"
@@ -33,29 +32,23 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/login-bg.png')" }}
+    <AuthShell
+      title="Recuperar Contraseña"
+      description="Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña."
+      footer={
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/login")}
+            className="text-xs text-muted-foreground gap-2 hover:bg-slate-100"
+          >
+            <ArrowLeft className="h-3 w-3" /> Volver al Login
+          </Button>
+          <LegalFooter />
+        </>
+      }
     >
-      <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.webp"
-              alt="Vesotel Logo"
-              width={80}
-              height={80}
-              priority
-              className="object-contain"
-              style={{ width: "auto", height: "auto" }}
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold">Recuperar Contraseña</CardTitle>
-          <CardDescription>
-            Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
           {!isSubmitted ? (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
@@ -94,19 +87,6 @@ export default function ForgotPasswordPage() {
               </p>
             </div>
           )}
-        </CardContent>
-        <CardFooter className="flex flex-col items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/login")}
-            className="text-xs text-muted-foreground gap-2 hover:bg-slate-100"
-          >
-            <ArrowLeft className="h-3 w-3" /> Volver al Login
-          </Button>
-          <LegalFooter />
-        </CardFooter>
-      </Card>
-    </div>
+    </AuthShell>
   )
 }

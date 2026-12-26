@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, Suspense } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Loader2, MailCheck } from "lucide-react"
@@ -9,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { AuthShell } from "@/components/auth/auth-shell"
 import { googleSignInUrl, registerV2 } from "@/lib/api/v2/auth"
 import { LegalFooter } from "@/components/legal-footer"
 import { isSafeInternalPath } from "@/lib/safe-internal-path"
@@ -221,41 +220,24 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/login-bg.png')" }}
-    >
-      <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.webp"
-              alt="Vesotel Logo"
-              width={80}
-              height={80}
-              priority
-              className="object-contain"
-              style={{ width: "auto", height: "auto" }}
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold">Crear cuenta</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Suspense
-            fallback={
-              <div className="flex justify-center py-6">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            }
-          >
-            <RegisterForm />
-          </Suspense>
-        </CardContent>
-        <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+    <AuthShell
+      title="Crear cuenta"
+      footer={
+        <>
           <span>Vesotel Work Management © 2026</span>
           <LegalFooter />
-        </CardFooter>
-      </Card>
-    </div>
+        </>
+      }
+    >
+      <Suspense
+        fallback={
+          <div className="flex justify-center py-6">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        }
+      >
+        <RegisterForm />
+      </Suspense>
+    </AuthShell>
   )
 }
