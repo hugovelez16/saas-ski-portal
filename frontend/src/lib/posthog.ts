@@ -10,6 +10,8 @@ const EXCLUDED_RECORDING_PATHS = [
   "/verify-email",
   "/force-change-password",
   "/profile",
+  // #493: tarifas y tipos de turno (datos salariales).
+  "/my-rates",
   "/admin",
   // /invitations/accept lleva token en la URL.
   "/invitations/accept",

@@ -414,48 +414,93 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         admin: {
             title: "Mi perfil",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y, si hay una empresa seleccionada, tus tarifas en ella.",
+                "Tus datos personales, tu contraseña, la verificación en dos pasos y los dispositivos con avisos. Si hay una empresa seleccionada, sus preferencias de avisos y su calendario.",
             actions: [
                 "Editar nombre y apellidos en \"Datos personales\" y guardar.",
                 "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
                 "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
-                "Editar las tarifas en \"Tarifas de la Empresa\": importe por tipo de turno, bruta o neta, impuestos y \"Guardar Tarifas\".",
+                "Elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\". Sin empresa activa no aparece este bloque.",
             ],
             notes: [
-                "La pantalla tiene dos bloques: \"Mi cuenta\" (datos, contraseña, verificación en dos pasos y dispositivos con avisos) y el de la empresa activa (preferencias de avisos, calendario y tarifas). Sin empresa activa solo verás \"Mi cuenta\".",
-                "Si la empresa no tiene tipos de turno, no habrá tarifas que editar.",
-                "La suma de impuestos no puede superar el 100%.",
+                "La pantalla tiene dos bloques: \"Mi cuenta\" (datos, contraseña, verificación en dos pasos y dispositivos con avisos) y el de la empresa activa (preferencias de avisos y calendario). Sin empresa activa solo verás \"Mi cuenta\".",
             ],
         },
         manager: {
             title: "Mi perfil",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y tus tarifas en la empresa activa.",
+                "Tus datos personales, tu contraseña, la verificación en dos pasos y los dispositivos con avisos, además de tus preferencias de avisos en la empresa activa.",
             actions: [
                 "Editar nombre y apellidos en \"Datos personales\" y guardar.",
                 "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
                 "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
-                "Editar tus tarifas en \"Tarifas de la Empresa\": importe por tipo de turno, bruta o neta, impuestos propios si es bruta y \"Guardar Tarifas\".",
+                "Elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\" y revisar el bloque \"Calendario de turnos\" de esa empresa.",
             ],
             notes: [
-                "Las tarifas son las de la empresa activa del menú; cambia de empresa para ver o editar las de otra.",
-                "La suma de impuestos no puede superar el 100%.",
+                "Las preferencias de avisos y el calendario son de la empresa activa del menú; cambia de empresa para ver los de otra.",
             ],
         },
         worker: {
             title: "Mi perfil",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y tus tarifas en la empresa activa.",
+                "Tus datos personales, tu contraseña, la verificación en dos pasos, los avisos de este dispositivo y tus preferencias de avisos en la empresa activa.",
             actions: [
                 "Editar nombre y apellidos en \"Datos personales\" y guardar.",
                 "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
                 "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
-                "Consultar tus tarifas en \"Tarifas de la Empresa\" y, si tu empresa te lo permite, cambiarlas y pulsar \"Guardar Tarifas\".",
+                "Activar los avisos de este dispositivo en \"Notificaciones\" y elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\".",
             ],
             notes: [
-                "Si tu empresa es gestionada verás la insignia \"Modo Gestionado\": las tarifas las fija la empresa y el formulario no se puede editar.",
-                "Si tu empresa es autónoma puedes editar tus tarifas y, si usas tarifa bruta, tus impuestos.",
+                "Las preferencias de avisos y el calendario son de la empresa activa del menú; cambia de empresa para ver los de otra.",
+            ],
+        },
+    },
+    "/my-rates": {
+        admin: {
+            title: "Mis tarifas",
+            summary:
+                "Tus importes por tipo de turno en la empresa activa, con sus pluses e impuestos, y los tipos de turno de la empresa si puedes editarlos.",
+            actions: [
+                "Escribir el importe por tipo de turno en \"Tarifas de la empresa\" y pulsar \"Guardar tarifas\".",
+                "Elegir tarifa neta o bruta con el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\"; si es bruta, ajustar tus impuestos.",
+                "Ajustar el importe de cada plus en la misma tarjeta.",
+                "Crear o adaptar los tipos de turno y sus pluses en \"Tipos de turno y pluses\" con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
+            ],
+            notes: [
+                "Esta pantalla aparece en el menú cuando cambias al rol de trabajador o de manager.",
                 "La suma de impuestos no puede superar el 100%.",
+            ],
+        },
+        manager: {
+            title: "Mis tarifas",
+            summary:
+                "Tus importes por tipo de turno en la empresa activa, con sus pluses e impuestos, y los tipos de turno de la empresa si puedes editarlos.",
+            actions: [
+                "Escribir el importe por tipo de turno en \"Tarifas de la empresa\" y pulsar \"Guardar tarifas\".",
+                "Elegir tarifa neta o bruta con el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\"; si es bruta, ajustar tus impuestos.",
+                "Ajustar el importe de cada plus en la misma tarjeta.",
+                "Crear o adaptar los tipos de turno y sus pluses en \"Tipos de turno y pluses\" con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
+            ],
+            notes: [
+                "Puedes editar tus tarifas aunque la empresa sea gestionada.",
+                "Las tarifas son las de la empresa activa del menú; cambia de empresa para ver o editar las de otra.",
+                "La suma de impuestos no puede superar el 100%.",
+            ],
+        },
+        worker: {
+            title: "Mis tarifas",
+            summary:
+                "Tus importes por tipo de turno y tus impuestos en la empresa activa, con sus pluses. Solo puedes cambiarlos si la empresa es autónoma.",
+            actions: [
+                "Consultar los importes por tipo de turno en \"Tarifas de la empresa\".",
+                "Si la empresa es autónoma, cambiar los importes y pulsar \"Guardar tarifas\".",
+                "Si usas tarifa bruta en una empresa autónoma, ajustar tus impuestos; el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\" elige el modo.",
+                "Si la tarjeta \"Tipos de turno y pluses\" aparece, crear o adaptar los tipos de turno y sus pluses con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
+            ],
+            notes: [
+                "Si tu empresa es gestionada verás la insignia \"Modo gestionado\": las tarifas las fija la dirección y el formulario es de solo lectura.",
+                "La tarjeta \"Tipos de turno y pluses\" solo aparece si tienes permiso para definir los tipos de turno de la empresa.",
+                "Si la empresa no ha definido tipos de turno, no hay tarifas que editar.",
+                "Sin empresa activa verás \"Selecciona una empresa para ver tus tarifas.\"; cambia de empresa en el menú.",
             ],
         },
     },

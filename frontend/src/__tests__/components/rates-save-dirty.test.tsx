@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ProfilePage from "@/app/(app)/profile/page";
+import MyRatesPage from "@/app/(app)/my-rates/page";
 import { UserRatesEditDialog } from "@/components/admin/user-rates-edit-dialog";
 import AdminUserDetailPage from "@/app/(app)/admin/users/[userId]/page";
 import ManagerUserDetailsPage from "@/app/(app)/manager/users/[userId]/page";
@@ -162,7 +162,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
         mocks.getWorkLogs.mockResolvedValue([]);
     });
 
-    describe("ProfilePage", () => {
+    describe("MyRatesPage", () => {
         function setupProfileMocks() {
             mocks.getCompany.mockResolvedValue({
                 id: mocks.companyId,
@@ -224,7 +224,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
         // R-TAR-17, R-ACC-70: empresa gestionada, el worker ve el importe y el modo en solo lectura
         it("muestra los pluses en solo lectura al worker de empresa gestionada (R-ACC-70)", async () => {
             setupExtrasMocks(true);
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const input = await screen.findByLabelText("festivo (€)");
             expect((input as HTMLInputElement).value).toBe("5");
@@ -238,7 +238,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
         // R-TAR-17, R-ACC-71: en empresa autonoma edita el importe; se guarda { value } sin per_unit
         it("guarda el importe del plus editado en ratesConfig sin per_unit (R-TAR-17, R-ACC-71)", async () => {
             setupExtrasMocks(false);
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const input = await screen.findByLabelText("festivo (€)");
             fireEvent.change(input, { target: { value: "9" } });
@@ -254,7 +254,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
         // R-TAR-17, R-TAR-19: al guardar sin tocar pluses se conservan sus importes, sin per_unit heredado
         it("conserva los importes de los extras al guardar sin tocar los pluses", async () => {
             setupExtrasMocks(false);
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const rateInput = await screen.findByLabelText(/Tarifa para Particular/i);
             fireEvent.change(rateInput, { target: { value: "31" } });
@@ -270,7 +270,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
         it("deshabilita Guardar Tarifas al cargar y se habilita/deshabilita al editar o revertir tarifa", async () => {
             setupProfileMocks();
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
@@ -291,7 +291,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
         it("habilita al editar un override vacio de empresa y deshabilita al vaciarlo", async () => {
             setupProfileMocks();
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
@@ -312,7 +312,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
 
         it("vuelve a deshabilitar Guardar Tarifas tras guardar con exito", async () => {
             setupProfileMocks();
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
@@ -338,7 +338,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
         it("mantiene Guardar Tarifas habilitado si guardar falla", async () => {
             setupProfileMocks();
             mocks.updateUserRates.mockRejectedValueOnce(new Error("Network error"));
-            renderWithQuery(<ProfilePage />);
+            renderWithQuery(<MyRatesPage />);
 
             const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
