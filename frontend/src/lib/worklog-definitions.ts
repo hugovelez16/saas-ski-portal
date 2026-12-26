@@ -69,6 +69,18 @@ export function normalizeWorklogOptions(options: unknown): WorklogOption[] {
     return result;
 }
 
+/**
+ * Etiqueta visible de un tipo de turno. Usa el `label` de la definicion de la empresa; si no hay,
+ * humaniza la clave ("clases_surf" -> "Clases surf"). Sin clave devuelve cadena vacia.
+ */
+export function getWorklogTypeLabel(defs: WorklogDefinitionMap | null | undefined, key?: string): string {
+    if (!key) return "";
+    const label = defs?.[key]?.label;
+    if (typeof label === "string" && label.trim() !== "") return label.trim();
+    const humanized = key.replace(/_/g, " ").trim();
+    return humanized.charAt(0).toUpperCase() + humanized.slice(1);
+}
+
 /** Texto visible del modo de calculo de un plus, segun la unidad del tipo de turno. */
 export function perUnitLabel(unit: string | undefined, perUnit: boolean): string {
     if (!perUnit) return "Fijo por turno";
