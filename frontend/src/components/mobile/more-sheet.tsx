@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 // Issue #301: hoja "Más" del shell movil con las entradas que no caben en la barra.
 // Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y Sesión.
 // Issue #557: sin titulos de grupo y sin las filas Cambiar contexto, Asistente, WhatsApp e Informacion
-// legal (viven en el perfil y en el boton flotante de ayuda) para que la hoja quepa sin scroll.
+// legal (viven en el perfil y en la ayuda de la cabecera, #559) para que la hoja quepa sin scroll.
 export interface MoreSheetItem {
     href: string;
     label: string;

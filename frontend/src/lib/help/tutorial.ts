@@ -162,16 +162,17 @@ const MOBILE_MORE_STEP: TutorialStep = {
     id: "more",
     title: "Menú Más",
     description:
-        "Pulsa Más para abrir tu perfil, cambiar de contexto o de empresa, la ayuda, el asistente, el soporte y cerrar sesión.",
+        "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión.",
     target: '[data-tutorial="more"]',
 };
 
+// Issue #559: en movil la ayuda vive en la cabecera (icono de asistente y boton "?").
 const MOBILE_ASSISTANT_STEP: TutorialStep = {
     id: "assistant",
     title: "Pregunta al asistente",
     description:
-        "Abre Más y pulsa «Asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
-    target: '[data-tutorial="more"]',
+        "Toca el icono de asistente de la cabecera o el botón «?» y pulsa «Preguntar al asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
+    target: HELP_BUTTON,
 };
 
 const INSTALL_IPHONE_SAFARI_STEP: TutorialStep = {
