@@ -38,6 +38,7 @@ import { CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry, findExtrasWithoutAmount } from "@/lib/utils/rate-form";
 import { ExtrasFields } from "@/components/rates/extras-fields";
+import { MissingExtrasRecalcDialog } from "@/components/rates/missing-extras-recalc-dialog";
 import { WorklogDefinitionsCard } from "@/components/profile/worklog-definitions-card";
 
 const rateFormSchema = z.object({
@@ -288,6 +289,16 @@ export default function MyRatesPage() {
               {canEditRates && extrasWithoutAmount.length > 0 && (
                 <div role="alert" data-testid="extras-missing-warning" className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-200">
                   {`Pluses sin importe: ${extrasWithoutAmount.join(", ")}`}
+                </div>
+              )}
+
+              {canEditRates && user && activeCompanyId && (
+                <div className="mb-6">
+                  <MissingExtrasRecalcDialog
+                    companyId={activeCompanyId}
+                    userId={user.id}
+                    worklogDefinitions={worklogDefinitions}
+                  />
                 </div>
               )}
 

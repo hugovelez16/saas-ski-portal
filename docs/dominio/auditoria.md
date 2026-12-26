@@ -14,7 +14,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | Campo | Tipo | Obligatorio | Descripcion y restricciones |
 |---|---|---|---|
 | `id` | UUID | Si | Identificador |
-| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25) |
+| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25 y R-AUD-29 a R-AUD-36) |
 | `actor_user_id` | UUID | No | Quien ejecuta la accion: PA, manager o worker (R-AUD-03) |
 | `company_id` | UUID | No | Empresa afectada; vacio si la accion no es de una empresa |
 | `target_user_id` | UUID | No | Usuario sobre el que recae la accion |
@@ -89,13 +89,14 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 | R-AUD-33 | `calendar_feed.token_created`: el usuario crea o regenera el token del feed de calendario de su membresia (R-ACC-99); `company_id` es la empresa de la membresia, actor y usuario afectado son el propio usuario y `new_value` guarda solo `regenerated`. Nunca se registra el token ni su hash. Va en la misma transaccion que el cambio (R-AUD-01) | Cerrado | #128 | `backend/src/membership/application/use_cases/create_calendar_feed_token.py:CreateCalendarFeedTokenUseCase` |
 | R-AUD-34 | `calendar_feed.token_revoked`: el usuario revoca el token del feed de su membresia, sin `new_value` ni token. Va en la misma transaccion que el borrado (R-AUD-01). Las consultas del feed no se auditan | Cerrado | #128 | `backend/src/membership/application/use_cases/revoke_calendar_feed_token.py:RevokeCalendarFeedTokenUseCase` |
 | R-AUD-35 | `notification.broadcast`: cada difusion del manager o del PA (#98) registra la empresa como `company_id`, el actor como `actor_user_id` y en `new_value` `{recipient_count, recipients}` (`all` o `seleccion`). Nunca se guarda el titulo ni el cuerpo del aviso. Va en la misma transaccion que los avisos creados (R-AUD-01); una difusion rechazada (422 o 429) no audita | Cerrado | #98 | `backend/src/push/application/use_cases/broadcast_notification.py:BroadcastNotificationUseCase` |
+| R-AUD-36 | `work_log.amount_recalculated`: recalculo de un turno que quedo sin sumar un plus sin importe (R-TAR-31). Un evento por turno cambiado, con el miembro como usuario afectado; `old_value` y `new_value` guardan `gross_amount`, `net_amount` y `missing_extras`, y `extra_data` guarda `work_log_id` y los pluses incorporados. Va en la misma transaccion que el cambio (R-AUD-01); la vista previa no audita | Cerrado | #564 | `backend/src/work_log/application/use_cases/recalculate_missing_extras.py:RecalculateMissingExtrasUseCase` |
 
 ### Acciones historicas de turnos
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-AUD-26 | `create_work_log`, `update_work_log`, `delete_work_log` y `create_work_log_bulk` son acciones solo historicas: los eventos existentes se conservan y se consultan, y dejaron de escribirse cuando P4 paso a suplantacion y "ver como" de solo lectura, en los que el PA no escribe turnos (R-ACC-47, R-ACC-53, R-ACC-66) | Retirada | P4, Repaso 2026-11-25 (ronda 2 7.1) | `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`; la escritura de turnos v2 (`backend/routers/v2/work_logs.py`) no escribe auditoria |
-| R-AUD-27 | No se auditan los turnos en general (creacion, edicion ni borrado); basta el `calculation_snapshot` guardado en cada turno | Cerrado | O21, Repaso 2026-11-25 | no aplica |
+| R-AUD-27 | No se auditan los turnos en general (creacion, edicion ni borrado); basta el `calculation_snapshot` guardado en cada turno. Excepcion: el recalculo de pluses sin importe (R-AUD-36) | Cerrado | O21, Repaso 2026-11-25 | no aplica |
 
 ### Retencion
 

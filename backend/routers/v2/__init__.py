@@ -22,6 +22,7 @@ from routers.v2 import (
     support,
     usage,
     users,
+    work_log_missing_extras,
     work_logs,
     work_logs_read,
 )
@@ -41,6 +42,7 @@ router.include_router(invitations.router)
 router.include_router(modules.router)
 router.include_router(work_logs_read.router)
 router.include_router(work_logs.router)
+router.include_router(work_log_missing_extras.router)
 router.include_router(daily_report.router)
 router.include_router(dashboard.router)
 router.include_router(support.router)

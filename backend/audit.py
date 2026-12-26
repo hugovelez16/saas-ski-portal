@@ -39,6 +39,7 @@ class AuditAction:
     MEMBER_ROLE_CHANGED = "member.role_changed"
     MEMBER_OVER_LIMIT_CONFIRMED = "member.over_limit_confirmed"
     MEMBER_RATES_CHANGED = "member.rates_changed"
+    WORK_LOG_AMOUNT_RECALCULATED = "work_log.amount_recalculated"
     CALENDAR_FEED_TOKEN_CREATED = "calendar_feed.token_created"
     CALENDAR_FEED_TOKEN_REVOKED = "calendar_feed.token_revoked"
     USER_STATUS_CHANGED = "user.status_changed"
