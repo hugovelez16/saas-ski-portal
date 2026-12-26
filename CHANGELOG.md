@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Cambiado
 
 - El modo de cálculo de cada plus de un tipo de turno se elige con dos botones visibles ("Fijo por turno" y "Por hora", "Por día" o "Por unidad") en lugar de un interruptor (#501)
+- Tipos de turno, pluses y tarifas propias pasan del Perfil a la pantalla "Mis tarifas" (`/my-rates`), accesible desde el menú de escritorio y la hoja "Más" del móvil; el Perfil ya no los muestra (#493)
 
 ### Corregido
 

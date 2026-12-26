@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ProfilePage from "@/app/(app)/profile/page";
+import MyRatesPage from "@/app/(app)/my-rates/page";
 
 const state = vi.hoisted(() => ({
     user: null as Record<string, unknown> | null,
@@ -54,13 +54,13 @@ const CARD_TITLE = "Tipos de turno y pluses";
 const COMPANY_NAME = "Escuela Norte";
 const READ_ONLY_TEXT = "Consulta las tarifas fijadas por la dirección (Modo gestionado).";
 
-function renderProfile() {
+function renderMyRates() {
     const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
     });
     return render(
         <QueryClientProvider client={queryClient}>
-            <ProfilePage />
+            <MyRatesPage />
         </QueryClientProvider>
     );
 }
@@ -79,7 +79,7 @@ function setUser(overrides: Record<string, unknown> = {}) {
     };
 }
 
-describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
+describe("MyRatesPage: tarjeta de tipos de turno y pluses (#466)", () => {
     beforeEach(() => {
         state.companies = [];
     });
@@ -98,7 +98,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         ];
         setUser();
 
-        renderProfile();
+        renderMyRates();
 
         expect(await screen.findByText(CARD_TITLE)).toBeInTheDocument();
         // La tarjeta de tipos no arrastra las secciones de administracion de empresa
@@ -120,7 +120,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         ];
         setUser({ activeRole: "worker" });
 
-        renderProfile();
+        renderMyRates();
 
         expect((await screen.findAllByText(COMPANY_NAME)).length).toBeGreaterThan(0);
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
@@ -140,7 +140,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         ];
         setUser();
 
-        renderProfile();
+        renderMyRates();
 
         expect((await screen.findAllByText(COMPANY_NAME)).length).toBeGreaterThan(0);
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         ];
         setUser();
 
-        renderProfile();
+        renderMyRates();
 
         expect((await screen.findAllByText(COMPANY_NAME)).length).toBeGreaterThan(0);
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
@@ -170,7 +170,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         state.companies = [];
         setUser();
 
-        renderProfile();
+        renderMyRates();
 
         expect(await screen.findByText(READ_ONLY_TEXT)).toBeInTheDocument();
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
@@ -190,7 +190,7 @@ describe("ProfilePage: tarjeta de tipos de turno y pluses (#466)", () => {
         ];
         setUser({ isReadOnlyView: true });
 
-        renderProfile();
+        renderMyRates();
 
         expect((await screen.findAllByText(COMPANY_NAME)).length).toBeGreaterThan(0);
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();

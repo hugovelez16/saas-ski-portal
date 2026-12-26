@@ -210,6 +210,8 @@ const EXPANDED: [string, HelpRole][] = [
         ['/reports', role],
         ['/profile', role],
     ]),
+    // Issue #493: pagina de tarifas, para admin, manager y worker.
+    ...ALL_ROLES.map((role): [string, HelpRole] => ['/my-rates', role]),
     ['/manager/dashboard', 'manager'],
     ['/manager/shifts', 'manager'],
     ['/manager/calendar', 'manager'],
@@ -299,6 +301,16 @@ describe('nombres de botones en la ayuda (#491)', () => {
         const actions = getHelpContent('/manager/dashboard', 'manager').actions.join(' ');
         expect(actions).toContain('"Planificación Diaria"');
         expect(actions).not.toContain('Planning');
+    });
+});
+
+// Issue #493: las tarifas y los tipos de turno salen de /profile; su ayuda no debe citarlas.
+describe('ayuda de perfil sin tarifas (#493)', () => {
+    it.each(ALL_ROLES)('/profile (%s) no describe la edicion de tarifas', (role) => {
+        const content = getHelpContent('/profile', role);
+        const text = [content.summary ?? '', ...content.actions, ...(content.notes ?? [])].join(' ');
+
+        expect(text).not.toMatch(/tarifa/i);
     });
 });
 

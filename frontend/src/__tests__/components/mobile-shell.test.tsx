@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { usePathname } from 'next/navigation';
 import AppLayout from '@/app/(app)/layout';
@@ -75,7 +75,16 @@ vi.mock('@/components/support/support-report-context', () => ({
 
 vi.mock('@/components/ui/sidebar', () => ({
     SidebarProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    Sidebar: () => <aside data-testid="sidebar" />,
+    // Issue #493: el mock pinta los enlaces de navGroups para comprobar la navegacion de escritorio.
+    Sidebar: ({ navGroups = [] }: { navGroups?: Array<{ items: Array<{ href: string; label: string }> }> }) => (
+        <aside data-testid="sidebar">
+            {navGroups.flatMap((group) => group.items).map((item) => (
+                <a key={item.href} href={item.href}>
+                    {item.label}
+                </a>
+            ))}
+        </aside>
+    ),
 }));
 
 vi.mock('@/components/help/help-button', () => ({
@@ -198,6 +207,122 @@ describe('Shell movil', () => {
         expect(screen.queryByText('Cerrar sesión')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Más' }));
         expect(screen.getByText('Cerrar sesión')).toBeInTheDocument();
+    });
+});
+
+// Issue #493: entrada "Mis tarifas" (/my-rates) en el menu de worker y manager, sidebar y hoja Mas.
+describe('Navegacion: Mis tarifas (#493)', () => {
+    const MY_RATES_LABEL = 'Mis tarifas';
+    const MY_RATES_HREF = '/my-rates';
+
+    const setAuthUser = (overrides: Record<string, unknown>) => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeCompanyId: 'c1',
+                ...overrides,
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    });
+
+    // R-ACC-70, R-ACC-71: el worker ve la entrada en el sidebar de escritorio.
+    it('worker ve Mis tarifas en el sidebar de escritorio', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        setAuthUser({ activeRole: 'worker' });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        const link = within(screen.getByTestId('sidebar')).getByRole('link', { name: MY_RATES_LABEL });
+        expect(link).toHaveAttribute('href', MY_RATES_HREF);
+    });
+
+    // Contrato 3: manager tambien ve la entrada.
+    it('manager ve Mis tarifas en el sidebar de escritorio', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        setAuthUser({ activeRole: 'manager' });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        const link = within(screen.getByTestId('sidebar')).getByRole('link', { name: MY_RATES_LABEL });
+        expect(link).toHaveAttribute('href', MY_RATES_HREF);
+    });
+
+    // Contrato 3: platform admin con activeRole worker tambien la ve.
+    it('platform admin con activeRole worker ve Mis tarifas', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        setAuthUser({ isPlatformAdmin: true, activeRole: 'worker' });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        expect(within(screen.getByTestId('sidebar')).getByRole('link', { name: MY_RATES_LABEL })).toHaveAttribute('href', MY_RATES_HREF);
+    });
+
+    // Contrato 3: sin activeRole (platform admin en plataforma) no aparece.
+    it('platform admin sin activeRole no ve Mis tarifas', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+        setAuthUser({ isPlatformAdmin: true, activeRole: undefined });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        expect(within(screen.getByTestId('sidebar')).queryByRole('link', { name: MY_RATES_LABEL })).not.toBeInTheDocument();
+    });
+
+    // Contrato 3: en movil la entrada va en la hoja Mas, no en la barra inferior.
+    it('en movil worker la entrada esta en la hoja Mas y no en la barra inferior', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        setAuthUser({ activeRole: 'worker' });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        const bottomNav = document.querySelector('nav[aria-label="Navegación principal"]') as HTMLElement;
+        expect(bottomNav).toBeInTheDocument();
+        expect(within(bottomNav).queryByRole('link', { name: MY_RATES_LABEL })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Más' }));
+        expect(screen.getByRole('link', { name: MY_RATES_LABEL })).toHaveAttribute('href', MY_RATES_HREF);
+    });
+
+    // Contrato 3: en movil el manager tambien la ve en la hoja Mas.
+    it('en movil manager la entrada esta en la hoja Mas', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        setAuthUser({ activeRole: 'manager' });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Más' }));
+        expect(screen.getByRole('link', { name: MY_RATES_LABEL })).toHaveAttribute('href', MY_RATES_HREF);
+    });
+
+    // Contrato 3: sin activeRole tampoco aparece en la hoja Mas.
+    it('en movil platform admin sin activeRole no ve Mis tarifas en la hoja Mas', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        setAuthUser({ isPlatformAdmin: true, activeRole: undefined });
+
+        render(<AppLayout><div>Contenido</div></AppLayout>);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Más' }));
+        expect(screen.queryByRole('link', { name: MY_RATES_LABEL })).not.toBeInTheDocument();
     });
 });
 
