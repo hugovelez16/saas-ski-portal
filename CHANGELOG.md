@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- El modo de cálculo de cada plus de un tipo de turno se elige con dos botones visibles ("Fijo por turno" y "Por hora", "Por día" o "Por unidad") en lugar de un interruptor (#501)
+
 ### Corregido
 
 - PostHog ya no captura eventos de los elementos pulsados (autocapture, rageclick, dead clicks, mapas de calor y web vitals desactivados), no graba las sesiones suplantadas ni antes de conocer la sesion, enmascara los parametros `token` y `next`, y elimina query y hash de las URL de entrada de sesion (#481).
