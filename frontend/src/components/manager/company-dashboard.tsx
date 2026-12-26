@@ -293,7 +293,7 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
         return (
             <div className="p-12 flex flex-col items-center justify-center gap-3 text-muted-foreground">
                 <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
-                <span className="text-sm">Cargando panel de gestión de {companyName}...</span>
+                <span className="text-sm">Cargando panel de gestión de <span data-sensitive>{companyName}</span>...</span>
             </div>
         );
     }
@@ -303,7 +303,7 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
             {/* Header with Title and Quick Actions */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
                 <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                    <h1 data-sensitive className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                         {companyName}
                     </h1>
                     <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">

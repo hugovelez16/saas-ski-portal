@@ -24,7 +24,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- PostHog ya no captura eventos de los elementos pulsados (autocapture, rageclick, dead clicks, mapas de calor y web vitals desactivados), no graba las sesiones suplantadas ni antes de conocer la sesion, enmascara los parametros `token` y `next`, y elimina query y hash de las URL de entrada de sesion (#481).
 - Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
+- Las grabaciones de sesión de PostHog enmascaran el nombre de la empresa en las pantallas grabables (menú lateral, hoja "Más", selector de contexto, panel del manager, informes y diálogos de jornadas) (#485)
+- Detener la suplantación ya no muestra el error "company_id es obligatorio para el administrador de plataforma": la vuelta a `/admin/users` recarga la página completa (#507)
 - Textos en español y con tildes en las pantallas de "Mi trabajo" y "Mi escuela", tipos de turno con su nombre, roles con la misma etiqueta, e importes y fechas en formato español; los CSV de turnos, informes y facturación usan cabeceras en español (#491)
 
 ## [1.2.0] - 2026-12-25

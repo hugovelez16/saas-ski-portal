@@ -141,7 +141,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { modules = [], isLoading: loadingModules } = useModules(targetCompanyId || undefined);
 
     // Build Nav Groups
-    const navGroups: { label?: string; items: SidebarNavItem[] }[] = [];
+    const navGroups: { label?: string; sensitiveLabel?: boolean; items: SidebarNavItem[] }[] = [];
 
     const isPlatformAdmin = user?.role === 'admin' || user?.isPlatformAdmin;
     const activeRole = user?.activeRole;
@@ -208,6 +208,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
             navGroups.push({
                 label: activeCompany?.name || "Mi escuela",
+                sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
         } else if (activeRole === 'worker') {
@@ -280,6 +281,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
             navGroups.push({
                 label: activeCompany?.name || "Gestión",
+                sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
         }

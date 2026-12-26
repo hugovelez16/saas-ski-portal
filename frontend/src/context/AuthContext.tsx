@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import api, { setAuthToken, setSessionExpiredHandler } from "@/lib/api";
 import { UserProfile } from "@/lib/types";
 import { fromV2User } from "@/lib/api/v2/adapters";
@@ -13,6 +13,7 @@ import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
 import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { clearSessionHint } from "@/lib/session-hint";
+import { setRecordingSession } from "@/lib/posthog";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 
@@ -149,6 +150,8 @@ function rememberActiveCompany(u: UserProfile | null | undefined) {
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
+    // #481: el ultimo /v2/me fallo sin 401 (red, 500, 429): la sesion no se sabe y no se graba.
+    const [sesionIncierta, setSesionIncierta] = useState(false);
     const router = useRouter();
     const loggingOutRef = useRef(false);
 
@@ -159,6 +162,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             const response = await api.get<UserV2>('/v2/me', { meta: { silent: onVisitorPage, skipSessionExpired: true } });
             const profile = fromV2User(response.data);
             setUser(profile);
+            setSesionIncierta(false);
             void identifyUser(profile);
             rememberActiveCompany(profile);
             return profile;
@@ -171,6 +175,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                     // Si falla el auto-login en dev, continuar con flujo habitual
                 }
             }
+
+            // #481: solo un 401 prueba que no hay sesion; otros fallos dejan la sesion sin resolver.
+            setSesionIncierta(error.response?.status !== 401);
 
             // Suppress 401 errors from console to avoid Next.js error overlay
             if (error.response?.status !== 401) {
@@ -203,6 +210,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     useEffect(() => {
         checkAuth();
     }, []);
+
+    // #481: la grabacion queda bloqueada hasta resolver la sesion y si es una suplantacion.
+    useLayoutEffect(() => {
+        setRecordingSession(loading || sesionIncierta ? null : Boolean(user?.isImpersonated));
+    }, [user, loading, sesionIncierta]);
 
     const devLogin = async () => {
         try {
@@ -323,9 +335,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const stopImpersonation = async () => {
         try {
             await stopImpersonationV2();
-            // After restoring cookies on server, we need to refresh local user state
-            await fetchUser();
-            router.push('/admin/users'); // Go back to users management
+            // Recarga completa (issue #507): actualizar el usuario en React relanzaria las consultas de la pagina suplantada como administrador sin empresa (422).
+            window.location.href = '/admin/users';
         } catch (error) {
             console.error("Failed to stop impersonation:", error);
             logout(); // Fallback to logout on error

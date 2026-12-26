@@ -70,7 +70,7 @@ export function CompanySwitcher({ companies }: CompanySwitcherProps) {
                         {selectedCompany ? (
                             <>
                                 <span className="text-sm font-semibold truncate leading-none mb-1">
-                                    {selectedCompany.name}
+                                    <span data-sensitive>{selectedCompany.name}</span>
                                 </span>
                                 {selectedCompany.role && (
                                     <span className="text-[10px] uppercase tracking-wider opacity-60 leading-none">
@@ -90,7 +90,7 @@ export function CompanySwitcher({ companies }: CompanySwitcherProps) {
                     {availableCompanies.map((company) => (
                         <SelectItem key={company.id} value={company.id} className="focus:bg-slate-800 focus:text-white cursor-pointer">
                             <div className="flex flex-col items-start py-0.5">
-                                <span className="text-sm font-medium">{company.name}</span>
+                                <span className="text-sm font-medium"><span data-sensitive>{company.name}</span></span>
                                 {company.role && (
                                     <span className="text-[10px] uppercase tracking-wider opacity-50">
                                         {company.role}

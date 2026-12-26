@@ -131,7 +131,7 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                         <SelectContent>
                             {companies.filter(c => c.id).map((c) => (
                                 <SelectItem key={c.id} value={c.id}>
-                                    {c.name}
+                                    <span data-sensitive>{c.name}</span>
                                 </SelectItem>
                             ))}
                         </SelectContent>

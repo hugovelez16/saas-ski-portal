@@ -125,7 +125,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                         id="more-sheet-scope-context"
                                         className="w-full truncate text-[10px] uppercase tracking-tighter text-slate-500"
                                     >
-                                        {activeCompany ? `${activeCompany.name} • ` : ""}
+                                        {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ""}
                                         {roleLabel}
                                     </span>
                                 </div>

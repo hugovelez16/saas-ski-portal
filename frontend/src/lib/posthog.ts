@@ -38,3 +38,45 @@ export function isRecordingExcluded(pathname: string): boolean {
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
 }
+
+// #481: estado de la sesion para la grabacion. null = sesion sin resolver; true = suplantada; false = normal.
+let sesionSuplantada: boolean | null = null;
+// #481: una vez una sesion suplantada se ha visto, la grabacion queda bloqueada hasta recargar la pagina.
+let bloqueoSuplantacion = false;
+const suscriptoresGrabacion = new Set<() => void>();
+
+function bloqueoActual(): boolean {
+  return bloqueoSuplantacion || sesionSuplantada !== false;
+}
+
+function cambiarSesionGrabacion(siguiente: boolean | null, siguienteBloqueo: boolean) {
+  const antes = bloqueoActual();
+  sesionSuplantada = siguiente;
+  bloqueoSuplantacion = siguienteBloqueo;
+  if (bloqueoActual() !== antes) {
+    [...suscriptoresGrabacion].forEach((listener) => listener());
+  }
+}
+
+// #481: lo llama AuthProvider con la sesion resuelta. Una sesion suplantada activa el bloqueo definitivo.
+export function setRecordingSession(impersonated: boolean | null): void {
+  cambiarSesionGrabacion(impersonated, bloqueoSuplantacion || impersonated === true);
+}
+
+// #481: true mientras la sesion no este resuelta o haya sido suplantada en esta carga de pagina.
+export function getRecordingBlocked(): boolean {
+  return bloqueoActual();
+}
+
+// #481: suscripcion para useSyncExternalStore. Funcion estable a nivel de modulo.
+export function subscribeRecordingSession(listener: () => void): () => void {
+  suscriptoresGrabacion.add(listener);
+  return () => {
+    suscriptoresGrabacion.delete(listener);
+  };
+}
+
+// #481: solo para tests. Vuelve al estado inicial sin resolver y quita el bloqueo.
+export function resetRecordingSession(): void {
+  cambiarSesionGrabacion(null, false);
+}

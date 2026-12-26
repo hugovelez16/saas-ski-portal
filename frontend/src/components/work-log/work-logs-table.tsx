@@ -220,7 +220,7 @@ export function WorkLogsTable({
                 header: "Empresa",
                 cell: ({ row }) => {
                     const company = companies.find(c => c.id === row.original.companyId);
-                    return <span>{company?.name ?? "N/A"}</span>;
+                    return <span data-sensitive>{company?.name ?? "N/A"}</span>;
                 }
             });
         }
@@ -301,7 +301,7 @@ export function WorkLogsTable({
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800">
                             {companies.map((c) => (
-                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                <SelectItem key={c.id} value={c.id}><span data-sensitive>{c.name}</span></SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
