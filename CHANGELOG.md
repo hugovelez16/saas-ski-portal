@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Corregido
 
 - Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
+- Textos en español y con tildes en las pantallas de "Mi trabajo" y "Mi escuela", tipos de turno con su nombre, roles con la misma etiqueta, e importes y fechas en formato español; los CSV de turnos, informes y facturación usan cabeceras en español (#491)
 
 ## [1.2.0] - 2026-12-25
 
