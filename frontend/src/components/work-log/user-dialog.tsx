@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -22,6 +23,8 @@ import { WorkLogForm } from "./work-log-form";
 import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
+import { validateWorkLogForm, type WorkLogFormErrors } from "@/lib/work-log-form-validation";
+import { useWorkLogDefaults } from "@/hooks/use-work-log-defaults";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
 import { useAuth } from "@/context/AuthContext";
 
@@ -112,6 +115,54 @@ export function UserCreateWorkLogDialog({
     const hasTypes = hasActiveWorklogTypes(selectedCompanyDefinitions);
     const blockCreate = !logToEdit && !hasTypes;
 
+    // Issue #561: unidad del tipo elegido (tutorial sin definicion se trata como rango, como antes).
+    const currentDef = selectedCompanyDefinitions?.[logType] || null;
+    const validationUnit = currentDef ? currentDef.unit : (logType === 'tutorial' ? 'days' : undefined);
+
+    // Issue #561: obligatorios por campo. Solo se muestran tras pulsar Crear/Guardar/Recalcular.
+    const [submitted, setSubmitted] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
+    const formRef = useRef<HTMLDivElement>(null);
+    const validationErrors = (): WorkLogFormErrors => validateWorkLogForm({
+        unit: validationUnit,
+        date: formData.date,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+    });
+    const fieldErrors: WorkLogFormErrors = submitted ? validationErrors() : {};
+
+    // Issue #561: el foco va al primer campo invalido en orden DOM.
+    useEffect(() => {
+        if (focusRequest === 0) return;
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }, [focusRequest]);
+
+    // Devuelve true si hay obligatorios vacios: marca el envio y enfoca, sin toast.
+    const rejectIncompleteFields = (): boolean => {
+        const hayErrores = Object.keys(validationErrors()).length > 0;
+        if (hayErrores) {
+            setSubmitted(true);
+            setFocusRequest((n) => n + 1);
+        }
+        return hayErrores;
+    };
+
+    // Issue #561: sugerencias de tipo y horas desde los ultimos turnos (solo alta).
+    const typePickedRef = useRef(false);
+    useWorkLogDefaults({
+        open,
+        enabled: !logToEdit,
+        companyId: formData.companyId,
+        userId: user.id,
+        definitions: selectedCompanyDefinitions,
+        logType,
+        setLogType,
+        setFormData,
+        typePickedRef,
+    });
+
     // Rol del usuario que opera en la empresa del turno. No se usa `companies` (en la ficha de
     // usuario contiene los roles del titular). Sin dato, no se ofrece recalcular.
     const turnCompanyRole = myCompanies.find((c) => c.id === logToEdit?.companyId)?.role;
@@ -153,6 +204,7 @@ export function UserCreateWorkLogDialog({
     // Initialize Form Data when entering Edit Mode
     useEffect(() => {
         if (open) {
+            setSubmitted(false);
             if (logToEdit) {
                 setLogType(logToEdit.type as 'particular' | 'tutorial');
                 setFormData({
@@ -172,11 +224,11 @@ export function UserCreateWorkLogDialog({
                     resetForm();
                 }
 
-                if (initialDate) {
-                    // Keep format YYYY-MM-DD
-                    const isoDate = initialDate.toISOString().split('T')[0];
-                    setFormData(prev => ({ ...prev, date: isoDate, startDate: isoDate, endDate: isoDate }));
-                }
+                // Fecha por defecto: la indicada por el llamador o hoy (local). Formato YYYY-MM-DD.
+                const fechaAlta = initialDate
+                    ? initialDate.toISOString().split('T')[0]
+                    : format(new Date(), 'yyyy-MM-dd');
+                setFormData(prev => ({ ...prev, date: fechaAlta, startDate: fechaAlta, endDate: fechaAlta }));
             }
         }
     }, [open, logToEdit, isControlled, initialDate]);
@@ -212,26 +264,7 @@ export function UserCreateWorkLogDialog({
             return null;
         }
 
-        const selectedCompany = companies.find((c: any) => c.id === formData.companyId);
-        const currentDef = selectedCompany?.worklogDefinitions?.[logType] || null;
-        const isRange = currentDef ? currentDef.unit === 'days' : logType === 'tutorial';
-        const isFixed = currentDef?.unit === 'fixed';
-
-        if (isRange) {
-            if (!formData.startDate || !formData.endDate) {
-                toast({ title: "Error", description: "Fecha de inicio y fin son obligatorias.", variant: "destructive" });
-                return null;
-            }
-        } else {
-            if (!formData.date) {
-                toast({ title: "Error", description: "La fecha es obligatoria.", variant: "destructive" });
-                return null;
-            }
-            if (!isFixed && (!formData.startTime || !formData.endTime)) {
-                toast({ title: "Error", description: "Fecha, hora de inicio y fin son obligatorias.", variant: "destructive" });
-                return null;
-            }
-        }
+        const isRange = validationUnit === 'days';
 
         // En edicion el titular del turno es el dueno original: el backend rechaza cambiarlo (422)
         const logData: any = {
@@ -282,6 +315,7 @@ export function UserCreateWorkLogDialog({
 
     const handleRequestRecalculate = async () => {
         if (!logToEdit) return;
+        if (rejectIncompleteFields()) return;
         const logData = buildValidatedPayload();
         if (!logData) return;
 
@@ -305,6 +339,7 @@ export function UserCreateWorkLogDialog({
 
     const handleSubmit = async () => {
         if (blockCreate) return;
+        if (rejectIncompleteFields()) return;
         const logData = buildValidatedPayload();
         if (!logData) return;
 
@@ -352,6 +387,7 @@ export function UserCreateWorkLogDialog({
         <>
         <Dialog open={open} onOpenChange={(isOpen) => {
             setOpen(isOpen);
+            if (!isOpen) setSubmitted(false);
             if (!isOpen && !logToEdit) resetForm();
         }}>
             <DialogTrigger asChild>
@@ -373,6 +409,7 @@ export function UserCreateWorkLogDialog({
                                 : "Añade un nuevo registro a tu historial."}
                     </DialogDescription>
                     {/* Shared Form */}
+                    <div ref={formRef}>
                     <WorkLogForm
                         formData={formData}
                         setFormData={setFormData}
@@ -381,7 +418,10 @@ export function UserCreateWorkLogDialog({
                         companies={companies || []}
                         editingType={logToEdit?.type}
                         ratesConfig={myMembership === undefined ? undefined : (myMembership?.ratesConfig ?? null)}
+                        errors={fieldErrors}
+                        onTypePicked={() => { typePickedRef.current = true; }}
                     />
+                    </div>
                 </DialogHeader>
 
                 <DialogFooter className="gap-2 sm:gap-2">

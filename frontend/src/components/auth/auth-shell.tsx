@@ -45,7 +45,7 @@ export function AuthShell({ title, children, footer, description }: AuthShellPro
           <div className="flex justify-center mb-4">
             <Image
               src="/logo.webp"
-              alt="Vesotel Logo"
+              alt="Logo de Vesotel"
               width={80}
               height={80}
               priority

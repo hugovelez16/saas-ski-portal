@@ -67,7 +67,7 @@ describe("VerifyEmailPage", () => {
 
     expect(await screen.findByText(/caducado|ya se ha usado/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pendiente@escuela.es" } });
+    fireEvent.change(screen.getByLabelText("Correo electrónico"),{ target: { value: "pendiente@escuela.es" } });
     fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     await waitFor(() => {

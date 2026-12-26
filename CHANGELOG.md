@@ -29,18 +29,23 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- El aviso para activar los avisos de turno ocupa una sola fila compacta, con botones de 44 px, e indica que hay que activarlos también en el Perfil (#558)
 - Hoja "Más" del móvil: cabe sin scroll (quita las filas Cambiar contexto, Asistente, WhatsApp e Información legal, que pasan al Perfil y al botón de ayuda) y la X de cierre de las hojas mide 44 px (#557)
 - Mis tarifas: avisa de los pluses sin importe (aviso visible en la tarjeta de tarifas y en el mensaje al guardar, sin impedir guardar) y la tarjeta de tipos de turno indica dónde se fija el importe (#563)
 - Mis tarifas: muestra primero las tarifas y deja los tipos de turno y pluses en un desplegable cerrado al final, abierto solo si la empresa aún no tiene tipos (#556)
 
 ### Corregido
 
+- Nombre de empresa: el alta y el renombrado rechazan con 422 los caracteres de control (NUL, saltos de línea, tabulador y resto de la categoría Unicode `Cc`) (#534)
+- Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
 - Tests del frontend: las pruebas de Mis tarifas esperan a que las tarifas estén cargadas en el formulario antes de leerlo o editarlo, y dejan de fallar de forma intermitente con la máquina cargada (#515)
 - Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
 - Los CSV de turnos llevan duracion, importe bruto y neto, y el de la lista muestra el nombre de la empresa (#512)
 - **Ficha de usuario del administrador**: guardar la configuracion de una empresa ya no borra los pluses del miembro, la tarjeta muestra y permite editar su importe, y el boton y los titulos usan los colores de la aplicacion (#566)
 - Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)
 - Los avisos de error y confirmacion se ven por encima de dialogos y hojas y se pueden cerrar con ellos abiertos (#555)
+- Móvil: la ayuda pasa del botón flotante, que tapaba contenido, a la cabecera, con acceso al asistente en un toque; los ejemplos, el campo de texto y el botón Enviar del chat miden al menos 44 px (#559)
+- Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
 
 ## [1.3.1] - 2026-12-26
 

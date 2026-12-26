@@ -59,7 +59,7 @@ for (const route of FORM_ROUTES) {
         const lastInput = shell.locator("input").last();
         await lastInput.focus();
         await page.setViewportSize({ width: 390, height: 420 });
-        await expect(shell.getByAltText("Vesotel Logo")).toHaveClass(/h-10/);
+        await expect(shell.getByAltText("Logo de Vesotel")).toHaveClass(/h-10/);
         await expect(lastInput).toBeInViewport();
 
         // La pagina debe poder desplazarse: al ir al final, el scroll avanza.

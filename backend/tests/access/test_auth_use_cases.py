@@ -821,7 +821,8 @@ async def test_confirm_reset_valid_token_for_deleted_user_returns_uniform_bad_re
     with pytest.raises(BadRequestException) as exc_info:
         await uc.execute(token=token, new_password=NEW_PASSWORD)
 
-    assert exc_info.value.message == "Invalid or expired reset token."
+    # #560: mensaje de recuperacion en espanol
+    assert exc_info.value.message == "El enlace de recuperación no es válido o ha caducado."
     assert users.hashes == {"u1": "old"}
 
 
@@ -899,8 +900,10 @@ async def test_dev_login_and_status():
     status_off = GetDevStatusUseCase(_FakeDevAuth(dev_mode=False)).execute()
     assert status_off.dev_bypass is False and status_off.email is None
 
-    with pytest.raises(UnauthorizedDomainActionException):
+    # #560: mensaje del acceso directo en espanol
+    with pytest.raises(UnauthorizedDomainActionException) as dev_off:
         await DevLoginUseCase(_FakeDevAuth(dev_mode=False), issue).execute()
+    assert dev_off.value.message == "El acceso directo solo está disponible en el entorno de desarrollo."
 
     status_on = GetDevStatusUseCase(_FakeDevAuth(dev_mode=True)).execute()
     assert status_on.dev_bypass is True and status_on.email == "admin@vesotel.com"
