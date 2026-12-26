@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Cambiado
 
 - Mis tarifas: avisa de los pluses sin importe (aviso visible en la tarjeta de tarifas y en el mensaje al guardar, sin impedir guardar) y la tarjeta de tipos de turno indica dónde se fija el importe (#563)
+- Mis tarifas: muestra primero las tarifas y deja los tipos de turno y pluses en un desplegable cerrado al final, abierto solo si la empresa aún no tiene tipos (#556)
 
 ### Corregido
 
