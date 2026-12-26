@@ -1,27 +1,22 @@
-import api from '../api';
 import { CompanyMember } from '@/lib/types';
-import { fromV2User } from './v2/adapters';
-import type { UserV2 } from './v2/users';
+import { fromV2Member } from './v2/adapters';
+import * as v2Members from './v2/members';
 import { getMyCompanies, updateMemberRates, updateMemberSettings } from './companies';
 
 export const getUserRates = async (companyId?: string): Promise<CompanyMember[]> => {
     try {
-        const user = fromV2User((await api.get<UserV2>('/v2/me')).data);
-
-        // Obtener tarifas directamente desde getMyCompanies() sin llamar a /companies/detailed (que da 403 a trabajadores)
-        const companies = await getMyCompanies();
-        const membersList: CompanyMember[] = [];
-
-        for (const company of companies) {
-            if (companyId && company.id !== companyId) continue;
-
-            const myMembership = (company as any).members?.find((m: any) => m.userId === user.id);
-            if (myMembership) {
-                membersList.push(myMembership);
-            }
+        if (companyId) {
+            return [fromV2Member(await v2Members.getMyMembership(companyId))];
         }
 
-        return membersList;
+        // Una empresa que responde 403 (sin acceso) se omite sin romper el resto (R-ACC-33).
+        const companies = await getMyCompanies();
+        const results = await Promise.allSettled(
+            companies.map((company) => v2Members.getMyMembership(company.id, { meta: { silent: true } }))
+        );
+        return results
+            .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof v2Members.getMyMembership>>> => r.status === 'fulfilled')
+            .map((r) => fromV2Member(r.value));
     } catch (e) {
         console.warn("Failed to fetch rates from companies/membership", e);
         return [];

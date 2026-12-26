@@ -11,6 +11,12 @@ export const listMembers = async (
     return response.data;
 };
 
+/** GET /v2/companies/{companyId}/members/me: membresia propia (R-ACC-106). */
+export const getMyMembership = async (companyId: string, config?: { meta?: { silent?: boolean } }): Promise<MemberOut> => {
+    const response = await api.get<MemberOut>(`/v2/companies/${companyId}/members/me`, { ...config });
+    return response.data;
+};
+
 /** Confirmacion del cargo por superar el limite de monitores o responsables del plan (409 `plan_limit_confirmation_required`). */
 export interface OverLimitOptions {
     confirmOverLimit?: boolean;
