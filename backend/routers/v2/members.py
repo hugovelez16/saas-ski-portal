@@ -6,6 +6,7 @@ import access_policy
 import models
 from fastapi import APIRouter, Depends, Response
 from src.membership.application.use_cases.add_member import AddMemberUseCase
+from src.membership.application.use_cases.get_own_membership import GetOwnMembershipUseCase
 from src.membership.application.use_cases.list_members import ListMembersUseCase
 from src.membership.application.use_cases.list_rates import ListRatesUseCase
 from src.membership.application.use_cases.remove_member import RemoveMemberUseCase
@@ -34,6 +35,20 @@ async def list_members(
 ):
     details = await ListMembersUseCase(member_repo, user_repo).execute(company_id=str(company_id), is_active=is_active)
     return [member_schemas.member_out(detail) for detail in details]
+
+
+@router.get("/companies/{company_id}/members/me", response_model=member_schemas.MemberOut)
+async def read_own_membership(
+    company_id: UUID,
+    ctx: deps.AccessContext = Depends(deps.require_company(access_policy.ROLE_WORKER)),
+    member_repo=Depends(v2_deps.get_member_repository),
+    user_repo=Depends(v2_deps.get_user_repository),
+):
+    """Membresia propia del usuario autenticado (R-ACC-106): tarifas y ajustes. Nunca la de otro miembro."""
+    detail = await GetOwnMembershipUseCase(member_repo, user_repo).execute(
+        company_id=str(company_id), user_id=str(ctx.user.id)
+    )
+    return member_schemas.member_out(detail)
 
 
 @router.post("/companies/{company_id}/members", response_model=member_schemas.MemberOut, status_code=201)
