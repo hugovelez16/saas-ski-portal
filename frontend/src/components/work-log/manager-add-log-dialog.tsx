@@ -349,7 +349,7 @@ export function ManagerAddWorkLogDialog({
             </DialogTrigger>
             <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950" onOpenAutoFocus={(e) => e.preventDefault()}>
                 <DialogHeader>
-                    <DialogTitle>Añadir Registro - {companyName}</DialogTitle>
+                    <DialogTitle>Añadir Registro - <span data-sensitive>{companyName}</span></DialogTitle>
                     <DialogDescription>
                         Crea un nuevo registro para un miembro del equipo.
                     </DialogDescription>

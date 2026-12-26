@@ -103,7 +103,7 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                             <Building2 className="w-5 h-5 text-slate-600" />
                                         </div>
                                         <div>
-                                            <h3 className="font-bold text-slate-900">{company.name}</h3>
+                                            <h3 data-sensitive className="font-bold text-slate-900">{company.name}</h3>
                                             {!isPlatformAdmin && <p className="text-xs text-slate-500 uppercase tracking-wider">Tu Rol: {dbRole}</p>}
                                             {isPlatformAdmin && <p className="text-xs text-indigo-600 font-bold uppercase tracking-wider">Acceso Administrativo</p>}
                                         </div>

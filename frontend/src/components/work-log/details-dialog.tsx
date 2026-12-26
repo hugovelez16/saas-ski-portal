@@ -150,7 +150,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border">
                         <div>
                             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Empresa</h4>
-                            <p className="font-medium">{company?.name || 'Cargando...'}</p>
+                            <p data-sensitive className="font-medium">{company?.name || 'Cargando...'}</p>
                         </div>
                         <div>
                             <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Fecha</h4>

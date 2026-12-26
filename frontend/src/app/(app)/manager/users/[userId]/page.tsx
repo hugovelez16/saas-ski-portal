@@ -207,7 +207,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 <div className="flex items-center gap-2">
                     <Building2 className="h-5 w-5 text-indigo-600" />
                     <div>
-                        <CardTitle className="text-lg">{company.name}</CardTitle>
+                        <CardTitle data-sensitive className="text-lg">{company.name}</CardTitle>
                         <CardDescription className="text-xs">ID: {company.id}</CardDescription>
                     </div>
                 </div>
@@ -355,7 +355,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         <div className="flex justify-end pt-2">
                             <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
                                 {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
-                                Actualizar Configuración en {company.name}
+                                Actualizar Configuración en <span data-sensitive>{company.name}</span>
                             </Button>
                         </div>
                     </form>

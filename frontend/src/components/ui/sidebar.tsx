@@ -58,6 +58,7 @@ export type NavItem = {
 
 export type NavGroup = {
     label?: string;
+    sensitiveLabel?: boolean;
     items: NavItem[];
 };
 
@@ -186,7 +187,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 {navGroups.map((group, i) => (
                                     <div key={i}>
                                         {group.label && (
-                                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-3">
+                                            <div data-sensitive={group.sensitiveLabel || undefined} className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-3">
                                                 {group.label}
                                             </div>
                                         )}
@@ -227,7 +228,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     <div className="flex flex-col items-start translate-y-[1px] min-w-0 flex-1">
                                         <span className="text-sm font-medium">Cambiar Contexto</span>
                                         <span className="text-[10px] opacity-70 uppercase tracking-tighter truncate w-full text-left">
-                                            {activeCompany ? `${activeCompany.name} • ` : ''}
+                                            {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                             {user?.isPlatformAdmin && !user?.activeRole ? 'Administrador' : (user?.activeRole === 'manager' ? 'Manager' : 'Trabajador')}
                                         </span>
                                     </div>
@@ -323,7 +324,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     onClick={() => toggleGroup(i)}
                                     className="flex items-center justify-between w-full text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 px-3 hover:text-slate-300 transition-colors"
                                 >
-                                    <span>{group.label}</span>
+                                    <span data-sensitive={group.sensitiveLabel || undefined}>{group.label}</span>
                                     {openGroups[i] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                 </button>
                             )}
@@ -362,7 +363,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             <div className="flex flex-col items-start min-w-0 flex-1">
                                 <span className="text-sm font-medium">Cambiar Contexto</span>
                                 <span className="text-[10px] opacity-50 uppercase font-bold tracking-tighter truncate w-full text-left">
-                                    {activeCompany ? `${activeCompany.name} • ` : ''}
+                                    {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                     {user?.isPlatformAdmin && !user?.activeRole ? 'Administrador' : (user?.activeRole === 'manager' ? 'Manager' : 'Trabajador')}
                                 </span>
                             </div>
