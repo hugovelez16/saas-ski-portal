@@ -25,6 +25,7 @@ MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 MSG_MANAGED_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar turnos y tarifas"
 MSG_MANAGED_DEFINITIONS_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar los tipos de turno"
 MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si eres el unico miembro activo de la empresa"
+MSG_CREATE_OWN_COMPANY_FORBIDDEN = "Solo los usuarios normales pueden dar de alta trabajos propios"
 MSG_VIEW_AS_READONLY = "Modo 'ver como' de solo lectura: sal del modo para modificar datos"
 MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
 
@@ -150,6 +151,21 @@ def can_edit_worklog_definitions(*, role: str, is_managed: bool, has_single_acti
         raise PolicyError(403, MSG_MANAGED_DEFINITIONS_READONLY)
     if not has_single_active_member:
         raise PolicyError(403, MSG_DEFINITIONS_SHARED_COMPANY)
+
+
+def can_create_own_company(*, is_platform_admin: bool) -> None:
+    # Solo usuarios normales: el PA, el ver como y la suplantacion no dan de alta trabajos propios (#495).
+    if is_platform_admin:
+        raise PolicyError(403, MSG_CREATE_OWN_COMPANY_FORBIDDEN)
+
+
+def can_rename_company(*, role: str, is_managed: bool, has_single_active_member: bool) -> None:
+    # Solo el PA y el worker unico de una empresa autonoma renombran (#495). El manager no entra.
+    if role == ROLE_PLATFORM_ADMIN:
+        return
+    if role == ROLE_WORKER and not is_managed and has_single_active_member:
+        return
+    raise PolicyError(403, MSG_FORBIDDEN)
 
 
 def can_edit_member_settings(*, role: str, is_self: bool) -> None:

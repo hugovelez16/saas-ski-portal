@@ -4,6 +4,7 @@ Tambien la autorizacion de edicion de tipos de turno (#466), que combina la poli
 conteo de miembros activos de la empresa.
 """
 
+from collections.abc import Callable
 from uuid import UUID
 
 import access_policy
@@ -22,13 +23,14 @@ def get_default_module_subscriber(db=Depends(get_db)) -> SqlAlchemyDefaultModule
     return SqlAlchemyDefaultModuleSubscriber(db)
 
 
-async def require_worklog_definitions_editor(
+async def _authorize_company_editor(
     company_id: UUID,
-    db=Depends(get_db),
-    user=Depends(get_verified_user),
-    member_repo=Depends(v2_deps.get_member_repository),
+    db,
+    user,
+    member_repo,
+    can_edit: Callable[..., None],
 ) -> deps.AccessContext:
-    """Permite editar tipos de turno al PA, al manager y al worker unico de una empresa autonoma (#466)."""
+    """Exige empresa activa en el token (salvo PA) y aplica la regla `can_edit` con el conteo de miembros."""
     ctx = deps.authorize(db, user, company_id, min_role=access_policy.ROLE_WORKER)
     # Exige la empresa activa aunque el token no la lleve: no basta con pertenecer a la empresa.
     if not ctx.is_platform_admin and deps.canonical_id(getattr(user, "active_company_id", None)) != ctx.company_id:
@@ -38,7 +40,27 @@ async def require_worklog_definitions_editor(
         and not ctx.is_managed
         and await has_single_active_member(member_repo, ctx.company_id)
     )
-    access_policy.can_edit_worklog_definitions(
-        role=ctx.role, is_managed=ctx.is_managed, has_single_active_member=single
-    )
+    can_edit(role=ctx.role, is_managed=ctx.is_managed, has_single_active_member=single)
     return ctx
+
+
+async def require_worklog_definitions_editor(
+    company_id: UUID,
+    db=Depends(get_db),
+    user=Depends(get_verified_user),
+    member_repo=Depends(v2_deps.get_member_repository),
+) -> deps.AccessContext:
+    """Permite editar tipos de turno al PA, al manager y al worker unico de una empresa autonoma (#466)."""
+    return await _authorize_company_editor(
+        company_id, db, user, member_repo, access_policy.can_edit_worklog_definitions
+    )
+
+
+async def require_company_name_editor(
+    company_id: UUID,
+    db=Depends(get_db),
+    user=Depends(get_verified_user),
+    member_repo=Depends(v2_deps.get_member_repository),
+) -> deps.AccessContext:
+    """Permite renombrar la empresa al PA y al worker unico de una empresa autonoma (#495)."""
+    return await _authorize_company_editor(company_id, db, user, member_repo, access_policy.can_rename_company)

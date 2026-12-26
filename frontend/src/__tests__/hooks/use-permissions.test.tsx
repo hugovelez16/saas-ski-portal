@@ -352,4 +352,108 @@ describe('usePermissions', () => {
             expect(result.current.canEditWorklogDefinitions).toBe(false);
         });
     });
+
+    describe('canRenameCompany (#495)', () => {
+        const withFlags = (over: Record<string, unknown>) =>
+            company(over as Partial<CompanyResponse>);
+
+        // R-EMP-07: el PA puede renombrar cualquier empresa que esta actuando
+        it('PA actuando puede renombrar la empresa', () => {
+            authState.user = { ...baseUser, role: 'admin', isPlatformAdmin: true, activeRole: null };
+            const { result } = renderHook(() => usePermissions(withFlags({ isManaged: true })), {
+                wrapper: makeWrapper(),
+            });
+
+            expect(result.current.canRenameCompany).toBe(true);
+        });
+
+        // R-EMP-07 + #495: worker unico miembro de empresa autonoma (no gestionada)
+        it('worker en empresa autonoma con un unico miembro activo puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(true);
+        });
+
+        // R-EMP-07: el manager no renombra la empresa aunque sea autonoma con un unico miembro
+        it('manager en empresa autonoma con un unico miembro activo no puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'manager' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        // R-EMP-07: en empresa gestionada el worker no renombra aunque sea unico miembro
+        it('worker en empresa gestionada no puede renombrar aunque sea unico miembro activo', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: true, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        // #466/#495: con mas de un miembro activo el worker autonomo no renombra
+        it('worker en empresa autonoma con varios miembros activos no puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: false })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        // #466/#495: indicador null cuenta como no confirmado
+        it('worker con hasSingleActiveMember null no puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: null })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        it('worker sin empresa pasada no puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker' };
+            const { result } = renderHook(() => usePermissions(null), { wrapper: makeWrapper() });
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        // Vista de solo lectura: ningun can* activo
+        it('worker en empresa autonoma unica en vista de solo lectura no puede renombrar', () => {
+            authState.user = { ...baseUser, activeRole: 'worker', isReadOnlyView: true };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+
+        it('PA en vista de solo lectura no puede renombrar', () => {
+            authState.user = {
+                ...baseUser,
+                role: 'admin',
+                isPlatformAdmin: true,
+                activeRole: 'worker',
+                isReadOnlyView: true,
+            };
+            const { result } = renderHook(
+                () => usePermissions(withFlags({ isManaged: false, hasSingleActiveMember: true })),
+                { wrapper: makeWrapper() },
+            );
+
+            expect(result.current.canRenameCompany).toBe(false);
+        });
+    });
 });

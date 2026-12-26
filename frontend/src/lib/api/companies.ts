@@ -122,6 +122,16 @@ export const getMyCompanies = async (): Promise<MyCompany[]> => {
     return v2Companies.listMyCompanies();
 };
 
+/** Crea un trabajo propio del usuario (`POST /v2/me/companies`, #495). */
+export const createOwnCompany = async (name: string): Promise<MyCompany> => {
+    return v2Companies.createOwnCompany(name);
+};
+
+/** Renombra la empresa activa (`PUT /v2/companies/:id/name`, #495). */
+export const renameCompany = async (companyId: string, name: string): Promise<{ id: string; name: string }> => {
+    return v2Companies.renameCompany(companyId, name);
+};
+
 // Admin & Manager actions
 // `status`: los valores que activaban la membresia en v1 ("active", "approved", "true", "1"); cualquier otro la desactiva.
 const ACTIVE_STATUS_VALUES = new Set(["active", "approved", "true", "1"]);

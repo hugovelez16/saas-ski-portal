@@ -21,6 +21,7 @@ export interface Permissions {
     canEditCompany: boolean;
     canEditRates: (targetUserId: string) => boolean;
     canEditWorklogDefinitions: boolean;
+    canRenameCompany: boolean;
 }
 
 /**
@@ -58,6 +59,11 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
     const canWrite = !isReadOnlyView;
     const isManagerLike = isPlatformAdmin || role === 'manager';
     const isAutonomousWorker = role === 'worker' && !isManaged;
+    // Worker unico miembro activo de una empresa autonoma (#466, #495).
+    const isSingleAutonomousWorker =
+        role === 'worker' &&
+        activeCompany?.isManaged === false &&
+        activeCompany?.hasSingleActiveMember === true;
 
     return {
         isPlatformAdmin,
@@ -75,11 +81,7 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
         canEditCompany: canWrite && isPlatformAdmin,
         canEditRates: (targetUserId) =>
             canWrite && (isManagerLike || (isAutonomousWorker && targetUserId === userId)),
-        canEditWorklogDefinitions:
-            canWrite &&
-            (isManagerLike ||
-                (role === 'worker' &&
-                    activeCompany?.isManaged === false &&
-                    activeCompany?.hasSingleActiveMember === true)),
+        canEditWorklogDefinitions: canWrite && (isManagerLike || isSingleAutonomousWorker),
+        canRenameCompany: canWrite && (isPlatformAdmin || isSingleAutonomousWorker),
     };
 }

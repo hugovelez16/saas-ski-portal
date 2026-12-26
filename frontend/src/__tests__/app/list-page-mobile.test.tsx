@@ -178,6 +178,7 @@ describe('ListPage en movil (#303)', () => {
             canEditCompany: false,
             canEditRates: () => false,
             canEditWorklogDefinitions: false,
+            canRenameCompany: false,
         });
         mockedGetCompany.mockResolvedValue(makeCompany(false));
         mockedGet.mockResolvedValue({
@@ -269,6 +270,7 @@ describe('ListPage en movil (#303)', () => {
             canEditCompany: false,
             canEditRates: () => false,
             canEditWorklogDefinitions: false,
+            canRenameCompany: false,
         });
         mockedGetCompany.mockResolvedValue(makeCompany(true));
 
@@ -318,6 +320,7 @@ describe('ListPage en movil: solape de fechas (R-TUR-23), tipos inactivos y camb
             canEditCompany: false,
             canEditRates: () => false,
             canEditWorklogDefinitions: false,
+            canRenameCompany: false,
         });
     });
 

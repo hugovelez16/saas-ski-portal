@@ -1,9 +1,8 @@
 """Caso de uso: alta publica con correo/contrasena, empresa autonoma y verificacion de email (#200)."""
 
 import logging
-import uuid
 from datetime import UTC, datetime
-from typing import Any, Optional
+from typing import Optional
 
 from audit import AuditAction
 
@@ -20,10 +19,13 @@ from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.access.domain.ports.verification_failure_alert_port import VerificationFailureAlertPort
 from src.audit.domain.ports.audit_port import AuditLogPort
-from src.company.application.use_cases.common import DEFAULT_MEMBER_SORT_ORDER
+from src.company.application.use_cases.autonomous_company import (
+    build_autonomous_company,
+    build_sole_worker_member,
+)
 from src.company.domain.entities.company import Company
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
-from src.membership.domain.entities.company_member import CompanyMember, CompanyRole
+from src.membership.domain.entities.company_member import CompanyRole
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
 from src.shared.domain.domain_exceptions import ConflictException
 
@@ -37,15 +39,6 @@ def build_autonomous_company_name(first_name: str, last_name: str) -> str:
     display = " ".join(part.strip() for part in (first_name, last_name) if part and part.strip())
     name = f"Empresa de {display}".strip() if display else "Empresa propia"
     return name[:COMPANY_NAME_MAX].rstrip()
-
-
-def default_public_worklog_definitions() -> dict[str, dict[str, Any]]:
-    """Devuelve los tres tipos de turno iniciales sin pluses para el alta publica (R-ACC-76)."""
-    return {
-        "por_horas": {"unit": "hours", "label": "Por horas", "options": [], "is_active": True},
-        "por_dias": {"unit": "days", "label": "Por dias", "options": [], "is_active": True},
-        "fijo": {"unit": "fixed", "label": "Fijo", "options": [], "is_active": True},
-    }
 
 
 async def create_autonomous_account(
@@ -81,28 +74,10 @@ async def create_autonomous_account(
     except ConflictException:
         return None
 
-    company = Company(
-        id=str(uuid.uuid4()),
-        name=build_autonomous_company_name(first_name, last_name),
-        tax_config={},
-        worklog_definitions=default_public_worklog_definitions(),
-        settings={},
-        platform_settings={},
-        is_active=True,
-        is_managed=False,
-    )
+    company = build_autonomous_company(build_autonomous_company_name(first_name, last_name))
     await company_repo.save(company, commit=False)
 
-    member = CompanyMember(
-        user_id=user.id,
-        company_id=company.id,
-        role=CompanyRole.WORKER,
-        is_active=True,
-        sort_order=DEFAULT_MEMBER_SORT_ORDER,
-        is_gross=False,
-        rates_config={},
-        settings={},
-    )
+    member = build_sole_worker_member(user_id=user.id, company_id=company.id)
     await member_repo.save(member, commit=False)
 
     await audit_log.record(

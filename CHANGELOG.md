@@ -28,6 +28,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Añadido
 
+- Cualquier usuario crea gratis sus propios trabajos (hasta 5 activos) con "Nuevo trabajo" en "Cambiar contexto" y cambia el nombre del trabajo activo; cada uno es una empresa autónoma en la que es el único miembro (#495)
 - Aviso agrupado al PA por abuso de registro, reenvio y verificacion (correo desechable, limite por correo o token invalido repetidos): umbral por tipo en 15 minutos y cooldown de 60 minutos (#470)
 - `GET /health` incluye `push_loop` (último latido del bucle de avisos y si está a tiempo) para que una sonda externa detecte si se ha parado (#472)
 - Aviso push al PA por cada reporte de soporte, con correo a los PA activos que tienen activado el correo de soporte, y aviso por alta publica (registro o acceso con Google) con resumen agrupado si hay mas de 10 altas en una hora (#469)
