@@ -3,7 +3,8 @@ Servicio de Dominio: Motor de calculo de jornadas y liquidacion fiscal.
 Completamente aislado de SQLAlchemy, FastAPI, Redis o librerias de infraestructura.
 
 Es el unico motor de importes del dominio work_log (#230): `calculate_work_log` (diccionarios de crud) y
-`WorkLogCalculationService.calculate` (value objects) reutilizan el mismo nucleo `_liquidate`.
+`WorkLogCalculationService.calculate` (value objects) reutilizan el mismo nucleo `_liquidate`. Los pluses
+(modo por unidad, cantidades, importes y lineas) viven en `plus_extras`; aqui se reexportan sus funciones publicas.
 """
 
 from collections.abc import Iterable
@@ -14,6 +15,13 @@ from typing import Any, Optional
 from contracts import MissingWorklogUnitError, resolve_taxes
 
 from src.work_log.domain.errors import UnknownWorkLogTypeError
+from src.work_log.domain.services.plus_extras import (  # noqa: F401 (snapshot_type_def se reexporta)
+    liquidate_extras,
+    missing_extra_rates,
+    per_unit_options,
+    plus_quantities,
+    snapshot_type_def,
+)
 from src.work_log.domain.value_objects.calculation_snapshot import CalculationSnapshot, DisplayLine
 from src.work_log.domain.value_objects.money import round_cents, safe_decimal
 from src.work_log.domain.value_objects.rate_definition import RateDefinition
@@ -41,77 +49,11 @@ def get_worklog_unit(type_def: dict) -> str:
     return unit
 
 
-def per_unit_options(type_def: dict) -> frozenset[str]:
-    """Nombres de los plus del tipo de turno con modo por unidad (R-TAR-17).
-
-    Tolera cadenas antiguas (fijas), None, ausencia de options y elementos que no son objetos validos.
-    """
-    options = type_def.get("options") if isinstance(type_def, dict) else None
-    if not isinstance(options, list):
-        return frozenset()
-    return frozenset(
-        option["name"]
-        for option in options
-        if isinstance(option, dict) and isinstance(option.get("name"), str) and option.get("per_unit") is True
-    )
-
-
-def missing_extra_rates(opciones: dict, extras: dict) -> list[str]:
-    """Plus marcados en el turno (`opciones[nombre] is True`) sin importe usable en la tarifa (R-TAR-18, #554).
-
-    Falta si no hay entrada en `extras`, si la entrada no es un dict, si no tiene "value" o si su value es None.
-    Devuelve los nombres ordenados. Tolera opciones y extras None o no dict.
-    """
-    if not isinstance(opciones, dict):
-        return []
-    if not isinstance(extras, dict):
-        extras = {}
-    return sorted(
-        nombre
-        for nombre, marcado in opciones.items()
-        if marcado is True and not (isinstance(extras.get(nombre), dict) and extras[nombre].get("value") is not None)
-    )
-
-
-def snapshot_type_def(definition: dict, rate_applied: Any) -> dict:
-    """Definicion de tipo para recalcular un turno con su snapshot guardado (R-TUR-19, R-TAR-17).
-
-    Los snapshots anteriores a #484 guardan las opciones como cadenas y el modo por unidad en
-    rate_applied["extras"][plus]["per_unit"]. Si la definicion ya usa objetos o rate_applied no trae
-    per_unit, devuelve definition tal cual. Si no, devuelve una copia con options como objetos
-    {"name", "per_unit"}; la entrada no se muta.
-    """
-    if not isinstance(definition, dict):
-        return definition
-    options = definition.get("options")
-    if isinstance(options, list) and any(isinstance(option, dict) for option in options):
-        return definition
-    extras = rate_applied.get("extras") if isinstance(rate_applied, dict) else None
-    if not isinstance(extras, dict):
-        extras = {}
-    if not any(isinstance(extra, dict) and "per_unit" in extra for extra in extras.values()):
-        return definition
-
-    def modo(nombre: str) -> bool:
-        extra = extras.get(nombre)
-        return isinstance(extra, dict) and extra.get("per_unit") is True
-
-    nuevas: list[dict[str, Any]] = []
-    if isinstance(options, list):
-        nuevas = [{"name": option, "per_unit": modo(option)} for option in options if isinstance(option, str)]
-    nombres = {option["name"] for option in nuevas}
-    nuevas.extend(
-        {"name": nombre, "per_unit": modo(nombre)}
-        for nombre, extra in extras.items()
-        if nombre not in nombres and isinstance(extra, dict) and "per_unit" in extra
-    )
-    return {**definition, "options": nuevas}
-
-
 @dataclass(frozen=True)
 class _Liquidacion:
     amount_base: Decimal
     extras: list[tuple[str, Decimal]]
+    extras_detail: dict[str, dict[str, Any]]
     gross_total: Decimal
     net_total: Decimal
     display_lines: list[dict[str, Any]]
@@ -121,13 +63,14 @@ def _liquidate(
     unit: str,
     duration: Decimal,
     base_rate: Decimal,
-    extras: Iterable[tuple[str, Decimal, bool]],
+    extras: Iterable[tuple[str, Decimal, bool, Decimal | None]],
     taxes: dict[str, Decimal],
     is_gross: bool,
 ) -> _Liquidacion:
     """Nucleo de importes: base, extras aplicados, bruto, neto y lineas de ticket. Solo opera con Decimal.
 
-    `extras` son las tarifas ya seleccionadas por el turno, como (clave, valor, per_unit).
+    `extras` son las tarifas ya seleccionadas por el turno, como (clave, valor, per_unit, cantidad).
+    La cantidad solo cuenta para los plus por unidad (R-TAR-17, #548): sin cantidad usan la duracion.
     """
     # Importe base por unidad
     if unit in ("hours", "days"):
@@ -136,12 +79,7 @@ def _liquidate(
         amount_base = round_cents(base_rate)
 
     # Extras
-    extras_total = Decimal("0.00")
-    applied: list[tuple[str, Decimal]] = []
-    for clave, valor, por_unidad in extras:
-        importe = round_cents(valor * duration) if por_unidad else round_cents(valor)
-        extras_total += importe
-        applied.append((clave, importe))
+    extras_total, applied, detalle, lineas_extra = liquidate_extras(extras, duration)
 
     # Impuestos y resolucion bruto <-> neto
     total_tax_rate = sum(taxes.values(), Decimal("0"))
@@ -169,7 +107,7 @@ def _liquidate(
             "value": float(amount_base),
         }
     ]
-    lineas.extend({"type": "extra", "label": f"Extra: {clave}", "value": float(importe)} for clave, importe in applied)
+    lineas.extend(lineas_extra)
     lineas.append({"type": "subtotal", "label": "Total Bruto", "value": float(gross_total)})
     for nombre, tasa in taxes.items():
         if tasa > Decimal("0"):
@@ -188,6 +126,7 @@ def _liquidate(
     return _Liquidacion(
         amount_base=amount_base,
         extras=applied,
+        extras_detail=detalle,
         gross_total=gross_total,
         net_total=net_total,
         display_lines=lineas,
@@ -205,6 +144,7 @@ def calculate_work_log(
     """Calcula un turno a partir de diccionarios (forma de crud). No muta sus argumentos.
 
     `is_gross` es el ajuste del miembro (kwarg); una clave `is_gross` dentro de `user_rate` se ignora.
+    Las cantidades por plus (`extra_data.cantidades`, #548, R-TAR-20) solo afectan a los plus por unidad.
     """
     unit = get_worklog_unit(company_def)
     base_rate = safe_decimal(user_rate.get("base_rate", 0))
@@ -220,8 +160,9 @@ def calculate_work_log(
     opciones = log_data.get("extra_data", {}).get("opciones", {})
     tarifa_extras = user_rate.get("extras") or {}
     faltantes = missing_extra_rates(opciones, tarifa_extras)
+    cantidades = plus_quantities(log_data.get("extra_data") or {})
     extras = (
-        (clave, safe_decimal(valor["value"]), clave in por_unidad)
+        (clave, safe_decimal(valor["value"]), clave in por_unidad, cantidades.get(clave))
         for clave, valor in tarifa_extras.items()
         if opciones.get(clave) is True and clave not in faltantes
     )
@@ -238,6 +179,15 @@ def calculate_work_log(
             "net": float(nucleo.net_total),
             "duration": float(duration),
             "unit": unit,
+            "extras_detail": {
+                clave: {
+                    "mode": detalle["mode"],
+                    "unit_price": float(detalle["unit_price"]),
+                    "quantity": float(detalle["quantity"]),
+                    "amount": float(detalle["amount"]),
+                }
+                for clave, detalle in nucleo.extras_detail.items()
+            },
         },
         "tax_applied": {nombre: float(tasa) for nombre, tasa in taxes.items()},
         "version": "2.3-free-taxes",
@@ -264,12 +214,15 @@ class WorkLogCalculationService:
         tax_configuration: TaxConfiguration,
         options: Optional[dict[str, bool]] = None,
         per_unit_options: frozenset[str] = frozenset(),
+        quantities: Optional[dict[str, Decimal]] = None,
     ) -> CalculationSnapshot:
         # `per_unit_options` es el parametro (nombres con modo por unidad del tipo); no se llama a la funcion del modulo.
+        # `quantities` son las cantidades por plus (#548, R-TAR-20); solo cuentan para los plus por unidad.
         unit = duration.unit.value
         opciones = options or {}
+        cantidades = quantities or {}
         extras = [
-            (clave, extra.value, clave in per_unit_options)
+            (clave, extra.value, clave in per_unit_options, cantidades.get(clave))
             for clave, extra in rate_definition.extras.items()
             if opciones.get(clave) is True
         ]

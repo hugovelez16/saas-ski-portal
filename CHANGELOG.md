@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Turnos: cada plus por unidad activado admite una cantidad propia (p. ej. 2 noches en un tutorial de 3 dias), prellenada con la duracion y editable en el formulario; el desglose guarda y muestra el modo, el precio unitario y la cantidad de cada plus (#548)
+
 ### Cambiado
 
 - Hoja "Más" del móvil: cabe sin scroll (quita las filas Cambiar contexto, Asistente, WhatsApp e Información legal, que pasan al Perfil y al botón de ayuda) y la X de cierre de las hojas mide 44 px (#557)

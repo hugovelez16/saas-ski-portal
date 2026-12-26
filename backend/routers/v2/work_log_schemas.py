@@ -1,5 +1,6 @@
 """Esquemas de la API v2 de turnos (snake_case, sin alias). Mismas reglas de entrada que los esquemas v1."""
 
+import math
 from datetime import date, datetime, time
 from typing import Any
 from uuid import UUID
@@ -9,6 +10,34 @@ from src.work_log.domain.entities.work_log import WorkLog
 from src.work_log.domain.value_objects.worklog_dates import validate_worklog_dates
 
 from routers.v2.base_schemas import V2Model
+
+# Cantidad maxima por plus por unidad (#548, R-TUR-17)
+MAX_PLUS_QUANTITY = 1000
+MAX_PLUS_QUANTITY_KEYS = 50
+
+
+def validate_plus_quantities(extra_data: dict | None) -> None:
+    """`extra_data.cantidades`, si viene (no null), es {plus: numero} con numero finito en [0, MAX_PLUS_QUANTITY].
+
+    Un bool, una cadena, una lista o un valor no finito se rechaza (#548, R-TUR-17).
+    """
+    if not isinstance(extra_data, dict):
+        return
+    cantidades = extra_data.get("cantidades")
+    if cantidades is None:
+        return
+    if not isinstance(cantidades, dict):
+        raise ValueError("cantidades debe ser un objeto {plus: cantidad}")
+    if len(cantidades) > MAX_PLUS_QUANTITY_KEYS:
+        raise ValueError(f"cantidades admite como maximo {MAX_PLUS_QUANTITY_KEYS} pluses")
+    for plus, cantidad in cantidades.items():
+        if isinstance(cantidad, bool) or not isinstance(cantidad, (int, float)):
+            raise ValueError(f"La cantidad del plus '{plus}' debe ser un numero finito")
+        # isfinite solo con float: con un int enorme math.isfinite lanza OverflowError (500 en vez de 422)
+        if isinstance(cantidad, float) and not math.isfinite(cantidad):
+            raise ValueError(f"La cantidad del plus '{plus}' debe ser un numero finito")
+        if not 0 <= cantidad <= MAX_PLUS_QUANTITY:
+            raise ValueError(f"La cantidad del plus '{plus}' debe estar entre 0 y {MAX_PLUS_QUANTITY}")
 
 
 class WorkLogBaseIn(V2Model):
@@ -33,6 +62,11 @@ class WorkLogBaseIn(V2Model):
     def _check_company(self):
         if self.company_id is None:
             raise ValueError("company_id es obligatorio")
+        return self
+
+    @model_validator(mode="after")
+    def _check_plus_quantities(self):
+        validate_plus_quantities(self.extra_data)
         return self
 
 
@@ -73,6 +107,11 @@ class WorkLogUpdateIn(V2Model):
     @model_validator(mode="after")
     def _check_dates(self):
         validate_worklog_dates(self.start_date, self.end_date)
+        return self
+
+    @model_validator(mode="after")
+    def _check_plus_quantities(self):
+        validate_plus_quantities(self.extra_data)
         return self
 
 
