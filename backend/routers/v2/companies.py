@@ -11,6 +11,7 @@ from database import get_db
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from src.company.application.use_cases.create_company import CreateCompanyUseCase
+from src.company.application.use_cases.create_own_company import CreateOwnCompanyUseCase
 from src.company.application.use_cases.delete_company import DeleteCompanyUseCase
 from src.company.application.use_cases.get_company import GetCompanyUseCase
 from src.company.application.use_cases.get_worklog_definition_usage import GetWorklogDefinitionUsageUseCase
@@ -20,7 +21,7 @@ from src.company.application.use_cases.list_user_companies import ListUserCompan
 from src.company.application.use_cases.update_company import UpdateCompanyUseCase
 
 from routers import deps
-from routers.v2 import company_deps, schemas, worklog_definition_schemas
+from routers.v2 import company_deps, own_company_schemas, schemas, worklog_definition_schemas
 from routers.v2 import deps as v2_deps
 
 router = APIRouter(tags=["v2-companies"])
@@ -92,6 +93,23 @@ async def read_my_companies(
     return [schemas.my_company_out(view) for view in views]
 
 
+@router.post("/me/companies", status_code=201, response_model=schemas.MyCompanyOut)
+async def create_my_company(
+    body: own_company_schemas.CompanyNameIn,
+    current_user: models.User = Depends(get_verified_user),
+    company_repo=Depends(v2_deps.get_company_repository),
+    member_repo=Depends(v2_deps.get_member_repository),
+    user_repo=Depends(v2_deps.get_user_repository),
+    audit_log=Depends(v2_deps.get_audit_log),
+):
+    """Alta de trabajo propio (#495): solo usuarios normales; el PA, el ver como y la suplantacion reciben 403."""
+    access_policy.can_create_own_company(is_platform_admin=bool(getattr(current_user, "is_platform_admin", False)))
+    view = await CreateOwnCompanyUseCase(company_repo, member_repo, user_repo, audit_log).execute(
+        user_id=str(current_user.id), name=body.name
+    )
+    return schemas.my_company_out(view)
+
+
 @router.get("/users/{user_id}/companies")
 async def read_user_companies(
     user_id: UUID,
@@ -142,6 +160,21 @@ async def update_company(
         actor_id=str(actor.id), company_id=str(company_id), changes=changes, reason=body.reason
     )
     return schemas.company_full(company)
+
+
+@router.put("/companies/{company_id}/name", response_model=own_company_schemas.CompanyNameOut)
+async def rename_company(
+    company_id: UUID,
+    body: own_company_schemas.CompanyNameIn,
+    ctx: deps.AccessContext = Depends(company_deps.require_company_name_editor),
+    company_repo=Depends(v2_deps.get_company_repository),
+    audit_log=Depends(v2_deps.get_audit_log),
+):
+    """Renombrado por el PA o el worker unico de una empresa autonoma (#495). Sin otros campos de empresa."""
+    company = await UpdateCompanyUseCase(company_repo, audit_log).execute(
+        actor_id=str(ctx.user.id), company_id=str(company_id), changes={"name": body.name}
+    )
+    return own_company_schemas.CompanyNameOut(id=company.id, name=company.name)
 
 
 @router.get("/companies/{company_id}/settings", response_model=schemas.CompanyManagerSettingsOut)

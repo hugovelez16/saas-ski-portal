@@ -177,7 +177,7 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-ACC-75 | El alta publica (`POST /api/v2/auth/register`) crea en una sola transaccion el usuario (`role = user`, `is_active = true`, `email_verified_at` nulo), una empresa autonoma (`is_managed = false`) con el nombre "Empresa de `<Nombre> <Apellido>`" (recortado a 120 caracteres) y su unica membresia activa como `worker`, sin manager | Cerrado | P1, Repaso 2026-11-25 (D6), #200 | `backend/routers/v2/auth.py:register`, `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
-| R-ACC-76 | La empresa del alta publica nace con `tax_config = {}`, `settings` vacio y tres tipos de turno activos sin pluses (`options` vacio): `por_horas` ("Por horas", `hours`), `por_dias` ("Por dias", `days`) y `fijo` ("Fijo", `fixed`) | Cerrado | P1, #200 | `backend/src/access/application/use_cases/auth/register_user.py:default_public_worklog_definitions` |
+| R-ACC-76 | La empresa del alta publica nace con `tax_config = {}`, `settings` vacio y tres tipos de turno activos sin pluses (`options` vacio): `por_horas` ("Por horas", `hours`), `por_dias` ("Por dias", `days`) y `fijo` ("Fijo", `fixed`) | Cerrado | P1, #200 | `backend/src/company/application/use_cases/autonomous_company.py:default_public_worklog_definitions` |
 | R-ACC-77 | Al principio el usuario del alta publica no es `manager` ni `admin` de su empresa; recibe el rol de `manager` cuando contrata un plan de pago (se resuelve por rol, no por modo) | Cerrado | P1, O16, Repaso 2026-11-25, #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
 | R-ACC-80 | El registro publico admite correo y contrasena y Google (OAuth, reutilizando el cliente OAuth de Vesotel con la URL de retorno de este portal) en la misma entrega | Cerrado | Repaso 2026-11-25 (D7), #202 | `frontend/src/app/(auth)/register/page.tsx`, `frontend/src/app/(auth)/verify-email/page.tsx`, `backend/routers/v2/oauth.py`, `backend/src/access/application/use_cases/auth/google_sign_in.py:GoogleSignInUseCase` |
 | R-ACC-83 | El estado "sin verificar" es `users.email_verified_at` nulo (`users.is_active` sigue significando cuenta suspendida). `POST /api/v2/auth/token` rechaza con 403 y mensaje propio al usuario no PA sin verificar y no emite tokens; los usuarios existentes, los creados por PA/seed y el PA siguen entrando | Cerrado | #200 | `backend/src/access/application/use_cases/auth/issue_session.py:IssueAuthSessionUseCase`, `backend/models.py:User` |
@@ -212,6 +212,10 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | Worker de empresa autonoma edita su tarifa | 2xx | R-ACC-71 |
 | Worker, unico miembro activo de su empresa autonoma, edita los tipos de turno y pluses | 200 y evento de auditoria | R-ACC-72 |
 | Worker de empresa gestionada, o de autonoma con mas de un miembro activo, edita los tipos de turno | 403 | R-ACC-72 |
+| Usuario no PA crea un trabajo propio | 201: empresa autonoma, tres tipos de turno y membresia `worker`; sigue sin ser `manager` | R-EMP-06, R-ACC-76, R-ACC-77 |
+| PA crea un trabajo propio | 403 | R-EMP-06, R-ACC-26 |
+| Worker, unico miembro activo de su empresa autonoma activa, cambia su nombre | 200 y evento de auditoria | R-EMP-07 |
+| Manager, o worker de empresa gestionada o compartida, cambia el nombre de la empresa | 403 | R-EMP-07 |
 | Membresia degradada a worker | Efecto en la siguiente peticion (se invalida su cache de acceso en Redis) | R-ACC-22 |
 | Unico PA activo se desactiva | 403 (a si mismo) | R-ACC-31 |
 | Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |

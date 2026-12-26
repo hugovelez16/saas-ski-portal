@@ -10,7 +10,7 @@ Estructura: `application/use_cases/` (plano), `domain/entities/company.py`,
 
 ## Reglas
 
-- `R-EMP` (`docs/dominio/empresa.md`): entre otras R-EMP-16, R-EMP-17,
+- `R-EMP` (`docs/dominio/empresa.md`): entre otras R-EMP-06, R-EMP-07, R-EMP-52, R-EMP-16, R-EMP-17,
   R-EMP-21, R-EMP-23, R-EMP-40, R-EMP-41.
 - `R-AUD-10` a `R-AUD-16` (eventos de empresa, `common.py:COMPANY_EVENT_ACTIONS`).
 
@@ -23,12 +23,12 @@ Estructura: `application/use_cases/` (plano), `domain/entities/company.py`,
 - La consumen: membership importa de `application/use_cases/common.py`
   (`MemberDetail`, `member_snapshot`, mensajes) y `DEPENDENT_DATA_MESSAGE` de
   `infrastructure/company_repository.py`; access importa
-  `DEFAULT_MEMBER_SORT_ORDER` de `common.py`. Se documentan, no se corrigen.
+  las piezas de alta de empresa autonoma de `autonomous_company.py`. Se documentan, no se corrigen.
 
 ## Endpoints
 
 - `/api/v2/companies`, `/api/v2/companies/{company_id}` (y `/settings`,
-  `/worklog-definitions`, `/worklog-definitions/usage`), `/api/v2/me/companies`, `/api/v2/users/{user_id}/companies`
+  `/worklog-definitions`, `/worklog-definitions/usage`, `/name`), `/api/v2/me/companies` (GET y POST), `/api/v2/users/{user_id}/companies`
   (`backend/routers/v2/companies.py`).
 - `/api/v2/admin/companies*` (`backend/routers/v2/admin/companies.py`).
 
