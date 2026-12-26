@@ -1,6 +1,7 @@
 """Adaptador del limitador de tasa sobre Redis con ventana fija; cierra con 503 si Redis falla (R-ACC-90, R-ACC-91)."""
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import redis_config
@@ -15,9 +16,19 @@ UNAVAILABLE_MESSAGE = "Servicio no disponible temporalmente. Intentalo mas tarde
 
 
 class RedisRateLimiter(RateLimiterPort):
-    def __init__(self, manager: Any = None):
+    def __init__(self, manager: Any = None, on_down: Callable[[], None] | None = None):
         # Sin gestor explicito se resuelve redis_config.redis_manager en cada llamada.
         self._manager = manager
+        # Aviso opcional cuando el conteo falla (#471). Su fallo no cambia la respuesta 503.
+        self._on_down = on_down
+
+    def _notify_down(self) -> None:
+        if self._on_down is None:
+            return
+        try:
+            self._on_down()
+        except Exception:
+            logger.error("No se pudo registrar el aviso de Redis caido del limitador de tasa")
 
     def hit(self, key: str, *, limit: int, window_seconds: int) -> None:
         manager = self._manager if self._manager is not None else redis_config.redis_manager
@@ -33,6 +44,7 @@ class RedisRateLimiter(RateLimiterPort):
             mark_down = getattr(manager, "_mark_down", None)
             if mark_down is not None:
                 mark_down()
+            self._notify_down()
             raise ServiceUnavailableException(UNAVAILABLE_MESSAGE) from None
         if retry_after is not None:
             raise RateLimitExceededException(RATE_LIMIT_MESSAGE, retry_after=retry_after)

@@ -337,6 +337,35 @@ async def test_horas_de_silencio_se_ignoran_en_p1():
     assert doubles.events.status_of(doubles.event.id) == STATUS_SENT
 
 
+@pytest.mark.parametrize("kind", ["pa_redis_unavailable", "pa_notification_queue_backlog", "pa_push_loop_failing"])
+async def test_horas_de_silencio_se_ignoran_en_los_p1_operativos(kind):
+    """#471 / #467 seccion 3.2: los avisos operativos P1 se envian dentro de la ventana de silencio."""
+    user = str(uuid.uuid4())
+    subs = FakeSubscriptions([_sub(user)])
+    sender = ScriptedSender()
+    admin = FakeAdminPreferences({user: _prefs(user, push_enabled=True, quiet_hours=QUIET_ALL_DAY)})
+
+    doubles = await _run(kind, admin_prefs=admin, subs=subs, sender=sender, user_id=user)
+
+    assert len(sender.calls) == 1
+    assert doubles.events.deferred == []
+
+
+async def test_horas_de_silencio_aplazan_los_fallos_push_de_empresa():
+    """#471 / #467 seccion 3.2: pa_company_push_failures es P2 y no se salta el silencio."""
+    user = str(uuid.uuid4())
+    subs = FakeSubscriptions([_sub(user)])
+    sender = ScriptedSender()
+    admin = FakeAdminPreferences({user: _prefs(user, push_enabled=True, quiet_hours=QUIET_ALL_DAY)})
+
+    doubles = await _run(PA_KIND_P2_OPERATIONAL, admin_prefs=admin, subs=subs, sender=sender, user_id=user)
+
+    assert sender.calls == []
+    assert doubles.email.calls == []
+    assert len(doubles.events.deferred) == 1
+    assert doubles.events.status_of(doubles.event.id) == STATUS_PENDING
+
+
 # --- Categorias apagadas ---
 
 
@@ -435,6 +464,19 @@ async def test_fallo_del_correo_no_se_propaga_y_queda_fallido(caplog):
     assert len(email.calls) == 1
     assert doubles.events.status_of(doubles.event.id) == STATUS_FAILED
     assert any(record.levelno >= logging.ERROR for record in caplog.records)
+
+
+async def test_pa_verification_email_failed_con_push_entregado_y_correo_fallido_queda_enviado():
+    """#471: el P1 de fallo de verificacion entregado por push queda enviado aunque el correo de respaldo falle."""
+    user = str(uuid.uuid4())
+    subs = FakeSubscriptions([_sub(user)])
+    admin = FakeAdminPreferences({user: _prefs(user, push_enabled=True)})
+    email = FakeBackupEmail(error=RuntimeError("smtp caido"))
+
+    doubles = await _run(PA_KINDS_P1, admin_prefs=admin, subs=subs, email=email, user_id=user)
+
+    assert len(email.calls) == 1
+    assert doubles.events.status_of(doubles.event.id) == STATUS_SENT
 
 
 # --- Estados finales ---

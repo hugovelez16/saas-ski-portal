@@ -18,6 +18,7 @@ from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.domain.ports.registration_abuse_signal_port import RegistrationAbuseSignalPort
 from src.access.domain.ports.security_ports import PasswordHasherPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
+from src.access.domain.ports.verification_failure_alert_port import VerificationFailureAlertPort
 from src.audit.domain.ports.audit_port import AuditLogPort
 from src.company.application.use_cases.common import DEFAULT_MEMBER_SORT_ORDER
 from src.company.domain.entities.company import Company
@@ -143,6 +144,7 @@ class RegisterUserUseCase:
         rate_limiter: RateLimiterPort,
         registration_notifier: PublicRegistrationNotifierPort | None = None,
         abuse_signal: RegistrationAbuseSignalPort | None = None,
+        verification_failure_alert: VerificationFailureAlertPort | None = None,
     ):
         self.user_repo = user_repo
         self.company_repo = company_repo
@@ -154,6 +156,7 @@ class RegisterUserUseCase:
         self.rate_limiter = rate_limiter
         self.registration_notifier = registration_notifier
         self.abuse_signal = abuse_signal
+        self.verification_failure_alert = verification_failure_alert
 
     async def execute(
         self, *, email: str, password: str, first_name: str, last_name: str
@@ -212,7 +215,11 @@ class RegisterUserUseCase:
         return task
 
     async def send_verification_email(self, task: VerificationEmailTask) -> None:
-        """Envia el enlace tras el commit; ante fallo solo registra el id de usuario sin correo ni token."""
+        """Envia el enlace tras el commit; ante fallo solo registra el id de usuario sin correo ni token.
+
+        El aviso al PA se llama fuera del bloque except para no encadenar la excepcion SMTP en sus logs.
+        """
+        failed = False
         try:
             await self.mailer.send_verification(
                 email=task.email,
@@ -220,4 +227,10 @@ class RegisterUserUseCase:
                 token=task.token,
             )
         except Exception as exc:
+            failed = True
             logger.error("Error enviando correo de verificacion para usuario %s (%s)", task.user_id, type(exc).__name__)
+        if failed and self.verification_failure_alert is not None:
+            try:
+                await self.verification_failure_alert.notify()
+            except Exception:
+                logger.exception("No se pudo avisar al PA del fallo de correo de verificacion")

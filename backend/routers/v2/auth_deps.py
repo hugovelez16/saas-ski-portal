@@ -47,6 +47,7 @@ from src.access.infrastructure.security.auth_services import (
 )
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.access.infrastructure.user_session_repository import SqlAlchemyUserSessionRepository
+from src.access.infrastructure.verification_failure_alert import PushVerificationFailureAlert
 from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
@@ -58,6 +59,7 @@ from src.push.application.use_cases.notify_registration_abuse import NotifyRegis
 from src.push.infrastructure.abuse_counter import RedisAbuseCounter
 from src.push.infrastructure.background_tasks_queue import DetachedNotificationQueue
 from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
+from src.push.infrastructure.operational_alert_triggers import schedule_redis_down_alert
 from src.push.infrastructure.platform_admin_recipients import SqlAlchemyPlatformAdminRecipients
 from src.push.infrastructure.registration_activity import SqlAlchemyRegistrationActivity
 
@@ -221,9 +223,10 @@ def get_register_user_use_case(
         AuthPasswordHasher(),
         EmailVerificationMailer(),
         SqlAlchemyAuditLog(db),
-        RedisRateLimiter(),
+        RedisRateLimiter(on_down=schedule_redis_down_alert),
         registration_notifier=get_public_registration_notifier(background_tasks, db),
         abuse_signal=get_registration_abuse_signal(db),
+        verification_failure_alert=PushVerificationFailureAlert(),
     )
 
 
@@ -261,6 +264,7 @@ def get_resend_verification_use_case(db: Session = Depends(get_db)) -> ResendVer
         SqlAlchemyUserRepository(db),
         SqlAlchemyEmailVerificationRepository(db),
         EmailVerificationMailer(),
-        RedisRateLimiter(),
+        RedisRateLimiter(on_down=schedule_redis_down_alert),
         abuse_signal=get_registration_abuse_signal(db),
+        verification_failure_alert=PushVerificationFailureAlert(),
     )
