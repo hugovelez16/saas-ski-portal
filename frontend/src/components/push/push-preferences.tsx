@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/context/AuthContext";
 import { describeLoadError } from "@/lib/api";
 import {
   getPushPreferences,
@@ -324,12 +325,16 @@ interface PushInvitationProps {
 
 /** Invitacion a activar los avisos tras el primer login. Se muestra una sola vez por usuario y empresa. */
 export function PushInvitation({ companyId, userId }: PushInvitationProps) {
+  const { user } = useAuth();
+  const soloLectura = Boolean(user?.isReadOnlyView);
   const [prefs, setPrefs] = React.useState<PushPreferencesData | null>(null);
   const [visible, setVisible] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    // En modo solo lectura no se invita ni se piden preferencias.
+    if (soloLectura) return;
     let activo = true;
     setPrefs(null);
     setVisible(false);
@@ -346,9 +351,9 @@ export function PushInvitation({ companyId, userId }: PushInvitationProps) {
     return () => {
       activo = false;
     };
-  }, [companyId, userId]);
+  }, [companyId, userId, soloLectura]);
 
-  if (!visible || !prefs) return null;
+  if (soloLectura || !visible || !prefs) return null;
 
   const descartar = () => {
     marcarInvitacionVista(userId, companyId);
