@@ -34,6 +34,11 @@ function renderCard(worklogDefinitions: Record<string, any> = DEFINITIONS) {
     return { invalidateSpy };
 }
 
+// #556: con tipos definidos el desplegable arranca cerrado
+function openAccordion() {
+    fireEvent.click(screen.getByRole("button", { name: "Tipos de turno y pluses" }));
+}
+
 describe("WorklogDefinitionsCard (#466)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -44,6 +49,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
     // Issue #466: la tarjeta carga el uso de los tipos y pinta el builder existente
     it("muestra el titulo, carga el uso de la empresa y pinta el builder", async () => {
         renderCard();
+        openAccordion();
 
         expect(screen.getByText("Tipos de turno y pluses")).toBeInTheDocument();
         expect(mockedUsage).toHaveBeenCalledWith("c-1");
@@ -54,6 +60,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
     // Issue #466: anadir plus con Enter y guardar envia las opciones al endpoint
     it("anade un plus con Enter, guarda con updateWorklogDefinitions y muestra toast de exito", async () => {
         renderCard();
+        openAccordion();
         await screen.findByRole("button", { name: /guardar tipos de turno/i });
 
         const input = screen.getByPlaceholderText("Ej: Nocturnidad");
@@ -77,6 +84,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
     // Issue #466: tras guardar se invalidan la empresa y el uso de tipos
     it("tras guardar invalida las queries de company y worklogUsage de la empresa", async () => {
         const { invalidateSpy } = renderCard();
+        openAccordion();
         await screen.findByRole("button", { name: /guardar tipos de turno/i });
 
         fireEvent.click(screen.getByRole("button", { name: /guardar tipos de turno/i }));
@@ -94,6 +102,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
     it("si el guardado falla no muestra toast ni invalida queries", async () => {
         mockedUpdate.mockRejectedValueOnce(new Error("fallo de red"));
         const { invalidateSpy } = renderCard();
+        openAccordion();
         await screen.findByRole("button", { name: /guardar tipos de turno/i });
 
         fireEvent.click(screen.getByRole("button", { name: /guardar tipos de turno/i }));
@@ -111,6 +120,7 @@ describe("WorklogDefinitionsCard (#466)", () => {
     it("un tipo con work_logs_count > 0 tiene el boton de eliminar deshabilitado", async () => {
         mockedUsage.mockResolvedValue({ particular: { work_logs_count: 2, member_rates_count: 1 } } as any);
         renderCard();
+        openAccordion();
 
         await waitFor(() =>
             expect(screen.getByRole("button", { name: /eliminar tipo particular/i })).toBeDisabled(),
@@ -121,8 +131,26 @@ describe("WorklogDefinitionsCard (#466)", () => {
     it("un tipo sin turnos registrados tiene el boton de eliminar habilitado", async () => {
         mockedUsage.mockResolvedValue({ particular: { work_logs_count: 0, member_rates_count: 0 } } as any);
         renderCard();
+        openAccordion();
 
         await waitFor(() => expect(mockedUsage).toHaveBeenCalledWith("c-1"));
         expect(await screen.findByRole("button", { name: /eliminar tipo particular/i })).toBeEnabled();
+    });
+
+    // #556: con tipos definidos el desplegable va cerrado para dejar las tarifas a la vista
+    it("arranca cerrado cuando la empresa ya tiene tipos de turno", () => {
+        renderCard();
+
+        const trigger = screen.getByRole("button", { name: "Tipos de turno y pluses" });
+        expect(trigger).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByRole("button", { name: /guardar tipos de turno/i })).not.toBeInTheDocument();
+    });
+
+    // #556: sin tipos (empresa recien creada) el primer paso no queda escondido
+    it("arranca abierto cuando la empresa no tiene tipos de turno", async () => {
+        renderCard({});
+
+        expect(screen.getByRole("button", { name: "Tipos de turno y pluses" })).toHaveAttribute("aria-expanded", "true");
+        expect(await screen.findByRole("button", { name: /guardar tipos de turno/i })).toBeInTheDocument();
     });
 });

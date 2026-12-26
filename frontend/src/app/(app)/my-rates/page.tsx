@@ -36,7 +36,7 @@ import { getCompany } from "@/lib/api/companies";
 import { useAuth } from "@/context/AuthContext";
 import { CompanyMember } from "@/lib/types";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
-import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
+import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry, findExtrasWithoutAmount } from "@/lib/utils/rate-form";
 import { ExtrasFields } from "@/components/rates/extras-fields";
 import { WorklogDefinitionsCard } from "@/components/profile/worklog-definitions-card";
 
@@ -91,6 +91,8 @@ export default function MyRatesPage() {
     }
   });
   const { isDirty: isRateFormDirty } = rateForm.formState;
+  // Issue #563 (R-TAR-17): pluses sin importe, solo aviso; no bloquea el guardado.
+  const extrasWithoutAmount = findExtrasWithoutAmount(worklogDefinitions, rateForm.watch("extras"));
 
   // Sync rate form
   useEffect(() => {
@@ -150,7 +152,11 @@ export default function MyRatesPage() {
     },
     onSuccess: (_data, variables) => {
       rateForm.reset(variables.savedFormValues);
-      toast({ title: "Tarifas actualizadas correctamente" });
+      const pendingAfterSave = findExtrasWithoutAmount(worklogDefinitions, variables.savedFormValues.extras);
+      toast({
+        title: "Tarifas actualizadas correctamente",
+        ...(pendingAfterSave.length > 0 && { description: `Pluses sin importe: ${pendingAfterSave.join(", ")}` }),
+      });
       queryClient.invalidateQueries({ queryKey: ["rates", activeCompanyId] });
       queryClient.invalidateQueries({ queryKey: ["myCompanies"] });
     },
@@ -236,15 +242,6 @@ export default function MyRatesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6">
-          {/* Tipos de turno y pluses (#466) */}
-          {currentCompany && permissions.canEditWorklogDefinitions && (
-            <WorklogDefinitionsCard
-              key={currentCompany.id}
-              companyId={currentCompany.id}
-              worklogDefinitions={worklogDefinitions}
-            />
-          )}
-
           {/* Rates Section */}
           <Card>
             <CardHeader>
@@ -285,6 +282,12 @@ export default function MyRatesPage() {
               {isCompanyManaged && !canEditRates && (
                 <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-200">
                   La administración de esta empresa gestiona directamente los convenios y tarifas. Los valores mostrados a continuación son exclusivamente de consulta.
+                </div>
+              )}
+
+              {canEditRates && extrasWithoutAmount.length > 0 && (
+                <div role="alert" data-testid="extras-missing-warning" className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-sm text-amber-800 dark:text-amber-200">
+                  {`Pluses sin importe: ${extrasWithoutAmount.join(", ")}`}
                 </div>
               )}
 
@@ -405,6 +408,15 @@ export default function MyRatesPage() {
               </Form>
             </CardContent>
           </Card>
+
+          {/* Tipos de turno y pluses (#466, #556): despues de las tarifas, en un desplegable */}
+          {currentCompany && permissions.canEditWorklogDefinitions && (
+            <WorklogDefinitionsCard
+              key={currentCompany.id}
+              companyId={currentCompany.id}
+              worklogDefinitions={worklogDefinitions}
+            />
+          )}
         </div>
       )}
     </div>

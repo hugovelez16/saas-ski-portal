@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
 import { WorklogDefinitionBuilder } from "@/components/admin/worklog-definition-builder";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { getWorklogDefinitionsUsage, updateWorklogDefinitions } from "@/lib/api/companies";
 
@@ -42,27 +43,35 @@ export function WorklogDefinitionsCard({ companyId, worklogDefinitions }: Worklo
         },
     });
 
+    // Cerrado por defecto para que las tarifas queden a la vista; abierto si aun no hay tipos
+    // (empresa recien creada), porque es el primer paso y no debe quedar escondido (#556).
+    const hasDefinitions = Object.keys(worklogDefinitions).length > 0;
+
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>Tipos de turno y pluses</CardTitle>
-                <CardDescription>
-                    Crea o adapta los tipos de turno de tu empresa y sus pluses. El importe de cada plus se fija en tus tarifas.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <WorklogDefinitionBuilder
-                    initialValue={worklogDefinitions}
-                    usage={usage}
-                    onSave={(value) => saveMutation.mutate(value)}
-                />
-                {saveMutation.isPending && (
-                    <p className="flex items-center text-sm text-slate-500" role="status">
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                        Guardando cambios...
-                    </p>
-                )}
-            </CardContent>
+            <Accordion type="single" collapsible defaultValue={hasDefinitions ? undefined : "worklog-definitions"}>
+                <AccordionItem value="worklog-definitions" className="border-b-0">
+                    <AccordionTrigger className="px-6 text-base">Tipos de turno y pluses</AccordionTrigger>
+                    <AccordionContent className="pb-0">
+                        <CardDescription className="px-6 pb-4">
+                            Crea o adapta los tipos de turno de tu empresa y sus pluses. El importe de cada plus se fija en Tarifas de la empresa, mas arriba; si falta, se avisa alli.
+                        </CardDescription>
+                        <CardContent className="space-y-4">
+                            <WorklogDefinitionBuilder
+                                initialValue={worklogDefinitions}
+                                usage={usage}
+                                onSave={(value) => saveMutation.mutate(value)}
+                            />
+                            {saveMutation.isPending && (
+                                <p className="flex items-center text-sm text-slate-500" role="status">
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                                    Guardando cambios...
+                                </p>
+                            )}
+                        </CardContent>
+                    </AccordionContent>
+                </AccordionItem>
+            </Accordion>
         </Card>
     );
 }
