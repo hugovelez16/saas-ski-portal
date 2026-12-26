@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from src.access.domain.ports.rate_limiter_port import RateLimiterPort
 from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
 from src.assistant.domain.rate_limit import AssistantRateLimiterPort
+from src.push.infrastructure.operational_alert_triggers import schedule_redis_down_alert
 
 ENV_PER_MINUTE = "ASSISTANT_RATE_LIMIT_PER_MINUTE"
 ENV_PER_DAY = "ASSISTANT_RATE_LIMIT_PER_DAY"
@@ -42,7 +43,7 @@ def build_assistant_rate_limiter(env: Mapping[str, str] | None = None) -> Assist
     """Construye el limitador con los valores de entorno; por defecto lee `os.environ`."""
     valores = os.environ if env is None else env
     return AssistantRateLimiter(
-        RedisRateLimiter(),
+        RedisRateLimiter(on_down=schedule_redis_down_alert),
         per_minute=_leer_limite(valores, ENV_PER_MINUTE, DEFAULT_PER_MINUTE),
         per_day=_leer_limite(valores, ENV_PER_DAY, DEFAULT_PER_DAY),
     )
