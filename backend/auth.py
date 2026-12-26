@@ -286,6 +286,9 @@ def _attach_context(db: Session, user: models.User, token_data: TokenData, view_
             access_policy.assert_impersonation_read_only(
                 token_data.scope, request.method, request.scope["path"]
             )
+            access_policy.assert_password_change_done(
+                user.must_change_password, token_data.scope, request.method, request.scope["path"]
+            )
         except access_policy.PolicyError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
