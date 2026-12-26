@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)
+
 ## [1.3.1] - 2026-12-26
 
 ### Tipo de Cambio SemVer
