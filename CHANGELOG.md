@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Turnos: cada plus por unidad activado admite una cantidad propia (p. ej. 2 noches en un tutorial de 3 dias), prellenada con la duracion y editable en el formulario; el desglose guarda y muestra el modo, el precio unitario y la cantidad de cada plus (#548)
+
 ### Cambiado
 
 - Mis tarifas: avisa de los pluses sin importe (aviso visible en la tarjeta de tarifas y en el mensaje al guardar, sin impedir guardar) y la tarjeta de tipos de turno indica dónde se fija el importe (#563)
