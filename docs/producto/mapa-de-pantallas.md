@@ -26,7 +26,7 @@ Como llegar: menu "Parte Diario" en escritorio; en movil, "Más" y "Parte Diario
 
 ### Informes del trabajador (ruta /reports)
 
-Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Solo aparece si la empresa tiene activo el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes para un mes, una temporada o un rango, y se descarga en PDF o CSV.
+Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Es gratis: no necesita el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes en la empresa activa para un mes, una temporada o un rango, y se descarga en PDF o CSV. No incluye datos de otros usuarios.
 
 ### Perfil y contrasena (ruta /profile)
 
@@ -58,9 +58,9 @@ Como llegar: menu "Usuarios" en escritorio; en movil, "Más" y "Usuarios". Sirve
 
 Como llegar: menu "Facturación" en escritorio; en movil, "Más" y "Facturación". Tabla de facturacion por mes o rango de fechas, exportable a CSV con "Exportar CSV".
 
-### Informes del gestor (ruta /reports)
+### Informes del gestor (ruta /manager/reports)
 
-Como llegar: menu "Informes" en escritorio; en movil, "Más" y "Informes". Solo con el modulo de informes activo. Informes de horas e importes de la empresa, de un empleado o propios, en PDF o CSV.
+Como llegar: menu "Informes" en escritorio; en movil, "Más" y "Informes". Solo con el modulo de informes activo. Informes de horas e importes de la empresa o de un empleado, en PDF o CSV.
 
 ### Avisos al equipo (ruta /manager/notifications)
 
