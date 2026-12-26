@@ -306,7 +306,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                             {/* Opciones Extra (pluses) */}
                             <div className="space-y-3">
                                 <Label className="flex items-center text-sm font-semibold border-b pb-1">
-                                    Opciones extra (pluses)
+                                    Pluses
                                 </Label>
                                 <div className="space-y-2">
                                     <div className="space-y-2 mb-2">

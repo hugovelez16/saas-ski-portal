@@ -107,7 +107,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
 
                     {activeOptions.length > 0 && (
                         <div className="space-y-2">
-                            <h4 className="border-b pb-1 font-semibold">Opciones activas</h4>
+                            <h4 className="border-b pb-1 font-semibold">Pluses activos</h4>
                             <div className="flex flex-wrap gap-2">
                                 {activeOptions.map((option) => (
                                     <span key={option} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
