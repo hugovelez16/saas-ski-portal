@@ -1092,17 +1092,83 @@ describe("AuthContext", () => {
       expect(href).toBe("/admin/companies");
     });
 
-    it("stopImpersonation llama a /v2/auth/stop-impersonation y redirige a /admin/users", async () => {
-      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+    // Issue #507: al detener la suplantacion no se recarga /v2/me ni se cambia el usuario del estado
+    // (las consultas de la pagina suplantada no deben relanzarse como administrador sin empresa),
+    // y la navegacion es con recarga completa (window.location.href), no con router.push.
+    const stopAndGetHref = async (ref: { current: any }) => {
       vi.mocked(api.post).mockResolvedValue({ data: { message: "Returned to admin session" } });
-      vi.mocked(api.get).mockResolvedValue({ data: adminUser() });
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, href: "" };
+      try {
+        await act(async () => {
+          await ref.current.stopImpersonation();
+        });
+        return (window as any).location.href as string;
+      } finally {
+        (window as any).location = originalLocation;
+      }
+    };
 
-      await act(async () => {
-        await ref.current.stopImpersonation();
-      });
+    it("stopImpersonation llama a /v2/auth/stop-impersonation", async () => {
+      // Issue #507: el servidor restaura la sesion de administrador
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+
+      await stopAndGetHref(ref);
 
       expect(api.post).toHaveBeenCalledWith("/v2/auth/stop-impersonation");
-      expect(routerPushMock).toHaveBeenCalledWith("/admin/users");
+    });
+
+    it("stopImpersonation no vuelve a pedir /v2/me tras detener la suplantacion", async () => {
+      // Issue #507: sin nueva peticion a /v2/me no se relanzan las consultas como administrador sin empresa
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+      vi.mocked(api.get).mockResolvedValue({ data: adminUser() });
+
+      await stopAndGetHref(ref);
+
+      expect(api.get).not.toHaveBeenCalledWith("/v2/me", expect.anything());
+      expect(api.get).not.toHaveBeenCalled();
+    });
+
+    it("stopImpersonation no actualiza el usuario del estado de React", async () => {
+      // Issue #507: el estado conserva el usuario suplantado hasta la recarga completa
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+      const usuarioAntes = ref.current.user;
+
+      await stopAndGetHref(ref);
+
+      expect(ref.current.user).toBe(usuarioAntes);
+    });
+
+    it("stopImpersonation navega con recarga completa a /admin/users sin router.push", async () => {
+      // Issue #507: window.location.href en lugar de router.push
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+
+      const href = await stopAndGetHref(ref);
+
+      expect(href).toBe("/admin/users");
+      expect(routerPushMock).not.toHaveBeenCalled();
+    });
+
+    it("si stop-impersonation falla, stopImpersonation cierra sesion y no navega a /admin/users", async () => {
+      // Issue #507: fallback a logout() si la peticion de restauracion falla
+      const ref = await renderAuth(workerUser({ isImpersonated: true }));
+      vi.mocked(api.post).mockImplementation((url: string) => {
+        if (url === "/v2/auth/stop-impersonation") return Promise.reject(new Error("500"));
+        return Promise.resolve({});
+      });
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, href: "" };
+      try {
+        await act(async () => {
+          await ref.current.stopImpersonation();
+        });
+        await waitFor(() => expect(routerPushMock).toHaveBeenCalledWith("/login"));
+        expect((window as any).location.href).not.toBe("/admin/users");
+      } finally {
+        (window as any).location = originalLocation;
+      }
     });
   });
 

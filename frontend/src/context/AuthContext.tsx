@@ -335,9 +335,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const stopImpersonation = async () => {
         try {
             await stopImpersonationV2();
-            // After restoring cookies on server, we need to refresh local user state
-            await fetchUser();
-            router.push('/admin/users'); // Go back to users management
+            // Recarga completa (issue #507): actualizar el usuario en React relanzaria las consultas de la pagina suplantada como administrador sin empresa (422).
+            window.location.href = '/admin/users';
         } catch (error) {
             console.error("Failed to stop impersonation:", error);
             logout(); // Fallback to logout on error
