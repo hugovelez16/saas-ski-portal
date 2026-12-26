@@ -35,6 +35,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
 - Tests del frontend: las pruebas de Mis tarifas esperan a que las tarifas estén cargadas en el formulario antes de leerlo o editarlo, y dejan de fallar de forma intermitente con la máquina cargada (#515)
 - Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
 - Los CSV de turnos llevan duracion, importe bruto y neto, y el de la lista muestra el nombre de la empresa (#512)
