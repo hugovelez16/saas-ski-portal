@@ -57,6 +57,9 @@ class SqlAlchemyWorkLogRepository(WorkLogRepositoryPort):
         orm_logs = query.order_by(models.WorkLog.start_date, models.WorkLog.start_time, models.WorkLog.id).all()
         return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
 
+    async def release_locks(self) -> None:
+        self.db.rollback()
+
     async def list_overlap_candidates(self, log: WorkLog) -> list[WorkLog]:
         orm_logs = (
             self.db.query(models.WorkLog)

@@ -33,6 +33,10 @@ class WorkLogRepositoryPort(ABC):
         ni auditar dos veces el mismo turno (R-TAR-31)."""
 
     @abstractmethod
+    async def release_locks(self) -> None:
+        """Cierra la transaccion abierta sin confirmar nada y libera los bloqueos de `list_member_range(for_update=True)`."""
+
+    @abstractmethod
     async def list_overlap_candidates(self, log: WorkLog) -> list[WorkLog]:
         """Turnos del mismo usuario y empresa, con otro id, cuyo rango de fechas toca el del turno."""
 

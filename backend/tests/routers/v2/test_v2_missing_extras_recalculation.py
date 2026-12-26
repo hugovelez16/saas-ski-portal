@@ -22,13 +22,17 @@ Importes de referencia: turnos de 2 h (10:00-12:00) con tarifa base 20 EUR/h, im
 (neto = bruto x 0.90) salvo que el caso indique otra cosa. Sin plus: bruto 40.00, neto 36.00.
 """
 
+import asyncio
 import copy
 import uuid
+from datetime import date
 
 import access_cache
 import access_policy
 import models
 import pytest
+import src.work_log.application.use_cases.recalculate_missing_extras as recalc_module
+from routers.v2.work_log_deps import get_dashboard_cache, get_recalculate_missing_extras_use_case
 from src.company.application.use_cases.common import MSG_MEMBER_NOT_FOUND
 
 from tests.factories import as_user, make_company, make_member, make_user
@@ -675,7 +679,7 @@ def test_user_sin_membresia_en_la_empresa_devuelve_404(client, db, action):
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_membresia_inactiva_devuelve_403(client, db, action):
-    # Aislamiento: membresia inactiva del miembro objetivo -> 403 (InactiveMembershipException); no cambia nada
+    # R-TUR-03: membresia inactiva del miembro objetivo -> 403 (InactiveMembershipException); no cambia nada
     company = _company(db)
     manager = _member(db, company, role="manager")
     worker = _member(db, company)
@@ -937,3 +941,73 @@ def test_fallo_al_confirmar_no_deja_importes_snapshots_ni_auditoria(client, db, 
     for log in (log_1, log_2):
         assert (_amounts(db, log), _snapshot(db, log)) == before[log]
     assert _audit_events(db) == []
+
+
+# --- 14. Transaccion cerrada al terminar el caso de uso (R-TAR-31: bloqueo FOR UPDATE) ---
+
+
+def _run_recalc(db, company, manager, worker, *, start=date(2026, 1, 1), end=date(2026, 1, 31)):
+    """Llama al caso de uso de aplicar con la sesion real, sin pasar por el router."""
+    use_case = get_recalculate_missing_extras_use_case(db=db, cache=get_dashboard_cache())
+    return asyncio.run(
+        use_case.execute(
+            actor_id=str(manager.id),
+            company_id=str(company.id),
+            user_id=str(worker.id),
+            start_date=start,
+            end_date=end,
+            dry_run=False,
+        )
+    )
+
+
+def test_aplicar_sin_cambios_cierra_la_transaccion(client, db):
+    # R-TAR-31: sin turnos que cambiar no se confirma ni se deshace nada; la sesion no puede quedar con transaccion abierta
+    company = _company(db)
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company)
+    _create_log(client, db, manager, company, worker, opciones={"nocturnidad": True})
+    # Sin importe vigente: el turno queda pendiente y no hay cambios
+    db.commit()
+
+    respuesta = _run_recalc(db, company, manager, worker)
+
+    assert respuesta["count"] == 0
+    assert db.in_transaction() is False
+
+
+def test_aplicar_con_cambios_cierra_la_transaccion_y_persiste_importes_y_auditoria(client, db):
+    # R-TAR-31, R-AUD-36: tras aplicar la transaccion queda cerrada; importes y evento de auditoria persisten
+    company = _company(db)
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company)
+    log_id = _create_log(client, db, manager, company, worker, opciones={"nocturnidad": True})
+    _set_rates(db, worker, company, _rates(extras={"nocturnidad": {"value": 5.0}}))
+    db.commit()
+
+    respuesta = _run_recalc(db, company, manager, worker)
+
+    # Se comprueba el estado de la transaccion antes de releer: una consulta la volveria a abrir
+    assert db.in_transaction() is False
+    assert respuesta["count"] == 1
+    assert _amounts(db, log_id) == {"net": 40.5, "gross": 45.0}
+    assert len(_audit_events(db)) == 1
+
+
+def test_excepcion_durante_el_calculo_cierra_la_transaccion_y_se_propaga(client, db, monkeypatch):
+    # R-TAR-31: una excepcion tras leer los turnos con FOR UPDATE se propaga y no deja la transaccion abierta
+    company = _company(db)
+    manager = _member(db, company, role="manager")
+    worker = _member(db, company)
+    _create_log(client, db, manager, company, worker, opciones={"nocturnidad": True})
+    _set_rates(db, worker, company, _rates(extras={"nocturnidad": {"value": 5.0}}))
+    db.commit()
+
+    def calculo_con_fallo(*args, **kwargs):
+        raise RuntimeError("fallo forzado en el calculo")
+
+    monkeypatch.setattr(recalc_module, "recalculate_with_priced_extras", calculo_con_fallo)
+
+    with pytest.raises(RuntimeError, match="fallo forzado en el calculo"):
+        _run_recalc(db, company, manager, worker)
+    assert db.in_transaction() is False

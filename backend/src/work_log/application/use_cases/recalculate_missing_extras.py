@@ -118,21 +118,27 @@ class RecalculateMissingExtrasUseCase:
         if not member.is_active:
             raise InactiveMembershipException(MSG_NO_ACTIVE_MEMBERSHIP)
 
-        cambios, pending_count = await self._calcular(
-            company, member, company_id, user_id, start_date, end_date, for_update=not dry_run
-        )
-        # La respuesta se fija antes de escribir: aplicar muta los turnos y los importes actuales dejarian de serlo
-        respuesta = _respuesta(cambios, pending_count)
-        if not dry_run and cambios:
-            await self._aplicar(actor_id, company_id, user_id, cambios)
-        return respuesta
+        try:
+            cambios, pending_count = await self._calcular(
+                company, member, company_id, user_id, start_date, end_date, for_update=not dry_run
+            )
+            # La respuesta se fija antes de escribir: aplicar muta los turnos y los importes actuales dejarian de serlo
+            respuesta = _respuesta(cambios, pending_count)
+            if not dry_run and cambios:
+                await self._aplicar(actor_id, company_id, user_id, cambios)
+            return respuesta
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra aplicacion sincrona detendria el event loop.
+            # Tras el commit de update_many no tiene efecto.
+            if not dry_run:
+                await self.work_log_repo.release_locks()
 
     async def _calcular(
         self, company, member, company_id, user_id, start_date, end_date, *, for_update: bool
     ) -> tuple[list[_Cambio], int]:
         """Calculo sin escrituras: cambios a aplicar (por fecha de inicio) y turnos pendientes.
 
-        Con for_update bloquea los turnos del rango hasta el commit (R-TAR-31)."""
+        Con for_update bloquea los turnos del rango hasta el commit o hasta release_locks (R-TAR-31)."""
         defs = company.worklog_definitions if isinstance(company.worklog_definitions, dict) else {}
         logs = await self.work_log_repo.list_member_range(
             company_id, user_id, start_date, end_date, for_update=for_update
