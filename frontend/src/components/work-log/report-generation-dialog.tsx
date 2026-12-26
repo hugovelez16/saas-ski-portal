@@ -133,9 +133,10 @@ export function ReportGenerationDialog({ companies = [], children, open, onOpenC
                     Fecha: sanitizeCsvText(dateStr),
                     Tipo: sanitizeCsvText(getWorklogTypeLabel(company?.worklogDefinitions, log.type)),
                     Descripción: sanitizeCsvText(log.description || ''),
-                    Horas: toDecimalComma(Number(log.durationHours || 0)),
+                    Horas: log.duration == null ? '' : toDecimalComma(Number(log.duration)),
                     Tarifa: toDecimalComma(Number(log.calculationSnapshot?.rate_applied || 0)),
-                    Total: toDecimalComma(Number(log.amount || 0)),
+                    Importe_Bruto: log.grossAmount == null ? '' : toDecimalComma(Number(log.grossAmount)),
+                    Importe_Neto: log.netAmount == null ? '' : toDecimalComma(Number(log.netAmount)),
                     Cliente: sanitizeCsvText(log.extraData?.client || 'N/A'),
                     Empresa: sanitizeCsvText(companyName)
                 };

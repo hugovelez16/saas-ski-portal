@@ -31,7 +31,8 @@ const COLUMNS = [
     { id: 'type', label: 'Tipo' },
     { id: 'description', label: 'Descripción' },
     { id: 'duration', label: 'Duración (horas)' },
-    { id: 'amount', label: 'Importe' },
+    { id: 'grossAmount', label: 'Importe bruto' },
+    { id: 'netAmount', label: 'Importe neto' },
     { id: 'rate', label: 'Tarifa por hora' },
     { id: 'companyName', label: 'Empresa' }
 ];
@@ -60,10 +61,11 @@ export function ExportLogsDialog({ workLogs, companies = [] }: ExportLogsDialogP
             if (selectedColumns.includes('date')) row.Fecha = sanitizeCsvText(log.date || `${log.startDate} - ${log.endDate}`);
             if (selectedColumns.includes('type')) row.Tipo = sanitizeCsvText(getWorklogTypeLabel(logCompany?.worklogDefinitions, log.type));
             if (selectedColumns.includes('description')) row['Descripción'] = sanitizeCsvText(log.description);
-            if (selectedColumns.includes('duration')) row['Duración (horas)'] = log.durationHours == null ? '' : toDecimalComma(Number(log.durationHours));
-            if (selectedColumns.includes('amount')) row.Importe = log.amount == null ? '' : toDecimalComma(Number(log.amount));
+            if (selectedColumns.includes('duration')) row['Duración (horas)'] = log.duration == null ? '' : toDecimalComma(Number(log.duration));
+            if (selectedColumns.includes('grossAmount')) row.Importe_Bruto = log.grossAmount == null ? '' : toDecimalComma(Number(log.grossAmount));
+            if (selectedColumns.includes('netAmount')) row.Importe_Neto = log.netAmount == null ? '' : toDecimalComma(Number(log.netAmount));
             if (selectedColumns.includes('rate')) row['Tarifa por hora'] = toDecimalComma(Number(log.calculationSnapshot?.rate_applied) || 0);
-            if (selectedColumns.includes('companyName')) row.Empresa = sanitizeCsvText(log.companyId || 'Desconocida');
+            if (selectedColumns.includes('companyName')) row.Empresa = sanitizeCsvText(logCompany?.name || 'Desconocida');
             return row;
         });
 
