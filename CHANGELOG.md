@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Añadido
+
+- El administrador de plataforma configura en su perfil ("Avisos de plataforma") los avisos push y por correo de soporte, registros y alertas operativas, y sus horas de silencio (#468)
+
 ### Cambiado
 
 - El modo de cálculo de cada plus de un tipo de turno se elige con dos botones visibles ("Fijo por turno" y "Por hora", "Por día" o "Por unidad") en lugar de un interruptor (#501)

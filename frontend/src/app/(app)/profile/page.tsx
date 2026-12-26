@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { TwoFactorCard } from "@/components/auth/two-factor-card";
 import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-settings";
+import { AdminNotificationPreferences } from "@/components/push/admin-notification-preferences";
 import { PushPreferences } from "@/components/push/push-preferences";
 import { PushSettings } from "@/components/push/push-settings";
 import { LegalFooter } from "@/components/legal-footer";
@@ -335,6 +336,9 @@ export default function ProfilePage() {
                 <PushSettings />
               </CardContent>
             </Card>
+
+            {/* Avisos de plataforma del administrador (issue #468); se oculta para el resto de roles */}
+            <AdminNotificationPreferences />
           </div>
         </section>
 
