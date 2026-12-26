@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useAuth } from "@/context/AuthContext"
 import { getLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company"
@@ -9,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { AuthShell } from "@/components/auth/auth-shell"
 import {
   Dialog,
   DialogContent,
@@ -18,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Loader2, Terminal } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { CONTACT_EMAIL } from "@/lib/config"
 import { LegalFooter } from "@/components/legal-footer"
@@ -181,27 +180,15 @@ export default function LoginPage() {
   const registerHref = returnPath ? `/register?next=${encodeURIComponent(returnPath)}` : "/register"
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/login-bg.png')" }}
+    <AuthShell
+      title="Clases Vesotel"
+      footer={
+        <>
+          <span>Vesotel Work Management © 2026</span>
+          <LegalFooter />
+        </>
+      }
     >
-      <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.webp"
-              alt="Vesotel Logo"
-              width={80}
-              height={80}
-              priority
-              className="object-contain" // Use object-contain to ensure it fits nicely
-              style={{ width: "auto", height: "auto" }} // Nextjs aspect ratio fix
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold">Clases Vesotel</CardTitle>
-          {/* <CardDescription>Management Backoffice</CardDescription> Removed as requested */}
-        </CardHeader>
-        <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             {!showTwoFactor ? (
               <>
@@ -383,12 +370,6 @@ export default function LoginPage() {
               </DialogContent>
             </Dialog>
           </form>
-        </CardContent>
-        <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-          <span>Vesotel Work Management © 2026</span>
-          <LegalFooter />
-        </CardFooter>
-      </Card>
-    </div>
+    </AuthShell>
   )
 }
