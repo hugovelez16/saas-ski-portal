@@ -77,7 +77,7 @@ class WorkLogUpdateIn(V2Model):
 
 
 class WorkLogWarningOut(V2Model):
-    """Aviso no bloqueante sobre un turno guardado (p. ej. solape con otro turno del mismo trabajador)."""
+    """Aviso no bloqueante sobre un turno guardado (p. ej. solape con otro turno del mismo trabajador, o un plus marcado sin importe en la tarifa)."""
 
     code: str
     message: str

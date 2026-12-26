@@ -16,6 +16,7 @@ import { PlusCircle, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { getCompany, getMyCompanies } from "@/lib/api/companies";
+import { getUserRates } from "@/lib/api/settings";
 import type { WorkLog, WorkLogCreate, WorkLogRecalculatePreview } from "@/lib/types";
 import { WorkLogForm } from "./work-log-form";
 import { createWorkLog, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
@@ -97,6 +98,14 @@ export function UserCreateWorkLogDialog({
     });
 
     const companies = providedCompanies || (activeCompany ? [activeCompany] : myCompanies);
+
+    // Issue #554 (R-TAR-18): tarifa propia de la empresa seleccionada, para avisar de plus sin importe.
+    // Sin dato (carga o error) no se pasa ratesConfig, y el formulario no avisa.
+    const { data: myMembership } = useQuery({
+        queryFn: async () => (await getUserRates(formData.companyId))[0] ?? null,
+        queryKey: ["myMembership", formData.companyId],
+        enabled: open && Boolean(formData.companyId),
+    });
 
     // Issue #338: en creacion no se da de alta un turno si la empresa seleccionada no tiene tipos activos
     const selectedCompanyDefinitions = companies.find((c: any) => c.id === formData.companyId)?.worklogDefinitions;
@@ -371,6 +380,7 @@ export function UserCreateWorkLogDialog({
                         setLogType={setLogType}
                         companies={companies || []}
                         editingType={logToEdit?.type}
+                        ratesConfig={myMembership === undefined ? undefined : (myMembership?.ratesConfig ?? null)}
                     />
                 </DialogHeader>
 

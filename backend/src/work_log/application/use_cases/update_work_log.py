@@ -9,6 +9,7 @@ from src.work_log.application.use_cases.write_common import (
     MSG_WORK_LOG_NOT_FOUND,
     WorkLogWriteResult,
     apply_update,
+    missing_extra_warnings,
     overlap_warnings,
 )
 from src.work_log.domain.ports.dashboard_cache_port import DashboardCachePort
@@ -74,4 +75,6 @@ class UpdateWorkLogUseCase:
 
         if scope:
             self.cache.invalidate_company(scope)
-        return WorkLogWriteResult(primary, await overlap_warnings(self.work_log_repo, primary))
+        return WorkLogWriteResult(
+            primary, await overlap_warnings(self.work_log_repo, primary) + missing_extra_warnings(primary)
+        )

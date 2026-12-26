@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)
 - Los avisos de error y confirmacion se ven por encima de dialogos y hojas y se pueden cerrar con ellos abiertos (#555)
 
 ## [1.3.1] - 2026-12-26
