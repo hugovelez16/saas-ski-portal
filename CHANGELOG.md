@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+### Tipo de Cambio SemVer
+
+MINOR: trabajos propios gratis para cualquier usuario (#495), informes personales y de empresa separados (#496), avisos push y por correo de plataforma al administrador (#468-#472) y correcciones.
+
 ### Cambiado
 
 - El informe propio (`/reports`, "Informes Personales") es gratis para todos y solo incluye los turnos propios; los informes de empresa y de empleado pasan a `/manager/reports`, con el módulo `reports` (#496)
