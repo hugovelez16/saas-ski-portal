@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Download } from "lucide-react";
 import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-dialog";
+import { useAuth } from "@/context/AuthContext";
 
 interface DashboardHeaderActionsProps {
     companyId: string;
@@ -24,6 +25,8 @@ export function DashboardHeaderActions({
     onExportCsv,
     canExport = false
 }: DashboardHeaderActionsProps) {
+    const { user } = useAuth();
+    const soloLectura = Boolean(user?.isReadOnlyView);
     const [addShiftOpen, setAddShiftOpen] = useState(false);
 
     return (
@@ -43,26 +46,28 @@ export function DashboardHeaderActions({
                 </Button>
             )}
 
-            {/* Accion Principal: Modal de Añadir Registro */}
-            <ManagerAddWorkLogDialog
-                companyId={companyId}
-                companyName={companyName}
-                users={users}
-                worklogDefinitions={worklogDefinitions}
-                open={addShiftOpen}
-                onOpenChange={setAddShiftOpen}
-                onSuccess={() => {
-                    setAddShiftOpen(false);
-                    onShiftCreated?.();
-                }}
-            >
-                <Button
-                    className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 shadow-sm text-xs sm:text-sm h-9 font-medium"
+            {/* Accion Principal: Modal de Añadir Registro. En modo solo lectura no hay escrituras. */}
+            {!soloLectura && (
+                <ManagerAddWorkLogDialog
+                    companyId={companyId}
+                    companyName={companyName}
+                    users={users}
+                    worklogDefinitions={worklogDefinitions}
+                    open={addShiftOpen}
+                    onOpenChange={setAddShiftOpen}
+                    onSuccess={() => {
+                        setAddShiftOpen(false);
+                        onShiftCreated?.();
+                    }}
                 >
-                    <PlusCircle className="mr-1.5 h-4 w-4" />
-                    Añadir Registro
-                </Button>
-            </ManagerAddWorkLogDialog>
+                    <Button
+                        className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 shadow-sm text-xs sm:text-sm h-9 font-medium"
+                    >
+                        <PlusCircle className="mr-1.5 h-4 w-4" />
+                        Añadir Registro
+                    </Button>
+                </ManagerAddWorkLogDialog>
+            )}
         </div>
     );
 }

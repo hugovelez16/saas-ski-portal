@@ -13,6 +13,15 @@ const pushApi = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/push", () => pushApi);
 
+// Issue #447: PushInvitation lee useAuth().user?.isReadOnlyView (modo "ver como").
+const authMock = vi.hoisted(() => ({
+  user: null as Record<string, unknown> | null,
+}));
+
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: authMock.user }),
+}));
+
 import { PushPreferences, PushInvitation } from "@/components/push/push-preferences";
 
 type Prefs = {
@@ -50,6 +59,7 @@ beforeEach(() => {
   localStorage.clear();
   companyId = crypto.randomUUID();
   userId = crypto.randomUUID();
+  authMock.user = { id: userId, activeRole: "worker", isReadOnlyView: false };
   pushApi.getPushPreferences.mockResolvedValue(makePrefs());
   pushApi.savePushPreferences.mockImplementation(async (_company: string, data: Prefs) =>
     makePrefs(data),
@@ -270,5 +280,30 @@ describe("push-preferences: PushInvitation", () => {
     const dismiss = await screen.findByRole("button", { name: /ahora no|descartar|cerrar/i });
 
     expect(() => fireEvent.click(dismiss)).not.toThrow();
+  });
+
+  // Issue #447: en modo "ver como" la invitacion no se renderiza ni se pide preferencia alguna.
+  it("con isReadOnlyView no renderiza nada y no llama a getPushPreferences", async () => {
+    // R-ACC-101 (#447): en solo lectura no se suscribe el dispositivo
+    authMock.user = { id: userId, activeRole: "worker", isReadOnlyView: true };
+    pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
+
+    const { container } = render(<PushInvitation companyId={companyId} userId={userId} />);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(pushApi.getPushPreferences).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /activar/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /ahora no|descartar|cerrar/i })).toBeNull();
+  });
+
+  it("sin isReadOnlyView la invitacion sigue apareciendo", async () => {
+    // #447 regla: fuera del modo, igual que antes
+    authMock.user = { id: userId, activeRole: "worker", isReadOnlyView: false };
+    pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
+
+    render(<PushInvitation companyId={companyId} userId={userId} />);
+
+    expect(await screen.findByRole("button", { name: /activar/i })).toBeInTheDocument();
+    expect(pushApi.getPushPreferences).toHaveBeenCalledWith(companyId);
   });
 });
