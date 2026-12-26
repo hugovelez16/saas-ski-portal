@@ -109,6 +109,8 @@ def templates_with_defaults(stored: dict | None) -> dict:
 REMINDER_MINUTES_BEFORE = 60
 # Frecuencia del bucle que genera recordatorios y despacha avisos aplazados.
 PENDING_LOOP_INTERVAL_SECONDS = 60
+# Antiguedad maxima del latido del bucle para considerarlo a tiempo en /health (margen de 5 veces el intervalo).
+PUSH_HEARTBEAT_MAX_AGE_SECONDS = 300
 REMINDER_TITLE = "Recordatorio de turno"
 REMINDER_BODY = "Tu turno empieza en {minutos} minutos."
 
