@@ -4,7 +4,7 @@ Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llega
 
 ## Menus y navegacion
 
-El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Soporte", "Información legal" y "Log Out (Salir)". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno (si el usuario puede registrar turnos) y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Cambiar contexto, Ayuda (abre el tutorial guiado), Asistente (abre el chat, ruta `/help`), Soporte, Información legal y Cerrar sesión. Con "Cambiar contexto" se elige otra empresa u otro rol. Tambien se llega al chat con "Preguntar al asistente" en el boton flotante de ayuda ("?"), en escritorio y en movil.
+El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno (si el usuario puede registrar turnos) y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Cambiar contexto, Ayuda (abre el tutorial guiado), Asistente (abre el chat, ruta `/help`), Soporte, Información legal y Cerrar sesión. Con "Cambiar contexto" se elige otra empresa u otro rol. Tambien se llega al chat con "Preguntar al asistente" en el boton flotante de ayuda ("?"), en escritorio y en movil.
 
 ## Trabajador
 
@@ -14,11 +14,11 @@ Como llegar: menu "Inicio", en escritorio y en la barra inferior del movil. Pant
 
 ### Turnos del trabajador (ruta /list)
 
-Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Pantalla "Mis partes de trabajo": lista de todos los turnos propios, cada uno con fecha, tipo, descripcion, duracion e importe. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, se ordena por importe y se exporta con "Export CSV". Pulsar un turno abre su detalle con el desglose de pago. Editar o eliminar un turno solo es posible en empresa autonoma.
+Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Pantalla "Mis partes de trabajo": lista de todos los turnos propios, cada uno con fecha, tipo, descripcion, duracion e importe. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, se ordena por importe y se exporta con "Exportar CSV". Pulsar un turno abre su detalle con el desglose de pago. Editar o eliminar un turno solo es posible en empresa autonoma.
 
 ### Calendario del trabajador (ruta /calendar)
 
-Como llegar: menu "Calendario", en escritorio y en la barra inferior del movil. Pantalla "Mi calendario": los turnos propios sobre un calendario, con colores para vacaciones, baja medica y asuntos propios. Pulsar un turno abre su detalle. En empresa autonoma se crea un turno con "Add Work Log" o pulsando un dia, y en movil con el boton "+" de la barra inferior; en gestionada no.
+Como llegar: menu "Calendario", en escritorio y en la barra inferior del movil. Pantalla "Mi calendario": los turnos propios sobre un calendario, con colores para vacaciones, baja medica y asuntos propios. Pulsar un turno abre su detalle. En empresa autonoma se crea un turno con "Añadir registro" o pulsando un dia, y en movil con el boton "+" de la barra inferior; en gestionada no.
 
 ### Parte diario del trabajador (ruta /daily-report)
 
@@ -30,7 +30,7 @@ Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Infor
 
 ### Perfil y contrasena (ruta /profile)
 
-Como llegar: en escritorio, pulsa tu nombre abajo del menu lateral; en movil, "Más" y "Perfil". Sirve para cambiar la contrasena, activar la verificacion en dos pasos y editar tus datos. Dos bloques. "Mi cuenta" (todas tus empresas): datos personales ("User Information"), cambio de contrasena ("Change Password"), verificacion en dos pasos ("Two-Factor Authentication") y "Notificaciones". "En <nombre de la empresa activa>" (solo esa empresa, no se muestra sin ella): "Preferencias de avisos", "Calendario de turnos" (enlace iCal privado) y "Tarifas de la Empresa". En empresa gestionada las tarifas no se editan; en autonoma, si.
+Como llegar: en escritorio, pulsa tu nombre abajo del menu lateral; en movil, "Más" y "Perfil". Sirve para cambiar la contrasena, activar la verificacion en dos pasos y editar tus datos. Dos bloques. "Mi cuenta" (todas tus empresas): datos personales ("Datos personales"), cambio de contrasena ("Cambiar contraseña"), verificacion en dos pasos ("Verificación en dos pasos") y "Notificaciones". "En <nombre de la empresa activa>" (solo esa empresa, no se muestra sin ella): "Preferencias de avisos", "Calendario de turnos" (enlace iCal privado) y "Tarifas de la Empresa". En empresa gestionada las tarifas no se editan; en autonoma, si.
 
 ## Gestor (manager)
 
@@ -48,7 +48,7 @@ Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Tabl
 
 ### Usuarios de la empresa (ruta /manager/users)
 
-Como llegar: menu "Usuarios" en escritorio; en movil, "Más" y "Usuarios". Sirve para invitar a un trabajador por correo. Pantalla "Usuarios de la empresa": miembros, activar o desactivar trabajadores, orden de la plantilla e invitaciones por correo. Pulsar un miembro abre su ficha en `/manager/users/[userId]`, con las pestanas "Dashboard", "Work History" y "Rates" (tarifas del miembro).
+Como llegar: menu "Usuarios" en escritorio; en movil, "Más" y "Usuarios". Sirve para invitar a un trabajador por correo. Pantalla "Usuarios de la empresa": miembros, activar o desactivar trabajadores, orden de la plantilla e invitaciones por correo. Pulsar un miembro abre su ficha en `/manager/users/[userId]`, con las pestanas "Actividad", "Historial de turnos" y "Tarifas" (tarifas del miembro).
 
 ### Facturacion (ruta /manager/billing)
 

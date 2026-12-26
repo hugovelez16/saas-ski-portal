@@ -52,7 +52,7 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const CARD_TITLE = "Tipos de turno y pluses";
 const COMPANY_NAME = "Escuela Norte";
-const READ_ONLY_TEXT = "Consulta las tarifas fijadas por la dirección (Modo Gestionado).";
+const READ_ONLY_TEXT = "Consulta las tarifas fijadas por la dirección (Modo gestionado).";
 
 function renderProfile() {
     const queryClient = new QueryClient({

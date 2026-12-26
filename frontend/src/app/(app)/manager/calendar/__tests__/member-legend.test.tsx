@@ -127,7 +127,7 @@ describe('MemberLegend: plegado a partir de 12 monitores', () => {
 
         expect(screen.getByRole('button', { name: '+1' })).toHaveAttribute('aria-expanded', 'true');
 
-        const group = screen.getByRole('group', { name: 'Mas monitores' });
+        const group = screen.getByRole('group', { name: 'Más monitores' });
         expect(within(group).getByRole('button', { name: 'Nora' })).toBeInTheDocument();
 
         expect(screen.getAllByRole('button', { name: 'Ana' })).toHaveLength(1);

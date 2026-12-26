@@ -52,9 +52,9 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
         expect(screen.queryByRole('radio')).not.toBeInTheDocument();
         expect(screen.queryByText('Tipo')).not.toBeInTheDocument();
         expect(screen.queryByText('Fecha')).not.toBeInTheDocument();
-        expect(screen.queryByText('Rango de Fechas')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Hora Inicio')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Hora Fin')).not.toBeInTheDocument();
+        expect(screen.queryByText('Rango de fechas')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de inicio')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de fin')).not.toBeInTheDocument();
         // #338: no se fuerza el tipo "particular" como fallback
         expect(setLogType).not.toHaveBeenCalledWith('particular');
     });
@@ -65,7 +65,7 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
 
         expect(screen.getByText('Tu empresa aún no tiene tipos de turno')).toBeInTheDocument();
         expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Hora Inicio')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de inicio')).not.toBeInTheDocument();
         expect(setLogType).not.toHaveBeenCalledWith('particular');
     });
 
@@ -73,7 +73,7 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
     it('con solo tipos de unidad days muestra el rango de fechas', () => {
         renderForm({ viaje: days });
 
-        expect(screen.getByText('Rango de Fechas')).toBeInTheDocument();
+        expect(screen.getByText('Rango de fechas')).toBeInTheDocument();
         expect(screen.queryByText('Tu empresa aún no tiene tipos de turno')).not.toBeInTheDocument();
     });
 
@@ -82,8 +82,8 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
         renderForm({ jornada: fixed });
 
         expect(screen.getByText('Fecha')).toBeInTheDocument();
-        expect(screen.queryByLabelText('Hora Inicio')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Hora Fin')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de inicio')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de fin')).not.toBeInTheDocument();
     });
 
     // R-EMP-41: una mezcla solo ofrece los tipos activos
@@ -148,8 +148,8 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
 
         expect(screen.getByRole('radio', { name: 'Clase particular' })).toBeInTheDocument();
         expect(screen.getByText('Fecha')).toBeInTheDocument();
-        expect(screen.getByLabelText('Hora Inicio')).toBeInTheDocument();
-        expect(screen.getByLabelText('Hora Fin')).toBeInTheDocument();
+        expect(screen.getByLabelText('Hora de inicio')).toBeInTheDocument();
+        expect(screen.getByLabelText('Hora de fin')).toBeInTheDocument();
         expect(screen.queryByText('Tu empresa aún no tiene tipos de turno')).not.toBeInTheDocument();
     });
 });

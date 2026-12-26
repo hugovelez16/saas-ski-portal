@@ -15,6 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DashboardWorkerSummary } from "@/lib/types";
+import { formatCurrency } from "@/lib/utils";
+import { getRoleLabel } from "@/lib/roles";
 import { Search, ChevronRight, UserCheck } from "lucide-react";
 
 export interface TeamMemberStats {
@@ -103,15 +105,6 @@ export function DashboardTeamTable({
         );
     }, [teamStats, searchQuery]);
 
-    const formatCurrency = (val: number) => {
-        return new Intl.NumberFormat("es-ES", {
-            style: "currency",
-            currency: "EUR",
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        }).format(val);
-    };
-
     return (
         <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -186,7 +179,7 @@ export function DashboardTeamTable({
                                     <TableCell>
                                         <div className="flex items-center gap-1.5">
                                             <Badge variant="outline" className="capitalize text-[10px] px-1.5 h-5">
-                                                {row.role}
+                                                {getRoleLabel(row.role)}
                                             </Badge>
                                             {row.isActive === false && (
                                                 <Badge variant="outline" className="text-[10px] px-1.5 h-5 text-muted-foreground">
@@ -199,7 +192,7 @@ export function DashboardTeamTable({
                                         {row.totalHours.toFixed(1)} h
                                     </TableCell>
                                     <TableCell className="text-right text-muted-foreground">
-                                        {row.uniqueDays} d
+                                        {row.uniqueDays} días
                                     </TableCell>
                                     <TableCell className="text-right text-muted-foreground">
                                         {row.totalLogs}

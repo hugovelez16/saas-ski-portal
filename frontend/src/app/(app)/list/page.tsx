@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format, parseISO } from 'date-fns';
+import { es } from "date-fns/locale";
 import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { subscribeWorkLogsChanged } from "@/lib/work-log-events";
@@ -32,7 +33,8 @@ import { ExportLogsDialog } from "@/components/work-log/export-dialog";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
-import { getActiveWorklogDefinitions } from "@/lib/worklog-definitions";
+import { getActiveWorklogDefinitions, getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { formatCurrency } from "@/lib/utils";
 
 
 import { useSearchParams } from "next/navigation";
@@ -282,15 +284,12 @@ export default function ListPage() {
   const mobileTypeOptions = useMemo(() => {
     const map = new Map<string, string>();
     const defs = activeCompany?.worklogDefinitions ?? {};
-    Object.entries(getActiveWorklogDefinitions(defs)).forEach(([key, def]: [string, any]) => {
-      const label = typeof def?.label === "string" && def.label.trim() ? def.label.trim() : key;
-      map.set(key, label);
+    Object.keys(getActiveWorklogDefinitions(defs)).forEach((key) => {
+      map.set(key, getWorklogTypeLabel(defs, key));
     });
     workLogs.forEach((log) => {
       if (log.type && !map.has(log.type)) {
-        const rawLabel = defs[log.type]?.label;
-        const label = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim() : log.type;
-        map.set(log.type, label);
+        map.set(log.type, getWorklogTypeLabel(defs, log.type));
       }
     });
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
@@ -333,29 +332,30 @@ export default function ListPage() {
     });
   };
 
+  const worklogDefs = activeCompany?.worklogDefinitions ?? {};
   const filterConfig: FilterConfig[] = [
     {
       id: "type",
-      label: "Type",
+      label: "Tipo",
       type: "select",
-      options: [
-        { label: "Particular", value: "particular" },
-        { label: "Tutorial", value: "tutorial" },
-      ]
+      options: Object.keys(getActiveWorklogDefinitions(worklogDefs)).map((key) => ({
+        label: getWorklogTypeLabel(worklogDefs, key),
+        value: key,
+      }))
     },
     {
       id: "date",
-      label: "Date Range",
+      label: "Rango de fechas",
       type: "date-range"
     },
     {
       id: "groupBy",
-      label: "Group By",
+      label: "Agrupar por",
       type: "select",
       options: [
-        { label: "None", value: "none" },
-        { label: "Month", value: "month" },
-        { label: "Type", value: "type" },
+        { label: "Ninguno", value: "none" },
+        { label: "Mes", value: "month" },
+        { label: "Tipo", value: "type" },
       ]
     }
   ];
@@ -365,7 +365,7 @@ export default function ListPage() {
   };
 
   const handleDeleteLog = async (logId: string) => {
-    if (confirm("Are you sure you want to delete this log?")) {
+    if (confirm("¿Seguro que quieres eliminar este registro de trabajo?")) {
       try {
         await deleteWorkLog(logId);
         fetchLogs();
@@ -381,7 +381,7 @@ export default function ListPage() {
     const hasMobileFilters = Boolean(mobileType || mobileDateFrom || mobileDateTo);
     const typeLabelOf = (log: WorkLog) => {
       const logCompany = companies.find(c => c.id === log.companyId) ?? activeCompany;
-      return logCompany?.worklogDefinitions?.[log.type]?.label || log.type;
+      return getWorklogTypeLabel(logCompany?.worklogDefinitions, log.type);
     };
 
     return (
@@ -548,12 +548,12 @@ export default function ListPage() {
       )}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Work Log List</h1>
-          <p className="text-muted-foreground">All your work logs in one place.</p>
+          <h1 className="text-3xl font-bold tracking-tight">Mis partes de trabajo</h1>
+          <p className="text-muted-foreground">Todos tus partes de trabajo en un solo lugar.</p>
         </div>
         {user && (
           <div className="flex gap-2 items-center">
-            <ExportLogsDialog workLogs={sortedWorkLogs} />
+            <ExportLogsDialog workLogs={sortedWorkLogs} companies={companies} />
             {perms.canCreateWorkLog && (
               <UserCreateWorkLogDialog
                 user={{ id: user.id }}
@@ -561,7 +561,7 @@ export default function ListPage() {
               >
                 <Button>
                   <PlusCircle className="mr-2 h-4 w-4" />
-                  Add Work Log
+                  Añadir registro
                 </Button>
               </UserCreateWorkLogDialog>
             )}
@@ -647,17 +647,17 @@ export default function ListPage() {
               sortedWorkLogs.reduce((acc: React.ReactNode[], log, index, array) => {
                 // Grouping Logic
                 if (filters.groupBy === 'month') {
-                  const getDate = (l: WorkLog) => l.type === 'tutorial' ? l.startDate : l.date;
+                  const getDate = (l: WorkLog) => l.startDate || l.date;
                   const currentDateStr = getDate(log);
                   const prevDateStr = index > 0 ? getDate(array[index - 1]) : null;
 
                   if (currentDateStr) {
-                    const currentMonth = format(parseISO(currentDateStr), 'MMMM yyyy');
-                    const prevMonth = prevDateStr ? format(parseISO(prevDateStr), 'MMMM yyyy') : null;
+                    const currentMonth = format(parseISO(currentDateStr), 'MMMM yyyy', { locale: es });
+                    const prevMonth = prevDateStr ? format(parseISO(prevDateStr), 'MMMM yyyy', { locale: es }) : null;
 
                     if (currentMonth !== prevMonth) {
                       acc.push(
-                        <TableRow key={`header-${currentMonth}`} className="bg-muted/50 hover:bg-muted/50">
+                        <TableRow key={`header-${currentMonth}-${log.id}`}className="bg-muted/50 hover:bg-muted/50">
                           <TableCell colSpan={totalCols} className="font-semibold text-sm py-2">
                             {currentMonth}
                           </TableCell>
@@ -671,9 +671,9 @@ export default function ListPage() {
 
                   if (currentType !== prevType) {
                     const logCompany = companies.find(c => c.id === log.companyId);
-                    const label = logCompany?.worklogDefinitions?.[currentType]?.label || currentType;
+                    const label = getWorklogTypeLabel(logCompany?.worklogDefinitions, currentType);
                     acc.push(
-                      <TableRow key={`header-${currentType}`} className="bg-muted/50 hover:bg-muted/50">
+                      <TableRow key={`header-${currentType}-${log.id}`}className="bg-muted/50 hover:bg-muted/50">
                         <TableCell colSpan={totalCols} className="font-semibold text-sm py-2 capitalize">
                           {label}
                         </TableCell>
@@ -703,7 +703,7 @@ export default function ListPage() {
                     <TableCell className="py-2">
                       {(() => {
                         const logCompany = companies.find(c => c.id === log.companyId);
-                        const label = logCompany?.worklogDefinitions?.[log.type]?.label || log.type;
+                        const label = getWorklogTypeLabel(logCompany?.worklogDefinitions, log.type);
                         return <span className="capitalize">{label}</span>;
                       })()}
                     </TableCell>
@@ -731,12 +731,12 @@ export default function ListPage() {
                     <TableCell className="py-2">
                       <div className="flex gap-1">
                         {log.hasCoordination && (
-                          <div className="p-1 bg-blue-100 text-blue-700 rounded" title="Coordination supplement applied">
+                          <div className="p-1 bg-blue-100 text-blue-700 rounded" title="Suplemento de coordinación aplicado">
                             <Sparkles className="h-3 w-3" />
                           </div>
                         )}
                         {log.hasNight && (
-                          <div className="p-1 bg-indigo-100 text-indigo-700 rounded" title="Night supplement applied">
+                          <div className="p-1 bg-indigo-100 text-indigo-700 rounded" title="Suplemento de noche aplicado">
                             <Moon className="h-3 w-3" />
                           </div>
                         )}
@@ -791,7 +791,7 @@ export default function ListPage() {
                     <TableCell className="py-2" data-sensitive>
                       {(() => {
                         const rate = userRates.find((r: any) => r.companyId === log.companyId);
-                        if (!rate) return (log.netAmount || log.grossAmount) ? `€${Number(log.netAmount || log.grossAmount).toFixed(2)}` : '-';
+                        if (!rate) return (log.netAmount || log.grossAmount) ? formatCurrency(Number(log.netAmount || log.grossAmount)) : '-';
 
                         let totalGross = 0;
                         if (log.type === 'tutorial' && log.startDate && log.endDate) {
@@ -824,7 +824,7 @@ export default function ListPage() {
                             totalGross += Number(rate.coordinationRate || 10);
                           }
                         }
-                        return `€${totalGross.toFixed(2)}`;
+                        return formatCurrency(totalGross);
                       })()}
                     </TableCell>
                     <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
@@ -848,7 +848,7 @@ export default function ListPage() {
             ) : (
               <TableRow>
                 <TableCell colSpan={totalCols} className="text-center text-muted-foreground py-12">
-                  No records found.
+                  No se han encontrado registros.
                 </TableCell>
               </TableRow>
             )}

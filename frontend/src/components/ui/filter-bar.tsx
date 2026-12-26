@@ -14,6 +14,7 @@ import {
     Check
 } from "lucide-react";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
     DropdownMenu,
@@ -85,7 +86,7 @@ export function FilterBar({ config, onFilterChange, className }: FilterBarProps)
                 <div className="relative flex items-center flex-1 min-w-[200px]">
                     <Search className="absolute left-2 h-4 w-4 text-muted-foreground" />
                     <Input
-                        placeholder="Search..."
+                        placeholder="Buscar..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-8 h-8 bg-background"
@@ -132,10 +133,10 @@ export function FilterBar({ config, onFilterChange, className }: FilterBarProps)
                                         {range?.from ? (
                                             range.to ? (
                                                 <>
-                                                    {format(range.from, "LLL dd, y")} - {format(range.to, "LLL dd, y")}
+                                                    {format(range.from, "d MMM yyyy", { locale: es })} - {format(range.to, "d MMM yyyy", { locale: es })}
                                                 </>
                                             ) : (
-                                                format(range.from, "LLL dd, y")
+                                                format(range.from, "d MMM yyyy", { locale: es })
                                             )
                                         ) : (
                                             <span>{c.label}</span>
@@ -166,7 +167,7 @@ export function FilterBar({ config, onFilterChange, className }: FilterBarProps)
                         onClick={resetAll}
                         className="h-8 px-2 lg:px-3"
                     >
-                        Reset
+                        Limpiar filtros
                         <X className="ml-2 h-4 w-4" />
                     </Button>
                 )}
@@ -237,7 +238,7 @@ function FacetFilter({
                             onSelect={() => onSelect([])}
                             className="justify-center text-center font-medium"
                         >
-                            Clear filters
+                            Limpiar filtros
                         </DropdownMenuCheckboxItem>
                     </>
                 )}

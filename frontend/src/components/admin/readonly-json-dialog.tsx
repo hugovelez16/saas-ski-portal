@@ -35,7 +35,7 @@ export function ReadOnlyJsonButton({ title, value, description }: ReadOnlyJsonBu
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>
-                        {description || "Vista en solo lectura de la configuracion guardada en JSON."}
+                        {description || "Vista en solo lectura de la configuración guardada en JSON."}
                     </DialogDescription>
                 </DialogHeader>
                 <pre

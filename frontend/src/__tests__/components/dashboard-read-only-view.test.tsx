@@ -20,8 +20,8 @@ vi.mock("@/hooks/useModules", () => ({
 import { DashboardHeaderActions } from "@/components/manager/dashboard/dashboard-header-actions";
 import { DashboardTodayCard } from "@/components/manager/dashboard/dashboard-today-card";
 
-const TEXTO_AYUDA_ESCRITURA = "Puedes registrar los partes de hoy o acceder al planning interactivo.";
-const TEXTO_AYUDA_LECTURA = "Puedes acceder al planning interactivo.";
+const TEXTO_AYUDA_ESCRITURA = "Puedes registrar los partes de hoy o acceder a la planificación interactiva.";
+const TEXTO_AYUDA_LECTURA = "Puedes acceder a la planificación interactiva.";
 
 function usuario(extra: Record<string, unknown> = {}) {
   return {

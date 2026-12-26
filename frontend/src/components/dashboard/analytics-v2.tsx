@@ -8,6 +8,7 @@ import { XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianG
 import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval, eachDayOfInterval, eachWeekOfInterval, isSameDay, endOfWeek, startOfWeek, parseISO, differenceInCalendarDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { formatCurrency } from "@/lib/utils";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { Badge } from "@/components/ui/badge";
 
 interface AnalyticsV2Props {
@@ -27,13 +28,13 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
         const def = comp?.worklogDefinitions?.[type];
         if (def) {
             return {
-                label: def.label || type,
+                label: getWorklogTypeLabel(comp?.worklogDefinitions, type),
                 unit: def.unit || "hours",
                 isRange: def.is_range === true || def.unit === "days",
             };
         }
         return {
-            label: type.charAt(0).toUpperCase() + type.slice(1),
+            label: getWorklogTypeLabel(comp?.worklogDefinitions, type),
             unit: "hours",
             isRange: false,
         };
@@ -123,7 +124,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                 activeEventsCount += 1;
                             }
                         } catch {
-                            // Ignorar fechas invalidas
+                            // Ignorar fechas inválidas
                         }
                     } else if (log.startDate) {
                         if (isSameDay(parseISO(log.startDate), day)) {
@@ -219,8 +220,8 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
             {/* Combined View: Weekly Chart + Monthly Table */}
             <Card className="shadow-sm border-none bg-slate-50/50">
                 <CardHeader>
-                    <CardTitle>Evolucion de Ingresos</CardTitle>
-                    <CardDescription>Progresion semanal (ultimos 5 meses) frente a totales mensuales</CardDescription>
+                    <CardTitle>Evolución de Ingresos</CardTitle>
+                    <CardDescription>Progresión semanal (últimos 5 meses) frente a totales mensuales</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col lg:flex-row gap-6">
@@ -250,7 +251,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                         fontSize={12}
                                         tickLine={false}
                                         axisLine={false}
-                                        tickFormatter={(v) => `€${v}`}
+                                        tickFormatter={(v) => formatCurrency(v)}
                                     />
                                     <Tooltip
                                         contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
@@ -302,7 +303,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                 <CardHeader>
                     <CardTitle>Actividad Diaria del Mes</CardTitle>
                     <CardDescription>
-                        Horas de trabajo computadas por dia en {format(selectedDate, "MMMM yyyy", { locale: es })}
+                        Horas de trabajo computadas por día en {format(selectedDate, "MMMM yyyy", { locale: es })}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="h-[200px]">
@@ -333,7 +334,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                 contentStyle={{ backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: "8px", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
                                 itemStyle={{ color: "#0f172a", fontWeight: "bold" }}
                                 formatter={(value: number) => [`${value}h`, "Horas"]}
-                                labelFormatter={(label) => `Dia ${label}`}
+                                labelFormatter={(label) => `Día ${label}`}
                             />
                             <Area
                                 type="monotone"
@@ -353,7 +354,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                 <Card className="shadow-sm border-none bg-slate-50/50">
                     <CardHeader>
                         <CardTitle>Desglose por Tipo de Turno</CardTitle>
-                        <CardDescription>Resumen de unidades registradas y facturacion del mes actual</CardDescription>
+                        <CardDescription>Resumen de unidades registradas y facturación del mes actual</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="border rounded-md bg-white overflow-hidden">
@@ -375,10 +376,10 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                                     {item.label}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground uppercase">{item.unit}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground uppercase">{item.unit === "hours" ? "Horas" : item.unit === "days" ? "Días" : "Servicio"}</TableCell>
                                             <TableCell className="text-right font-medium text-xs">{item.count}</TableCell>
                                             <TableCell className="text-right font-bold text-slate-800 text-xs">
-                                                {item.unit === "hours" ? `${item.quantity.toFixed(1)} h` : item.unit === "days" ? `${item.quantity} dias` : `${item.quantity} serv.`}
+                                                {item.unit === "hours" ? `${item.quantity.toFixed(1)} h` : item.unit === "days" ? `${item.quantity} días` :`${item.quantity} serv.`}
                                             </TableCell>
                                             <TableCell className="text-right font-bold text-emerald-700 text-xs" data-sensitive>
                                                 {formatCurrency(item.totalAmount)}

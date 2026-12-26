@@ -31,10 +31,10 @@ type Mode = "activate" | "disable" | null;
 
 export function twoFactorErrorMessage(err: unknown): string {
     const status = (err as { response?: { status?: number } })?.response?.status;
-    if (status === 429) return "Too many attempts. Wait a few minutes and try again.";
-    if (status === 503) return "Verification service unavailable. Try again later.";
-    if (status === 409) return "Two-factor authentication is already active.";
-    return "Invalid or expired code.";
+    if (status === 429) return "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.";
+    if (status === 503) return "El servicio de verificación no está disponible. Inténtalo más tarde.";
+    if (status === 409) return "La verificación en dos pasos ya está activa.";
+    return "Código no válido o caducado.";
 }
 
 export function TwoFactorCard() {
@@ -81,10 +81,10 @@ export function TwoFactorCard() {
         try {
             if (mode === "activate") {
                 await activate2fa(code);
-                toast({ title: "Two-factor authentication enabled" });
+                toast({ title: "Verificación en dos pasos activada" });
             } else {
                 await disable2fa(code);
-                toast({ title: "Two-factor authentication disabled" });
+                toast({ title: "Verificación en dos pasos desactivada" });
             }
             await checkAuth();
             close();
@@ -99,23 +99,23 @@ export function TwoFactorCard() {
         <Card>
             <CardHeader>
                 <div className="flex items-center justify-between gap-2">
-                    <CardTitle>Two-Factor Authentication</CardTitle>
-                    <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Active" : "Inactive"}</Badge>
+                    <CardTitle>Verificación en dos pasos</CardTitle>
+                    <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Activa" : "Inactiva"}</Badge>
                 </div>
                 <CardDescription>
-                    Protect your account with a 6-digit code from an authenticator app such as Google
-                    Authenticator, Microsoft Authenticator or Authy.
+                    Protege tu cuenta con un código de 6 dígitos de una aplicación de autenticación, como
+                    Google Authenticator, Microsoft Authenticator o Authy.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 {enabled ? (
                     <Button variant="outline" onClick={startDisable}>
-                        Disable two-factor authentication
+                        Desactivar verificación en dos pasos
                     </Button>
                 ) : (
                     <Button variant="outline" onClick={startActivation} disabled={loading}>
                         {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Enable two-factor authentication
+                        Activar verificación en dos pasos
                     </Button>
                 )}
             </CardContent>
@@ -124,12 +124,12 @@ export function TwoFactorCard() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            {mode === "activate" ? "Enable two-factor authentication" : "Disable two-factor authentication"}
+                            {mode === "activate" ? "Activar verificación en dos pasos" : "Desactivar verificación en dos pasos"}
                         </DialogTitle>
                         <DialogDescription>
                             {mode === "activate"
-                                ? "Scan the QR code with your authenticator app and enter the 6-digit code it shows."
-                                : "Enter the current 6-digit code from your authenticator app to confirm."}
+                                ? "Escanea el código QR con tu aplicación de autenticación e introduce el código de 6 dígitos que muestra."
+                                : "Introduce el código de 6 dígitos actual de tu aplicación de autenticación para confirmar."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -139,14 +139,14 @@ export function TwoFactorCard() {
                                 <QRCodeSVG value={setup.qrCodeUri} size={176} />
                             </div>
                             <div className="space-y-1 text-center">
-                                <p className="text-xs text-muted-foreground">Or enter this key manually:</p>
+                                <p className="text-xs text-muted-foreground">O introduce esta clave manualmente:</p>
                                 <code className="break-all text-sm font-mono">{setup.secret}</code>
                             </div>
                         </div>
                     )}
 
                     <div className="space-y-2">
-                        <Label htmlFor="two-factor-code">Verification code</Label>
+                        <Label htmlFor="two-factor-code">Código de verificación</Label>
                         <Input
                             id="two-factor-code"
                             inputMode="numeric"
@@ -161,11 +161,11 @@ export function TwoFactorCard() {
 
                     <DialogFooter>
                         <Button variant="ghost" onClick={close} disabled={loading}>
-                            Cancel
+                            Cancelar
                         </Button>
                         <Button onClick={confirm} disabled={loading || code.length !== 6}>
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {mode === "activate" ? "Enable" : "Disable"}
+                            {mode === "activate" ? "Activar" : "Desactivar"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

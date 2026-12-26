@@ -8,7 +8,7 @@ describe("RateModeField", () => {
         const onChange = vi.fn();
         render(<RateModeField isGross={false} onChange={onChange} />);
 
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         const button = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
         expect(button).toHaveAttribute("type", "button");
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
@@ -38,7 +38,7 @@ describe("RateModeField", () => {
         const onChange = vi.fn();
         render(<RateModeField isGross={false} onChange={onChange} disabled />);
 
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         const button = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
         expect(button).toBeDisabled();
 
@@ -54,13 +54,13 @@ describe("RateModeField", () => {
 
         render(<Wrapper />);
 
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Cambiar a tarifa bruta" }));
 
         expect(screen.getByText("Tarifa bruta (se descuentan los impuestos)")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Cambiar a tarifa neta" }));
 
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cambiar a tarifa bruta" })).toBeInTheDocument();
     });
 });

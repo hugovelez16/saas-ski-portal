@@ -294,6 +294,14 @@ describe('entradas ampliadas (issue #206)', () => {
     });
 });
 
+describe('nombres de botones en la ayuda (#491)', () => {
+    it('el panel de la empresa cita el boton "Planificación Diaria"', () => {
+        const actions = getHelpContent('/manager/dashboard', 'manager').actions.join(' ');
+        expect(actions).toContain('"Planificación Diaria"');
+        expect(actions).not.toContain('Planning');
+    });
+});
+
 describe('textos ampliados sin emojis', () => {
     // Summary y notes tampoco pueden contener emojis (regla de estilo del proyecto).
     it('ningun summary ni nota contiene emojis', () => {

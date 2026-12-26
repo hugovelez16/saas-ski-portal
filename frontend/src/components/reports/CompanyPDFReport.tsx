@@ -204,7 +204,7 @@ const getEmployeesChartUrl = (labels: string[], data: number[]) => {
                     align: 'top',
                     color: '#64748b',
                     font: { size: 9, weight: 'bold' },
-                    formatter: (value: any) => `€${value}`
+                    formatter: (value: any) => formatCurrency(Number(value))
                 }
             },
             scales: {

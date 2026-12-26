@@ -150,8 +150,8 @@ describe('WorklogDefinitionBuilder', () => {
 
         expect(screen.getByRole('switch', { name: 'Nocturnidad por unidad' })).toBeChecked();
         expect(screen.getByRole('switch', { name: 'Festivo por unidad' })).not.toBeChecked();
-        expect(screen.getByRole('button', { name: 'Quitar opcion Nocturnidad' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Quitar opcion Festivo' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Quitar opción Nocturnidad' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Quitar opción Festivo' })).toBeInTheDocument();
     });
 
     // R-TAR-17: las cadenas iniciales (formato antiguo) se muestran y guardan como per_unit false
@@ -232,7 +232,7 @@ describe('WorklogDefinitionBuilder', () => {
         const input = screen.getByPlaceholderText('Ej: Nocturnidad');
         fireEvent.change(input, { target: { value: 'Festivo' } });
         fireEvent.keyDown(input, { key: 'Enter' });
-        expect(screen.getAllByRole('button', { name: 'Quitar opcion Festivo' })).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: 'Quitar opción Festivo' })).toHaveLength(1);
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Festivo', per_unit: true }]);
@@ -258,7 +258,7 @@ describe('WorklogDefinitionBuilder', () => {
             />
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'Quitar opcion Festivo' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Quitar opción Festivo' }));
         expect(screen.queryByRole('switch', { name: 'Festivo por unidad' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 

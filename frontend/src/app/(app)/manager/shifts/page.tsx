@@ -21,6 +21,7 @@ import { Loader2, ArrowUp, ArrowDown, ArrowUpDown, User as UserIcon, Calendar, S
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { Badge } from "@/components/ui/badge";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 export default function ManagerShiftsPage() {
     const { user } = useAuth();
@@ -64,7 +65,7 @@ export default function ManagerShiftsPage() {
             ];
         }
         return Object.keys(selectedCompany.worklogDefinitions).map(key => ({
-            label: key.charAt(0).toUpperCase() + key.slice(1),
+            label: getWorklogTypeLabel(selectedCompany.worklogDefinitions, key),
             value: key
         }));
     }, [selectedCompany]);

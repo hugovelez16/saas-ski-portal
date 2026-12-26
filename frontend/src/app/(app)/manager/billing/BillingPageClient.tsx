@@ -3,6 +3,10 @@
 import { useState, useMemo } from "react";
 import { DateRange } from "react-day-picker";
 import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
+import { es } from "date-fns/locale";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
+import { formatCurrency } from "@/lib/utils";
 import { DateRangeFilter } from "@/components/manager/date-range-filter";
 import { BillingTable } from "@/components/manager/billing-table";
 import { getBillingSummary } from "@/lib/api/v2/work-log-queries";
@@ -86,7 +90,7 @@ export default function ManagerBillingPage() {
             if (item.type) {
                 const def = worklogDefs[item.type];
                 const unit = def?.unit ?? 'hours';
-                const label = def?.label ?? item.type;
+                const label = getWorklogTypeLabel(worklogDefs, item.type);
 
                 // Quantity is totalHours if unit is hours, logsCount if unit is fixed, otherwise uniqueDays
                 const quantity = unit === 'hours' ? item.totalHours : unit === 'fixed' ? item.logsCount : item.uniqueDays;
@@ -151,24 +155,25 @@ export default function ManagerBillingPage() {
             decimalSeparator: ',',
             useBom: true,
             useKeysAsHeaders: true,
-            filename: `Facturacion_Mensual_${date?.from ? format(date.from, 'MM-yyyy') : 'report'}`
+            filename: `Facturacion_Mensual_${date?.from ? format(date.from, 'MM-yyyy') : 'informe'}`
         });
 
+        // Separador decimal en coma (fieldSeparator ';'): los importes y cantidades se exportan como texto con coma.
         const exportData = billingData.map(row => {
             const base: Record<string, any> = {
-                Nombre: row.userName,
-                Email: row.userEmail,
+                Nombre: sanitizeCsvText(row.userName),
+                Correo: sanitizeCsvText(row.userEmail),
                 Registros: row.logsCount,
             };
             Object.entries(worklogDefs).forEach(([typeKey, def]) => {
                 const summary = row.byType[typeKey];
                 const unitLabel = def.unit === 'hours' ? 'h' : def.unit === 'fixed' ? 'serv.' : 'días';
-                base[`${def.label} (${unitLabel})`] = summary
-                    ? summary.quantity.toFixed(def.unit === 'hours' ? 2 : 0)
+                base[sanitizeCsvText(`${getWorklogTypeLabel(worklogDefs, typeKey)} (${unitLabel})`)] = summary
+                    ? toDecimalComma(summary.quantity, def.unit === 'hours' ? 2 : 0)
                     : '0';
             });
-            base['Total Bruto (€)'] = (row.totalGross ?? row.totalNet ?? 0).toFixed(2);
-            base['Total Neto (€)'] = row.totalNet.toFixed(2);
+            base['Total Bruto (€)'] = toDecimalComma(row.totalGross ?? row.totalNet ?? 0, 2);
+            base['Total Neto (€)'] = toDecimalComma(row.totalNet, 2);
             return base;
         });
 
@@ -201,7 +206,7 @@ export default function ManagerBillingPage() {
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <div className="h-8 flex items-center px-4 border-x text-sm font-medium bg-muted/20">
-                                {date?.from ? format(date.from, 'MMMM yyyy') : 'Select Month'}
+                                {date?.from ? format(date.from, 'MMMM yyyy', { locale: es }) : 'Seleccionar mes'}
                             </div>
                             <Button
                                 variant="ghost"
@@ -233,7 +238,7 @@ export default function ManagerBillingPage() {
             {!selectedCompanyId && (
                 <Card className="bg-yellow-50 border-yellow-200 dark:bg-yellow-950/20 dark:border-yellow-900/50">
                     <CardContent className="pt-6 text-yellow-800 dark:text-yellow-200">
-                        No company selected. Please select a company from the sidebar.
+                        No hay ninguna empresa seleccionada. Selecciona una empresa en el menú lateral.
                     </CardContent>
                 </Card>
             )}
@@ -249,7 +254,7 @@ export default function ManagerBillingPage() {
                             </CardHeader>
                             <CardContent>
                                 <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
-                                    {new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(summaryStats.totalGross)}
+                                    {formatCurrency(summaryStats.totalGross)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">Coste real consolidado</p>
                             </CardContent>
@@ -262,7 +267,7 @@ export default function ManagerBillingPage() {
                             </CardHeader>
                             <CardContent>
                                 <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
-                                    {new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(summaryStats.totalNet)}
+                                    {formatCurrency(summaryStats.totalNet)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">Suma líquida percibida</p>
                             </CardContent>

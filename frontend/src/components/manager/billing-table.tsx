@@ -3,6 +3,7 @@
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { DynamicBillingRow } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { useState, useMemo } from "react";
 import { BillingBreakdownDialog } from "./billing-breakdown-dialog";
 import { ColumnDef } from "@tanstack/react-table";
@@ -50,8 +51,8 @@ export function BillingTable({ data, worklogDefs, isLoading }: BillingTableProps
             // Una columna por tipo definido en worklogDefs
             ...Object.entries(worklogDefs).map(([typeKey, def]) => ({
                 id: typeKey,
-                header: () => <div className="text-right">{def.label ?? typeKey}</div>,
-                meta: { label: def.label ?? typeKey },
+                header: () => <div className="text-right">{getWorklogTypeLabel(worklogDefs, typeKey)}</div>,
+                meta: { label: getWorklogTypeLabel(worklogDefs, typeKey) },
                 cell: ({ row }: { row: { original: DynamicBillingRow } }) => {
                     const summary = row.original.byType[typeKey];
                     if (!summary || summary.quantity === 0) {

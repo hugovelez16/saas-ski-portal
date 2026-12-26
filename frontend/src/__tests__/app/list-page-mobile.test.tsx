@@ -191,7 +191,7 @@ describe('ListPage en movil (#303)', () => {
         vi.clearAllMocks();
     });
 
-    it('renderiza turnos como WorkLogCard ordenados por fecha descendente, sin tabla y sin boton Add Work Log', async () => {
+    it('renderiza turnos como WorkLogCard ordenados por fecha descendente, sin tabla y sin boton Añadir registro', async () => {
         const { container } = render(<ListPage />);
 
         const cards = await screen.findAllByRole('button', { name: /Turno / });
@@ -202,7 +202,7 @@ describe('ListPage en movil (#303)', () => {
 
         expect(screen.queryByRole('table')).toBeNull();
         expect(container.querySelector('table')).toBeNull();
-        expect(screen.queryByRole('button', { name: /Add Work Log/i })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Añadir registro/i })).toBeNull();
         expect(screen.queryByText(/cobrado|pendiente|pagado/i)).toBeNull();
     });
 
@@ -281,12 +281,12 @@ describe('ListPage en movil (#303)', () => {
         expect(screen.queryByText(/€/)).toBeNull();
     });
 
-    it('en escritorio mantiene la tabla y el boton Add Work Log', async () => {
+    it('en escritorio mantiene la tabla y el boton Añadir registro', async () => {
         mockedUseMobileLayout.mockReturnValue(false);
         render(<ListPage />, { wrapper: makeWrapper() });
 
         expect(await screen.findByRole('table')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Add Work Log/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Añadir registro/i })).toBeInTheDocument();
     });
 });
 

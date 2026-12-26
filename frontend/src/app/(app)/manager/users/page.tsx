@@ -19,6 +19,7 @@ import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
 import { PlanLimitInfo } from "@/lib/api/v2/types";
 import { describeLoadError } from "@/lib/api";
+import { getRoleLabel } from "@/lib/roles";
 
 import {
     DndContext,
@@ -62,7 +63,7 @@ function SortableUserItem({ user }: { user: any }) {
                 <div className="text-xs text-muted-foreground" data-sensitive>{user.email}</div>
             </div>
             <div className="text-xs text-muted-foreground">
-                {user._role}
+                {getRoleLabel(user._role)}
             </div>
         </div>
     );
@@ -96,7 +97,7 @@ export default function ManagerUsersPage() {
             if (!limit) return;
             setPendingLimit({
                 limit,
-                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                message: describeLoadError(error, "Se requiere confirmación para continuar."),
                 retry: () => {
                     memberStatusMutation.mutate({ ...variables, confirmOverLimit: true });
                 },
@@ -105,7 +106,7 @@ export default function ManagerUsersPage() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
             setPendingLimit(null);
-            toast({ title: "Estado membresía actualizado" });
+            toast({ title: "Estado de la membresía actualizado" });
         },    });
 
     const usersWithMeta = useMemo(() => {
@@ -211,7 +212,7 @@ export default function ManagerUsersPage() {
         },
         {
             accessorKey: "email",
-            header: "Email",
+            header: "Correo",
             cell: ({ row }) => <span data-sensitive>{row.original.email}</span>,
         },
         {
@@ -221,12 +222,12 @@ export default function ManagerUsersPage() {
                 const role = row.original._role;
                 if (!role) return <span className="text-xs text-muted-foreground">-</span>;
                 const roleMap: Record<string, { label: string, color: string }> = {
-                    admin: { label: 'Admin Empresa', color: 'bg-red-600' },
-                    manager: { label: 'Manager', color: 'bg-indigo-600' },
-                    worker: { label: 'Trabajador', color: 'bg-slate-200 text-slate-700' }
+                    admin: { label: getRoleLabel('admin'), color: 'bg-red-600' },
+                    manager: { label: getRoleLabel('manager'), color: 'bg-indigo-600' },
+                    worker: { label: getRoleLabel('worker'), color: 'bg-slate-200 text-slate-700' }
                 };
-                
-                const display = roleMap[role as string] || { label: role, color: 'bg-secondary text-secondary-foreground' };
+
+                const display = roleMap[role as string] || { label: getRoleLabel(role) || role, color: 'bg-secondary text-secondary-foreground' };
                 
                 return (
                     <Badge 
@@ -240,7 +241,7 @@ export default function ManagerUsersPage() {
         },
         {
             accessorKey: "_status",
-            header: "Estado en Empresa",
+            header: "Estado en la empresa",
             cell: ({ row }) => {
                 const user = row.original;
                 if (!user._status) return <span className="text-xs text-muted-foreground">-</span>;
@@ -296,7 +297,7 @@ export default function ManagerUsersPage() {
                     columns={columns}
                     data={sortedUsersWithMeta}
                     searchKey="email"
-                    searchPlaceholder="Buscar por email..."
+                    searchPlaceholder="Buscar por correo..."
                     onRowClick={(user) => {
                         router.push(`/manager/users/${user.id}`);
                     }}

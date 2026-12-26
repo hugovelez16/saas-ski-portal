@@ -87,7 +87,7 @@ export function PlanLimitWarning({ limit, message, isSubmitting = false, onConfi
 
     const isHardLimit = limit.code === "plan_hard_limit";
     const title = isHardLimit
-        ? `Limite del plan ${planName(limit.plan)}`
+        ? `Límite del plan ${planName(limit.plan)}`
         : `Superas el plan ${planName(limit.plan)}`;
 
     return (

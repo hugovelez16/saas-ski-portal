@@ -8,7 +8,6 @@ import {
     netByMonth,
 } from '@/lib/reports/report-types';
 import { generateTextReport } from '@/lib/reports/textGenerators';
-
 const defs = {
     particular: { label: 'Clase particular', unit: 'hours' },
     campamento: { label: 'Campamento', unit: 'days' },
@@ -53,6 +52,10 @@ describe('report-types', () => {
         it('uses the definition label or the capitalised type', () => {
             expect(resolveLabel('particular', defs.particular)).toBe('Clase particular');
             expect(resolveLabel('tutorial', undefined)).toBe('Tutorial');
+        });
+
+        it('humanizes the key when there is no label', () => {
+            expect(resolveLabel('clases_surf', undefined)).toBe('Clases surf');
         });
     });
 
@@ -108,6 +111,13 @@ describe('report-types', () => {
             expect(text).toContain('Clase particular: 2 (8 horas)');
             expect(text).toContain('Campamento: 1 (4 días)');
             expect(text).toContain('Tutorial: 1 (0 horas)');
+        });
+
+        it('names a log without description with the type label, never the key', () => {
+            const logOf = (type: string) => [{ id: 'l2', type, date: '2026-01-05' } as any];
+
+            expect(generateTextReport(logOf('particular'), context)).toContain(': Turno Clase particular');
+            expect(generateTextReport(logOf('clases_surf'), context)).toContain(': Turno Clases surf');
         });
 
         it('writes fixed types as turnos', () => {

@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { WorkLog, Company, WorkLogSummary } from "@/lib/types";
 import { WorklogDefinitions, buildTypeBlocks, blockQuantityText } from "@/lib/reports/report-types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 export interface ReportContext {
     company?: Company;
@@ -51,7 +52,9 @@ export const defaultTextGenerator: TextReportGenerator = (logs, context) => {
         }
 
         // Description or type
-        const description = log.description ? log.description.trim() : `Turno ${log.type}`;
+        const description = log.description
+            ? log.description.trim()
+            : `Turno ${getWorklogTypeLabel(context.worklogDefinitions, log.type)}`;
 
         return `- ${dateInfo}: ${description}`;
     });
@@ -59,16 +62,7 @@ export const defaultTextGenerator: TextReportGenerator = (logs, context) => {
     lines.push("\n--- RESUMEN ---");
     // Un bloque por tipo: etiqueta y unidad de la definicion de la empresa
     buildTypeBlocks(context.summary.byType, context.worklogDefinitions).forEach(block => {
-        // Etiqueta sin definicion: formatear el type (ej: fixed_shift -> Fixed Shift)
-        const label = context.worklogDefinitions?.[block.type]?.label
-            ? block.label
-            : (block.type || 'Desconocido')
-                .replace(/_/g, ' ')
-                .split(' ')
-                .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-                .join(' ');
-
-        lines.push(`${label}: ${block.logsCount} (${blockQuantityText(block)})`);
+        lines.push(`${block.label || 'Desconocido'}: ${block.logsCount} (${blockQuantityText(block)})`);
     });
 
     return lines.join('\n');

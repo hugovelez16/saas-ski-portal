@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const GROSS_RATE_MODE_LABEL = "Tarifa bruta (se descuentan los impuestos)";
-export const NET_RATE_MODE_LABEL = "Tarifa neta (sin deduccion)";
+export const NET_RATE_MODE_LABEL = "Tarifa neta (sin deducción)";
 export const SWITCH_TO_GROSS_LABEL = "Cambiar a tarifa bruta";
 export const SWITCH_TO_NET_LABEL = "Cambiar a tarifa neta";
 
@@ -17,7 +17,7 @@ export interface RateModeFieldProps {
 
 /**
  * Muestra el estado actual (tarifa neta o bruta) como texto fijo y debajo un boton
- * con la accion de cambio, evitando la ambiguedad de un interruptor.
+ * con la acción de cambio, evitando la ambigüedad de un interruptor.
  */
 export function RateModeField({
     isGross,

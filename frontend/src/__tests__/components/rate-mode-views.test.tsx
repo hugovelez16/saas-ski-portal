@@ -161,7 +161,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
 
         renderWithQuery(<ProfilePage />);
 
-        expect(await screen.findByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
         const switchBtn = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
@@ -172,7 +172,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
         expect(screen.getByLabelText(/IRPF/)).toBeInTheDocument();
         expect(mocks.updateUserRates).not.toHaveBeenCalled();
 
-        fireEvent.click(screen.getByRole("button", { name: "Guardar Tarifas" }));
+        fireEvent.click(screen.getByRole("button", { name: "Guardar tarifas" }));
 
         await waitFor(() => {
             expect(mocks.updateUserRates).toHaveBeenCalledWith(
@@ -205,12 +205,12 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
 
         renderWithQuery(<ProfilePage />);
 
-        expect(await screen.findByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         const switchBtn = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
         expect(switchBtn).toBeDisabled();
 
         fireEvent.click(switchBtn);
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
     });
 
     it("UserRatesEditDialog: cambia de neta a bruta sin interruptor y envia isGross true al guardar", async () => {
@@ -244,7 +244,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
             />
         );
 
-        expect(await screen.findByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Cambiar a tarifa bruta" }));
@@ -300,7 +300,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
 
         fireEvent.click(screen.getByRole("button", { name: "Cambiar a tarifa neta" }));
 
-        expect(screen.getByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(screen.getByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cambiar a tarifa bruta" })).toBeInTheDocument();
         expect(screen.queryByLabelText(/IRPF/)).not.toBeInTheDocument();
 
@@ -360,9 +360,9 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
             );
         });
 
-        fireEvent.click(await screen.findByRole("button", { name: "Rates" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Tarifas" }));
 
-        expect(await screen.findByText("Tarifa neta (sin deduccion)")).toBeInTheDocument();
+        expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Cambiar a tarifa bruta" }));

@@ -8,6 +8,7 @@ import { isForbiddenError } from "@/lib/api";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { WorkLogCalendar, colorForMember, workLogToEvent } from "@/components/work-log-calendar";
 import { CALENDAR_PAGE_KEYS } from "@/lib/calendar-preferences";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 interface DailyReportViewProps {
     companyId: string;
@@ -33,6 +34,7 @@ export function DailyReportView({ companyId }: DailyReportViewProps) {
         return (report?.logs ?? []).map((log) => {
             const member = members.find((m) => m.userId === log.userId);
             const name = [member?.firstName, member?.lastName].filter(Boolean).join(" ") || "Sin nombre";
+            const typeLabel = getWorklogTypeLabel(report?.workTypes, log.type);
             return workLogToEvent(
                 {
                     id: log.id,
@@ -48,7 +50,8 @@ export function DailyReportView({ companyId }: DailyReportViewProps) {
                     notes: null,
                 },
                 {
-                    title: `${name}: ${log.description || log.type}`,
+                    title: `${name}: ${log.description || typeLabel}`,
+                    typeLabel,
                     color: colorForMember(log.userId, orderedIds),
                 },
             );
