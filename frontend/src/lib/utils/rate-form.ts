@@ -51,7 +51,7 @@ export type ExtrasFormValues = Record<string, Record<string, ExtraFormEntry>>;
 
 type RatesConfigLike = Record<string, any> | null | undefined;
 /** `options` llega como cadenas (formato antiguo) u objetos `{ name, per_unit }`; se normaliza al leer. */
-type DefinitionsLike = Record<string, { options?: unknown } | undefined> | null | undefined;
+type DefinitionsLike = Record<string, { label?: unknown; options?: unknown } | undefined> | null | undefined;
 
 /**
  * Construye los valores iniciales de los pluses: una entrada por cada opcion
@@ -75,6 +75,27 @@ export function buildExtrasFormValues(
         }
     }
     return result;
+}
+
+/**
+ * Pluses sin importe (0, vacio o ausente) en el formulario de tarifas.
+ * Devuelve "<etiqueta del tipo o clave>: <nombre del plus>" en orden de definiciones.
+ */
+export function findExtrasWithoutAmount(
+    definitions: DefinitionsLike,
+    extras: ExtrasFormValues | undefined
+): string[] {
+    const pending: string[] = [];
+    for (const [key, def] of Object.entries(definitions || {})) {
+        const label = typeof def?.label === "string" && def.label ? def.label : key;
+        for (const option of normalizeWorklogOptions(def?.options)) {
+            const value = Number(extras?.[key]?.[option.name]?.value) || 0;
+            if (value === 0) {
+                pending.push(`${label}: ${option.name}`);
+            }
+        }
+    }
+    return pending;
 }
 
 /**
