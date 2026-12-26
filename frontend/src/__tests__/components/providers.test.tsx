@@ -7,7 +7,14 @@ import {
   stripUrl,
 } from "@/components/providers";
 import posthog from "posthog-js";
-import { maskSensitiveAttribute, stripRequestUrl } from "@/lib/posthog";
+import {
+  getRecordingBlocked,
+  maskSensitiveAttribute,
+  resetRecordingSession,
+  setRecordingSession,
+  stripRequestUrl,
+  subscribeRecordingSession,
+} from "@/lib/posthog";
 import type { ErrorNotification } from "@/lib/api";
 import { ToastAction, ToastProvider, ToastViewport } from "@/components/ui/toast";
 
@@ -118,6 +125,23 @@ describe("sanitizeEvent utility", () => {
     expect(result?.properties.$referrer).toBe("https://app.com/login");
     expect(result?.properties.$initial_current_url).toBe("https://app.com/page");
     expect(result?.properties.$initial_referrer).toBe("https://app.com/home");
+  });
+
+  // #481: la URL y el referrer de entrada de la sesion tambien se limpian de query y hash.
+  it("should sanitize $session_entry_url and $session_entry_referrer removing query and hash", () => {
+    const event = {
+      uuid: "evt1",
+      event: "$pageview",
+      properties: {
+        $session_entry_url: "https://app.com/dashboard?token=abc#top",
+        $session_entry_referrer: "https://app.com/login?from=reset#hash",
+      },
+    };
+
+    const result = sanitizeEvent(event);
+
+    expect(result?.properties.$session_entry_url).toBe("https://app.com/dashboard");
+    expect(result?.properties.$session_entry_referrer).toBe("https://app.com/login");
   });
 
   it("should sanitize URLs within $set object", () => {
@@ -272,6 +296,7 @@ describe("shouldRetryQuery", () => {
 describe("PostHogInit component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRecordingSession();
     pathnameState.current = "/";
     Object.defineProperty(posthog, "__loaded", {
       value: false,
@@ -319,6 +344,64 @@ describe("PostHogInit component", () => {
           maskTextSelector: "[data-sensitive]",
         }),
         before_send: expect.any(Function),
+      })
+    );
+  });
+
+  // #481 contrato 1: sin autocaptura, rage clicks, dead clicks ni heatmaps.
+  it("desactiva autocapture, rageclick, capture_dead_clicks y capture_heatmaps en init", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({
+        autocapture: false,
+        rageclick: false,
+        capture_dead_clicks: false,
+        capture_heatmaps: false,
+      })
+    );
+  });
+
+  // #481 revision: web vitals llevan la URL con query; no se activan desde la configuracion remota.
+  it("desactiva web_vitals en capture_performance sin tocar el resto de capture_performance", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({
+        capture_performance: expect.objectContaining({ web_vitals: false }),
+      })
+    );
+  });
+
+  // #481 revision: enmascara propiedades personales (query de URL) en propiedades de persona y de evento.
+  it("activa mask_personal_data_properties y enmascara el parametro token", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: ["token", "next"],
       })
     );
   });
@@ -453,6 +536,8 @@ describe("PostHogInit component", () => {
     (pathname) => {
       vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
       pathnameState.current = pathname;
+      // #481: la sesion debe estar resuelta como no suplantada para que la grabacion arranque.
+      act(() => setRecordingSession(false));
 
       render(
         <Providers>
@@ -473,6 +558,8 @@ describe("PostHogInit component", () => {
   it("detiene la grabacion al navegar a una ruta excluida", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     pathnameState.current = "/dashboard";
+    // #481: sesion resuelta como no suplantada antes del render.
+    act(() => setRecordingSession(false));
 
     const { rerender } = render(
       <Providers>
@@ -498,6 +585,8 @@ describe("PostHogInit component", () => {
   it("reanuda la grabacion al navegar desde una ruta excluida a una no excluida", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     pathnameState.current = "/login";
+    // #481: sesion resuelta como no suplantada antes del render.
+    act(() => setRecordingSession(false));
 
     const { rerender } = render(
       <Providers>
@@ -522,6 +611,8 @@ describe("PostHogInit component", () => {
   it("alterna stop y start en las navegaciones sucesivas", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     pathnameState.current = "/dashboard";
+    // #481: sesion resuelta como no suplantada antes del render.
+    act(() => setRecordingSession(false));
 
     const { rerender } = render(
       <Providers>
@@ -592,6 +683,195 @@ describe("PostHogInit component", () => {
     );
 
     expect(queryByTestId("posthog-provider")).toBeNull();
+  });
+});
+
+// #481: estado de la sesion de grabacion (store de src/lib/posthog.ts).
+describe("estado de la sesion de grabacion (#481)", () => {
+  beforeEach(() => {
+    resetRecordingSession();
+  });
+
+  afterEach(() => {
+    resetRecordingSession();
+  });
+
+  it("bloquea la grabacion mientras la sesion no esta resuelta", () => {
+    expect(getRecordingBlocked()).toBe(true);
+  });
+
+  it("permite la grabacion tras resolver una sesion no suplantada", () => {
+    act(() => setRecordingSession(false));
+    expect(getRecordingBlocked()).toBe(false);
+  });
+
+  it("bloquea la grabacion tras resolver una sesion suplantada", () => {
+    act(() => setRecordingSession(true));
+    expect(getRecordingBlocked()).toBe(true);
+  });
+
+  it("mantiene el bloqueo aunque despues llegue una sesion no suplantada (latch)", () => {
+    act(() => setRecordingSession(true));
+    act(() => setRecordingSession(false));
+    expect(getRecordingBlocked()).toBe(true);
+  });
+
+  it("mantiene el bloqueo aunque la sesion vuelva a null (latch)", () => {
+    act(() => setRecordingSession(true));
+    act(() => setRecordingSession(null));
+    expect(getRecordingBlocked()).toBe(true);
+  });
+
+  it("notifica a los suscriptores en cada cambio y deja de hacerlo tras desuscribirse", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeRecordingSession(listener);
+
+    act(() => setRecordingSession(false));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+    act(() => setRecordingSession(true));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("resetRecordingSession vuelve a null y quita el latch", () => {
+    act(() => setRecordingSession(true));
+    resetRecordingSession();
+    expect(getRecordingBlocked()).toBe(true);
+
+    act(() => setRecordingSession(false));
+    expect(getRecordingBlocked()).toBe(false);
+  });
+});
+
+// #481 contrato 4: la grabacion reacciona al estado de la sesion.
+describe("grabacion condicionada a la sesion (#481)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetRecordingSession();
+    pathnameState.current = "/dashboard";
+    Object.defineProperty(posthog, "__loaded", {
+      value: false,
+      writable: true,
+      configurable: true,
+    });
+    // Como el SDK real, init marca la instancia como cargada.
+    vi.mocked(posthog.init).mockImplementation(() => {
+      Object.defineProperty(posthog, "__loaded", {
+        value: true,
+        writable: true,
+        configurable: true,
+      });
+      return posthog;
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.mocked(posthog.init).mockReset();
+    resetRecordingSession();
+  });
+
+  it("deshabilita la grabacion en init mientras la sesion no esta resuelta", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({ disable_session_recording: true })
+    );
+  });
+
+  it("inicia la grabacion al resolverse la sesion como no suplantada", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    vi.mocked(posthog.startSessionRecording).mockClear();
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+
+    act(() => setRecordingSession(false));
+
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+    expect(posthog.stopSessionRecording).not.toHaveBeenCalled();
+  });
+
+  it("deshabilita la grabacion en init si la sesion ya esta resuelta como suplantada", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    act(() => setRecordingSession(true));
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({ disable_session_recording: true })
+    );
+  });
+
+  it("detiene la grabacion al resolverse la sesion como suplantada", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    act(() => setRecordingSession(false));
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    vi.mocked(posthog.startSessionRecording).mockClear();
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+
+    act(() => setRecordingSession(true));
+
+    expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(1);
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+  });
+
+  it("no reanuda la grabacion de una sesion suplantada al cambiar de ruta", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    const { rerender } = render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    act(() => setRecordingSession(true));
+    vi.mocked(posthog.startSessionRecording).mockClear();
+    vi.mocked(posthog.stopSessionRecording).mockClear();
+
+    pathnameState.current = "/manager/users";
+    rerender(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+  });
+
+  it("no reanuda la grabacion aunque despues la sesion se resuelva como no suplantada (latch)", () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+
+    render(
+      <Providers>
+        <div>Test</div>
+      </Providers>
+    );
+    act(() => setRecordingSession(true));
+    act(() => setRecordingSession(false));
+
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
   });
 });
 
