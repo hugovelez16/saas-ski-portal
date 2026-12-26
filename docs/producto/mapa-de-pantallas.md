@@ -68,7 +68,7 @@ Como llegar: el gestor no tiene entrada "Parte Diario" en el menu. El parte de u
 
 ### Ajustes de la empresa (ruta /manager/settings)
 
-Como llegar: no hay entrada en el menu de escritorio ni en el movil, y ningun boton lleva a ella: solo se abre escribiendo la ruta en el navegador. Sirve para cambiar los tipos de turno de la empresa. Pantalla "Ajustes de la empresa": tipos de turno, impuestos por defecto, tarifa bruta por defecto y modulos activos.
+Como llegar: entrada "Ajustes" en el menu lateral del gestor; en movil, boton "Más" y "Ajustes". Sirve para cambiar los tipos de turno de la empresa. Pantalla "Ajustes de la empresa": tipos de turno, impuestos por defecto, tarifa bruta por defecto y modulos activos.
 
 ## Administrador de plataforma
 
