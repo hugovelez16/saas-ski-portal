@@ -15,8 +15,9 @@ Estructura:
 - `application/use_cases/get_support_report.py`: `GetSupportReportUseCase` (issue #359).
 - `application/use_cases/update_support_report_status.py`: `UpdateSupportReportStatusUseCase` (issue #359).
 - `infrastructure/support_report_repository.py`: `SqlAlchemySupportReportRepository`.
-- `infrastructure/email_support_notifier.py`: `EmailSupportNotifier` (delega en
-  `backend/email_utils.py:send_support_report_email`).
+- `infrastructure/platform_support_notifier.py`: `PlatformSupportNotifier` (issue #469). Encola el aviso push
+  `pa_support_report_created` y programa en background el correo (`email_utils.send_support_report_email` con
+  destinatarios explicitos).
 - `infrastructure/support_rate_limiter.py`: `RedisSupportRateLimiter` (5 por hora, sobre
   `redis_manager.incr_with_expire`).
 
@@ -32,8 +33,11 @@ Estructura:
 - `user_id` y `company_id` salen siempre del token, nunca del cuerpo de la peticion.
 - El correo escapa en HTML todo el texto del usuario y del `technical_detail`; el asunto
   se reduce a una linea para evitar inyeccion de cabeceras.
-- Destinatario: variable `SUPPORT_EMAIL`, leida al enviar. Vacia o ausente: se registra y
-  no se envia nada.
+- Destinatarios del correo (#469): los PA activos sin fila de preferencias o con
+  `email_support_reports` no desactivado, mas `SUPPORT_EMAIL` si esta definida (sin duplicados).
+  Sin ninguno: se registra un warning y no se programa correo. El push se encola siempre.
+- El correo se programa como tarea de background; un fallo de cola o de SMTP se registra y no
+  afecta a la respuesta.
 
 ## Puertos
 
