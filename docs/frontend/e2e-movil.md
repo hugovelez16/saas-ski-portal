@@ -3,7 +3,7 @@
 Pruebas con Playwright (`frontend/e2e/mobile-shell.spec.ts`) que abren el frontend en dos viewports moviles y comprueban la barra de navegacion inferior:
 
 - `movil-vertical` (390x844): `nav[aria-label="Navegación principal"]` visible.
-- `movil-horizontal` (844x390): la barra no existe.
+- `movil-horizontal` (844x390): la barra es visible y compacta (issue #562, telefono horizontal tactil).
 
 Las pruebas mockean la API (`page.route` sobre `/api/**`) con un usuario worker activo de una empresa autonoma. No necesitan backend ni credenciales: solo el frontend.
 
