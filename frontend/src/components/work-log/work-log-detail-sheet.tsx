@@ -58,7 +58,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                     <div className="grid grid-cols-2 gap-3 rounded-lg border bg-slate-50 p-3">
                         <div className="min-w-0">
                             <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Empresa</h4>
-                            <p className="truncate font-medium">{company?.name || "-"}</p>
+                            <p data-sensitive className="truncate font-medium">{company?.name || "-"}</p>
                         </div>
                         <div className="min-w-0">
                             <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Fecha</h4>

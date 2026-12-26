@@ -490,7 +490,7 @@ export default function ReportsPage() {
                                     <SelectTrigger><SelectValue placeholder="Seleccionar empresa" /></SelectTrigger>
                                     <SelectContent>
                                         {accessibleCompanies.map(c => (
-                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                            <SelectItem key={c.id} value={c.id}><span data-sensitive>{c.name}</span></SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
