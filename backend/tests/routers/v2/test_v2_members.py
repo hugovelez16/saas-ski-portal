@@ -1757,3 +1757,126 @@ def test_pista_verde_preset_enforces_ten_monitors_and_one_manager(client, db):
     )
     assert promo_resp.status_code == 409, promo_resp.text
     assert promo_resp.json()["plan_limit"]["code"] == "plan_limit_confirmation_required"
+
+
+# --- Membresia propia (GET /members/me, R-ACC-106) ---
+
+
+def _me_url(company):
+    return f"{BASE}/{company.id}/members/me"
+
+
+def test_members_me_worker_gets_own_membership_with_saved_rates(client, db):
+    # R-ACC-106: el worker lee su propia membresia (tarifas e is_gross guardados).
+    company = make_company(db)
+    worker = make_user(db)
+    make_member(db, worker, company, role="worker", rates_config=NEW_RATES, is_gross=False)
+    as_user(client, worker, company)
+
+    resp = client.get(_me_url(company))
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert set(body.keys()) == MEMBER_KEYS
+    assert set(body["user"].keys()) == MEMBER_USER_KEYS
+    assert body["user_id"] == str(worker.id)
+    assert body["rates_config"] == NEW_RATES
+    assert body["is_gross"] is False
+    _assert_snake_case(body)
+
+
+def test_members_me_manager_gets_own_membership_not_the_worker(client, db):
+    # R-ACC-106: la respuesta es la membresia del usuario autenticado, no la de otro miembro.
+    s = _scenario(db)
+    as_user(client, s.manager, s.company)
+
+    resp = client.get(_me_url(s.company))
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["user_id"] == str(s.manager.id)
+    assert body["user_id"] != str(s.worker.id)
+    assert body["role"] == "manager"
+
+
+def test_members_me_pa_without_membership_gets_404(client, db):
+    # R-ACC-106: el PA actuando no tiene membresia en la empresa; recibe 404, nunca la de otro miembro.
+    s = _scenario(db)
+    as_user(client, s.pa, None)
+
+    resp = client.get(_me_url(s.company))
+
+    assert resp.status_code == 404, resp.text
+    assert "user_id" not in resp.json()
+
+
+def test_own_membership_rates_saved_by_worker_are_returned_on_reload(client, db):
+    # R-ACC-106 y R-TAR: guardar tarifas propias en empresa autonoma y releer /members/me.
+    company = make_company(db, is_managed=False)
+    worker = make_user(db)
+    make_member(db, worker, company, role="worker", rates_config=OLD_RATES)
+    as_user(client, worker, company)
+
+    put = client.put(f"{BASE}/{company.id}/members/{worker.id}/rates", json={"rates_config": NEW_RATES})
+    assert put.status_code == 200, put.text
+
+    resp = client.get(_me_url(company))
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["rates_config"] == NEW_RATES
+
+
+def test_own_membership_outsider_without_membership_gets_403_without_data(client, db):
+    # R-ACC-106 y R-ACC-61: un usuario sin membresia recibe el mismo 403 y ningun dato de otros miembros.
+    s = _scenario(db)
+    as_user(client, s.outsider, s.company)
+
+    resp = client.get(_me_url(s.company))
+
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["detail"] == MSG_NO_ACCESS
+    assert str(s.worker.id) not in resp.text
+    assert str(s.manager.id) not in resp.text
+    assert s.worker.email not in resp.text
+
+
+def test_own_membership_worker_of_a_asking_company_b_gets_403(client, db):
+    # R-ACC-61: aislamiento entre empresas; empresa ajena responde 403 y no se revela la membresia de B.
+    company_a = make_company(db)
+    company_b = make_company(db)
+    worker_a = make_user(db)
+    make_member(db, worker_a, company_a, role="worker")
+    other_b = _other_member(db, company_b, role="worker")
+    as_user(client, worker_a, company_a)
+
+    resp = client.get(_me_url(company_b))
+
+    assert resp.status_code == 403, resp.text
+    assert str(other_b.id) not in resp.text
+    assert str(worker_a.id) not in resp.text
+
+
+def test_own_membership_wrong_active_company_token_returns_403(client, db):
+    # R-ACC-33 y R-ACC-41: token de empresa activa A no sirve para leer /members/me de B.
+    company_a = make_company(db)
+    company_b = make_company(db)
+    user = make_user(db)
+    make_member(db, user, company_a, role="worker")
+    make_member(db, user, company_b, role="worker")
+    as_user(client, user, company_a)
+
+    resp = client.get(_me_url(company_b))
+
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["detail"] == MSG_SWITCH_COMPANY
+
+
+def test_members_me_returns_object_never_list(client, db):
+    # R-ACC-106: el contrato es un unico MemberOut, no un listado.
+    s = _scenario(db)
+    as_user(client, s.worker, s.company)
+
+    resp = client.get(_me_url(s.company))
+
+    assert resp.status_code == 200, resp.text
+    assert isinstance(resp.json(), dict)

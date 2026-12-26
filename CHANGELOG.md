@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- **Mis tarifas**: la tarifa base y los pluses guardados ya no vuelven a 0 al recargar; el miembro lee su propia membresia con el nuevo `GET /api/v2/companies/{id}/members/me` (R-ACC-106) (#549).
+
 ## [1.3.0] - 2026-12-26
 
 ### Tipo de Cambio SemVer
