@@ -26,7 +26,7 @@ const isActivePath = (pathname: string, href: string) =>
 
 const tabClass = (active: boolean) =>
     [
-        'flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs',
+        'flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs landscape:min-h-12 landscape:flex-row landscape:gap-2',
         active ? 'bg-slate-100 text-slate-900' : 'text-slate-500',
     ].join(' ');
 
@@ -59,11 +59,11 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
             data-keyboard-open={keyboardOpen ? 'true' : undefined}
             data-tutorial="bottom-nav"
             className={cn(
-                'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]',
+                'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] landscape:pl-[env(safe-area-inset-left)] landscape:pr-[env(safe-area-inset-right)]',
                 keyboardOpen && 'pointer-events-none hidden',
             )}
         >
-            <div className="flex items-end justify-around px-1">
+            <div className="flex items-end justify-around px-1 landscape:items-center">
                 {items.slice(0, 2).map(renderItem)}
 
                 {showCreate && (
@@ -72,7 +72,7 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
                             type="button"
                             onClick={onCreate}
                             aria-label="Añadir registro"
-                            className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md"
+                            className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md landscape:mt-0 landscape:h-11 landscape:w-11"
                         >
                             <Plus className="h-6 w-6" aria-hidden="true" />
                         </button>

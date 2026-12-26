@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // La sesion real va por cookies HttpOnly: aqui se mockea toda la API (`/api/v2/*`).
+// Proyectos: movil-vertical (390x844) y movil-horizontal (844x390), ambos con puntero tactil (#301, #562).
 
 const COMPANY_ID = "00000000-0000-4000-8000-000000000001";
 const USER_ID = "00000000-0000-4000-8000-000000000002";
@@ -32,7 +33,10 @@ const company = {
     is_active: true,
     is_managed: false,
     tax_config: {},
-    worklog_definitions: {},
+    // Tipo de turno activo: sin el, el "Añadir registro" no aparece (#338, #562).
+    worklog_definitions: {
+        clase: { name: "Clase", unit: "hours", is_active: true, per_unit: true },
+    },
     settings: { default_is_gross: false },
     platform_settings: {},
     created_at: NOW,
@@ -103,12 +107,10 @@ for (const screen of SCREENS) {
         await page.goto(screen.path);
         await page.waitForLoadState("networkidle");
 
+        // #562: en horizontal de telefono tambien se ve el shell movil y no el escritorio.
         const nav = page.locator('nav[aria-label="Navegación principal"]');
-        if (testInfo.project.name === "movil-vertical") {
-            await expect(nav).toBeVisible();
-        } else {
-            await expect(nav).toHaveCount(0);
-        }
+        await expect(nav).toBeVisible();
+        await expect(page.locator('[data-mobile-shell="true"]')).toBeVisible();
 
         await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-${screen.name}.png`, fullPage: false });
     });
@@ -118,14 +120,50 @@ test("hoja Más", async ({ page }, testInfo) => {
     await page.goto("/dashboard");
     await page.waitForLoadState("networkidle");
 
+    // #562: "Más" abre la hoja tanto en vertical como en horizontal.
     const nav = page.locator('nav[aria-label="Navegación principal"]');
-    if (testInfo.project.name === "movil-vertical") {
-        await expect(nav).toBeVisible();
-        await nav.getByRole("button", { name: /Más/ }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-    } else {
-        await expect(nav).toHaveCount(0);
-    }
+    await expect(nav).toBeVisible();
+    await nav.getByRole("button", { name: /Más/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
 
     await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-hoja-mas.png` });
+});
+
+test("barra inferior compacta en horizontal (max. 64 px)", async ({ page }, testInfo) => {
+    // #562: en 390 px de alto la barra no puede ocupar mas de 64 px
+    test.skip(testInfo.project.name !== "movil-horizontal", "solo aplica a horizontal");
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+
+    const box = await page.locator('nav[aria-label="Navegación principal"]').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeLessThanOrEqual(64);
+});
+
+test("sin menu lateral de escritorio en el shell movil", async ({ page }) => {
+    // #562: el escritorio tiene su menu propio (data-tutorial="menu"); en telefono no debe aparecer
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator('[data-mobile-shell="true"]')).toBeVisible();
+    await expect(page.locator('[data-tutorial="menu"]')).toHaveCount(0);
+});
+
+test("Añadir registro abre un dialogo con el formulario alcanzable", async ({ page }, testInfo) => {
+    // #562: el "+" de la barra debe abrir el alta de turno sin cortar el contenido en horizontal
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+
+    const nav = page.locator('nav[aria-label="Navegación principal"]');
+    const addButton = nav.getByRole("button", { name: "Añadir registro" });
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const submit = dialog.getByRole("button", { name: "Crear", exact: true });
+    await submit.scrollIntoViewIfNeeded();
+    await expect(submit).toBeInViewport();
+
+    await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-alta-registro.png` });
 });
