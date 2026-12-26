@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
+
 ## [1.2.0] - 2026-12-25
 
 ### Tipo de Cambio SemVer
