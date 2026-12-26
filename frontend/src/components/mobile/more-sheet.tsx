@@ -1,23 +1,20 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Building2, Ghost, HelpCircle, LifeBuoy, LogOut, MessageCircle, Scale, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
+import { Ghost, HelpCircle, LifeBuoy, LogOut, Smartphone, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
-import { getMyCompanies } from "@/lib/api/companies";
-import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
-import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useTutorial } from "@/components/help/tutorial";
 import { INSTALL_IPHONE_STEP_ID, resolveIphoneInstallVariant, type IphoneInstallVariant } from "@/lib/help";
 import { detectPushEnvironment } from "@/lib/push-platform";
 import { cn } from "@/lib/utils";
-import { getRoleLabel } from "@/lib/roles";
 
 // Issue #301: hoja "Más" del shell movil con las entradas que no caben en la barra.
 // Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y Sesión.
+// Issue #557: sin titulos de grupo y sin las filas Cambiar contexto, Asistente, WhatsApp e Informacion
+// legal (viven en el perfil y en el boton flotante de ayuda) para que la hoja quepa sin scroll.
 export interface MoreSheetItem {
     href: string;
     label: string;
@@ -37,14 +34,6 @@ const groupClass = "flex flex-col gap-1";
 
 const separatedGroupClass = `${groupClass} mt-2 border-t border-slate-200 pt-2`;
 
-function GroupHeading({ children }: { children: string }) {
-    return (
-        <p aria-hidden="true" className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-            {children}
-        </p>
-    );
-}
-
 const subscribeNoop = () => () => {};
 const getServerInstallVariant = (): IphoneInstallVariant | null => null;
 const getClientInstallVariant = (): IphoneInstallVariant | null =>
@@ -60,19 +49,6 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
         getServerInstallVariant,
     );
     const showInstallButton = installVariant !== null;
-    const whatsAppUrl = useSupportWhatsAppUrl();
-    const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
-
-    const { data: companies = [] } = useQuery({
-        queryKey: ["myCompanies"],
-        queryFn: getMyCompanies,
-        enabled: !!user,
-    });
-    const activeCompany = companies.find((c) => c.id === user?.activeCompanyId);
-    const roleLabel = getRoleLabel(
-        user?.isPlatformAdmin && !user?.activeRole ? "admin" : (user?.activeRole || "worker"),
-    );
-
     const close = () => onOpenChange(false);
 
     return (
@@ -88,7 +64,6 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                     <div className="mt-2 flex flex-col">
                         {items.length > 0 && (
                             <div role="group" aria-label="Secciones" className={groupClass}>
-                                <GroupHeading>Secciones</GroupHeading>
                                 {items.map((item) => {
                                     const Icon = item.icon;
                                     return (
@@ -102,34 +77,10 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                         )}
 
                         <div role="group" aria-label="Cuenta" className={items.length > 0 ? separatedGroupClass : groupClass}>
-                            <GroupHeading>Cuenta</GroupHeading>
                             <Link href="/profile" onClick={close} className={rowClass}>
                                 <User className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Perfil</span>
                             </Link>
-
-                            <button
-                                type="button"
-                                aria-label="Cambiar contexto"
-                                aria-describedby="more-sheet-scope-context"
-                                className={rowClass}
-                                onClick={() => {
-                                    close();
-                                    setIsScopeDialogOpen(true);
-                                }}
-                            >
-                                <Building2 className="h-5 w-5 shrink-0 text-slate-700" aria-hidden="true" />
-                                <div className="flex min-w-0 flex-1 flex-col items-start">
-                                    <span>Cambiar contexto</span>
-                                    <span
-                                        id="more-sheet-scope-context"
-                                        className="w-full truncate text-[10px] uppercase tracking-tighter text-slate-500"
-                                    >
-                                        {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ""}
-                                        {roleLabel}
-                                    </span>
-                                </div>
-                            </button>
 
                             {user?.isImpersonated && (
                                 <button
@@ -147,7 +98,6 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                         </div>
 
                         <div role="group" aria-label="Ayuda" className={separatedGroupClass}>
-                            <GroupHeading>Ayuda</GroupHeading>
                             <button
                                 type="button"
                                 className={rowClass}
@@ -176,11 +126,6 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 </button>
                             )}
 
-                            <Link href="/help" onClick={close} className={rowClass}>
-                                <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
-                                <span>Asistente</span>
-                            </Link>
-
                             <button
                                 type="button"
                                 className={rowClass}
@@ -192,26 +137,9 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 <LifeBuoy className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Soporte</span>
                             </button>
-
-                            <a
-                                href={whatsAppUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={close}
-                                className={cn(rowClass, "ph-no-capture")}
-                            >
-                                <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                                <span>WhatsApp</span>
-                            </a>
-
-                            <Link href="/aviso-legal" onClick={close} className={rowClass}>
-                                <Scale className="h-5 w-5 shrink-0" aria-hidden="true" />
-                                <span>Información legal</span>
-                            </Link>
                         </div>
 
                         <div role="group" aria-label="Sesión" className={separatedGroupClass}>
-                            <GroupHeading>Sesión</GroupHeading>
                             <button
                                 type="button"
                                 className={cn(rowClass, "text-red-600 hover:bg-red-50")}
@@ -227,7 +155,6 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                     </div>
                 </SheetContent>
             </Sheet>
-            <ScopeSelectionDialog open={isScopeDialogOpen} onOpenChange={setIsScopeDialogOpen} />
         </>
     );
 }
