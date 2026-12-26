@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- PostHog ya no captura eventos de los elementos pulsados (autocapture, rageclick, dead clicks, mapas de calor y web vitals desactivados), no graba las sesiones suplantadas ni antes de conocer la sesion, enmascara los parametros `token` y `next`, y elimina query y hash de las URL de entrada de sesion (#481).
+
 ## [1.2.0] - 2026-12-25
 
 ### Tipo de Cambio SemVer
