@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- Mis tarifas: avisa de los pluses sin importe (aviso visible en la tarjeta de tarifas y en el mensaje al guardar, sin impedir guardar) y la tarjeta de tipos de turno indica dónde se fija el importe (#563)
+
 ### Corregido
 
 - Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
