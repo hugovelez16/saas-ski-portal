@@ -28,6 +28,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
 - Las grabaciones de sesión de PostHog enmascaran el nombre de la empresa en las pantallas grabables (menú lateral, hoja "Más", selector de contexto, panel del manager, informes y diálogos de jornadas) (#485)
 - Detener la suplantación ya no muestra el error "company_id es obligatorio para el administrador de plataforma": la vuelta a `/admin/users` recarga la página completa (#507)
+- En "ver como" del administrador de plataforma ya no aparecen los botones "Añadir Registro" del panel de manager, ni arranca solo el tutorial de bienvenida, ni se invita a activar los avisos push (#447)
 
 ## [1.2.0] - 2026-12-25
 
