@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon, Settings } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -204,6 +204,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 managerItems.push(reportsItem);
             }
 
+            managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
+
             navGroups.push({
                 label: activeCompany?.name || "Manager Context",
                 items: managerItems
@@ -273,6 +275,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             if (reportsItem) {
                 managerItems.push(reportsItem);
             }
+
+            managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
 
             navGroups.push({
                 label: activeCompany?.name || "Manager",
