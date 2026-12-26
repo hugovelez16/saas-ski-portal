@@ -88,7 +88,7 @@ vi.mock('@/components/ui/sidebar', () => ({
 }));
 
 vi.mock('@/components/help/help-button', () => ({
-    HelpButton: () => null,
+    HelpButton: () => <button type="button" data-testid="help-button" />,
 }));
 
 vi.mock('@/components/push/push-preferences', () => ({
@@ -207,6 +207,36 @@ describe('Shell movil', () => {
         expect(screen.queryByText('Cerrar sesión')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Más' }));
         expect(screen.getByText('Cerrar sesión')).toBeInTheDocument();
+    });
+
+    // Issue #559: en movil HelpButton solo llega a traves de la cabecera, en una unica instancia.
+    it('en modo movil HelpButton aparece una sola vez, dentro de la cabecera', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const helpButtons = screen.getAllByTestId('help-button');
+        expect(helpButtons).toHaveLength(1);
+        expect(helpButtons[0].closest('header')).not.toBeNull();
+    });
+
+    // Issue #559: en escritorio HelpButton sigue en el shell, una vez y fuera de la cabecera.
+    it('en modo no movil HelpButton aparece una vez y fuera de la cabecera', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const helpButtons = screen.getAllByTestId('help-button');
+        expect(helpButtons).toHaveLength(1);
+        expect(helpButtons[0].closest('header')).toBeNull();
     });
 });
 

@@ -459,7 +459,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 user={user}
                             />
                         )}
-                        <HelpButton />
                     </div>
                 </SidebarProvider>
             </TutorialProvider>
