@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useModules } from '@/hooks/useModules';
 import { getAllWorkLogReport, getAllWorkLogs, getWorkLogReport, getWorkLogSummary } from '@/lib/api/v2/work-log-queries';
 import { getCompany, getCompanyMembers, getCompaniesDetailed } from '@/lib/api/companies';
+import { generateCsv, mkConfig } from 'export-to-csv';
 
 vi.mock('next/navigation', () => ({
     useRouter: vi.fn(() => ({ push: vi.fn() })),
@@ -161,6 +162,51 @@ describe('ReportsPage y PrintReportPage con modulo reports', () => {
         expect(getAllWorkLogs).not.toHaveBeenCalled();
         expect(getWorkLogSummary).not.toHaveBeenCalled();
         expect(getWorkLogReport).not.toHaveBeenCalled();
+    });
+
+    it('CSV de informes: fichero en espanol, separador ";", coma decimal y textos saneados', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-26T10:00:00'));
+        try {
+            vi.mocked(useAuth).mockReturnValue({
+                user: { id: 'u-1', activeRole: 'worker', activeCompanyId: 'comp-1' },
+                loading: false,
+            } as unknown as ReturnType<typeof useAuth>);
+            vi.mocked(useModules).mockReturnValue({
+                hasModule: (code: string) => code === 'reports',
+                isLoading: false,
+            } as unknown as ReturnType<typeof useModules>);
+            vi.mocked(getCompany).mockResolvedValue({
+                id: 'comp-1',
+                name: '=Escuela',
+                worklogDefinitions: { particular: { label: 'Clase particular', unit: 'hours' } },
+            } as never);
+            vi.mocked(getAllWorkLogReport).mockResolvedValue({
+                items: [{ id: 'wl-1', userId: '@u', companyId: 'comp-1', type: 'particular', startDate: '2026-12-10', netAmount: 40.5 }],
+            } as never);
+            let rows: Record<string, unknown>[] = [];
+            vi.mocked(generateCsv).mockReturnValue(((data: Record<string, unknown>[]) => {
+                rows = data;
+                return 'csv';
+            }) as never);
+
+            renderWithQuery(<ReportsPage />);
+            fireEvent.click(await screen.findByRole('button', { name: /Descargar CSV/i }));
+
+            await waitFor(() => expect(rows).toHaveLength(1));
+            expect(mkConfig).toHaveBeenCalledWith(
+                expect.objectContaining({ fieldSeparator: ';', filename: 'Report_diciembre_2026' })
+            );
+            expect(rows[0]).toMatchObject({
+                Fecha: '2026-12-10',
+                Tipo: 'Clase particular',
+                Empresa: "'=Escuela",
+                Usuario: "'@u",
+                Importe: '40,50',
+            });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('PrintReportPage bloquea el acceso sin modulo reports y no consulta turnos', () => {

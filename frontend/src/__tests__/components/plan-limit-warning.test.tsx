@@ -90,7 +90,8 @@ describe("PlanLimitWarning", () => {
 
         expect(screen.queryByRole("button", { name: "Confirmar y continuar" })).not.toBeInTheDocument();
         expect(screen.getByText(/Pista Negra/)).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
+        // Dos botones "Cerrar": el del pie y la X del dialogo.
+        expect(screen.getAllByRole("button", { name: "Cerrar" })).toHaveLength(2);
     });
 
     it("pulsar confirmar llama al callback y no cierra por si solo", () => {

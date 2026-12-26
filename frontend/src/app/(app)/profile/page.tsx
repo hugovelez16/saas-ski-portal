@@ -51,16 +51,16 @@ import { WorklogDefinitionsCard } from "@/components/profile/worklog-definitions
 
 // User Info Form
 const userFormSchema = z.object({
-  firstName: z.string().min(2),
-  lastName: z.string().min(2),
+  firstName: z.string().min(2, "El nombre debe tener al menos 2 caracteres."),
+  lastName: z.string().min(2, "El apellido debe tener al menos 2 caracteres."),
 });
 
 const passwordSchema = z.object({
-  current_password: z.string().min(1, "Current password is required"),
-  new_password: z.string().min(6, "New password must be at least 6 characters"),
-  confirm_password: z.string().min(6, "Confirm password must be at least 6 characters"),
+  current_password: z.string().min(1, "La contraseña actual es obligatoria."),
+  new_password: z.string().min(6, "La nueva contraseña debe tener al menos 6 caracteres."),
+  confirm_password: z.string().min(6, "La confirmación debe tener al menos 6 caracteres."),
 }).refine((data) => data.new_password === data.confirm_password, {
-  message: "Passwords don't match",
+  message: "Las contraseñas no coinciden.",
   path: ["confirm_password"],
 });
 
@@ -201,9 +201,9 @@ export default function ProfilePage() {
     mutationFn: (values: { firstName: string; lastName: string }) => updateMe(values),
     onSuccess: async () => {
       await checkAuth();
-      toast({ title: "Profile updated" });
+      toast({ title: "Perfil actualizado" });
     },
-    onError: () => toast({ title: "Failed to update profile", variant: "destructive" }),
+    onError: () => toast({ title: "No se pudo actualizar el perfil", variant: "destructive" }),
   });
 
   const passwordMutation = useMutation({
@@ -212,13 +212,13 @@ export default function ProfilePage() {
       new_password: values.new_password
     }),
     onSuccess: () => {
-      toast({ title: "Password updated successfully" });
+      toast({ title: "Contraseña actualizada correctamente" });
       passwordForm.reset();
     },
     onError: (error: any) => {
       toast({
-        title: "Failed to update password",
-        description: error.response?.data?.detail || "Please check your current password",
+        title: "No se pudo actualizar la contraseña",
+        description: error.response?.data?.detail || "Revisa que la contraseña actual sea correcta.",
         variant: "destructive"
       });
     },
@@ -286,7 +286,7 @@ export default function ProfilePage() {
 
     if (exceedsMaxTaxSum(currentCompany?.taxConfig, data.taxOverrides)) {
       toast({
-        title: "Error de validacion",
+        title: "Error de validación",
         description: "La suma efectiva de impuestos no puede superar el 100%.",
         variant: "destructive"
       });
@@ -343,10 +343,10 @@ export default function ProfilePage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Profile</h1>
+        <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Perfil</h1>
         {!isMobileLayout && (
           <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
-            Logout
+            Cerrar sesión
           </Button>
         )}
       </div>
@@ -375,8 +375,8 @@ export default function ProfilePage() {
             {/* User Info Section */}
             <Card>
               <CardHeader>
-                <CardTitle>User Information</CardTitle>
-                <CardDescription>Update your personal details.</CardDescription>
+                <CardTitle>Datos personales</CardTitle>
+                <CardDescription>Actualiza tus datos personales.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Form {...userForm}>
@@ -386,7 +386,7 @@ export default function ProfilePage() {
                   name="firstName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>First Name</FormLabel>
+                      <FormLabel>Nombre</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -399,7 +399,7 @@ export default function ProfilePage() {
                   name="lastName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Last Name</FormLabel>
+                      <FormLabel>Apellidos</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -411,7 +411,7 @@ export default function ProfilePage() {
                 <div className="md:col-span-2">
                   <Button type="submit" className="min-h-11" disabled={userMutation.isPending}>
                     {userMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Save Details
+                    Guardar datos
                   </Button>
                 </div>
               </form>
@@ -422,10 +422,10 @@ export default function ProfilePage() {
         {/* Password Change / First Password Setup Section */}
         <Card>
           <CardHeader>
-            <CardTitle>{hasPassword ? "Change Password" : "Crear contraseña"}</CardTitle>
+            <CardTitle>{hasPassword ? "Cambiar contraseña" : "Crear contraseña"}</CardTitle>
             <CardDescription>
               {hasPassword
-                ? "Ensure your account is using a long, random password to stay secure."
+                ? "Usa una contraseña larga y aleatoria para mantener tu cuenta segura."
                 : "Actualmente inicias sesión con Google y no tienes una contraseña propia. Para crear tu primera contraseña de forma segura, te enviaremos un enlace de confirmación a tu correo."}
             </CardDescription>
           </CardHeader>
@@ -438,7 +438,7 @@ export default function ProfilePage() {
                     name="current_password"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Current Password</FormLabel>
+                        <FormLabel>Contraseña actual</FormLabel>
                         <FormControl>
                           <Input type="password" placeholder="******" {...field} />
                         </FormControl>
@@ -453,7 +453,7 @@ export default function ProfilePage() {
                     name="new_password"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>New Password</FormLabel>
+                        <FormLabel>Nueva contraseña</FormLabel>
                         <FormControl>
                           <Input type="password" placeholder="******" {...field} />
                         </FormControl>
@@ -466,7 +466,7 @@ export default function ProfilePage() {
                     name="confirm_password"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Confirm New Password</FormLabel>
+                        <FormLabel>Confirmar nueva contraseña</FormLabel>
                         <FormControl>
                           <Input type="password" placeholder="******" {...field} />
                         </FormControl>
@@ -478,7 +478,7 @@ export default function ProfilePage() {
                   <div className="md:col-span-2">
                     <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
                       {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Update Password
+                      Actualizar contraseña
                     </Button>
                   </div>
                 </form>
@@ -582,16 +582,16 @@ export default function ProfilePage() {
                 <CardHeader>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
-                      <CardTitle>Tarifas de la Empresa</CardTitle>
+                      <CardTitle>Tarifas de la empresa</CardTitle>
                       <CardDescription>
                         {canEditRates 
                           ? "Gestiona tus tarifas para la empresa activa."
-                          : "Consulta las tarifas fijadas por la dirección (Modo Gestionado)."}
+                          : "Consulta las tarifas fijadas por la dirección (Modo gestionado)."}
                       </CardDescription>
                     </div>
                     {isCompanyManaged && (
                       <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        Modo Gestionado
+                        Modo gestionado
                       </Badge>
                     )}
                   </div>
@@ -730,7 +730,7 @@ export default function ProfilePage() {
                       {canEditRates && (
                         <Button className="min-h-11" disabled={rateMutation.isPending || !isRateFormDirty} type="submit">
                           {rateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          Guardar Tarifas
+                          Guardar tarifas
                         </Button>
                       )}
                     </form>

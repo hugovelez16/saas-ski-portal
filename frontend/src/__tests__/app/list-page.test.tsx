@@ -129,7 +129,7 @@ describe('Lista de turnos (ListPage)', () => {
         mockedGet.mockResolvedValue({ data: [], headers: { 'x-total-count': '0' } } as any);
         render(<ListPage />);
 
-        expect(await screen.findByText('No records found.')).toBeInTheDocument();
+        expect(await screen.findByText('No se han encontrado registros.')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -138,6 +138,6 @@ describe('Lista de turnos (ListPage)', () => {
         render(<ListPage />);
 
         expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los turnos.');
-        expect(screen.queryByText('No records found.')).not.toBeInTheDocument();
+        expect(screen.queryByText('No se han encontrado registros.')).not.toBeInTheDocument();
     });
 });

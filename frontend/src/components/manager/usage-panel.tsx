@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCompanyUsage, type UsagePanel as UsagePanelData } from "@/lib/api/v2/usage";
 import { planLabel } from "@/lib/plan-names";
+import { formatCurrency } from "@/lib/utils";
 
 interface UsagePanelProps {
     companyId: string;
@@ -36,7 +37,7 @@ function importeText(data: UsagePanelData): string {
         return "Importe previsto: no disponible para planes personalizados";
     }
     if (data.estimated_total === null) return "Importe previsto: sin dato";
-    return `Importe previsto: ${data.estimated_total} EUR (sin IVA)`;
+    return `Importe previsto: ${formatCurrency(data.estimated_total)} (sin IVA)`;
 }
 
 function UsageDetail({ data }: { data: UsagePanelData }) {

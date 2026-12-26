@@ -20,8 +20,8 @@ import { createSupportReport, type SupportReportCreate } from "@/lib/api/v2/supp
 const SUBJECT_MAX = 200;
 const DESCRIPTION_MAX = 5000;
 const URL_MAX = 2000;
-const RATE_LIMIT_MESSAGE = "Has alcanzado el limite de reportes por hora. Intentalo mas tarde.";
-const GENERIC_ERROR_MESSAGE = "No se ha podido enviar el reporte. Intentalo de nuevo.";
+const RATE_LIMIT_MESSAGE = "Has alcanzado el límite de reportes por hora. Inténtalo más tarde.";
+const GENERIC_ERROR_MESSAGE = "No se ha podido enviar el reporte. Inténtalo de nuevo.";
 
 type SupportReportDialogProps = {
   open: boolean;
@@ -110,7 +110,7 @@ function SupportReportForm({
     } else {
       const errors = {
         subject: subject.trim() ? undefined : "El asunto es obligatorio",
-        description: description.trim() ? undefined : "La descripcion es obligatoria",
+        description: description.trim() ? undefined : "La descripción es obligatoria",
       };
       setFieldErrors(errors);
       if (errors.subject || errors.description) return;
@@ -140,7 +140,7 @@ function SupportReportForm({
       <>
         <DialogHeader>
           <DialogTitle>Soporte</DialogTitle>
-          <DialogDescription>El equipo de soporte revisara tu reporte.</DialogDescription>
+          <DialogDescription>El equipo de soporte revisará tu reporte.</DialogDescription>
         </DialogHeader>
         <p role="status" className="text-sm">
           Reporte enviado
@@ -162,7 +162,7 @@ function SupportReportForm({
         <DialogTitle>{isErrorMode ? "Enviar error a soporte" : "Contactar con soporte"}</DialogTitle>
         <DialogDescription>
           {isErrorMode
-            ? "Se enviaran los datos tecnicos del error para su revision."
+            ? "Se enviarán los datos técnicos del error para su revisión."
             : "Describe el problema para que soporte pueda revisarlo."}
         </DialogDescription>
       </DialogHeader>
@@ -194,7 +194,7 @@ function SupportReportForm({
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor={descriptionId}>Descripcion</Label>
+            <Label htmlFor={descriptionId}>Descripción</Label>
             <Textarea
               id={descriptionId}
               rows={5}

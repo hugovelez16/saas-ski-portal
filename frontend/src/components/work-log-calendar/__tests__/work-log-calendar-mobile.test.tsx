@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { WorkLogCalendarInner } from '../work-log-calendar';
 import { workLogToEvent, type CalendarLog } from '../work-log-events';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
@@ -299,7 +299,8 @@ describe('WorkLogCalendarInner en movil sin vista horaria y etiquetas (#340)', (
         expect(screen.queryByText('curso_semanal')).toBeNull();
     });
 
-    it('en escritorio en listWeek conserva log.type aunque el evento incluya typeLabel', async () => {
+    // #491: la vista lista muestra la etiqueta del tipo, nunca la clave.
+    it('en escritorio en listWeek muestra typeLabel como tipo y nunca la clave', async () => {
         mockedUseMobileLayout.mockReturnValue(false);
         const todayStr = localDateStr(new Date());
         const logSinDesc: CalendarLog = {
@@ -324,8 +325,10 @@ describe('WorkLogCalendarInner en movil sin vista horaria y etiquetas (#340)', (
             />,
         );
 
-        expect(await screen.findByText('Curso semanal')).toBeInTheDocument();
-        expect(container.querySelector('.work-log-event-type')?.textContent).toBe('curso_semanal');
+        await waitFor(() => {
+            expect(container.querySelector('.work-log-event-type')?.textContent).toBe('Curso semanal');
+        });
+        expect(screen.queryByText('curso_semanal')).toBeNull();
 
         rerender(
             <WorkLogCalendarInner
@@ -336,6 +339,7 @@ describe('WorkLogCalendarInner en movil sin vista horaria y etiquetas (#340)', (
         );
 
         expect(await screen.findByText('Grupo A')).toBeInTheDocument();
-        expect(container.querySelector('.work-log-event-type')?.textContent).toBe('curso_semanal');
+        expect(container.querySelector('.work-log-event-type')?.textContent).toBe('Curso semanal');
+        expect(screen.queryByText('curso_semanal')).toBeNull();
     });
 });

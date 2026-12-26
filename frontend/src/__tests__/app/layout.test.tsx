@@ -270,6 +270,38 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.queryByText('Informes Personales')).not.toBeInTheDocument();
     });
 
+    // #491: el menu del trabajador usa "Inicio" para el panel; el del gestor conserva "Dashboard".
+    it('#491 worker ve "Inicio" en el menu y no "Dashboard"', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@vesotel.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(screen.getAllByText('Inicio').length).toBeGreaterThan(0);
+        expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    });
+
     it('omite LegalFooter del pie del layout operativo pero mantiene AppVersion y el enlace legal directo en Sidebar', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {

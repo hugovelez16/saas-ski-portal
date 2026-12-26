@@ -11,7 +11,7 @@ const EMPRESA_ID = crypto.randomUUID();
 const USUARIO_ID = crypto.randomUUID();
 
 const MENSAJE_SUPLANTACION = "En modo suplantación (solo lectura) no se pueden enviar avisos.";
-const MENSAJE_SOLO_MANAGER = "Solo el manager de la empresa puede enviar avisos al equipo.";
+const MENSAJE_SOLO_MANAGER = "Solo el gestor de la empresa puede enviar avisos al equipo.";
 
 vi.mock("@/context/AuthContext", () => ({
     useAuth: vi.fn(),

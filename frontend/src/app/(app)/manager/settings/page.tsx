@@ -37,7 +37,7 @@ export default function ManagerSettingsPage() {
             <div className="p-6">
                 <Card className="bg-yellow-50 border-yellow-200 dark:bg-yellow-950/20 dark:border-yellow-900/50">
                     <CardContent className="pt-6 text-yellow-800 dark:text-yellow-200">
-                        No se ha seleccionado ninguna empresa. Por favor, selecciona una empresa activa para ver su configuracion.
+                        No se ha seleccionado ninguna empresa. Por favor, selecciona una empresa activa para ver su configuración.
                     </CardContent>
                 </Card>
             </div>
@@ -49,7 +49,7 @@ export default function ManagerSettingsPage() {
             <div className="p-6">
                 <Card>
                     <CardContent className="pt-6 text-muted-foreground">
-                        No se encontro la informacion de la empresa seleccionada.
+                        No se encontró la información de la empresa seleccionada.
                     </CardContent>
                 </Card>
             </div>

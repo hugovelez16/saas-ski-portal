@@ -6,7 +6,7 @@ interface Props {
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
     active: { label: "Activo", variant: "default" },
-    trial: { label: "Trial", variant: "secondary" },
+    trial: { label: "Prueba", variant: "secondary" },
     cancelled: { label: "Cancelado", variant: "destructive" },
     expired: { label: "Expirado", variant: "outline" },
 };

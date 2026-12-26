@@ -349,19 +349,19 @@ export function UserCreateWorkLogDialog({
                 {children ?? (
                     <Button>
                         <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Work Log
+                        Añadir registro
                     </Button>
                 )}
             </DialogTrigger>
             <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>{logToEdit ? "Edit Work Log" : "Add Work Log"}</DialogTitle>
+                    <DialogTitle>{logToEdit ? "Editar registro" : "Añadir registro"}</DialogTitle>
                     <DialogDescription>
                         {logToEdit
-                            ? "Modify the details of this work log."
+                            ? "Modifica los datos de este registro."
                             : user.firstName
-                                ? <>Add a new work log for <span data-sensitive>{user.firstName} {user.lastName || ''}</span>.</>
-                                : "Add a new work log to your history."}
+                                ? <>Añade un nuevo registro para <span data-sensitive>{user.firstName} {user.lastName || ''}</span>.</>
+                                : "Añade un nuevo registro a tu historial."}
                     </DialogDescription>
                     {/* Shared Form */}
                     <WorkLogForm

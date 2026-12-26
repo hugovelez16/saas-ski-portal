@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DynamicBillingRow } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/data-table";
 import { useRouter } from "next/navigation";
 import { User, Calculator } from "lucide-react";
@@ -62,7 +63,7 @@ export function BillingBreakdownDialog({ open, onOpenChange, row, worklogDefs }:
                                     .map(([typeKey, summary]) => {
                                         const def = worklogDefs[typeKey];
                                         const unit = def?.unit ?? 'hours';
-                                        const label = def?.label ?? typeKey;
+                                        const label = getWorklogTypeLabel(worklogDefs, typeKey);
                                         const qtyStr = unit === 'hours'
                                             ? `${summary.quantity.toFixed(2)} h`
                                             : unit === 'fixed'

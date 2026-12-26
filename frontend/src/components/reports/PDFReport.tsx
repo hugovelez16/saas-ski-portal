@@ -4,8 +4,10 @@
 import React, { useMemo } from 'react';
 import { Page, Text, View, Document, StyleSheet, Font } from '@react-pdf/renderer';
 import { format, eachDayOfInterval, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { WorkLog, WorkLogSummary } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
+import { getWorklogTypeLabel } from '@/lib/worklog-definitions';
 import { WorklogDefinitions, buildTypeBlocks, blockQuantity, netByMonth } from '@/lib/reports/report-types';
 
 // Register standard fonts
@@ -271,7 +273,7 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
     );
 
     const monthlyNet = useMemo(
-        () => netByMonth(summary.byDay, date => format(parseISO(date), 'MMMM yyyy')),
+        () => netByMonth(summary.byDay, date => format(parseISO(date), 'MMMM yyyy', { locale: es })),
         [summary]
     );
 
@@ -301,7 +303,7 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
         });
         sorted.forEach(log => {
             const d = new Date(log.date || log.startDate || log.createdAt);
-            const key = format(d, 'MMMM yyyy');
+            const key = format(d, 'MMMM yyyy', { locale: es });
             if (!groups.has(key)) groups.set(key, []);
             groups.get(key)!.push(log);
         });
@@ -407,7 +409,7 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
                                         )}
                                     </View>
                                     <View style={styles.colType}>
-                                        <Text style={[styles.tableCell, { textTransform: 'capitalize' }]}>{log.type}</Text>
+                                        <Text style={[styles.tableCell, { textTransform: 'capitalize' }]}>{getWorklogTypeLabel(worklogDefinitions, log.type)}</Text>
                                     </View>
                                     <View style={styles.colClient}>
                                         <Text style={styles.tableCell}>{log.extraData?.client || log.description || '-'}</Text>
@@ -415,12 +417,12 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
                                     <View style={[styles.colDetail, { flexDirection: 'row', flexWrap: 'wrap', gap: 2 }]}>
                                         {log.hasCoordination && (
                                             <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 }}>
-                                                <Text style={{ fontSize: 7, color: '#1e40af' }}>Coord</Text>
+                                                <Text style={{ fontSize: 7, color: '#1e40af' }}>Coord.</Text>
                                             </View>
                                         )}
                                         {log.hasNight && (
                                             <View style={{ backgroundColor: '#e0e7ff', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 }}>
-                                                <Text style={{ fontSize: 7, color: '#3730a3' }}>Noct</Text>
+                                                <Text style={{ fontSize: 7, color: '#3730a3' }}>Noct.</Text>
                                             </View>
                                         )}
                                     </View>
@@ -445,7 +447,7 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
                     </View>
                 ))}
 
-                <Text style={styles.footer} fixed>Reporte Oficial - Ski Vesotel</Text>
+                <Text style={styles.footer} fixed>Informe Oficial - Ski Vesotel</Text>
             </Page>
         </Document>
     );

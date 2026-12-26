@@ -475,7 +475,7 @@ describe('CalendarPage en movil: unidades, etiquetas y cambio de empresa (#340)'
         expect(client.getQueryData(['workLogs', companyBId])).toEqual([logB]);
     });
 
-    it('en escritorio mantiene las 4 vistas y no pasa typeLabel aunque la empresa sea solo days', async () => {
+    it('en escritorio mantiene las 4 vistas y pasa la etiqueta del tipo como typeLabel', async () => {
         mockedUseMobileLayout.mockReturnValue(false);
         const todayStr = localDateStr(new Date());
         mockedGetCompany.mockResolvedValue(
@@ -506,8 +506,8 @@ describe('CalendarPage en movil: unidades, etiquetas y cambio de empresa (#340)'
             'timeGridDay',
             'listWeek',
         ]);
-        expect(calendarProps.current?.events[0].title).toBe('curso_semanal');
-        expect(calendarProps.current?.events[0].extendedProps?.typeLabel).toBeUndefined();
+        expect(calendarProps.current?.events[0].title).toBe('Curso semanal');
+        expect(calendarProps.current?.events[0].extendedProps?.typeLabel).toBe('Curso semanal');
     });
 });
 

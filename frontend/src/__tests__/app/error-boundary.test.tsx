@@ -49,7 +49,7 @@ describe("AppError (app/(app)/error.tsx)", () => {
     const body = createSupportReportMock.mock.calls[0][0] as Record<string, unknown>;
     expect(body).toMatchObject({
       type: "error",
-      subject: "Error de la aplicacion",
+      subject: "Error de la aplicación",
     });
     const technical = body.technical_detail as Record<string, unknown>;
     expect(technical.message).toBe(message);

@@ -28,6 +28,8 @@ import { getUsers } from "@/lib/api/users";
 import { getAllWorkLogReport, getWorkLogReport } from "@/lib/api/v2/work-log-queries";
 import { useModules } from "@/hooks/useModules";
 import { Company } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
 
 export default function ReportsPage() {
     const { user } = useAuth();
@@ -226,7 +228,7 @@ export default function ReportsPage() {
             start = startOfMonth(setMonth(setYear(new Date(), parseInt(selectedYear)), parseInt(selectedMonth)));
             end = endOfMonth(start);
             title = `Reporte ${format(start, 'MMMM yyyy', { locale: es })}`;
-            filename = `${prefix}_${format(start, 'MMMM_yyyy')}`;
+            filename = `${prefix}_${format(start, 'MMMM_yyyy', { locale: es })}`;
         } else if (mode === "season") {
             const range = getSeasonRange(selectedSeason);
             start = range.start;
@@ -448,15 +450,15 @@ export default function ReportsPage() {
                 setLoading(null);
                 return;
             }
-            const csvConfig = mkConfig({ useKeysAsHeaders: true, filename: range.filename });
+            const csvConfig = mkConfig({ fieldSeparator: ';', useKeysAsHeaders: true, filename: range.filename });
             const data = logs.map(log => {
-                const companyName = companies.find(c => c.id === log.companyId)?.name || log.companyId || 'N/A';
+                const company = companies.find(c => c.id === log.companyId);
                 return {
-                    Date: log.date || log.startDate || '',
-                    Type: log.type,
-                    Company: companyName,
-                    User: userOptions.find(u => u.id === log.userId)?.name || log.userId,
-                    Amount: Number(log.netAmount ?? log.grossAmount ?? log.amount ?? 0)
+                    Fecha: sanitizeCsvText(log.date || log.startDate || ''),
+                    Tipo: sanitizeCsvText(getWorklogTypeLabel(company?.worklogDefinitions, log.type)),
+                    Empresa: sanitizeCsvText(company?.name || log.companyId || 'N/A'),
+                    Usuario: sanitizeCsvText(userOptions.find(u => u.id === log.userId)?.name || log.userId),
+                    Importe: toDecimalComma(Number(log.netAmount ?? log.grossAmount ?? log.amount ?? 0))
                 };
             });
             const csv = generateCsv(csvConfig)(data);

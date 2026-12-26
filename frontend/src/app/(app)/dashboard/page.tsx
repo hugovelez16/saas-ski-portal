@@ -112,7 +112,7 @@ export default function DashboardPage() {
   return (
     <div className={cn("flex-1 space-y-4 pt-6", isMobile ? "p-4" : "p-8")}>
       <div className="flex items-center justify-between space-y-2">
-        <h2 className={cn("font-bold tracking-tight", isMobile ? "text-xl" : "text-3xl")}>Dashboard</h2>
+        <h2 className={cn("font-bold tracking-tight", isMobile ? "text-xl" : "text-3xl")}>Mi panel</h2>
         <div className="flex items-center space-x-2">
           {/* Issue #338: sin tipos de turno activos en la empresa no hay alta */}
           {hasActiveWorklogTypes(activeCompany?.worklogDefinitions) && (
@@ -172,7 +172,7 @@ export default function DashboardPage() {
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-slate-100 p-1 rounded-lg">
           <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Vista General</TabsTrigger>
-          <TabsTrigger value="analytics" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Analitica</TabsTrigger>
+          <TabsTrigger value="analytics" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">Analítica</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 animate-in fade-in-50 duration-300">

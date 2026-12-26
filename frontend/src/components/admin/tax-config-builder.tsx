@@ -52,9 +52,9 @@ export function validateTaxRows(rows: TaxRow[]): { errors: Record<number, TaxRow
         const name = row.key.trim();
         const rowErrors: TaxRowErrors = {};
         if (name.length === 0) {
-            rowErrors.key = "El nombre no puede estar vacio.";
+            rowErrors.key = "El nombre no puede estar vacío.";
         } else if (name.length > TAX_NAME_MAX) {
-            rowErrors.key = `El nombre admite como maximo ${TAX_NAME_MAX} caracteres.`;
+            rowErrors.key = `El nombre admite como máximo ${TAX_NAME_MAX} caracteres.`;
         } else if (seen.has(name)) {
             rowErrors.key = "Nombre duplicado.";
         } else {
@@ -64,7 +64,7 @@ export function validateTaxRows(rows: TaxRow[]): { errors: Record<number, TaxRow
         const raw = row.value.trim();
         const n = parsePercentNumber(raw);
         if (raw === "" || !Number.isFinite(n)) {
-            rowErrors.value = "Introduce un numero.";
+            rowErrors.value = "Introduce un número.";
         } else if (n < 0 || n > 100) {
             rowErrors.value = "El valor debe estar entre 0 y 100.";
         }
@@ -73,7 +73,7 @@ export function validateTaxRows(rows: TaxRow[]): { errors: Record<number, TaxRow
     const totalPercent = calculateTaxRowsSumPercent(rows);
     let global: string | undefined;
     if (rows.length > TAX_MAX_ENTRIES) {
-        global = `Maximo ${TAX_MAX_ENTRIES} impuestos.`;
+        global = `Máximo ${TAX_MAX_ENTRIES} impuestos.`;
     } else if (totalPercent > 100) {
         global = "La suma de los impuestos no puede superar el 100%.";
     }
@@ -181,7 +181,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
 
                 {rows.length === 0 && (
                     <div className="text-center py-6 border border-dashed rounded-lg text-muted-foreground text-sm">
-                        No hay impuestos configurados todavia.
+                        No hay impuestos configurados todavía.
                     </div>
                 )}
             </div>
@@ -199,7 +199,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
                         </div>
                         {exceedsLimit && (
                             <p className="text-sm text-destructive px-1" role="alert">
-                                La suma de los impuestos supera el 100% (maximo 100%).
+                                La suma de los impuestos supera el 100% (máximo 100%).
                             </p>
                         )}
                     </div>
@@ -217,7 +217,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
                     className="flex-1 border-dashed"
                 >
                     <Plus className="h-4 w-4 mr-2" />
-                    Anadir impuesto
+                    Añadir impuesto
                 </Button>
                 <Button type="button" onClick={handleSave} className="min-w-[120px]">
                     <Save className="h-4 w-4 mr-2" />

@@ -207,7 +207,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
 
             navGroups.push({
-                label: activeCompany?.name || "Manager Context",
+                label: activeCompany?.name || "Mi escuela",
                 sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
@@ -221,7 +221,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             }
 
             navGroups.push({
-                label: "Worker Context",
+                label: "Mi trabajo",
                 items: items
             });
         }
@@ -280,7 +280,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
 
             navGroups.push({
-                label: activeCompany?.name || "Manager",
+                label: activeCompany?.name || "Gestión",
                 sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
@@ -360,7 +360,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <p className="text-sm text-slate-500 mb-8">{SUSPENDED_COMPANY_MESSAGE}</p>
                     {CONTACT_EMAIL && (
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 mb-8">
-                            <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto Administrador</p>
+                            <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto del administrador</p>
                             <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline">
                                 {CONTACT_EMAIL}
                             </a>
@@ -373,7 +373,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         }}
                         className="w-full"
                     >
-                        Cerrar Sesión
+                        Cerrar sesión
                     </Button>
                 </div>
             </div>

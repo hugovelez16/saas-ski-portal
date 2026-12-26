@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Clock, FileText, Users, Coins, Wallet } from "lucide-react";
 import { DateRangeFilter } from "@/components/manager/date-range-filter";
 import { DateRange } from "react-day-picker";
+import { formatCurrency } from "@/lib/utils";
 
 export type DashboardPeriod = "today" | "week" | "month" | "last_month" | "season" | "custom";
 
@@ -44,15 +45,6 @@ export function DashboardKpis({
         { key: "season", label: "Temporada" },
         { key: "custom", label: "Personalizado" },
     ];
-
-    const formatCurrency = (val: number) => {
-        return new Intl.NumberFormat("es-ES", {
-            style: "currency",
-            currency: "EUR",
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        }).format(val);
-    };
 
     // Unify financial KPI if gross and net are identical or single price
     const isFinancialUnified = kpis.isSinglePrice || Math.abs(kpis.totalGross - kpis.totalNet) < 0.01 || kpis.totalGross === 0;

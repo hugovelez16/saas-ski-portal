@@ -85,7 +85,7 @@ describe("ProfilePage", () => {
 
         renderProfile();
 
-        expect(await screen.findByText("User Information")).toBeInTheDocument();
+        expect(await screen.findByText("Datos personales")).toBeInTheDocument();
         expect(screen.queryByText("Empresa de Inicio (Login)")).not.toBeInTheDocument();
         expect(screen.queryByText("Seleccionar empresa de inicio")).not.toBeInTheDocument();
     });
@@ -103,7 +103,7 @@ describe("ProfilePage", () => {
 
         renderProfile();
 
-        expect(await screen.findByText("User Information")).toBeInTheDocument();
+        expect(await screen.findByText("Datos personales")).toBeInTheDocument();
 
         const nav = screen.getByRole("navigation", { name: "Información legal" });
         const links = within(nav).getAllByRole("link");
@@ -129,9 +129,9 @@ describe("ProfilePage", () => {
 
         renderProfile();
 
-        expect(await screen.findByText("Change Password")).toBeInTheDocument();
-        expect(screen.getByLabelText("Current Password")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Update Password" })).toBeInTheDocument();
+        expect(await screen.findByText("Cambiar contraseña")).toBeInTheDocument();
+        expect(screen.getByLabelText("Contraseña actual")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Actualizar contraseña" })).toBeInTheDocument();
         expect(screen.queryByText("Crear contraseña")).not.toBeInTheDocument();
     });
 
@@ -153,7 +153,7 @@ describe("ProfilePage", () => {
         expect(await screen.findByText("Crear contraseña")).toBeInTheDocument();
         expect(screen.getByText(/inicias sesión con Google/i)).toBeInTheDocument();
         expect(screen.getByText("google@test.com")).toBeInTheDocument();
-        expect(screen.queryByLabelText("Current Password")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Contraseña actual")).not.toBeInTheDocument();
 
         const btn = screen.getByRole("button", { name: "Enviar enlace para crear contraseña" });
         fireEvent.click(btn);
@@ -189,7 +189,7 @@ describe("ProfilePage", () => {
 
     it("muestra un aviso de error si falla el envio del enlace de primera contrasena", async () => {
         requestPasswordSetupEmailMock.mockRejectedValue({
-            response: { data: { detail: "Demasiadas solicitudes. Intentalo mas tarde." } },
+            response: { data: { detail: "Demasiadas solicitudes. Inténtalo más tarde." } },
         });
         authState.user = {
             id: "user-google",
@@ -211,7 +211,7 @@ describe("ProfilePage", () => {
             expect(toastMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     title: "No se pudo enviar el enlace",
-                    description: "Demasiadas solicitudes. Intentalo mas tarde.",
+                    description: "Demasiadas solicitudes. Inténtalo más tarde.",
                     variant: "destructive",
                 })
             );
