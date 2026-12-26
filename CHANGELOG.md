@@ -46,6 +46,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Móvil: la ayuda pasa del botón flotante, que tapaba contenido, a la cabecera, con acceso al asistente en un toque; los ejemplos, el campo de texto y el botón Enviar del chat miden al menos 44 px (#559)
 - Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
 
+### Seguridad
+
+- La API exige el cambio de contraseña obligatorio: con el cambio pendiente responde 403 a todo salvo consultar el usuario propio, cambiar la contraseña, renovar la sesión y cerrarla; la suplantación de solo lectura no se bloquea, y la pantalla de cambio se muestra aunque no se hayan cargado las empresas del usuario (#535)
+
 ## [1.3.1] - 2026-12-26
 
 ### Tipo de Cambio SemVer

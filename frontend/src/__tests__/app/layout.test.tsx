@@ -1,11 +1,11 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AppLayout from '@/app/(app)/layout';
 import { useAuth } from '@/context/AuthContext';
 import { useModules } from '@/hooks/useModules';
 import { useQuery, UseQueryResult } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 
 // Mock Next.js Navigation
 vi.mock('next/navigation', () => {
@@ -633,5 +633,150 @@ describe('AppLayout: menu de informes por rol (#496 C)', () => {
 
         expect(hasLink('Informes', '/manager/reports')).toBe(false);
         expect(hasLink('Informes Personales', '/reports')).toBe(false);
+    });
+});
+
+// #535: con mustChangePassword la API responde 403 a casi todo; el layout debe mostrar el formulario
+// de cambio de contrasena aunque el usuario no tenga empresas cargadas (la pantalla "sin empresa" va despues).
+describe('AppLayout: cambio de contrasena obligatorio (#535)', () => {
+    const pushMock = vi.fn();
+
+    function setWorkerMustChange() {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@test.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'comp-1',
+                mustChangePassword: true,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        pushMock.mockClear();
+        vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<typeof useRouter>);
+        // Sin empresas cargadas: la query de myCompanies no devuelve datos
+        vi.mocked(useQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    });
+
+    afterEach(() => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+    });
+
+    // #535: en /force-change-password se muestra el formulario aunque no haya empresas
+    it('en /force-change-password renderiza el children y no la pantalla de sin empresa', () => {
+        vi.mocked(usePathname).mockReturnValue('/force-change-password');
+        setWorkerMustChange();
+
+        render(
+            <AppLayout>
+                <div>Formulario de cambio</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByText('Formulario de cambio')).toBeInTheDocument();
+        expect(screen.queryByText('No estás vinculado a ninguna empresa')).not.toBeInTheDocument();
+    });
+
+    // #535: fuera de /force-change-password se redirige al formulario y no se muestra contenido protegido
+    it('en /dashboard redirige a /force-change-password y muestra el splash sin children', () => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        setWorkerMustChange();
+
+        render(
+            <AppLayout>
+                <div>Contenido protegido</div>
+            </AppLayout>
+        );
+
+        expect(pushMock).toHaveBeenCalledWith('/force-change-password');
+        expect(screen.queryByText('No estás vinculado a ninguna empresa')).not.toBeInTheDocument();
+        expect(screen.queryByText('Contenido protegido')).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toBeInTheDocument();
+    });
+
+    // #535: la query de empresas no se lanza mientras el usuario debe cambiar la contrasena
+    it('la query myCompanies queda deshabilitada con mustChangePassword true y habilitada con false', () => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        setWorkerMustChange();
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(useQuery).toHaveBeenCalledWith(
+            expect.objectContaining({ queryKey: ['myCompanies'], enabled: false })
+        );
+
+        vi.clearAllMocks();
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@test.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'comp-1',
+                mustChangePassword: false,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'comp-1', name: 'Escuela Norte' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(useQuery).toHaveBeenCalledWith(
+            expect.objectContaining({ queryKey: ['myCompanies'], enabled: true })
+        );
+    });
+
+    // #535: tras cambiar la contrasena las empresas empiezan a cargar; no debe verse el aviso de sin empresa
+    it('con las empresas cargando muestra el splash y no la pantalla de sin empresa', () => {
+        setWorkerMustChange();
+        const auth = vi.mocked(useAuth)();
+        vi.mocked(useAuth).mockReturnValue({
+            ...auth,
+            user: { ...auth.user, mustChangePassword: false },
+        } as unknown as ReturnType<typeof useAuth>);
+        vi.mocked(useQuery).mockReturnValue({
+            data: undefined,
+            isLoading: true,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(screen.getByRole('status')).toBeInTheDocument();
+        expect(screen.queryByText('No estás vinculado a ninguna empresa')).not.toBeInTheDocument();
     });
 });
