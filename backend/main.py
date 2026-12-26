@@ -26,7 +26,11 @@ from routers import v2
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from src.push.domain.notification_policy import PENDING_LOOP_INTERVAL_SECONDS
-from src.push.infrastructure.background_tasks_queue import process_pending_notifications_job
+from src.push.infrastructure.background_tasks_queue import (
+    process_pending_notifications_job,
+    push_loop_status,
+    record_push_loop_heartbeat,
+)
 from src.shared.domain.domain_exceptions import (
     AuthenticationException,
     BadRequestException,
@@ -90,6 +94,7 @@ async def push_notifications_loop():
     while True:
         try:
             await process_pending_notifications_job()
+            record_push_loop_heartbeat()
         except Exception as e:
             print(f"Error en bucle de avisos push: {e}")
         await asyncio.sleep(PENDING_LOOP_INTERVAL_SECONDS)
@@ -246,7 +251,7 @@ async def request_validation_error_handler(request: Request, exc: RequestValidat
 @app.get("/health", tags=["system"])
 def health_check():
     """Endpoint de comprobacion de salud para Docker Compose y Gateway Nginx."""
-    return {"status": "ok", "version": os.getenv("APP_VERSION", "dev")}
+    return {"status": "ok", "version": os.getenv("APP_VERSION", "dev"), "push_loop": push_loop_status()}
 
 
 app.add_exception_handler(Exception, unhandled_exception_handler)

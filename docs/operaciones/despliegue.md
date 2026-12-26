@@ -24,7 +24,7 @@ Produccion corre siempre una version fija y conocida. `deploy-prod` ya no despli
 5. Despliega el stack (Deploy). El servicio `migrate` aplica las migraciones y `backend` arranca cuando termina bien.
 6. Verifica:
    - Logs del gateway: cada linea debe mostrar la IP real del cliente y `realip_from=<IP del proxy de confianza>` (ver `gateway-ip-real.md`). Si `realip_from` sale vacio o con la IP del cliente, revisa `TRUSTED_PROXIES`.
-   - Salud: la ruta `/health` del gateway responde 200 (`curl -fsS https://<dominio>/health`).
+   - Salud: la ruta `/health` del gateway responde 200 (`curl -fsS https://<dominio>/health`). Incluye `push_loop.last_heartbeat` y `push_loop.on_time` para una sonda externa (`on_time` solo indica que el bucle sigue vivo, no que los avisos se envien sin errores); siempre responde 200, el healthcheck de Docker y Komodo no cambian.
    - Los contenedores `migrate` (terminado con exito), `backend`, `frontend` y `gateway` estan en la version esperada.
 
 ## Rollback

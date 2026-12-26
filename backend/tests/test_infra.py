@@ -5,6 +5,7 @@ import os
 import database
 import main
 import models
+import pytest
 import redis_config
 from sqlalchemy.engine import make_url
 
@@ -42,24 +43,44 @@ def test_client_uses_db_override(client):
     assert response.status_code == 200
 
 
+@pytest.fixture
+def latido_push_reseteado():
+    """Import diferido: el latido del bucle push vive en la cola de avisos (issue #472)."""
+    from src.push.infrastructure.background_tasks_queue import reset_push_loop_heartbeat
+
+    reset_push_loop_heartbeat()
+    yield
+    reset_push_loop_heartbeat()
+
+
 # /health expone la version desplegada leida de APP_VERSION en cada peticion
-def test_health_sin_app_version_devuelve_dev(client, monkeypatch):
+# /health incluye el estado del latido del bucle push (issue #472)
+def test_health_sin_app_version_devuelve_dev(client, monkeypatch, latido_push_reseteado):
     monkeypatch.delenv("APP_VERSION", raising=False)
 
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "dev"}
+    assert response.json() == {
+        "status": "ok",
+        "version": "dev",
+        "push_loop": {"last_heartbeat": None, "on_time": False},
+    }
 
 
 # Con APP_VERSION definida, /health devuelve esa version
-def test_health_con_app_version_devuelve_la_version(client, monkeypatch):
+# /health incluye el estado del latido del bucle push (issue #472)
+def test_health_con_app_version_devuelve_la_version(client, monkeypatch, latido_push_reseteado):
     monkeypatch.setenv("APP_VERSION", "1.2.3")
 
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "1.2.3"}
+    assert response.json() == {
+        "status": "ok",
+        "version": "1.2.3",
+        "push_loop": {"last_heartbeat": None, "on_time": False},
+    }
 
 
 def test_fake_redis_is_installed():
