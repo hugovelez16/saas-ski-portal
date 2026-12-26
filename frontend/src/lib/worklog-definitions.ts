@@ -69,6 +69,54 @@ export function normalizeWorklogOptions(options: unknown): WorklogOption[] {
     return result;
 }
 
+/** Campos del turno que intervienen en el calculo de la cantidad por defecto de un plus. */
+export interface PlusQuantitySource {
+    startDate?: string | null;
+    endDate?: string | null;
+    startTime?: string | null;
+    endTime?: string | null;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** Convierte "YYYY-MM-DD" a dias desde epoca (UTC, sin efectos de zona horaria). null si no encaja. */
+function toDayNumber(value: string | null | undefined): number | null {
+    const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+    if (!match) return null;
+    return Math.round(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / MS_PER_DAY);
+}
+
+/** Convierte "HH:mm" o "HH:mm:ss" a minutos desde medianoche. null si no encaja. */
+function toMinutes(value: string | null | undefined): number | null {
+    const match = typeof value === "string" ? /^(\d{1,2}):(\d{2})/.exec(value) : null;
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Cantidad por defecto de un plus por unidad (R-TAR-20), segun la unidad del tipo de turno.
+ * - `days`: dias naturales incluidos entre startDate y endDate.
+ * - `hours`: horas entre startTime y endTime; si el fin es anterior al inicio cuenta +24 h; 2 decimales.
+ * - Resto de unidades, o datos ausentes: 1.
+ */
+export function defaultPlusQuantity(unit: string | undefined, formData: PlusQuantitySource): number {
+    if (unit === "days") {
+        const start = toDayNumber(formData.startDate);
+        const end = toDayNumber(formData.endDate);
+        if (start === null || end === null) return 1;
+        return Math.max(1, end - start + 1);
+    }
+    if (unit === "hours") {
+        const start = toMinutes(formData.startTime);
+        const end = toMinutes(formData.endTime);
+        if (start === null || end === null) return 1;
+        let minutes = end - start;
+        if (minutes < 0) minutes += 24 * 60;
+        return Math.round((minutes / 60) * 100) / 100;
+    }
+    return 1;
+}
+
 /**
  * Etiqueta visible de un tipo de turno. Usa el `label` de la definicion de la empresa; si no hay,
  * humaniza la clave ("clases_surf" -> "Clases surf"). Sin clave devuelve cadena vacia.

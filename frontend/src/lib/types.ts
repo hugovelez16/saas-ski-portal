@@ -188,6 +188,8 @@ export interface DailyReportResponse {
 export interface WorkLogExtraData {
     datos?: Record<string, string | number>;
     opciones?: Record<string, boolean>;
+    // Issue #548: cantidad por plus por unidad (solo plus activados). Sin clave: se usa la duracion calculada.
+    cantidades?: Record<string, number>;
     client?: string;
     group_id?: string;
 }

@@ -15,7 +15,7 @@ import { parseDate } from "@internationalized/date";
 import type { DateValue } from "react-aria-components";
 import type { WorkLogCreate } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { getActiveWorklogDefinitions, getWorklogTypeLabel, normalizeWorklogOptions } from "@/lib/worklog-definitions";
+import { defaultPlusQuantity, getActiveWorklogDefinitions, getWorklogTypeLabel, normalizeWorklogOptions } from "@/lib/worklog-definitions";
 
 import {
     Select,
@@ -241,27 +241,34 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                 <div className="grid grid-cols-1 sm:grid-cols-4 items-start gap-2 sm:gap-4">
                     <Label className="text-left sm:text-right pt-0 sm:pt-2">Opciones</Label>
                     <div className="sm:col-span-3 space-y-2">
-                        {pluses.map(({ name: optionName }) => {
+                        {pluses.map(({ name: optionName, per_unit: perUnit }) => {
                             // Issue #554 (R-TAR-18): plus marcado sin importe en la tarifa del tipo; no se suma al turno.
                             const sinImporte = ratesConfig != null
                                 && formData.extraData?.opciones?.[optionName] === true
                                 && ratesConfig[logType]?.extras?.[optionName]?.value == null;
+                            // Issue #548: los pluses por unidad activados tienen cantidad editable.
+                            const muestraCantidad = perUnit && formData.extraData?.opciones?.[optionName] === true;
                             return (
                                 <div key={optionName} className="flex items-center space-x-2">
                                     <Switch
                                         id={`opt_${optionName}`}
                                         checked={formData.extraData?.opciones?.[optionName] || false}
                                         onCheckedChange={(checked) => {
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                extraData: {
-                                                    ...(prev.extraData || {}),
-                                                    opciones: {
-                                                        ...(prev.extraData?.opciones || {}),
-                                                        [optionName]: checked
+                                            setFormData(prev => {
+                                                const cantidades = { ...(prev.extraData?.cantidades || {}) };
+                                                if (!checked) delete cantidades[optionName];
+                                                return {
+                                                    ...prev,
+                                                    extraData: {
+                                                        ...(prev.extraData || {}),
+                                                        opciones: {
+                                                            ...(prev.extraData?.opciones || {}),
+                                                            [optionName]: checked
+                                                        },
+                                                        cantidades
                                                     }
-                                                }
-                                            }));
+                                                };
+                                            });
                                         }}
                                     />
                                     <div className="flex flex-wrap items-baseline gap-x-2">
@@ -270,6 +277,35 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
                                             <p className="text-xs text-amber-700">este plus no tiene importe en tu tarifa</p>
                                         )}
                                     </div>
+                                    {muestraCantidad && (
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            max={1000}
+                                            step="any"
+                                            inputMode="decimal"
+                                            aria-label={`Cantidad de ${optionName}`}
+                                            className="ml-auto h-8 w-24"
+                                            value={formData.extraData?.cantidades?.[optionName]
+                                                ?? defaultPlusQuantity(currentDefinition?.unit, formData)}
+                                            onChange={(e) => {
+                                                const raw = e.target.value;
+                                                const numero = Number(raw);
+                                                setFormData(prev => {
+                                                    const cantidades = { ...(prev.extraData?.cantidades || {}) };
+                                                    if (raw === "") {
+                                                        delete cantidades[optionName];
+                                                    } else if (Number.isFinite(numero)) {
+                                                        cantidades[optionName] = numero;
+                                                    }
+                                                    return {
+                                                        ...prev,
+                                                        extraData: { ...(prev.extraData || {}), cantidades }
+                                                    };
+                                                });
+                                            }}
+                                        />
+                                    )}
                                 </div>
                             );
                         })}
