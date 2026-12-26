@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ignoreToastInteraction } from "@/components/ui/toast"
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
 
 const Sheet = SheetPrimitive.Root
@@ -57,7 +58,7 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
     React.ElementRef<typeof SheetPrimitive.Content>,
     SheetContentProps
->(({ side = "right", className, children, style, onFocusCapture, ...props }, ref) => {
+>(({ side = "right", className, children, style, onFocusCapture, onInteractOutside, ...props }, ref) => {
     const contentRef = React.useRef<HTMLDivElement | null>(null)
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport()
 
@@ -110,6 +111,10 @@ const SheetContent = React.forwardRef<
                     if (side === "bottom" && keyboardOpen) {
                         scrollFocusedFieldIntoView(contentRef.current, event.target)
                     }
+                }}
+                onInteractOutside={(event) => {
+                    ignoreToastInteraction(event)
+                    onInteractOutside?.(event)
                 }}
                 {...props}
             >

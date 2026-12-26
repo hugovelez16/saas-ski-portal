@@ -10,6 +10,17 @@ import { useMobileLayout } from "@/hooks/use-mobile-layout"
 
 const ToastProvider = ToastPrimitives.Provider
 
+/**
+ * Los dialogos y hojas modales tratan un clic en el aviso como "fuera" y se
+ * cierran (#555). Se usa en onInteractOutside para ignorar el contenedor de avisos.
+ */
+function ignoreToastInteraction(event: Event) {
+  const target = event.target
+  if (target instanceof Element && target.closest("[data-toast-viewport]")) {
+    event.preventDefault()
+  }
+}
+
 const ToastViewport = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Viewport>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Viewport>
@@ -18,8 +29,9 @@ const ToastViewport = React.forwardRef<
   return (
     <ToastPrimitives.Viewport
       ref={ref}
+      data-toast-viewport=""
       className={cn(
-        "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+        "fixed top-0 z-[200] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
         isMobileLayout &&
           "inset-x-0 top-auto bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:right-auto sm:max-w-none md:max-w-none",
         className
@@ -127,6 +139,7 @@ export {
   type ToastActionElement,
   ToastProvider,
   ToastViewport,
+  ignoreToastInteraction,
   Toast,
   ToastTitle,
   ToastDescription,
