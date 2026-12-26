@@ -21,10 +21,10 @@ El registro publico gratuito en `clases.vesotel.com` esta operativo (`R-ACC-75` 
 
 ### 1.2 Que es gratuito y que depende de modulos de pago
 
-- **Gratuito para el trabajador en su empresa autonoma** (`R-ACC-06`, `docs/planes-y-precios.md`): acceso completo a `/dashboard`, `/list` (incluyendo exportacion con "Export CSV"), `/calendar`, `/my-rates` (tarifas, ajuste bruto o neto e impuestos propios), `/profile` (verificacion en dos pasos 2FA y enlace iCal privado), cambio entre empresas con "Cambiar contexto" (`R-ACC-38`, `R-ACC-43`), ayuda contextual, tutorial guiado (con pasos de instalacion en iPhone desde Safari) y chat del asistente en `/help`.
+- **Gratuito para el trabajador en su empresa autonoma** (`R-ACC-06`, `docs/planes-y-precios.md`): acceso completo a `/dashboard`, `/list` (incluyendo exportacion con "Export CSV"), `/calendar`, `/reports` (informe propio), `/my-rates` (tarifas, ajuste bruto o neto e impuestos propios), `/profile` (verificacion en dos pasos 2FA y enlace iCal privado), cambio entre empresas con "Cambiar contexto" (`R-ACC-38`, `R-ACC-43`), ayuda contextual, tutorial guiado (con pasos de instalacion en iPhone desde Safari) y chat del asistente en `/help`.
 - **Modulos de pago contratados por empresa** (`R-ACC-24`, `docs/planes-y-precios.md`, `docs/producto/dossier-producto.md`):
   - **Parte diario compartido** (`worker_daily_report`, pantalla `/daily-report`): 5 EUR al mes en Pista Verde; incluido en Pista Azul y Pista Roja.
-  - **Informes** (`reports`, pantalla `/reports`): 15 EUR al mes en Pista Verde; incluido en Pista Azul y Pista Roja.
+  - **Informes de empresa y de empleado** (`reports`, pantalla `/manager/reports`, solo gestor): 15 EUR al mes en Pista Verde; incluido en Pista Azul y Pista Roja.
   - **Notificaciones push** (`push_notifications`): avisos automaticos de asignacion, cambio o cancelacion de turno, recordatorios 60 minutos antes del inicio y difusiones del responsable.
 - El cobro a particulares (B2C) esta aplazado (`R-ACC-06`, `O16`) y las suscripciones a modulos son siempre por empresa (`R-ACC-24`).
 
@@ -36,7 +36,7 @@ Fuentes: seccion "Trabajador" de `docs/producto/mapa-de-pantallas.md` y reglas d
 - **`/list` (Menu "Turnos", pantalla "Mis partes de trabajo")**: lista de todos los turnos propios en la empresa activa (`R-TUR-28`) con fecha, tipo, descripcion, duracion e importe. Permite filtrar por tipo y rango de fechas, agrupar por mes o por tipo, ordenar por cabeceras (incluido importe), abrir el detalle de pago al pulsar un turno y exportar siempre con "Export CSV" eligiendo columnas. Crear, editar o eliminar turnos solo es posible en empresa autonoma (`R-ACC-71`, `R-TUR-04`).
 - **`/calendar` (Menu "Calendario", pantalla "Mi calendario")**: muestra los turnos propios sobre un calendario, con colores propios para vacaciones, baja medica y asuntos propios. Pulsar un turno abre su detalle. En empresa autonoma permite crear un turno con "Add Work Log", pulsando un dia o desde el boton `+` de la barra inferior movil (`R-ACC-71`). En movil usa cuadricula compacta mensual, panel inferior con tarjetas del dia y hoja de detalle.
 - **`/daily-report` (Menu "Parte Diario", en movil dentro de "Más")**: solo aparece si la empresa tiene activo el modulo `worker_daily_report` (`R-ACC-24`, `R-TUR-31`). Muestra por dia los turnos de la empresa y quien trabaja cuando, en solo lectura. Para el trabajador muestra descripcion, horas y tipo de los turnos ajenos, sin importes y sin abrir el detalle (`R-ACC-62`, `R-ACC-78`, `R-TUR-32`).
-- **`/reports` (Menu "Informes Personales", pantalla "Mis informes", en movil dentro de "Más")**: solo aparece si la empresa tiene activo el modulo `reports` (`R-ACC-24`). Genera un informe de los turnos propios con sus importes por mes, temporada o rango personalizado, descargable en PDF o CSV, mas "Copiar Resumen".
+- **`/reports` (Menu "Informes Personales", pantalla "Mis informes", en movil dentro de "Más")**: gratis para todos, sin modulo. Genera un informe de los turnos propios con sus importes por mes, temporada o rango personalizado, descargable en PDF o CSV, mas "Copiar Resumen".
 - **`/profile` (Enlace al nombre en escritorio, "Perfil" dentro de "Más" en movil)**: dividido en dos bloques:
   - **Mi cuenta** (afecta a todas las empresas): datos personales ("User Information"), cambio de contrasena ("Change Password", que revoca el resto de sesiones activas segun `R-ACC-82`), verificacion en dos pasos ("Two-Factor Authentication", `R-ACC-07`) y "Notificaciones" (permiso del navegador y dispositivos suscritos).
   - **En `<nombre de la empresa activa>`** (solo para la empresa activa): "Preferencias de avisos" (tipos de aviso y horas de silencio, con boton "Quitar horas de silencio" cuando hay horas guardadas), "Calendario de turnos" (enlace iCal privado por membresia con los turnos de 3 meses atras a 12 meses adelante, sin importes ni `extra_data`, `R-ACC-97` a `R-ACC-99`).
@@ -64,7 +64,8 @@ Fuentes: `docs/producto/mapa-de-pantallas.md`, `R-ACC-70`, `R-ACC-71`, `R-ACC-74
 | Exportar turnos propios a CSV (`/list`) | Si ("Export CSV") | Si ("Export CSV") |
 | Editar tarifa, bruto o neto e impuestos propios (`/my-rates`) | Si (incluidos impuestos con nombre propio) | No (insignia "Modo Gestionado", solo lectura) |
 | Enlace iCal privado y preferencias de avisos (`/profile`) | Si | Si |
-| Parte diario (`/daily-report`) e informes (`/reports`) | Si la empresa tiene el modulo activo | Si la empresa tiene el modulo activo |
+| Parte diario (`/daily-report`) | Si la empresa tiene el modulo activo | Si la empresa tiene el modulo activo |
+| Informe propio (`/reports`) | Si (gratis) | Si (gratis) |
 
 ### 1.6 Que NO puede hacer un trabajador
 
@@ -75,9 +76,9 @@ Lista explicita de limites reales con su fuente:
 - **No ve importes en el panel movil en empresa gestionada**: en movil `/dashboard` los oculta y debe consultarlos en `/list` (`docs/producto/mapa-de-pantallas.md`).
 - **No ve ni modifica turnos ajenos** (`R-TUR-05`, `R-TUR-28`), salvo en `/daily-report` cuando la empresa tiene el modulo activo, donde solo ve descripcion, horas y tipo en solo lectura, sin importes ni detalle (`R-ACC-62`, `R-ACC-78`, `R-TUR-32`).
 - **No ve tarifas de otros miembros ni empresas de otro usuario** (`R-ACC-58`, `R-ACC-59`).
-- **No accede a funciones ni pantallas de gestor** (`/manager/dashboard`, `/manager/calendar`, `/manager/shifts`, `/manager/users`, `/manager/billing`, `/manager/notifications`, `/manager/settings`; `R-ACC-23`, `R-TAR-25`): no invita trabajadores, no gestiona plantilla ni crea o modifica tipos de turno de la empresa, salvo el unico miembro activo de una empresa autonoma, que los edita desde `/my-rates` (`R-ACC-72`, `R-ACC-76`, `R-ACC-77`).
+- **No accede a funciones ni pantallas de gestor** (`/manager/dashboard`, `/manager/calendar`, `/manager/shifts`, `/manager/users`, `/manager/billing`, `/manager/reports`, `/manager/notifications`, `/manager/settings`; `R-ACC-23`, `R-TAR-25`): no invita trabajadores, no gestiona plantilla ni crea o modifica tipos de turno de la empresa, salvo el unico miembro activo de una empresa autonoma, que los edita desde `/my-rates` (`R-ACC-72`, `R-ACC-76`, `R-ACC-77`).
 - **No puede introducir un importe manual en un turno** (`R-TUR-17`, `R-TUR-18`, `R-TAR-21`), ni crear turnos de un tipo sin tarifa configurada (`R-TUR-14`).
-- **No accede a `/daily-report` ni a `/reports` sin modulo activo en la empresa** (`R-ACC-24`, `R-ACC-06`).
+- **No accede a `/daily-report` sin modulo activo en la empresa, ni a los informes de empresa o de empleado de `/manager/reports`** (`R-ACC-24`, `R-ACC-06`).
 - **No tiene arrastrar y soltar en el calendario, unidad de turno "libre", flujo de aceptacion o aprobacion de turnos, cierre de periodo ni cantidad editable por plus** (`R-TUR-22`, `R-TUR-33`, `R-TUR-34`, `R-TAR-20`, `docs/producto/dossier-producto.md`).
 - **No funciona sin conexion**: el service worker solo gestiona notificaciones Web Push, sin cache offline; en iPhone los avisos push requieren instalar la PWA desde Safari (`docs/producto/dossier-producto.md`).
 - **No opera si su empresa esta suspendida o su membresia esta desactivada** (`R-ACC-18`, `R-ACC-19`, `R-TUR-09`).
@@ -144,7 +145,7 @@ Todas las piezas usan tono cercano para monitores, nombran **Clases Vesotel** y 
 - **Guion breve**:
   1. Entrar en "Mis informes" desde el menu y elegir periodo: "Mes", "Temporada" o rango personalizado.
   2. Mostrar los botones "Descargar PDF", "Descargar CSV" y "Copiar Resumen".
-  3. Aclaracion transparente en pantalla: esta seccion aparece cuando tu escuela tiene activo el modulo de informes; si trabajas por tu cuenta gratis, usas "Export CSV" en tus partes de trabajo.
+  3. Aclaracion transparente en pantalla: "Mis informes" es gratis para todos, tanto por tu cuenta como en una escuela; tambien puedes usar "Export CSV" en tus partes de trabajo.
 - **Pantalla a mostrar**: `/reports` y `/list`.
 - **Llamada a la accion**: Entra en `clases.vesotel.com` y conoce como **Clases Vesotel** ordena tu temporada.
 
@@ -180,7 +181,7 @@ Todas las piezas usan tono cercano para monitores, nombran **Clases Vesotel** y 
   3. **Configuracion inicial en minutos**: revisar "Mi cuenta" en `/profile` (2FA opcional) y fijar precios por tipo de turno, bruto o neto e impuestos propios en "Tarifas de la Empresa" (`/my-rates`).
   4. **Dia a dia en movil y ordenador**: crear turnos en calendario o lista, vacaciones y bajas por colores, avisos de solape sin bloqueo, cruces de medianoche y enlace iCal privado para el calendario del telefono.
   5. **Lo ganado y la exportacion**: lectura del panel mensual, desglose por turno, por que los turnos antiguos mantienen su snapshot historico si cambias tarifas y descarga en CSV con "Export CSV".
-  6. **Escuelas y trabajo en equipo**: cambiar entre empresa autonoma y escuela gestionada, consulta del cuadrante diario sin importes (si la escuela tiene el modulo), informes en PDF (si la escuela tiene el modulo), avisos push con horas de silencio y chat del asistente de ayuda.
+  6. **Escuelas y trabajo en equipo**: cambiar entre empresa autonoma y escuela gestionada, consulta del cuadrante diario sin importes (si la escuela tiene el modulo), tu informe propio en PDF (gratis), avisos push con horas de silencio y chat del asistente de ayuda.
   7. **Lo que Clases Vesotel NO hace (transparencia total)**: no gestiona reservas de alumnos ni cobros a clientes, no funciona sin conexion, no admite importes manuales escritos a dedo, no deja editar turnos ni tarifas cuando estas en una escuela gestionada, y no tiene arrastrar y soltar ni flujos de aprobacion de turnos.
   8. **Cierre**: resumen de por que empezar gratis hoy como monitor y como sugerirlo a tu escuela si trabaja con cuadrantes compartidos.
 - **Pantalla a mostrar**: `/my-rates`, `/profile`, `/calendar`, `/list`, `/dashboard`, `/daily-report`, `/reports` y `/help`.
@@ -221,10 +222,10 @@ Seccion dirigida a responsables de escuelas de esqui (rol gestor).
 - **Titulo**: Paga solo los meses que abre tu escuela y liquida a tu equipo sin errores
 - **Gancho**: Por que pagar todo el ano por un software de gestion si tu estacion abre solo unos meses?
 - **Guion breve**:
-  1. Mostrar el panel de la escuela (horas, liquidacion, coste y "Resumen de Plantilla"), la tabla de facturacion mensual exportable a CSV y los informes en PDF y CSV.
+  1. Mostrar el panel de la escuela (horas, liquidacion, coste y "Resumen de Plantilla"), la tabla de facturacion mensual exportable a CSV y los informes de empresa y de empleado en PDF y CSV (modulo de informes).
   2. Resumir el modelo comercial (`docs/planes-y-precios.md`, temporada 2026-2027, importes sin IVA): Pista Verde (129 EUR al mes, hasta 10 monitores), Pista Azul (249 EUR al mes, hasta 25 monitores, cuadrante e informes incluidos), Pista Roja (399 EUR al mes, hasta 50 monitores y responsables ilimitados) y Pista Negra (mas de 50 monitores, a consultar).
   3. Explicar los diferenciales: sin permanencia, recuento por pico simultaneo, mantenimiento reducido en meses inactivos (15, 20 o 30 EUR) conservando datos y precio garantizado la temporada siguiente, y puesta en marcha opcional de 150 EUR.
-- **Pantalla a mostrar**: `/manager/dashboard`, `/manager/billing` y `/reports`.
+- **Pantalla a mostrar**: `/manager/dashboard`, `/manager/billing` y `/manager/reports`.
 - **Llamada a la accion**: Solicita la prueba gratuita de 14 dias de **Clases Vesotel** en `clases.vesotel.com` (sin tarjeta para empezar).
 
 ---
@@ -263,7 +264,7 @@ Segun `docs/legal/README.md`, las paginas legales publicas y el encaje del alta 
 
 - [ ] Todos los nombres, correos (`@example.com`), empresas (`Demo`) y tarifas mostrados en pantalla son ficticios.
 - [ ] No aparece ninguna contrasena, token de verificacion, codigo 2FA ni enlace iCal completo en claro.
-- [ ] No se prometen funciones inexistentes ni de pago como si fueran gratuitas (en especial `/reports` y `/daily-report`, que requieren modulo activo de empresa, y la contratacion autoservicio de escuelas, aun no implementada en portal).
+- [ ] No se prometen funciones inexistentes ni de pago como si fueran gratuitas (en especial `/manager/reports` y `/daily-report`, que requieren modulo activo de empresa, y la contratacion autoservicio de escuelas, aun no implementada en portal).
 - [ ] Las pantallas grabadas coinciden con la version actual de la aplicacion y no muestran el banner de suplantacion.
 - [ ] Los subtitulos son legibles en movil y no tapan botones clave de la interfaz.
 - [ ] Se nombra correctamente **Clases Vesotel** y `clases.vesotel.com`.

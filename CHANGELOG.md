@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- El informe propio (`/reports`, "Informes Personales") es gratis para todos y solo incluye los turnos propios; los informes de empresa y de empleado pasan a `/manager/reports`, con el módulo `reports` (#496)
+
 ### Añadido
 
 - Cualquier usuario crea gratis sus propios trabajos (hasta 5 activos) con "Nuevo trabajo" en "Cambiar contexto" y cambia el nombre del trabajo activo; cada uno es una empresa autónoma en la que es el único miembro (#495)
