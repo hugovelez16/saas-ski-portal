@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon, Settings } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon, Settings, Euro } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -123,6 +123,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/calendar", label: "Calendario", icon: Calendar },
     ];
 
+    // Issue #493: tarifas y tipos de turno del usuario, fuera de /profile.
+    const myRatesNavItem: SidebarNavItem = { href: "/my-rates", label: "Mis tarifas", icon: Euro };
+
     // (commonNavItems removed as we move Informes to specific sections)
 
     // Company Selection Guard (Legacy removed as we now use context switching)
@@ -204,6 +207,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 managerItems.push(reportsItem);
             }
 
+            managerItems.push(myRatesNavItem);
             managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
 
             navGroups.push({
@@ -213,7 +217,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             });
         } else if (activeRole === 'worker') {
             const activeModuleItems = getActiveModuleItems("worker");
-            const items = [...workerNavItems];
+            const items = [...workerNavItems, myRatesNavItem];
 
             const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
             if (reportsItem) {
@@ -229,7 +233,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         // Regular User Logic (Current behavior)
         if (activeRole === 'worker') {
             const activeModuleItems = getActiveModuleItems("worker");
-            const items = [...workerNavItems];
+            const items = [...workerNavItems, myRatesNavItem];
 
             const dailyReportItem = activeModuleItems.find(item => item.codeName === "worker_daily_report");
             if (dailyReportItem) {
@@ -277,6 +281,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 managerItems.push(reportsItem);
             }
 
+            managerItems.push(myRatesNavItem);
             managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
 
             navGroups.push({

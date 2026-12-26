@@ -96,6 +96,11 @@ describe("isRecordingExcluded", () => {
     expect(isRecordingExcluded(pathname)).toBe(true);
   });
 
+  // Issue #493 contrato 4: la pagina de tarifas no se graba (datos salariales).
+  it("excluye /my-rates (#493)", () => {
+    expect(isRecordingExcluded("/my-rates")).toBe(true);
+  });
+
   // Coincidencia por subruta: el prefijo debe ir seguido de "/".
   it.each([
     "/login/callback",

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ProfilePage from "@/app/(app)/profile/page";
+import MyRatesPage from "@/app/(app)/my-rates/page";
 
 const state = vi.hoisted(() => ({
     user: null as Record<string, unknown> | null,
@@ -58,7 +58,7 @@ function renderProfile() {
     });
     return render(
         <QueryClientProvider client={queryClient}>
-            <ProfilePage />
+            <MyRatesPage />
         </QueryClientProvider>
     );
 }
@@ -77,7 +77,7 @@ function setUser(overrides: Record<string, unknown> = {}) {
     };
 }
 
-describe("ProfilePage: edicion de tarifas", () => {
+describe("MyRatesPage: edicion de tarifas", () => {
     beforeEach(() => {
         state.companies = [];
     });

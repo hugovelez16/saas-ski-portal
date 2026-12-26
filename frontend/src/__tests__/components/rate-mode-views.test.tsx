@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ProfilePage from "@/app/(app)/profile/page";
+import MyRatesPage from "@/app/(app)/my-rates/page";
 import { UserRatesEditDialog } from "@/components/admin/user-rates-edit-dialog";
 import AdminUserDetailPage from "@/app/(app)/admin/users/[userId]/page";
 import ManagerUserDetailsPage from "@/app/(app)/manager/users/[userId]/page";
@@ -139,7 +139,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
         mocks.getWorkLogs.mockResolvedValue([]);
     });
 
-    it("ProfilePage: permite cambiar de neta a bruta sin interruptor y envia isGross true al guardar", async () => {
+    it("MyRatesPage: permite cambiar de neta a bruta sin interruptor y envia isGross true al guardar", async () => {
         mocks.getCompany.mockResolvedValue({
             id: mocks.companyId,
             name: "Escuela Norte",
@@ -159,7 +159,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
             },
         ]);
 
-        renderWithQuery(<ProfilePage />);
+        renderWithQuery(<MyRatesPage />);
 
         expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
         });
     });
 
-    it("ProfilePage: en empresa gestionada muestra el estado actual y el boton deshabilitado", async () => {
+    it("MyRatesPage: en empresa gestionada muestra el estado actual y el boton deshabilitado", async () => {
         mocks.getCompany.mockResolvedValue({
             id: mocks.companyId,
             name: "Escuela Norte",
@@ -203,7 +203,7 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
             },
         ]);
 
-        renderWithQuery(<ProfilePage />);
+        renderWithQuery(<MyRatesPage />);
 
         expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         const switchBtn = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
