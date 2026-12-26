@@ -57,6 +57,16 @@ describe('metadata de la raiz y manifiesto PWA (#332)', () => {
         ]);
     });
 
+    // #560: el nombre visible de la marca es Vesotel Jornadas; short_name se mantiene en Vesotel
+    it('metadata.title y manifest().name usan Vesotel Jornadas', () => {
+        expect(metadata.title).toBe('Vesotel Jornadas');
+        expect(manifest().name).toBe('Vesotel Jornadas');
+    });
+
+    it('manifest().short_name sigue siendo Vesotel', () => {
+        expect(manifest().short_name).toBe('Vesotel');
+    });
+
     it('frontend/public/logo.webp existe en disco', () => {
         expect(existsSync(path.join(process.cwd(), 'public/logo.webp'))).toBe(true);
     });

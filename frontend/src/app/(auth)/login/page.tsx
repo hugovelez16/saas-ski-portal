@@ -181,10 +181,10 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Clases Vesotel"
+      title="Vesotel Jornadas"
       footer={
         <>
-          <span>Vesotel Work Management © 2026</span>
+          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
       }
@@ -199,7 +199,7 @@ export default function LoginPage() {
                 )}
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    Email
+                    Correo electrónico
                   </label>
                   <Input
                     id="email"
@@ -213,15 +213,15 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <label htmlFor="password" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                      Password
+                      Contraseña
                     </label>
-                    <Button 
-                      type="button" 
-                      variant="link" 
-                      className="px-0 h-auto text-xs" 
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="px-0 h-auto text-xs"
                       onClick={() => router.push("/forgot-password")}
                     >
-                      Forgot password?
+                      ¿Olvidaste tu contraseña?
                     </Button>
                   </div>
                   <PasswordInput
@@ -322,7 +322,7 @@ export default function LoginPage() {
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading ? "Signing in..." : isDevMode ? "Entrar como Administrador (Dev)" : "Sign In"}
+              {isLoading ? "Iniciando sesión..." : isDevMode ? "Entrar como administrador (desarrollo)" : "Iniciar sesión"}
             </Button>
             {!showTwoFactor && (
               <>
@@ -347,22 +347,22 @@ export default function LoginPage() {
               y la{" "}
               <Link href="/privacidad" className="underline underline-offset-4 hover:text-foreground">política de privacidad</Link>.
             </p>
-            {/* Request Access Button */}
+            {/* Botón para solicitar acceso */}
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="link" className="w-full text-xs text-muted-foreground mt-2">
-                  Request Access
+                  Solicitar acceso
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Request Access</DialogTitle>
+                  <DialogTitle>Solicitar acceso</DialogTitle>
                   <DialogDescription>
-                    Please contact the administrator to request access to the platform.
+                    Contacta con el administrador para solicitar acceso a la plataforma.
                     {CONTACT_EMAIL && (
                       <>
                         <br /><br />
-                        Email: {CONTACT_EMAIL}
+                        Correo: {CONTACT_EMAIL}
                       </>
                     )}
                   </DialogDescription>

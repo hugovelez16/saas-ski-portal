@@ -95,7 +95,7 @@ function VerifyEmailContent() {
         <form onSubmit={handleResend} className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="email" className="text-sm font-medium leading-none">
-              Email
+              Correo electrónico
             </label>
             <Input
               id="email"
@@ -122,7 +122,7 @@ export default function VerifyEmailPage() {
       title="Verificación de correo"
       footer={
         <>
-          <span>Vesotel Work Management © 2026</span>
+          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
       }

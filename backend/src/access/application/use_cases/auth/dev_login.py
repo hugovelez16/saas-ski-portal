@@ -15,7 +15,7 @@ class DevLoginUseCase:
 
     async def execute(self, *, ip_address: Optional[str] = None) -> AuthTokensResult:
         if not self.dev_auth.is_dev_mode():
-            raise UnauthorizedDomainActionException("Dev bypass is only available in development environment.")
+            raise UnauthorizedDomainActionException("El acceso directo solo está disponible en el entorno de desarrollo.")
 
         user = self.dev_auth.ensure_dev_admin_user()
         return await self.issue_session.execute(

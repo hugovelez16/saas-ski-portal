@@ -46,9 +46,9 @@ describe('AuthShell', () => {
         expect(screen.getByTestId('auth-card')).toContainElement(screen.getByText('Contenido del formulario'));
     });
 
-    it('muestra el logo con alt "Vesotel Logo"', () => {
+    it('muestra el logo con alt "Logo de Vesotel"', () => {
         render(<AuthShell title="Titulo"><p>x</p></AuthShell>);
-        expect(screen.getByAltText('Vesotel Logo')).toBeInTheDocument();
+        expect(screen.getByAltText('Logo de Vesotel')).toBeInTheDocument();
     });
 
     it('el contenedor raiz usa min-h-dvh e items-start, sin items-center ni min-h-screen', () => {
@@ -82,16 +82,16 @@ describe('AuthShell', () => {
         viewportMock.keyboardOpen = false;
         render(<AuthShell title="Titulo"><p>x</p></AuthShell>);
 
-        expect(screen.getByAltText('Vesotel Logo')).toHaveClass('h-20');
-        expect(screen.getByAltText('Vesotel Logo')).not.toHaveClass('h-10');
+        expect(screen.getByAltText('Logo de Vesotel')).toHaveClass('h-20');
+        expect(screen.getByAltText('Logo de Vesotel')).not.toHaveClass('h-10');
     });
 
     it('el logo usa h-10 con el teclado abierto', () => {
         viewportMock.keyboardOpen = true;
         render(<AuthShell title="Titulo"><p>x</p></AuthShell>);
 
-        expect(screen.getByAltText('Vesotel Logo')).toHaveClass('h-10');
-        expect(screen.getByAltText('Vesotel Logo')).not.toHaveClass('h-20');
+        expect(screen.getByAltText('Logo de Vesotel')).toHaveClass('h-10');
+        expect(screen.getByAltText('Logo de Vesotel')).not.toHaveClass('h-20');
     });
 
     it('con el teclado abierto y un input enfocado, llama scrollIntoView({ block: "nearest" }) en ese input', () => {

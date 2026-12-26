@@ -155,7 +155,7 @@ function RegisterForm() {
 
         <div className="space-y-2">
           <label htmlFor="email" className="text-sm font-medium leading-none">
-            Email
+            Correo electrónico
           </label>
           <Input
             id="email"
@@ -224,7 +224,7 @@ export default function RegisterPage() {
       title="Crear cuenta"
       footer={
         <>
-          <span>Vesotel Work Management © 2026</span>
+          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
       }
