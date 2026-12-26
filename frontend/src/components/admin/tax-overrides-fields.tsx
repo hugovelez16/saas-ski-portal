@@ -225,7 +225,7 @@ export function TaxOverridesFields({
         return (
             <>
                 <p className="text-sm text-muted-foreground">
-                    La empresa no tiene impuestos definidos y este usuario no tiene overrides.
+                    La empresa no tiene impuestos definidos y este usuario no tiene ajustes propios.
                 </p>
                 {addBlock}
             </>
@@ -266,7 +266,7 @@ export function TaxOverridesFields({
                                         ? "Impuesto propio conservado (no editable en modo gestionado)."
                                         : isExtra
                                           ? "Impuesto propio de este usuario (no existe en la empresa)."
-                                          : `Vacio para usar el valor de la empresa (${defaultText}%).`}
+                                          : `Vacío para usar el valor de la empresa (${defaultText}%).`}
                                 </p>
                             )}
                         </div>

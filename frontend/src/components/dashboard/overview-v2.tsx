@@ -14,6 +14,7 @@ import { WorkLogCard } from "@/components/work-log/work-log-card";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { usePermissions } from "@/hooks/use-permissions";
 import { getManagedStats, getRecentLogs, getSummaryStats, getTodayLogs } from "@/lib/work-log-status";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 const COLOR_PALETTE = [
     "#3b82f6", // Blue
@@ -51,13 +52,13 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
         const def = comp?.worklogDefinitions?.[type];
         if (def) {
             return {
-                label: def.label || type,
+                label: getWorklogTypeLabel(comp?.worklogDefinitions, type),
                 unit: def.unit || "hours",
                 isRange: def.is_range === true || def.unit === "days",
             };
         }
         return {
-            label: type.charAt(0).toUpperCase() + type.slice(1),
+            label: getWorklogTypeLabel(comp?.worklogDefinitions, type),
             unit: "hours",
             isRange: false,
         };
@@ -389,7 +390,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                 <Card className="shadow-sm flex flex-col justify-between">
                     <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">Dias de Actividad</CardTitle>
+                            <CardTitle className="text-sm font-medium text-muted-foreground">Días de Actividad</CardTitle>
                             <CalendarDays className="h-4 w-4 text-blue-500" />
                         </div>
                         <CardDescription className="text-xs">
@@ -399,19 +400,19 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                     <CardContent className="w-full px-4">
                         <div className="text-3xl font-bold mb-3 text-center">
                             {stats.activeDaysCount}
-                            <span className="text-lg font-normal text-muted-foreground">/{stats.totalDaysInMonth} dias</span>
+                            <span className="text-lg font-normal text-muted-foreground">/{stats.totalDaysInMonth} días</span>
                         </div>
                         <div className="w-full space-y-2">
                             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                                 <div
                                     style={{ width: `${(stats.activeDaysCount / stats.totalDaysInMonth) * 100}%` }}
                                     className="h-full bg-blue-600 transition-all duration-500"
-                                    title={`Dias activos: ${stats.activeDaysCount}`}
+                                    title={`Días activos: ${stats.activeDaysCount}`}
                                 />
                                 <div
                                     style={{ width: `${(stats.freeDaysCount / stats.totalDaysInMonth) * 100}%` }}
                                     className="h-full bg-slate-200 transition-all duration-500"
-                                    title={`Dias libres: ${stats.freeDaysCount}`}
+                                    title={`Días libres: ${stats.freeDaysCount}`}
                                 />
                             </div>
                             <div className="flex items-center justify-between text-[11px] text-muted-foreground px-0.5">
@@ -470,7 +471,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                 <Card className="shadow-sm border-none bg-white">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium text-muted-foreground">Tendencia de Ingresos</CardTitle>
-                        <CardDescription className="text-xs">Ultimos 6 Meses</CardDescription>
+                        <CardDescription className="text-xs">Últimos 6 Meses</CardDescription>
                     </CardHeader>
                     <CardContent className="h-[100px] pt-0" data-sensitive>
                         <ResponsiveContainer width="100%" height="100%">
@@ -513,7 +514,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                 <Card className="shadow-sm flex flex-col h-full overflow-hidden">
                     <CardHeader>
                         <CardTitle>Actividad Reciente</CardTitle>
-                        <CardDescription>Ultimos registros de trabajo</CardDescription>
+                        <CardDescription>Últimos registros de trabajo</CardDescription>
                     </CardHeader>
                     <CardContent className="p-4 pt-0">
                         <div className="overflow-x-auto">
@@ -522,8 +523,8 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                     <TableRow className="bg-slate-900 hover:bg-slate-900 border-none">
                                         <TableHead className="text-slate-50 rounded-tl-md whitespace-nowrap">Fecha</TableHead>
                                         <TableHead className="text-slate-50 min-w-[100px]">Tipo</TableHead>
-                                        <TableHead className="text-slate-50 min-w-[120px]">Descripcion</TableHead>
-                                        <TableHead className="text-slate-50 min-w-[100px]">Duracion / Unidad</TableHead>
+                                        <TableHead className="text-slate-50 min-w-[120px]">Descripción</TableHead>
+                                        <TableHead className="text-slate-50 min-w-[100px]">Duración / Unidad</TableHead>
                                         {dynamicFields.map(field => {
                                             const label = field.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
                                             return (
@@ -584,7 +585,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                                                 const days = log.startDate && log.endDate
                                                                     ? Math.max(1, differenceInCalendarDays(parseISO(log.endDate), parseISO(log.startDate)) + 1)
                                                                     : 1;
-                                                                return `${days} ${days === 1 ? "dia" : "dias"}`;
+                                                                return `${days} ${days === 1 ? "día" : "días"}`;
                                                             }
                                                             if (def.unit === "fixed") {
                                                                 return "1 servicio";
@@ -602,7 +603,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                                             return <TableCell key={field} className="py-2 hidden lg:table-cell">-</TableCell>;
                                                         }
 
-                                                        const displayVal = typeof val === "boolean" ? "Si" : String(val);
+                                                        const displayVal = typeof val === "boolean" ? "Sí" : String(val);
                                                         return (
                                                             <TableCell key={field} className="py-2 hidden lg:table-cell truncate max-w-[100px]" title={displayVal} data-sensitive>
                                                                 {displayVal}
@@ -612,7 +613,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                                                     <TableCell className="py-2 hidden md:table-cell">
                                                         <div className="flex gap-1">
                                                             {log.hasCoordination && (
-                                                                <div className="p-1 bg-blue-100 text-blue-700 rounded" title="Suplemento de coordinacion">
+                                                                <div className="p-1 bg-blue-100 text-blue-700 rounded" title="Suplemento de coordinación">
                                                                     <Sparkles className="h-3 w-3" />
                                                                 </div>
                                                             )}

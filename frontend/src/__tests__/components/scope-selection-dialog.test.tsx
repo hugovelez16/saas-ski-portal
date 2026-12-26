@@ -60,16 +60,16 @@ describe("ScopeSelectionDialog", () => {
     expect(apiGet).toHaveBeenCalledWith("/v2/companies", { params: { limit: 2000 } });
 
     expect(screen.getByRole("button", { name: "Gestionar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ver como manager/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ver como worker/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ver como gestor/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ver como trabajador/ })).toBeTruthy();
     expect(screen.getAllByText("Solo lectura")).toHaveLength(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver como worker/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver como trabajador/ }));
     expect(switchScope).toHaveBeenCalledTimes(1);
     expect(switchScope.mock.calls[0][0]).toBe("c1");
     expect(switchScope.mock.calls[0][1]).toBe("worker");
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver como manager/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver como gestor/ }));
     expect(switchScope.mock.calls[1][0]).toBe("c1");
     expect(switchScope.mock.calls[1][1]).toBe("manager");
 
@@ -103,7 +103,7 @@ describe("ScopeSelectionDialog", () => {
 
     expect(screen.queryByRole("button", { name: /Ver como/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Gestionar" })).toBeNull();
-    expect(screen.getByText("Tu Rol: manager")).toBeTruthy();
+    expect(screen.getByText("Tu rol: Gestor")).toBeTruthy();
 
     const activeBtn = screen.getByRole("button", { name: "Empresa activa" });
     expect(activeBtn).toBeDisabled();

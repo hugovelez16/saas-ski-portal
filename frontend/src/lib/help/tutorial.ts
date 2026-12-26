@@ -112,7 +112,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "menu",
             title: "Tu menú",
             description:
-                "Desde el menú lateral accedes a tu dashboard, a tus registros de jornada (Work Logs) y al calendario.",
+                "Desde el menú lateral accedes a \"Inicio\", a tus registros de jornada (Turnos) y al calendario.",
             target: MENU,
         },
         {
@@ -124,9 +124,9 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
         },
         {
             id: "content",
-            title: "Tu dashboard",
+            title: "Tu inicio",
             description:
-                "En tu dashboard ves un resumen de tu actividad y puedes añadir un nuevo registro de jornada.",
+                "En Inicio ves un resumen de tu actividad y puedes añadir un nuevo registro de jornada.",
             target: CONTENT,
         },
         ASSISTANT_STEP,
@@ -153,7 +153,7 @@ const MOBILE_NAV_STEPS: Record<HelpRole, TutorialStep> = {
         id: "nav",
         title: "Barra inferior",
         description:
-            "Desde la barra inferior accedes a tu dashboard, a tus registros de jornada (Work Logs) y al calendario. Lo que no cabe en la barra está en Más.",
+            "Desde la barra inferior accedes a \"Inicio\", a tus registros de jornada (Turnos) y al calendario. Lo que no cabe en la barra está en Más.",
         target: '[data-tutorial="bottom-nav"]',
     },
 };

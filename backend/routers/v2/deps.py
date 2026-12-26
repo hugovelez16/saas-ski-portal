@@ -60,6 +60,7 @@ from src.module.infrastructure.company_monthly_usage_repository import SqlAlchem
 from src.module.infrastructure.company_plan_month_repository import SqlAlchemyCompanyPlanMonthRepository
 from src.module.infrastructure.module_repository import SqlAlchemyModuleRepository
 from src.module.infrastructure.module_subscription_repository import SqlAlchemyModuleSubscriptionRepository
+from src.push.infrastructure.operational_alert_triggers import schedule_redis_down_alert
 
 from routers.v2.support_deps import (  # noqa: F401
     get_create_support_report_use_case,
@@ -174,7 +175,7 @@ def get_request_first_password_setup_use_case(db: Session = Depends(get_db)) -> 
     return RequestFirstPasswordSetupUseCase(
         SqlAlchemyUserRepository(db),
         EmailUserMailer(),
-        RedisRateLimiter(),
+        RedisRateLimiter(on_down=schedule_redis_down_alert),
     )
 
 

@@ -9,9 +9,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 from src.access.application.use_cases.auth.models import AuthTokensResult
 from src.access.domain.entities.user import User as DomainUser
 from src.access.domain.entities.user import UserRole
-from src.shared.domain.domain_exceptions import AuthenticationException
+from src.shared.domain.domain_exceptions import AuthenticationException, DisposableEmailException
+from starlette.background import BackgroundTask
 
 from routers.v2 import auth_deps, auth_schemas
+from routers.v2.auth_abuse_errors import disposable_email_error
 from routers.v2.auth_cookies import apply_auth_cookies, delete_auth_cookie, delete_session_hint
 
 router = APIRouter(prefix="/auth", tags=["v2-auth"])
@@ -37,12 +39,17 @@ def _to_domain_user(current_user: Any) -> DomainUser:
 
 
 @router.post("/register", status_code=202, response_model=auth_schemas.MessageOut)
-async def register(data: auth_schemas.RegisterIn, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_register_user_use_case)):
-    pending = await use_case.execute(
-        email=str(data.email), password=data.password, first_name=data.first_name, last_name=data.last_name
-    )
+async def register(data: auth_schemas.RegisterIn, request: Request, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_register_user_use_case)):
+    try:
+        pending = await use_case.execute(
+            email=str(data.email), password=data.password, first_name=data.first_name, last_name=data.last_name
+        )
+    except DisposableEmailException as exc:
+        raise await disposable_email_error(request, exc) from None
     if pending is not None:
-        background_tasks.add_task(use_case.send_verification_email, pending)
+        # Las tareas de fondo corren en serie y `execute` ya registro el despacho push del aviso al PA (#469):
+        # el correo va al principio para que no espere a los reintentos del push.
+        background_tasks.tasks.insert(0, BackgroundTask(use_case.send_verification_email, pending))
     return {"message": auth_schemas.MSG_REGISTER_ACCEPTED}
 
 
@@ -53,8 +60,11 @@ async def verify_email(data: auth_schemas.VerifyEmailIn, use_case=Depends(auth_d
 
 
 @router.post("/resend-verification", status_code=202, response_model=auth_schemas.MessageOut)
-async def resend_verification(data: auth_schemas.ResendVerificationIn, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_resend_verification_use_case)):
-    pending = await use_case.execute(email=str(data.email))
+async def resend_verification(data: auth_schemas.ResendVerificationIn, request: Request, background_tasks: BackgroundTasks, use_case=Depends(auth_deps.get_resend_verification_use_case)):
+    try:
+        pending = await use_case.execute(email=str(data.email))
+    except DisposableEmailException as exc:
+        raise await disposable_email_error(request, exc) from None
     if pending is not None:
         background_tasks.add_task(use_case.send_verification_email, pending)
     return {"message": auth_schemas.MSG_RESEND_ACCEPTED}

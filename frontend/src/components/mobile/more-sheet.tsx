@@ -14,6 +14,7 @@ import { useTutorial } from "@/components/help/tutorial";
 import { INSTALL_IPHONE_STEP_ID, resolveIphoneInstallVariant, type IphoneInstallVariant } from "@/lib/help";
 import { detectPushEnvironment } from "@/lib/push-platform";
 import { cn } from "@/lib/utils";
+import { getRoleLabel } from "@/lib/roles";
 
 // Issue #301: hoja "Más" del shell movil con las entradas que no caben en la barra.
 // Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y Sesión.
@@ -68,12 +69,9 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
         enabled: !!user,
     });
     const activeCompany = companies.find((c) => c.id === user?.activeCompanyId);
-    const roleLabel =
-        user?.isPlatformAdmin && !user?.activeRole
-            ? "Administrador"
-            : user?.activeRole === "manager"
-              ? "Manager"
-              : "Trabajador";
+    const roleLabel = getRoleLabel(
+        user?.isPlatformAdmin && !user?.activeRole ? "admin" : (user?.activeRole || "worker"),
+    );
 
     const close = () => onOpenChange(false);
 
@@ -127,7 +125,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                         id="more-sheet-scope-context"
                                         className="w-full truncate text-[10px] uppercase tracking-tighter text-slate-500"
                                     >
-                                        {activeCompany ? `${activeCompany.name} • ` : ""}
+                                        {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ""}
                                         {roleLabel}
                                     </span>
                                 </div>

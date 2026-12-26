@@ -30,7 +30,7 @@ import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { CALENDAR_PAGE_KEYS, getCalendarViewPreference } from "@/lib/calendar-preferences";
-import { hasActiveHoursWorklogType } from "@/lib/worklog-definitions";
+import { getWorklogTypeLabel, hasActiveHoursWorklogType } from "@/lib/worklog-definitions";
 
 const DESKTOP_VIEWS: WorkLogCalendarView[] = [
   "dayGridMonth",
@@ -118,15 +118,12 @@ export default function CalendarPage() {
 
   const events = useMemo(
     () =>
-      workLogs.map((log: WorkLog) => {
-        if (!isMobile) {
-          return workLogToEvent(log as unknown as CalendarLog);
-        }
-        const rawLabel = activeCompany?.worklogDefinitions?.[log.type]?.label;
-        const typeLabel = typeof rawLabel === "string" && rawLabel.trim() ? rawLabel.trim() : undefined;
-        return workLogToEvent(log as unknown as CalendarLog, { typeLabel });
-      }),
-    [workLogs, activeCompany, isMobile],
+      workLogs.map((log: WorkLog) =>
+        workLogToEvent(log as unknown as CalendarLog, {
+          typeLabel: getWorklogTypeLabel(activeCompany?.worklogDefinitions, log.type),
+        }),
+      ),
+    [workLogs, activeCompany],
   );
 
   const selectedDayKey = format(selectedDay, "yyyy-MM-dd");
@@ -174,7 +171,7 @@ export default function CalendarPage() {
     const rawDayTitle = format(selectedDay, "EEEE, d 'de' MMMM", { locale: es });
     const dayTitle = rawDayTitle.charAt(0).toUpperCase() + rawDayTitle.slice(1);
     const typeLabelOf = (log: WorkLog) =>
-      activeCompany?.worklogDefinitions?.[log.type]?.label || log.type;
+      getWorklogTypeLabel(activeCompany?.worklogDefinitions, log.type);
 
     return (
       <div className="flex flex-1 flex-col gap-4">

@@ -96,7 +96,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
             {
                 key: `nuevo_turno_${prev.length + 1}`,
                 isNew: true,
-                data: { label: "Nuevo Turno", unit: "hours", options: [], is_active: true },
+                data: { label: "Nuevo turno", unit: "hours", options: [], is_active: true },
             },
         ]);
     };
@@ -286,9 +286,9 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                             <SelectValue placeholder="Seleccionar modo" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="hours">Por Horas (Requiere Hora Inicio/Fin)</SelectItem>
-                                            <SelectItem value="days">Por Días (Requiere Rango de Fechas)</SelectItem>
-                                            <SelectItem value="fixed">Precio Fijo (Solo Fecha, sin horas)</SelectItem>
+                                            <SelectItem value="hours">Por horas (requiere hora de inicio y fin)</SelectItem>
+                                            <SelectItem value="days">Por días (requiere rango de fechas)</SelectItem>
+                                            <SelectItem value="fixed">Precio fijo (solo fecha, sin horas)</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -306,7 +306,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                             {/* Opciones Extra (pluses) */}
                             <div className="space-y-3">
                                 <Label className="flex items-center text-sm font-semibold border-b pb-1">
-                                    Opciones Extra (Pluses)
+                                    Opciones extra (pluses)
                                 </Label>
                                 <div className="space-y-2">
                                     <div className="space-y-2 mb-2">
@@ -315,27 +315,40 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                                 key={`${opt.name}-${optIndex}`}
                                                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border bg-white px-2 py-1.5 dark:bg-slate-950"
                                             >
-                                                <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                                                <span className="basis-full min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere] sm:min-w-32 sm:flex-1 sm:basis-0">
                                                     {opt.name}
                                                 </span>
-                                                <div className="flex items-center gap-2">
-                                                    <Switch
-                                                        id={`opt-per-unit-${index}-${optIndex}`}
-                                                        aria-label={`${opt.name} por unidad`}
-                                                        checked={opt.per_unit}
-                                                        onCheckedChange={(checked) =>
-                                                            handleOptionPerUnitChange(index, opt.name, checked)
-                                                        }
-                                                    />
-                                                    <span className="whitespace-nowrap text-xs text-muted-foreground">
-                                                        {perUnitLabel(typeObj.data.unit, opt.per_unit)}
-                                                    </span>
+                                                <div
+                                                    role="group"
+                                                    aria-label={`Modo de cálculo de ${opt.name}`}
+                                                    className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none"
+                                                >
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={!opt.per_unit ? "default" : "outline"}
+                                                        aria-pressed={!opt.per_unit}
+                                                        onClick={() => handleOptionPerUnitChange(index, opt.name, false)}
+                                                        className="min-h-11 sm:min-h-9"
+                                                    >
+                                                        {perUnitLabel(typeObj.data.unit, false)}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={opt.per_unit ? "default" : "outline"}
+                                                        aria-pressed={opt.per_unit}
+                                                        onClick={() => handleOptionPerUnitChange(index, opt.name, true)}
+                                                        className="min-h-11 sm:min-h-9"
+                                                    >
+                                                        {perUnitLabel(typeObj.data.unit, true)}
+                                                    </Button>
                                                 </div>
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveOption(index, opt.name)}
                                                     className="px-1 text-base leading-none text-muted-foreground hover:text-foreground"
-                                                    aria-label={`Quitar opcion ${opt.name}`}
+                                                    aria-label={`Quitar opción ${opt.name}`}
                                                 >
                                                     &times;
                                                 </button>
@@ -398,8 +411,8 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                         <DialogDescription>
                             Vas a eliminar permanentemente el tipo de turno <strong>{pendingDelete?.label}</strong>.
                             {pendingDelete && pendingDelete.memberRatesCount > 0
-                                ? ` Tiene tarifas asociadas en ${pendingDelete.memberRatesCount} miembro(s) que tambien se eliminaran de forma definitiva.`
-                                : " Si tiene tarifas asociadas en algun miembro, se eliminaran tambien junto con el."}
+                                ? ` Tiene tarifas asociadas en ${pendingDelete.memberRatesCount} miembro(s) que también se eliminarán de forma definitiva.`
+                                : " Si tiene tarifas asociadas en algún miembro, se eliminarán también junto con el."}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

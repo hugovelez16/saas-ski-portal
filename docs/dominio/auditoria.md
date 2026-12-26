@@ -55,8 +55,8 @@ Contrastadas con `grep -n '= "' backend/audit.py` (27 acciones) y con
 
 | ID | Regla: accion y cuando se registra | Estado | Codigo |
 |---|---|---|---|
-| R-AUD-10 | `company.created`: alta de empresa | Cerrado | `create_company` |
-| R-AUD-11 | `company.updated`: cambio de `name` | Cerrado | `common.py:COMPANY_EVENT_ACTIONS` |
+| R-AUD-10 | `company.created`: alta de empresa por el PA o de un trabajo propio por el usuario (R-EMP-06), este con `source = self_service_company` y junto a `member.added` en la misma transaccion | Cerrado | `create_company`, `create_own_company` |
+| R-AUD-11 | `company.updated`: cambio de `name`, por el PA o por el worker unico de una autonoma (R-EMP-07) | Cerrado | `common.py:COMPANY_EVENT_ACTIONS` |
 | R-AUD-12 | `company.suspended` y `company.reactivated`: cambio de `is_active`, con el actor | Cerrado | `common.py:company_event` |
 | R-AUD-13 | `company.managed_changed`: cambio de `is_managed` (S7), solo PA | Cerrado | `common.py:COMPANY_EVENT_ACTIONS` |
 | R-AUD-14 | `company.deleted`: borrado de empresa | Cerrado | `delete_company` |

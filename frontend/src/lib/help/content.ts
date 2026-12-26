@@ -173,14 +173,14 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Resumen mensual de tu actividad y de lo que has ganado en la empresa activa.",
         actions: [
             "Cambiar de mes con las flechas de \"Mes anterior\" y \"Mes siguiente\".",
-            "Alternar entre \"Vista General\" (ingresos, días de actividad, actividad por tipo, tendencia y últimos partes) y \"Analitica\" (evolución de ingresos y desglose por tipo).",
-            "Registrar un turno nuevo con el botón \"Add Work Log\".",
+            "Alternar entre \"Vista General\" (ingresos, días de actividad, actividad por tipo, tendencia y últimos partes) y \"Analítica\" (evolución de ingresos y desglose por tipo).",
+            "Registrar un turno nuevo con el botón \"Añadir registro\".",
             "Abrir el detalle de un turno pulsando su fila en \"Actividad Reciente\"; ahí ves el desglose de pago.",
         ],
         notes: [
             "En el detalle, el botón \"Editar\" solo aparece si tienes permiso para editar ese turno; no hay opción de eliminar desde este panel.",
-            "Si tu empresa es gestionada, los turnos los registra el equipo gestor: aunque veas el botón \"Add Work Log\", no podrás crear ni editar turnos.",
-            "Si tu empresa es autónoma, para eliminar un turno ve a \"Work Logs\".",
+            "Si tu empresa es gestionada, los turnos los registra el equipo gestor: aunque veas el botón \"Añadir registro\", no podrás crear ni editar turnos.",
+            "Si tu empresa es autónoma, para eliminar un turno ve a \"Turnos\".",
         ],
     },
     "/list": {
@@ -188,17 +188,17 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         summary:
             "Listado de todos tus turnos en la empresa activa, para filtrarlos, exportarlos y mantenerlos.",
         actions: [
-            "Filtrar con \"Type\" y \"Date Range\".",
-            "Agrupar los partes por mes o por tipo con \"Group By\".",
+            "Filtrar con \"Tipo\" y \"Rango de fechas\".",
+            "Agrupar los partes por mes o por tipo con \"Agrupar por\".",
             "Ordenar pulsando la cabecera de fecha, tipo, descripción, duración o importe.",
-            "Exportar: pulsa \"Export CSV\", marca las columnas que quieres y pulsa \"Download CSV\".",
-            "Crear un turno con \"Add Work Log\".",
+            "Exportar: pulsa \"Exportar CSV\", marca las columnas que quieres y pulsa \"Descargar CSV\".",
+            "Crear un turno con \"Añadir registro\".",
             "Editar o eliminar un turno con el lápiz o la papelera de su fila; al eliminar se pide confirmación.",
             "Ver el detalle de un turno pulsando su fila.",
         ],
         notes: [
-            "\"Add Work Log\", el lápiz y la papelera solo aparecen si puedes registrar o editar turnos. En una empresa gestionada los registra el equipo gestor y no los verás.",
-            "\"Export CSV\" está disponible siempre.",
+            "\"Añadir registro\", el lápiz y la papelera solo aparecen si puedes registrar o editar turnos. En una empresa gestionada los registra el equipo gestor y no los verás.",
+            "\"Exportar CSV\" está disponible siempre.",
         ],
     },
     "/calendar": {
@@ -208,10 +208,10 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         actions: [
             "Ver tus turnos del mes en el calendario.",
             "Abrir el detalle de un turno pulsándolo.",
-            "Crear un turno con \"Add Work Log\" o pulsando un día, que rellena esa fecha.",
+            "Crear un turno con \"Añadir registro\" o pulsando un día, que rellena esa fecha.",
         ],
         notes: [
-            "Desde el calendario solo consultas el detalle: para editar o eliminar un turno usa \"Work Logs\".",
+            "Desde el calendario solo consultas el detalle: para editar o eliminar un turno usa \"Turnos\".",
             "Si tu empresa es gestionada, no verás el botón ni podrás crear turnos pulsando un día: lo hace el equipo gestor.",
         ],
     },
@@ -222,7 +222,7 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         summary:
             "Centro de control de la empresa activa: qué pasa hoy, métricas del periodo y estado de la plantilla.",
         actions: [
-            "Ver la operativa de hoy: monitores, horas programadas y turnos. \"Planning Diario\" lleva al parte diario.",
+            "Ver la operativa de hoy: monitores, horas programadas y turnos. \"Planificación Diaria\" lleva al parte diario.",
             "Elegir el periodo (Hoy, Esta Semana, Este Mes, Mes Anterior, Temporada o Personalizado) para ver horas, partes registrados, liquidación y coste.",
             "Revisar la evolución de actividad y la distribución por tipo de turno en los gráficos.",
             "Buscar a un miembro en \"Resumen de Plantilla\" y pulsarlo para abrir su ficha.",
@@ -274,11 +274,11 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Buscar un miembro escribiendo su email en \"Buscar por email...\".",
             "Activar o desactivar la membresía con el interruptor de su fila.",
             "Cambiar el orden: pulsa \"Modificar orden\", arrastra las filas por el asa y pulsa \"Guardar orden\".",
-            "Invitar a alguien: en \"Invitaciones por correo\", escribe el email y pulsa \"Enviar invitacion\". Luego puedes \"Reenviar\" o \"Cancelar\" las pendientes.",
+            "Invitar a alguien: en \"Invitaciones por correo\", escribe el email y pulsa \"Enviar invitación\". Luego puedes \"Reenviar\" o \"Cancelar\" las pendientes.",
             "Abrir la ficha de un miembro pulsando su fila.",
         ],
         notes: [
-            "Como manager solo puedes activar o desactivar a trabajadores; sobre otros roles ves el estado sin interruptor.",
+            "Como gestor solo puedes activar o desactivar a trabajadores; sobre otros roles ves el estado sin interruptor.",
             "El enlace de invitación es de un solo uso y vale 7 días. Una invitación caducada aparece como \"Caducada\".",
             "El orden que guardas es el que se usa en la tabla del panel de la empresa.",
             "Si no ves \"Invitaciones por correo\", tu rol no puede invitar o estás en vista de solo lectura.",
@@ -289,14 +289,14 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         summary:
             "Actividad, historial y tarifas de un miembro de tu empresa.",
         actions: [
-            "Cambiar entre las pestañas \"Dashboard\" (con \"Overview\" y \"Analytics\" y selector de mes), \"Work History\" y \"Rates\".",
-            "Consultar el historial en \"Work History\" y abrir el detalle de un turno pulsando su fila.",
+            "Cambiar entre las pestañas \"Actividad\" (con \"Resumen\" y \"Analítica\" y selector de mes), \"Historial de turnos\" y \"Tarifas\".",
+            "Consultar el historial en \"Historial de turnos\" y abrir el detalle de un turno pulsando su fila.",
             "Editar o eliminar turnos del miembro con el lápiz o la papelera de su fila, si tienes permiso.",
-            "Cambiar las tarifas en \"Rates\": escribe el importe por tipo de turno, elige tarifa bruta o neta y, si es bruta, ajusta sus impuestos.",
+            "Cambiar las tarifas en \"Tarifas\": escribe el importe por tipo de turno, elige tarifa bruta o neta y, si es bruta, ajusta sus impuestos.",
             "Guardar con \"Actualizar Configuración en\" y el nombre de la empresa.",
         ],
         notes: [
-            "En \"Rates\" el interruptor \"Usuario Activo\" solo aparece si puedes activar o desactivar a ese miembro.",
+            "En \"Tarifas\" el interruptor \"Usuario Activo\" solo aparece si puedes activar o desactivar a ese miembro.",
             "Si la empresa es gestionada, los impuestos con nombre propio del miembro quedan bloqueados.",
             "La suma de impuestos no puede superar el 100%.",
             "Solo ves las empresas que gestionas; con una empresa activa, solo esa.",
@@ -345,7 +345,7 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         summary:
             "Configuración de la empresa activa: tipos de turno, impuestos por defecto, ajustes generales y módulos.",
         actions: [
-            "Definir los tipos de turno: pulsa \"Añadir Tipo de Turno\", pon nombre, elige el modo de cálculo (Por Horas, Por Días o Precio Fijo), añade pluses si hacen falta (cada plus es fijo por turno o por unidad, con su interruptor) y pulsa \"Guardar Tipos de Turno\".",
+            "Definir los tipos de turno: pulsa \"Añadir Tipo de Turno\", pon nombre, elige el modo de cálculo (Por Horas, Por Días o Precio Fijo), añade pluses si hacen falta (cada plus es fijo por turno o por unidad, se elige con dos botones) y pulsa \"Guardar Tipos de Turno\".",
             "Dejar de usar un tipo sin borrarlo con su interruptor Activo/Desactivado.",
             "Definir los impuestos por defecto: \"Anadir impuesto\", rellena nombre y porcentaje, y guarda.",
             "Marcar \"Tarifa bruta por defecto para miembros nuevos\" y pulsar \"Guardar Ajustes\".",
@@ -359,103 +359,132 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
         ],
     },
 
-    // Compartidas: varían según el rol activo
-    "/reports": {
-        admin: {
-            title: "Informes",
-            summary:
-                "Genera informes de horas e importes de cualquier empresa de la plataforma, por persona o de toda la empresa.",
-            actions: [
-                "Elegir la empresa en \"Configuración de Reporte\".",
-                "Elegir el \"Tipo de Informe\", individual o de empresa, y, si es individual, el empleado.",
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
-            ],
-            notes: [
-                "Si hay una empresa activa en el menú, el selector de empresa queda fijado a ella.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
-        manager: {
-            title: "Informes",
-            summary:
-                "Genera informes de horas e importes de tu empresa, de un empleado o de ti mismo.",
-            actions: [
-                "Elegir el \"Tipo de Informe\": individual o de empresa.",
-                "En individual, elegir el empleado, o \"Mí mismo (Mis registros)\" para el tuyo.",
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
-            ],
-            notes: [
-                "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo.",
-                "El selector de empresa queda fijado a la empresa activa del menú.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
-        worker: {
-            title: "Mis informes",
-            summary:
-                "Genera un informe de tus propios turnos e importes para el periodo que elijas.",
-            actions: [
-                "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
-                "Descargar tu informe con \"Descargar PDF\" o \"Descargar CSV\".",
-                "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto de tus turnos.",
-            ],
-            notes: [
-                "Solo incluye tus registros; no puedes elegir a otros empleados.",
-                "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo: contacta con tu administrador.",
-                "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
-            ],
-        },
+    "/manager/reports": {
+        title: "Informes",
+        summary:
+            "Genera informes de horas e importes de toda la empresa o de un empleado.",
+        actions: [
+            "Elegir el \"Tipo de Informe\": \"Empresa\" o \"Individual\".",
+            "En individual, elegir el empleado.",
+            "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
+            "Descargar el informe con \"Descargar PDF\" o \"Descargar CSV\".",
+            "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto.",
+        ],
+        notes: [
+            "Si ves \"Módulo de informes no habilitado\", tu empresa no tiene activo ese módulo.",
+            "Si hay una empresa activa en el menú, el selector de empresa queda fijado a ella.",
+            "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
+        ],
     },
+
+    // Informe propio: igual para todos los roles
+    "/reports": {
+        title: "Mis informes",
+        summary:
+            "Genera un informe de tus propios turnos e importes para el periodo que elijas.",
+        actions: [
+            "Elegir el periodo en \"Generar Documento\": \"Mes\", \"Temporada\" o \"Custom\" con un rango de fechas.",
+            "Descargar tu informe con \"Descargar PDF\" o \"Descargar CSV\".",
+            "Pulsar \"Copiar Resumen\" para ver y copiar un resumen de texto de tus turnos.",
+        ],
+        notes: [
+            "Solo incluye tus propios registros.",
+            "Si el periodo no tiene registros, el informe muestra un aviso de que no hay registros.",
+        ],
+    },
+
+    // Compartidas: varían según el rol activo
     "/profile": {
         admin: {
             title: "Mi perfil",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y, si hay una empresa seleccionada, tus tarifas en ella.",
+                "Tus datos personales, tu contraseña, la verificación en dos pasos y los dispositivos con avisos. Si hay una empresa seleccionada, sus preferencias de avisos y su calendario.",
             actions: [
-                "Editar nombre y apellidos en \"User Information\" y guardar.",
-                "Cambiar la contraseña en \"Change Password\": contraseña actual, nueva y confirmación.",
-                "Activar o desactivar la verificación en dos pasos en \"Two-Factor Authentication\", con un código de 6 dígitos.",
-                "Editar las tarifas en \"Tarifas de la Empresa\": importe por tipo de turno, bruta o neta, impuestos y \"Guardar Tarifas\".",
+                "Editar nombre y apellidos en \"Datos personales\" y guardar.",
+                "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
+                "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
+                "Elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\". Sin empresa activa no aparece este bloque.",
             ],
             notes: [
-                "La pantalla tiene dos bloques: \"Mi cuenta\" (datos, contraseña, verificación en dos pasos y dispositivos con avisos) y el de la empresa activa (preferencias de avisos, calendario y tarifas). Sin empresa activa solo verás \"Mi cuenta\".",
-                "Si la empresa no tiene tipos de turno, no habrá tarifas que editar.",
-                "La suma de impuestos no puede superar el 100%.",
+                "La pantalla tiene dos bloques: \"Mi cuenta\" (datos, contraseña, verificación en dos pasos y dispositivos con avisos) y el de la empresa activa (preferencias de avisos y calendario). Sin empresa activa solo verás \"Mi cuenta\".",
             ],
         },
         manager: {
             title: "Mi perfil",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y tus tarifas en la empresa activa.",
+                "Tus datos personales, tu contraseña, la verificación en dos pasos y los dispositivos con avisos, además de tus preferencias de avisos en la empresa activa.",
             actions: [
-                "Editar nombre y apellidos en \"User Information\" y guardar.",
-                "Cambiar la contraseña en \"Change Password\": contraseña actual, nueva y confirmación.",
-                "Activar o desactivar la verificación en dos pasos en \"Two-Factor Authentication\", con un código de 6 dígitos.",
-                "Editar tus tarifas en \"Tarifas de la Empresa\": importe por tipo de turno, bruta o neta, impuestos propios si es bruta y \"Guardar Tarifas\".",
+                "Editar nombre y apellidos en \"Datos personales\" y guardar.",
+                "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
+                "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
+                "Elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\" y revisar el bloque \"Calendario de turnos\" de esa empresa.",
             ],
             notes: [
+                "Las preferencias de avisos y el calendario son de la empresa activa del menú; cambia de empresa para ver los de otra.",
+            ],
+        },
+        worker: {
+            title: "Mi perfil",
+            summary:
+                "Tus datos personales, tu contraseña, la verificación en dos pasos, los avisos de este dispositivo y tus preferencias de avisos en la empresa activa.",
+            actions: [
+                "Editar nombre y apellidos en \"Datos personales\" y guardar.",
+                "Cambiar la contraseña en \"Cambiar contraseña\": contraseña actual, nueva y confirmación.",
+                "Activar o desactivar la verificación en dos pasos en \"Verificación en dos pasos\", con un código de 6 dígitos.",
+                "Activar los avisos de este dispositivo en \"Notificaciones\" y elegir qué avisos recibes de la empresa activa en \"Preferencias de avisos\".",
+            ],
+            notes: [
+                "Las preferencias de avisos y el calendario son de la empresa activa del menú; cambia de empresa para ver los de otra.",
+            ],
+        },
+    },
+    "/my-rates": {
+        admin: {
+            title: "Mis tarifas",
+            summary:
+                "Tus importes por tipo de turno en la empresa activa, con sus pluses e impuestos, y los tipos de turno de la empresa si puedes editarlos.",
+            actions: [
+                "Escribir el importe por tipo de turno en \"Tarifas de la empresa\" y pulsar \"Guardar tarifas\".",
+                "Elegir tarifa neta o bruta con el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\"; si es bruta, ajustar tus impuestos.",
+                "Ajustar el importe de cada plus en la misma tarjeta.",
+                "Crear o adaptar los tipos de turno y sus pluses en \"Tipos de turno y pluses\" con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
+            ],
+            notes: [
+                "Esta pantalla aparece en el menú cuando cambias al rol de trabajador o de manager.",
+                "La suma de impuestos no puede superar el 100%.",
+            ],
+        },
+        manager: {
+            title: "Mis tarifas",
+            summary:
+                "Tus importes por tipo de turno en la empresa activa, con sus pluses e impuestos, y los tipos de turno de la empresa si puedes editarlos.",
+            actions: [
+                "Escribir el importe por tipo de turno en \"Tarifas de la empresa\" y pulsar \"Guardar tarifas\".",
+                "Elegir tarifa neta o bruta con el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\"; si es bruta, ajustar tus impuestos.",
+                "Ajustar el importe de cada plus en la misma tarjeta.",
+                "Crear o adaptar los tipos de turno y sus pluses en \"Tipos de turno y pluses\" con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
+            ],
+            notes: [
+                "Puedes editar tus tarifas aunque la empresa sea gestionada.",
                 "Las tarifas son las de la empresa activa del menú; cambia de empresa para ver o editar las de otra.",
                 "La suma de impuestos no puede superar el 100%.",
             ],
         },
         worker: {
-            title: "Mi perfil",
+            title: "Mis tarifas",
             summary:
-                "Tus datos personales, tu contraseña, la verificación en dos pasos y tus tarifas en la empresa activa.",
+                "Tus importes por tipo de turno y tus impuestos en la empresa activa, con sus pluses. Solo puedes cambiarlos si la empresa es autónoma.",
             actions: [
-                "Editar nombre y apellidos en \"User Information\" y guardar.",
-                "Cambiar la contraseña en \"Change Password\": contraseña actual, nueva y confirmación.",
-                "Activar o desactivar la verificación en dos pasos en \"Two-Factor Authentication\", con un código de 6 dígitos.",
-                "Consultar tus tarifas en \"Tarifas de la Empresa\" y, si tu empresa te lo permite, cambiarlas y pulsar \"Guardar Tarifas\".",
+                "Consultar los importes por tipo de turno en \"Tarifas de la empresa\".",
+                "Si la empresa es autónoma, cambiar los importes y pulsar \"Guardar tarifas\".",
+                "Si usas tarifa bruta en una empresa autónoma, ajustar tus impuestos; el botón \"Cambiar a tarifa bruta\" o \"Cambiar a tarifa neta\" elige el modo.",
+                "Si la tarjeta \"Tipos de turno y pluses\" aparece, crear o adaptar los tipos de turno y sus pluses con \"Añadir Tipo de Turno\" y \"Guardar Tipos de Turno\".",
             ],
             notes: [
-                "Si tu empresa es gestionada verás la insignia \"Modo Gestionado\": las tarifas las fija la empresa y el formulario no se puede editar.",
-                "Si tu empresa es autónoma puedes editar tus tarifas y, si usas tarifa bruta, tus impuestos.",
-                "La suma de impuestos no puede superar el 100%.",
+                "Si tu empresa es gestionada verás la insignia \"Modo gestionado\": las tarifas las fija la dirección y el formulario es de solo lectura.",
+                "La tarjeta \"Tipos de turno y pluses\" solo aparece si tienes permiso para definir los tipos de turno de la empresa.",
+                "Si la empresa no ha definido tipos de turno, no hay tarifas que editar.",
+                "Sin empresa activa verás \"Selecciona una empresa para ver tus tarifas.\"; cambia de empresa en el menú.",
             ],
         },
     },

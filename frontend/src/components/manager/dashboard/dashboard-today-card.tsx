@@ -9,7 +9,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WorkLog } from "@/lib/types";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { Users, Clock, ArrowRight, Activity, CalendarCheck2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 interface DashboardTodayCardProps {
     companyId: string;
@@ -27,6 +29,8 @@ export function DashboardTodayCard({
     isLoading,
     onAddShiftClick
 }: DashboardTodayCardProps) {
+    const { user } = useAuth();
+    const soloLectura = Boolean(user?.isReadOnlyView);
     const todayFormatted = format(new Date(), "EEEE, d 'de' MMMM 'de' yyyy", { locale: es });
 
     // Map logs with member details
@@ -79,10 +83,9 @@ export function DashboardTodayCard({
             counts[typeKey] = (counts[typeKey] || 0) + 1;
         });
         return Object.entries(counts).map(([typeKey, count]) => {
-            const def = worklogDefinitions?.[typeKey];
             return {
                 typeKey,
-                label: def?.label || (typeKey.charAt(0).toUpperCase() + typeKey.slice(1)),
+                label: getWorklogTypeLabel(worklogDefinitions, typeKey),
                 count
             };
         });
@@ -108,7 +111,7 @@ export function DashboardTodayCard({
 
                     <Button asChild variant="outline" size="sm" className="h-8 text-xs font-medium self-start sm:self-auto">
                         <Link href="/manager/calendar">
-                            Planning Diario
+                            Planificación Diaria
                             <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                         </Link>
                     </Button>
@@ -152,7 +155,7 @@ export function DashboardTodayCard({
                     </div>
 
                     <div className="p-3 rounded-lg bg-slate-100/60 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/50">
-                        <div className="text-xs font-medium text-muted-foreground mb-1">Desglose Turnos</div>
+                        <div className="text-xs font-medium text-muted-foreground mb-1">Desglose de Turnos</div>
                         <div className="flex flex-wrap gap-1 mt-0.5">
                             {typesSummary.length > 0 ? (
                                 typesSummary.map(item => (
@@ -174,9 +177,11 @@ export function DashboardTodayCard({
                             No hay turnos programados para la jornada de hoy.
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 mb-3">
-                            Puedes registrar los partes de hoy o acceder al planning interactivo.
+                            {soloLectura
+                                ? "Puedes acceder a la planificación interactiva."
+                                : "Puedes registrar los partes de hoy o acceder a la planificación interactiva."}
                         </p>
-                        {onAddShiftClick && (
+                        {onAddShiftClick && !soloLectura && (
                             <Button size="sm" variant="outline" onClick={onAddShiftClick} className="text-xs h-8">
                                 Añadir Registro
                             </Button>
@@ -189,7 +194,7 @@ export function DashboardTodayCard({
                         </div>
                         <div className="max-h-[220px] overflow-y-auto space-y-2 pr-1">
                             {enrichedLogs.map(log => {
-                                const typeLabel = worklogDefinitions?.[log.type]?.label || log.type;
+                                const typeLabel = getWorklogTypeLabel(worklogDefinitions, log.type);
                                 const timeStr = log.startTime && log.endTime
                                     ? `${log.startTime} - ${log.endTime}`
                                     : (log.duration ? `${log.duration} horas` : 'Jornada completa');

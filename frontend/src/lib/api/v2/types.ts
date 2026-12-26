@@ -52,6 +52,12 @@ export interface MyCompanyItem {
     role: string;
 }
 
+/** Respuesta de PUT /v2/companies/{companyId}/name (renombrado por el worker unico de empresa autonoma, #495). */
+export interface CompanyNameOut {
+    id: string;
+    name: string;
+}
+
 /** Ajustes de empresa editables por manager y PA (`companies.settings`, R-EMP-45). */
 export interface CompanySettingsV2 {
     default_is_gross: boolean;

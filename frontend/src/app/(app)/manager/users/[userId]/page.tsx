@@ -14,6 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Calendar, Building2, Clock, User as UserIcon, CheckCircle, XCircle, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight, Sparkles, Moon, Pencil, Trash2, Wallet, Database, Loader2, Shield } from "lucide-react";
 import { format, subMonths, addMonths, parseISO, differenceInCalendarDays } from "date-fns";
+import { es } from "date-fns/locale";
+import { getRoleLabel } from "@/lib/roles";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { useState, useMemo, use, useEffect } from "react";
@@ -139,7 +141,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             if (!limit) return;
             setPendingLimit({
                 limit,
-                message: describeLoadError(error, "Se requiere confirmacion para continuar."),
+                message: describeLoadError(error, "Se requiere confirmación para continuar."),
                 retry: () => {
                     mutation.mutate({ ...variables, confirmOverLimit: true });
                 },
@@ -155,7 +157,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     function onSubmit(values: MemberConfigValues) {
         if (exceedsMaxTaxSum(company.taxConfig, values.taxOverrides)) {
             toast({
-                title: "Error de validacion",
+                title: "Error de validación",
                 description: "La suma efectiva de impuestos no puede superar el 100%.",
                 variant: "destructive"
             });
@@ -207,7 +209,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 <div className="flex items-center gap-2">
                     <Building2 className="h-5 w-5 text-indigo-600" />
                     <div>
-                        <CardTitle className="text-lg">{company.name}</CardTitle>
+                        <CardTitle data-sensitive className="text-lg">{company.name}</CardTitle>
                         <CardDescription className="text-xs">ID: {company.id}</CardDescription>
                     </div>
                 </div>
@@ -215,7 +217,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                     <Badge variant={company.isActiveMember ? 'default' : 'secondary'}>
                         {company.isActiveMember ? 'Activo' : 'Inactivo'}
                     </Badge>
-                    <Badge variant="outline" className="capitalize">{company.role}</Badge>
+                    <Badge variant="outline" className="capitalize">{getRoleLabel(company.role)}</Badge>
                 </div>
             </CardHeader>
             <CardContent className="pt-6">
@@ -231,7 +233,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                     <label className="text-xs uppercase text-muted-foreground font-bold tracking-wider">Rol en Empresa</label>
                                     <div className="pt-1">
                                         <Badge variant="outline" className="text-xs font-medium">
-                                            {company.role === 'admin' ? 'Administrador' : company.role === 'manager' ? 'Gestor' : 'Trabajador'}
+                                            {getRoleLabel(company.role)}
                                         </Badge>
                                     </div>
                                 </div>
@@ -315,7 +317,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-2">
                                 <h3 className="text-sm font-semibold flex items-center gap-2 text-indigo-600">
                                     <Database className="h-4 w-4" />
-                                    Impuestos y Deducciones (Per-User)
+                                    Impuestos y Deducciones (por usuario)
                                 </h3>
                                 <FormField
                                     control={form.control}
@@ -355,7 +357,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         <div className="flex justify-end pt-2">
                             <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
                                 {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
-                                Actualizar Configuración en {company.name}
+                                Actualizar Configuración en <span data-sensitive>{company.name}</span>
                             </Button>
                         </div>
                     </form>
@@ -543,7 +545,7 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
         const now = new Date();
         const currentMonth = now.getMonth();
         const currentYear = now.getFullYear();
-        const currentMonthName = format(now, 'MMMM');
+        const currentMonthName = format(now, 'MMMM', { locale: es });
 
         const uniqueDays = new Set<string>();
         let totalParticularHours = 0;
@@ -609,30 +611,30 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
         });
     };
 
-    if (isLoadingUser) return <div className="p-8">Loading user details...</div>;
+    if (isLoadingUser) return <div className="p-8">Cargando datos del usuario...</div>;
     if (isErrorUser) return (
         <div className="p-8 text-red-500">
-            Error loading user details: <span data-sensitive>{errorUser?.message || "Unknown Error"}</span>
+            Error al cargar los datos del usuario: <span data-sensitive>{errorUser?.message || "Error desconocido"}</span>
             <pre className="mt-2 text-xs bg-slate-100 p-2 rounded text-slate-800" data-sensitive>
                 {JSON.stringify(errorUser, null, 2)}
             </pre>
         </div>
     );
-    if (!user) return <div className="p-8">User not found.</div>;
+    if (!user) return <div className="p-8">Usuario no encontrado.</div>;
 
     const filterConfig: FilterConfig[] = [
         {
             id: "date",
-            label: "Date Range",
+            label: "Rango de fechas",
             type: "date-range"
         },
         {
             id: "groupBy",
-            label: "Group By",
+            label: "Agrupar por",
             type: "select",
             options: [
-                { label: "None", value: "none" },
-                { label: "Month", value: "month" },
+                { label: "Ninguno", value: "none" },
+                { label: "Mes", value: "month" },
             ]
         }
     ];
@@ -641,7 +643,7 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
         <div className="space-y-6">
             <Button variant="ghost" onClick={() => router.back()} className="pl-0 hover:bg-transparent">
                 <ChevronLeft className="mr-2 h-4 w-4" />
-                Back
+                Volver
             </Button>
 
             {/* Header */}
@@ -656,15 +658,15 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                             <span data-sensitive>{user.email}</span>
                             <span>•</span>
                             <Badge variant={user.isActive ? "default" : "destructive"}>
-                                {user.isActive ? "Active" : "Inactive"}
+                                {user.isActive ? "Activo" : "Inactivo"}
                             </Badge>
                             <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive>{user.id}</Badge>
                         </div>
                         <div className="flex gap-2 mt-1">
-                            {user.isActiveWorker && <Badge variant="secondary" className="text-xs border-green-200 bg-green-50 text-green-700">Worker</Badge>}
-                            {user.isManager && <Badge variant="secondary" className="text-xs border-blue-200 bg-blue-50 text-blue-700">Manager</Badge>}
+                            {user.isActiveWorker && <Badge variant="secondary" className="text-xs border-green-200 bg-green-50 text-green-700">{getRoleLabel("worker")}</Badge>}
+                            {user.isManager && <Badge variant="secondary" className="text-xs border-blue-200 bg-blue-50 text-blue-700">{getRoleLabel("manager")}</Badge>}
                             <span className="text-xs text-muted-foreground flex items-center ml-2">
-                                <Calendar className="w-3 h-3 mr-1" /> Moved/Created: {user.createdAt ? format(new Date(user.createdAt), 'MMM d, yyyy') : 'N/A'}
+                                <Calendar className="w-3 h-3 mr-1" /> Creado: {user.createdAt ? format(new Date(user.createdAt), 'd MMM yyyy', { locale: es }) : 'Sin datos'}
                             </span>
                         </div>
                     </div>
@@ -674,9 +676,9 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
             {/* Dashboard Tabs & Content */}
             <Tabs defaultValue="dashboard" className="w-full">
                 <TabsList>
-                    <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-                    <TabsTrigger value="work-logs">Work History</TabsTrigger>
-                    <TabsTrigger value="rates">Rates</TabsTrigger>
+                    <TabsTrigger value="dashboard">Actividad</TabsTrigger>
+                    <TabsTrigger value="work-logs">Historial de turnos</TabsTrigger>
+                    <TabsTrigger value="rates">Tarifas</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="dashboard" className="mt-6 space-y-4">
@@ -684,28 +686,28 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                             <div className="flex items-center gap-4">
                                 <h2 className="text-2xl font-bold tracking-tight">
-                                    {format(selectedDate, 'MMMM yyyy')}
+                                    {format(selectedDate, 'MMMM yyyy', { locale: es })}
                                 </h2>
                                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
                                     <button
                                         onClick={handlePrevMonth}
                                         className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
-                                        title="Previous Month"
+                                        title="Mes anterior"
                                     >
                                         <ChevronLeft className="h-4 w-4" />
                                     </button>
                                     <button
                                         onClick={handleNextMonth}
                                         className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm"
-                                        title="Next Month"
+                                        title="Mes siguiente"
                                     >
                                         <ChevronRight className="h-4 w-4" />
                                     </button>
                                 </div>
                             </div>
                             <TabsList className="bg-slate-100 p-1 rounded-lg">
-                                <TabsTrigger value="overview">Overview</TabsTrigger>
-                                <TabsTrigger value="analytics">Analytics</TabsTrigger>
+                                <TabsTrigger value="overview">Resumen</TabsTrigger>
+                                <TabsTrigger value="analytics">Analítica</TabsTrigger>
                             </TabsList>
                         </div>
                         <TabsContent value="overview" className="space-y-4">
@@ -727,13 +729,13 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                 <TabsContent value="work-logs" className="space-y-4">
                     {isLogsError && (
                         <div className="bg-red-50 text-red-600 p-4 rounded-md border border-red-200">
-                            Error loading work logs: <span data-sensitive>{(logsError as any)?.message || "Unknown error"}</span>
+                            Error al cargar los registros de trabajo: <span data-sensitive>{(logsError as any)?.message || "Error desconocido"}</span>
                         </div>
                     )}
                     <FilterBar config={filterConfig} onFilterChange={setFilters} />
                     <Card>
                         <CardHeader>
-                            <CardTitle>Historial de Trabajo</CardTitle>
+                            <CardTitle>Historial de turnos</CardTitle>
                             <CardDescription>Registros de actividad realizados por este usuario.</CardDescription>
                         </CardHeader>
                         <CardContent>

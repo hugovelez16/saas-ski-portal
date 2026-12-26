@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 import { format, eachDayOfInterval, parseISO } from "date-fns";
+import { es } from "date-fns/locale";
 import { WorkLog, WorkLogSummary } from "@/lib/types";
 import { formatCurrency, cn } from "@/lib/utils";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/data-table";
 import { Banknote, CalendarDays, Clock, User as UserIcon } from "lucide-react";
 import {
@@ -35,7 +37,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
     );
 
     const monthlyNet = useMemo(
-        () => netByMonth(summary.byDay, date => format(parseISO(date), 'MMMM yyyy')),
+        () => netByMonth(summary.byDay, date => format(parseISO(date), 'MMMM yyyy', { locale: es })),
         [summary]
     );
 
@@ -68,7 +70,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
 
         sorted.forEach(log => {
             const d = new Date(log.date || log.startDate || log.createdAt);
-            const key = format(d, 'MMMM yyyy'); // e.g. "January 2024"
+            const key = format(d, 'MMMM yyyy', { locale: es }); // p. ej. "enero 2024"
             if (!groups.has(key)) {
                 groups.set(key, []);
             }
@@ -173,7 +175,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                     <TableHead className="font-bold text-white h-9 text-xs">Fecha</TableHead>
                                     <TableHead className="font-bold text-white h-9 text-xs">Tipo</TableHead>
                                     <TableHead className="font-bold text-white h-9 text-xs">Cliente</TableHead>
-                                    <TableHead className="font-bold text-white h-9 text-xs hidden md:table-cell print:table-cell">Flags</TableHead>
+                                    <TableHead className="font-bold text-white h-9 text-xs hidden md:table-cell print:table-cell">Indicadores</TableHead>
                                     <TableHead className="font-bold text-white h-9 text-xs text-right">Importe</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -185,15 +187,15 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                                 ? `${format(new Date(log.startDate), "dd/MM/yy")} - ${format(new Date(log.endDate), "dd/MM/yy")}`
                                                 : log.date ? format(new Date(log.date), "dd/MM/yy") : "-"}
                                         </TableCell>
-                                        <TableCell className="capitalize py-2 text-xs text-slate-600">{log.type}</TableCell>
+                                        <TableCell className="capitalize py-2 text-xs text-slate-600">{getWorklogTypeLabel(worklogDefinitions, log.type)}</TableCell>
                                         <TableCell className="py-2 text-xs flex items-center gap-1 text-slate-600">
                                             {(log.extraData?.client || log.description) && <UserIcon className="w-3 h-3 text-slate-400" />}
                                             <span data-sensitive>{log.extraData?.client || log.description || '-'}</span>
                                         </TableCell>
                                         <TableCell className="text-[10px] py-2 hidden md:table-cell print:table-cell">
                                             <div className="flex gap-1">
-                                                {log.hasCoordination && <span className="px-1.5 py-px bg-blue-100 text-blue-800 rounded-sm font-semibold border border-blue-200">Coord</span>}
-                                                {log.hasNight && <span className="px-1.5 py-px bg-indigo-100 text-indigo-800 rounded-sm font-semibold border border-indigo-200">Noct</span>}
+                                                {log.hasCoordination && <span className="px-1.5 py-px bg-blue-100 text-blue-800 rounded-sm font-semibold border border-blue-200">Coord.</span>}
+                                                {log.hasNight && <span className="px-1.5 py-px bg-indigo-100 text-indigo-800 rounded-sm font-semibold border border-indigo-200">Noct.</span>}
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-right font-bold py-2 text-xs text-slate-800" data-sensitive>
@@ -216,7 +218,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
 
             {/* Footer */}
             <div className="mt-8 border-t pt-4 text-center text-[10px] text-slate-400">
-                <p>Reporte Oficial - Ski Vesotel</p>
+                <p>Informe Oficial - Ski Vesotel</p>
             </div>
         </div>
     );

@@ -154,6 +154,32 @@ Avisos al administrador de plataforma (issue #467, base; los avisos concretos ll
 - Endpoint: `backend/routers/v2/admin/notification_preferences.py`, `GET` y `PUT /v2/admin/notification-preferences/me`
   (`require_platform_admin`; 403 en "ver como", suplantacion, manager y worker). Regla R-ACC-105.
 
+Altas publicas (issue #469):
+
+- `domain/registration_burst_policy.py`: `BURST_LIMIT` (10) y `BURST_WINDOW` (60 min), y `decide_registration_notice`.
+  Hasta 10 altas en la ventana, aviso individual; por encima, un unico resumen por ventana.
+- `domain/ports/registration_activity_port.py` y `infrastructure/registration_activity.py`
+  (`SqlAlchemyRegistrationActivity`): cuentan `user.registered` de la auditoria y detectan el resumen ya enviado.
+- `application/use_cases/notify_public_registration.py`: `NotifyPublicRegistrationUseCase`. Encola como mucho un
+  `pa_user_registered`. Lo invoca `PushPublicRegistrationNotifier` (contexto access) tras el commit del alta.
+
+Avisos de abuso de registro (issue #470):
+
+- `domain/registration_abuse_policy.py`: `ABUSE_WINDOW_SECONDS` (900, 15 min), `ABUSE_COOLDOWN_SECONDS` (3600, 60 min)
+  y `ABUSE_THRESHOLDS`: 5 intentos con dominio desechable (`pa_register_disposable_blocked`, R-ACC-92), 3 respuestas
+  429 por limite de correo (`pa_register_rate_limited`, R-ACC-90) y 15 verificaciones fallidas
+  (`pa_verify_email_abuse`, R-ACC-85).
+- `domain/ports/abuse_counter_port.py`: `AbuseCounterPort`. Adaptador `infrastructure/abuse_counter.py`:
+  `RedisAbuseCounter` cuenta por tipo en una ventana y, al alcanzar el umbral, toma un cooldown en Redis
+  (`nx`, 60 min) para no repetir el aviso. Fail-open: si Redis no responde, no avisa y no lanza.
+- `application/use_cases/notify_registration_abuse.py`: `NotifyRegistrationAbuseUseCase`. Cuenta el evento, comprueba
+  el umbral y el cooldown, y encola un unico `pa_*` por ventana. Nunca propaga excepciones.
+- `infrastructure/background_tasks_queue.py`: `DetachedNotificationQueue` despacha con `asyncio.create_task` en lugar de
+  `BackgroundTasks`, porque FastAPI descarta las tareas de fondo cuando la respuesta es de error (422, 429, 400) y
+  estos avisos se generan justo en esas respuestas. Debe llamarse dentro del bucle de eventos en ejecucion.
+- Puerto consumido desde access: `RegistrationAbuseSignalPort` (ver `backend/src/access/README.md`), adaptado por
+  `PushRegistrationAbuseSignal`.
+
 ## Puertos
 
 - Expone: `POST/GET /v2/push/subscriptions`, `DELETE /v2/push/subscriptions/{id}`,

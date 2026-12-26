@@ -95,7 +95,7 @@ export default function PrintReportPage() {
                         <CardDescription>
                             No tienes permisos o hubo un problema al obtener los datos del informe.
                         </CardDescription>
-                        <Button variant="outline" onClick={() => router.push('/reports')}>
+                        <Button variant="outline" onClick={() => router.push('/manager/reports')}>
                             Volver a Informes
                         </Button>
                     </div>

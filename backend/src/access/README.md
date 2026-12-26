@@ -25,13 +25,18 @@ reset, hasher, correo).
 - Expone: `UserRepositoryPort`, `UserSessionRepositoryPort`,
   `EmailVerificationRepositoryPort`, `TokenServicePort`, `TokenBlacklistPort`,
   `TotpServicePort`, `ResetTokenPort`, `DevAuthPort`, `PasswordHasherPort`,
-  `UserMailerPort`, `EmailVerificationMailerPort`, `TwoFactorFailureStorePort`.
+  `UserMailerPort`, `EmailVerificationMailerPort`, `TwoFactorFailureStorePort`,
+  `PublicRegistrationNotifierPort` (aviso al PA tras un alta publica, #469; adaptador
+  `infrastructure/public_registration_notifier.py`, que delega en el caso de uso de push),
+  `RegistrationAbuseSignalPort` (avisos al PA por abuso del registro publico, #470: `disposable_blocked`,
+  `rate_limited`, `verification_failed`; nunca lanza; adaptador `infrastructure/registration_abuse_signal.py`,
+  que delega en `NotifyRegistrationAbuseUseCase` de push).
 - Consume de otros contextos: `CompanyRepositoryPort` y `Company` (company),
   `CompanyMemberRepositoryPort` y `CompanyMember` (membership), `AuditLogPort`
   (audit), excepciones y `commit_or_rollback` (shared).
 - Dependencias directas entre contextos (se documentan, no se corrigen aqui):
-  `auth/register_user` importa `DEFAULT_MEMBER_SORT_ORDER` de
-  `company/application/use_cases/common.py`; `user/get_my_profile` importa
+  `auth/register_user` importa las piezas de `company/application/use_cases/autonomous_company.py`
+  (empresa y membresia autonomas); `user/get_my_profile` importa
   `get_user_membership_flags` de membership.
 
 ## Endpoints

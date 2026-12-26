@@ -65,7 +65,7 @@ describe("CompanyInvitationsSection", () => {
 
         const input = screen.getByLabelText("Correo del trabajador a invitar");
         fireEvent.change(input, { target: { value: "nuevo@escuela.es" } });
-        fireEvent.click(screen.getByRole("button", { name: "Enviar invitacion" }));
+        fireEvent.click(screen.getByRole("button", { name: "Enviar invitación" }));
 
         await waitFor(() => {
             expect(createInvitation).toHaveBeenCalledWith("c-1", "nuevo@escuela.es", { asAdmin: false });
@@ -123,7 +123,7 @@ describe("CompanyInvitationsSection", () => {
         fireEvent.change(screen.getByLabelText("Correo del trabajador a invitar"), {
             target: { value: "nuevo@escuela.es" },
         });
-        fireEvent.click(screen.getByRole("button", { name: "Enviar invitacion" }));
+        fireEvent.click(screen.getByRole("button", { name: "Enviar invitación" }));
 
         expect(await screen.findByText("Superas el plan Pista Verde")).toBeInTheDocument();
         expect(createInvitation).toHaveBeenCalledTimes(1);

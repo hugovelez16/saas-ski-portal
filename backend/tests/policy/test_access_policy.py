@@ -4,6 +4,7 @@ No usan base de datos ni el cliente HTTP. El modulo `access_policy` no debe impo
 fastapi ni sqlalchemy (ver test_access_policy_purity.py).
 """
 
+import access_policy
 import pytest
 from access_policy import (
     MSG_DEFINITIONS_SHARED_COMPANY,
@@ -521,3 +522,58 @@ def test_policy_error_exposes_status_code_and_detail():
     assert isinstance(error, Exception)
     assert error.status_code == 403
     assert error.detail == MSG_NO_ACCESS
+
+
+# ---------------------------------------------------------------------------
+# #495: trabajos propios (alta por autoservicio y renombrado del worker unico)
+# ---------------------------------------------------------------------------
+
+
+def test_can_create_own_company_rechaza_al_platform_admin():
+    # R-EMP-06 (#495): el PA no da de alta trabajos propios (403).
+    with pytest.raises(PolicyError) as exc:
+        access_policy.can_create_own_company(is_platform_admin=True)
+    assert exc.value.status_code == 403
+
+
+def test_can_create_own_company_permite_al_usuario_normal():
+    # R-EMP-06 (#495): cualquier usuario que no es PA puede dar de alta un trabajo propio.
+    assert access_policy.can_create_own_company(is_platform_admin=False) is None
+
+
+@pytest.mark.parametrize(
+    ("role", "is_managed", "has_single_active_member"),
+    [
+        (ROLE_PLATFORM_ADMIN, True, False),
+        (ROLE_PLATFORM_ADMIN, False, False),
+        (ROLE_WORKER, False, True),
+    ],
+    ids=["pa_gestionada", "pa_compartida", "worker_unico_autonoma"],
+)
+def test_can_rename_company_permite(role, is_managed, has_single_active_member):
+    # R-EMP-07 (#495): el PA siempre; el worker solo en una autonoma en la que es el unico miembro activo.
+    assert (
+        access_policy.can_rename_company(
+            role=role, is_managed=is_managed, has_single_active_member=has_single_active_member
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("role", "is_managed", "has_single_active_member"),
+    [
+        (ROLE_MANAGER, False, True),
+        (ROLE_MANAGER, True, False),
+        (ROLE_WORKER, True, True),
+        (ROLE_WORKER, False, False),
+    ],
+    ids=["manager_autonoma", "manager_gestionada", "worker_gestionada", "worker_compartida"],
+)
+def test_can_rename_company_deniega_el_resto(role, is_managed, has_single_active_member):
+    # R-EMP-07 (#495): el manager, el worker de gestionada y el worker de autonoma compartida reciben 403.
+    with pytest.raises(PolicyError) as exc:
+        access_policy.can_rename_company(
+            role=role, is_managed=is_managed, has_single_active_member=has_single_active_member
+        )
+    assert exc.value.status_code == 403

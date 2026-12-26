@@ -239,7 +239,7 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.queryByText('Informes')).not.toBeInTheDocument();
     });
 
-    it('Worker regular sin modulo reports no ve Facturación ni Informes Personales', () => {
+    it('Worker regular sin modulo reports no ve Facturación pero si Informes Personales', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {
                 id: 'worker-id',
@@ -267,7 +267,39 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         );
 
         expect(screen.queryByText('Facturación')).not.toBeInTheDocument();
-        expect(screen.queryByText('Informes Personales')).not.toBeInTheDocument();
+        expect(screen.getByText('Informes Personales')).toBeInTheDocument();
+    });
+
+    // #491: el menu del trabajador usa "Inicio" para el panel; el del gestor conserva "Dashboard".
+    it('#491 worker ve "Inicio" en el menu y no "Dashboard"', () => {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@vesotel.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'querkus-id',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(screen.getAllByText('Inicio').length).toBeGreaterThan(0);
+        expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     });
 
     it('omite LegalFooter del pie del layout operativo pero mantiene AppVersion y el enlace legal directo en Sidebar', () => {
@@ -459,5 +491,147 @@ describe('AppLayout: pantalla de carga (issue #436)', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Cargando');
         expect(screen.queryByText('Loading...')).toBeNull();
         expect(screen.queryByText('Contenido protegido')).toBeNull();
+    });
+});
+
+// #496 C: el menu separa el informe propio (worker, gratis) del informe de empresa (manager, con modulo reports).
+describe('AppLayout: menu de informes por rol (#496 C)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'comp-1', name: 'Escuela Norte' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    });
+
+    // Busca un enlace del sidebar por nombre exacto y comprueba su href.
+    function hasLink(name: string, href: string): boolean {
+        return screen
+            .queryAllByRole('link', { name })
+            .some((link) => link.getAttribute('href') === href);
+    }
+
+    function setWorker(overrides: Record<string, unknown> = {}) {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@test.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'comp-1',
+                ...overrides,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+    }
+
+    function setManager(modules: { codeName: string }[]) {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'manager-id',
+                email: 'laura@test.com',
+                firstName: 'Laura',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'manager',
+                activeCompanyId: 'comp-1',
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: modules.map((m) => ({ id: `m-${m.codeName}`, ...m, name: m.codeName, isActive: true })),
+            isLoading: false,
+            hasModule: (code: string) => modules.some((m) => m.codeName === code),
+        } as unknown as ReturnType<typeof useModules>);
+    }
+
+    function setWorkerModules(modules: { codeName: string }[]) {
+        setWorker();
+        vi.mocked(useModules).mockReturnValue({
+            modules: modules.map((m) => ({ id: `m-${m.codeName}`, ...m, name: m.codeName, isActive: true })),
+            isLoading: false,
+            hasModule: (code: string) => modules.some((m) => m.codeName === code),
+        } as unknown as ReturnType<typeof useModules>);
+    }
+
+    // #496 C: el worker ve siempre "Informes Personales" aunque no tenga modulos.
+    it('worker sin modulos ve "Informes Personales" con href /reports', () => {
+        setWorkerModules([]);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(hasLink('Informes Personales', '/reports')).toBe(true);
+        expect(hasLink('Informes', '/manager/reports')).toBe(false);
+    });
+
+    // #496 C: el worker con modulo reports ve el mismo enlace, sin duplicarlo.
+    it('worker con modulo reports ve un unico "Informes Personales" con href /reports', () => {
+        setWorkerModules([{ codeName: 'reports' }]);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(screen.queryAllByRole('link', { name: 'Informes Personales' })).toHaveLength(1);
+        expect(hasLink('Informes Personales', '/reports')).toBe(true);
+        expect(hasLink('Informes', '/manager/reports')).toBe(false);
+    });
+
+    // #496 C: el usuario PA en contexto worker sigue el mismo criterio que un worker.
+    it('plataforma admin en contexto worker ve "Informes Personales" con href /reports sin modulos', () => {
+        setWorker({ role: 'admin', isPlatformAdmin: true });
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        render(
+            <AppLayout>
+                <div>Contenido worker</div>
+            </AppLayout>
+        );
+
+        expect(hasLink('Informes Personales', '/reports')).toBe(true);
+    });
+
+    // #496 C: el gestor ve "Informes" apuntando a /manager/reports cuando tiene el modulo.
+    it('manager con modulo reports ve "Informes" con href /manager/reports', () => {
+        setManager([{ codeName: 'reports' }]);
+
+        render(
+            <AppLayout>
+                <div>Contenido manager</div>
+            </AppLayout>
+        );
+
+        expect(hasLink('Informes', '/manager/reports')).toBe(true);
+        expect(hasLink('Informes Personales', '/reports')).toBe(false);
+    });
+
+    // #496 C: sin modulo reports el gestor no ve ningun enlace de informes.
+    it('manager sin modulo reports no ve enlace a /manager/reports ni a /reports', () => {
+        setManager([]);
+
+        render(
+            <AppLayout>
+                <div>Contenido manager</div>
+            </AppLayout>
+        );
+
+        expect(hasLink('Informes', '/manager/reports')).toBe(false);
+        expect(hasLink('Informes Personales', '/reports')).toBe(false);
     });
 });

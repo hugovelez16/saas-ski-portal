@@ -41,7 +41,7 @@ describe("SupportReportDialog (modo manual)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(screen.getByText("El asunto es obligatorio")).toBeTruthy();
-    expect(screen.getByText("La descripcion es obligatoria")).toBeTruthy();
+    expect(screen.getByText("La descripción es obligatoria")).toBeTruthy();
     expect(createSupportReportMock).not.toHaveBeenCalled();
   });
 
@@ -49,7 +49,7 @@ describe("SupportReportDialog (modo manual)", () => {
     renderManual();
 
     expect(screen.getByLabelText("Asunto")).toBeTruthy();
-    expect(screen.getByLabelText("Descripcion")).toBeTruthy();
+    expect(screen.getByLabelText("Descripción")).toBeTruthy();
   });
 
   // #94: envia type manual con url sin query ni hash y sin technical_detail.
@@ -59,7 +59,7 @@ describe("SupportReportDialog (modo manual)", () => {
     renderManual();
 
     fireEvent.change(screen.getByLabelText("Asunto"), { target: { value: "No carga el calendario" } });
-    fireEvent.change(screen.getByLabelText("Descripcion"), { target: { value: "Pasa al entrar en la vista" } });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Pasa al entrar en la vista" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     await waitFor(() => expect(createSupportReportMock).toHaveBeenCalledTimes(1));
@@ -82,7 +82,7 @@ describe("SupportReportDialog (modo manual)", () => {
     renderManual();
 
     fireEvent.change(screen.getByLabelText("Asunto"), { target: { value: "Asunto" } });
-    fireEvent.change(screen.getByLabelText("Descripcion"), { target: { value: "Descripcion" } });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Descripción" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByText("Reporte enviado")).toBeTruthy();
@@ -93,11 +93,11 @@ describe("SupportReportDialog (modo manual)", () => {
     renderManual();
 
     fireEvent.change(screen.getByLabelText("Asunto"), { target: { value: "Asunto" } });
-    fireEvent.change(screen.getByLabelText("Descripcion"), { target: { value: "Descripcion" } });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Descripción" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(
-      await screen.findByText("Has alcanzado el limite de reportes por hora. Intentalo mas tarde."),
+      await screen.findByText("Has alcanzado el límite de reportes por hora. Inténtalo más tarde."),
     ).toBeTruthy();
   });
 
@@ -106,11 +106,11 @@ describe("SupportReportDialog (modo manual)", () => {
     renderManual();
 
     fireEvent.change(screen.getByLabelText("Asunto"), { target: { value: "Asunto" } });
-    fireEvent.change(screen.getByLabelText("Descripcion"), { target: { value: "Descripcion" } });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Descripción" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(
-      await screen.findByText("No se ha podido enviar el reporte. Intentalo de nuevo."),
+      await screen.findByText("No se ha podido enviar el reporte. Inténtalo de nuevo."),
     ).toBeTruthy();
   });
 });
@@ -135,7 +135,7 @@ describe("SupportReportDialog (modo error)", () => {
 
     expect(screen.getByLabelText("Comentario (opcional)")).toBeTruthy();
     expect(screen.queryByLabelText("Asunto")).toBeNull();
-    expect(screen.queryByLabelText("Descripcion")).toBeNull();
+    expect(screen.queryByLabelText("Descripción")).toBeNull();
     expect(screen.getByRole("button", { name: "Enviar a soporte" })).toBeTruthy();
   });
 
@@ -204,7 +204,7 @@ describe("SupportReportDialog (modo error)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar a soporte" }));
 
     expect(
-      await screen.findByText("Has alcanzado el limite de reportes por hora. Intentalo mas tarde."),
+      await screen.findByText("Has alcanzado el límite de reportes por hora. Inténtalo más tarde."),
     ).toBeTruthy();
   });
 });
@@ -252,7 +252,7 @@ describe("SupportReportProvider y useSupportReport", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Asunto")).toBeTruthy();
-    expect(within(dialog).getByLabelText("Descripcion")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Descripción")).toBeTruthy();
     expect(within(dialog).queryByLabelText("Comentario (opcional)")).toBeNull();
   });
 

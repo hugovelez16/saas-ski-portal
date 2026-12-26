@@ -108,8 +108,29 @@ describe('resolveHelpRole', () => {
 });
 
 describe('getHelpContent seleccion por rol', () => {
-    // /reports y /profile cambian de contenido segun el rol.
-    it.each(['/reports', '/profile'])('%s devuelve acciones distintas para admin, manager y worker', (route) => {
+    // #496 D: /reports es el informe propio ("Mis informes") y su contenido es igual para todos los roles.
+    it('/reports devuelve el mismo contenido de informe propio para admin, manager y worker', () => {
+        const contents = ALL_ROLES.map((role) => getHelpContent('/reports', role));
+
+        for (const content of contents) {
+            expect(content.isDefault).toBe(false);
+            expect(content.title).toBe('Mis informes');
+        }
+
+        const distinctContents = new Set(contents.map((c) => JSON.stringify(c)));
+        expect(distinctContents.size).toBe(1);
+    });
+
+    // #496 D: el informe propio no describe seleccion de empleado ni de tipo de informe.
+    it('/reports no describe seleccion de empleado ni de tipo de informe', () => {
+        const content = getHelpContent('/reports', 'worker');
+        const text = [content.summary ?? '', ...content.actions, ...(content.notes ?? [])].join(' ');
+
+        expect(text).not.toMatch(/Tipo de Informe|Empleado/);
+    });
+
+    // /profile cambia de contenido segun el rol.
+    it.each(['/profile'])('%s devuelve acciones distintas para admin, manager y worker', (route) => {
         const contents = ALL_ROLES.map((role) => getHelpContent(route, role));
 
         for (const content of contents) {
@@ -201,15 +222,18 @@ describe('textos sin emojis', () => {
 });
 
 // Pares [ruta normalizada, rol] con entrada ampliada (issue #206): resumen, acciones y avisos.
-// /reports y /profile tienen variante por rol, por eso se listan para los tres roles.
+// /profile tiene variante por rol, por eso se lista para los tres roles.
+// #496 D: /reports es el informe propio y basta una entrada; /manager/reports es el informe de empresa.
 const EXPANDED: [string, HelpRole][] = [
     ['/dashboard', 'worker'],
     ['/list', 'worker'],
     ['/calendar', 'worker'],
-    ...ALL_ROLES.flatMap((role): [string, HelpRole][] => [
-        ['/reports', role],
-        ['/profile', role],
-    ]),
+    ['/reports', 'worker'],
+    ...ALL_ROLES.map((role): [string, HelpRole] => ['/profile', role]),
+    ['/manager/reports', 'manager'],
+    ['/manager/reports', 'admin'],
+    // Issue #493: pagina de tarifas, para admin, manager y worker.
+    ...ALL_ROLES.map((role): [string, HelpRole] => ['/my-rates', role]),
     ['/manager/dashboard', 'manager'],
     ['/manager/shifts', 'manager'],
     ['/manager/calendar', 'manager'],
@@ -266,8 +290,9 @@ describe('entradas ampliadas (issue #206)', () => {
         expect(adminConcrete).toEqual(adminTemplate);
     });
 
-    // /reports y /profile deben diferir por rol en resumen o acciones (combinados).
-    it.each(['/reports', '/profile'])('%s tiene variantes distintas por rol en summary o acciones', (route) => {
+    // /profile debe diferir por rol en resumen o acciones (combinados).
+    // #496 D: /reports ya no varia por rol (ver test de seleccion por rol).
+    it.each(['/profile'])('%s tiene variantes distintas por rol en summary o acciones', (route) => {
         const contents = ALL_ROLES.map((role) => getHelpContent(route, role));
 
         const distinctVariants = new Set(
@@ -291,6 +316,24 @@ describe('entradas ampliadas (issue #206)', () => {
     it('una ruta desconocida sigue siendo isDefault true', () => {
         expect(getHelpContent('/ruta-que-no-existe', 'admin').isDefault).toBe(true);
         expect(getHelpContent('/ruta-que-no-existe', null).isDefault).toBe(true);
+    });
+});
+
+describe('nombres de botones en la ayuda (#491)', () => {
+    it('el panel de la empresa cita el boton "Planificación Diaria"', () => {
+        const actions = getHelpContent('/manager/dashboard', 'manager').actions.join(' ');
+        expect(actions).toContain('"Planificación Diaria"');
+        expect(actions).not.toContain('Planning');
+    });
+});
+
+// Issue #493: las tarifas y los tipos de turno salen de /profile; su ayuda no debe citarlas.
+describe('ayuda de perfil sin tarifas (#493)', () => {
+    it.each(ALL_ROLES)('/profile (%s) no describe la edicion de tarifas', (role) => {
+        const content = getHelpContent('/profile', role);
+        const text = [content.summary ?? '', ...content.actions, ...(content.notes ?? [])].join(' ');
+
+        expect(text).not.toMatch(/tarifa/i);
     });
 });
 

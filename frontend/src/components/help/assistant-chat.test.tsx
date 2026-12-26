@@ -127,7 +127,7 @@ describe("AssistantChat", () => {
     ask("Pregunta fallida");
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No se ha podido obtener respuesta. Intentalo de nuevo.");
+    expect(alert).toHaveTextContent("No se ha podido obtener respuesta. Inténtalo de nuevo.");
   });
 
   // Seccion #254: 429 con cabecera Retry-After indica los segundos de espera
@@ -138,7 +138,7 @@ describe("AssistantChat", () => {
     ask("Pregunta limitada");
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/limite/);
+    expect(alert).toHaveTextContent(/límite/);
     expect(alert).toHaveTextContent(/30 segundos/);
   });
 
@@ -150,8 +150,8 @@ describe("AssistantChat", () => {
     ask("Pregunta limitada");
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/limite/);
-    expect(alert).toHaveTextContent(/mas tarde/);
+    expect(alert).toHaveTextContent(/límite/);
+    expect(alert).toHaveTextContent(/más tarde/);
   });
 
   // Seccion #254: 503 indica que el servicio no esta disponible
@@ -162,7 +162,7 @@ describe("AssistantChat", () => {
     ask("Pregunta en mantenimiento");
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/no esta disponible/);
+    expect(alert).toHaveTextContent(/no está disponible/);
   });
 
   // Seccion #254: tras un error la pregunta permanece y se puede reintentar

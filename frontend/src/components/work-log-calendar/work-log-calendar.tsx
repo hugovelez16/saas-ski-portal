@@ -23,6 +23,7 @@ import {
   type CalendarHoursRange,
 } from "@/lib/calendar-preferences";
 import { cn, formatCurrency } from "@/lib/utils";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { CalendarDatePicker } from "./calendar-date-picker";
 import { CalendarHoursSelector } from "./calendar-hours-selector";
 import type { CalendarLog } from "./work-log-events";
@@ -185,20 +186,17 @@ function renderEventContent(arg: EventContentArg, showAmounts: boolean, isMobile
     // El titulo del manager lleva el prefijo "Monitor: "; se quita para no repetir el nombre.
     const prefix = monitorName ? `${monitorName}: ` : "";
     const description = prefix && arg.event.title.startsWith(prefix) ? arg.event.title.slice(prefix.length) : arg.event.title;
-    const typeText = isMobile
-      ? (arg.event.extendedProps.typeLabel as string | undefined) || log?.type
-      : log?.type;
-    const showType = isMobile
-      ? Boolean(typeText && typeText !== description)
-      : Boolean(typeText);
+    const typeText = (arg.event.extendedProps.typeLabel as string | undefined) || getWorklogTypeLabel(undefined, log?.type) || undefined;
+    // Sin descripcion el titulo es la propia etiqueta del tipo: se muestra solo como tipo.
+    const showTitle = description !== typeText;
     return (
       <div className="work-log-event work-log-event-list">
         {monitorName ? <span className="work-log-event-monitor" data-sensitive>{monitorName}</span> : null}
-        {showType ? <span className="work-log-event-type">{typeText}</span> : null}
+        {typeText ? <span className="work-log-event-type">{typeText}</span> : null}
         {showAmounts && typeof amount === "number" ? (
           <span className="work-log-event-amount" data-sensitive>{formatCurrency(amount)}</span>
         ) : null}
-        <span className="work-log-event-title" title={arg.event.title} data-sensitive>{description}</span>
+        {showTitle ? <span className="work-log-event-title" title={arg.event.title} data-sensitive>{description}</span> : null}
       </div>
     );
   }

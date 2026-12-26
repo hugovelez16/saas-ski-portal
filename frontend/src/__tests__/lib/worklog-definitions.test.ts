@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     getActiveWorklogDefinitions,
+    getWorklogTypeLabel,
     hasActiveWorklogTypes,
     hasActiveHoursWorklogType,
     normalizeWorklogOptions,
@@ -231,5 +232,31 @@ describe('perUnitLabel (R-TAR-17)', () => {
         [undefined, 'Por unidad'],
     ])('con per_unit true y unidad %s devuelve "Por unidad"', (unit, expected) => {
         expect(perUnitLabel(unit, true)).toBe(expected);
+    });
+});
+
+// Issue #491: /list muestra el tipo de turno con su label; sin label, la clave humanizada.
+describe('getWorklogTypeLabel (#491)', () => {
+    it('devuelve el label de la definicion de la empresa', () => {
+        expect(getWorklogTypeLabel({ clases_surf: { label: 'Clases de surf' } }, 'clases_surf')).toBe('Clases de surf');
+    });
+
+    it('sin label, humaniza la clave: "clases_surf" -> "Clases surf"', () => {
+        expect(getWorklogTypeLabel({ clases_surf: { unit: 'hours' } }, 'clases_surf')).toBe('Clases surf');
+    });
+
+    it('con label vacio o solo espacios, humaniza la clave', () => {
+        expect(getWorklogTypeLabel({ clases_surf: { label: '   ' } }, 'clases_surf')).toBe('Clases surf');
+        expect(getWorklogTypeLabel({ clases_surf: { label: '' } }, 'clases_surf')).toBe('Clases surf');
+    });
+
+    it('si la clave no tiene definicion en la empresa, humaniza la clave', () => {
+        expect(getWorklogTypeLabel({}, 'clases_surf')).toBe('Clases surf');
+        expect(getWorklogTypeLabel(null, 'clases_surf')).toBe('Clases surf');
+    });
+
+    it('clave vacia o undefined devuelve cadena vacia', () => {
+        expect(getWorklogTypeLabel({ clases_surf: { label: 'Clases de surf' } }, '')).toBe('');
+        expect(getWorklogTypeLabel({ clases_surf: { label: 'Clases de surf' } }, undefined)).toBe('');
     });
 });

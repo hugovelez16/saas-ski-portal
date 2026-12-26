@@ -77,7 +77,7 @@ export function CompanyInvitationsSection({
         onError: (error) => {
             const limit = getPlanLimitFromError(error);
             if (!limit) return;
-            setPendingLimit({ limit, message: describeLoadError(error, "Se requiere confirmacion para continuar.") });
+            setPendingLimit({ limit, message: describeLoadError(error, "Se requiere confirmación para continuar.") });
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey });
@@ -86,8 +86,8 @@ export function CompanyInvitationsSection({
             setPendingLimit(null);
             setPendingEmail(null);
             toast({
-                title: "Invitacion enviada",
-                description: "Se ha enviado un enlace de un solo uso valido durante 7 dias.",
+                title: "Invitación enviada",
+                description: "Se ha enviado un enlace de un solo uso válido durante 7 días.",
             });
         },
     });
@@ -97,8 +97,8 @@ export function CompanyInvitationsSection({
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey });
             toast({
-                title: "Invitacion reenviada",
-                description: "Se ha generado un nuevo enlace valido durante 7 dias.",
+                title: "Invitación reenviada",
+                description: "Se ha generado un nuevo enlace válido durante 7 días.",
             });
         },
     });
@@ -107,7 +107,7 @@ export function CompanyInvitationsSection({
         mutationFn: (invitationId: string) => cancelInvitation(companyId, invitationId, { asAdmin }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey });
-            toast({ title: "Invitacion cancelada" });
+            toast({ title: "Invitación cancelada" });
         },
     });
 
@@ -115,7 +115,7 @@ export function CompanyInvitationsSection({
         e.preventDefault();
         const trimmed = email.trim();
         if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-            setValidationError("Introduce un correo electronico valido.");
+            setValidationError("Introduce un correo electrónico válido.");
             return;
         }
         setValidationError(null);
@@ -136,7 +136,7 @@ export function CompanyInvitationsSection({
                     <div>
                         <CardTitle>Invitaciones por correo</CardTitle>
                         <CardDescription>
-                            Invita a trabajadores por correo electronico con un enlace de un solo uso valido durante 7 dias.
+                            Invita a trabajadores por correo electrónico con un enlace de un solo uso válido durante 7 días.
                         </CardDescription>
                     </div>
                 </div>
@@ -158,7 +158,7 @@ export function CompanyInvitationsSection({
                             />
                             <Button type="submit" disabled={inviteMutation.isPending} className="gap-2 shrink-0">
                                 <Send className="h-4 w-4" />
-                                {inviteMutation.isPending ? "Enviando..." : "Enviar invitacion"}
+                                {inviteMutation.isPending ? "Enviando..." : "Enviar invitación"}
                             </Button>
                         </div>
                         {validationError && (

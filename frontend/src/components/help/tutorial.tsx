@@ -134,6 +134,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
 
     const userId = user?.id ?? null
     const blocked = !!user?.mustChangePassword
+    const soloLectura = !!user?.isReadOnlyView
     const installVariant = useSyncExternalStore(
         subscribeNoop,
         getClientInstallVariant,
@@ -188,7 +189,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
 
     // Arranque automatico una sola vez por usuario.
     useEffect(() => {
-        if (!userId || blocked) return
+        if (!userId || blocked || soloLectura) return
         if (autoStartedFor.current === userId) return
         autoStartedFor.current = userId
         if (shouldAutoStartTutorial(userId)) {
@@ -203,7 +204,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
                 setOpen(true)
             }
         }
-    }, [userId, blocked, installEnv, steps])
+    }, [userId, blocked, soloLectura, installEnv, steps])
 
     // Posicion del elemento resaltado.
     useEffect(() => {

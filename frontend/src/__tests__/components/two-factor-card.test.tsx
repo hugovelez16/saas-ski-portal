@@ -37,16 +37,16 @@ describe("TwoFactorCard", () => {
     it("shows the inactive state with an enable button", () => {
         render(<TwoFactorCard />);
 
-        expect(screen.getByText("Inactive")).toBeTruthy();
-        expect(screen.getByRole("button", { name: /enable two-factor/i })).toBeTruthy();
+        expect(screen.getByText("Inactiva")).toBeTruthy();
+        expect(screen.getByRole("button", { name: /activar verificación en dos pasos/i })).toBeTruthy();
     });
 
     it("shows the active state with a disable button", () => {
         mockUser = { is2faEnabled: true };
         render(<TwoFactorCard />);
 
-        expect(screen.getByText("Active")).toBeTruthy();
-        expect(screen.getByRole("button", { name: /disable two-factor/i })).toBeTruthy();
+        expect(screen.getByText("Activa")).toBeTruthy();
+        expect(screen.getByRole("button", { name: /desactivar verificación en dos pasos/i })).toBeTruthy();
     });
 
     it("runs the activation flow: setup, QR, code and refresh", async () => {
@@ -54,20 +54,20 @@ describe("TwoFactorCard", () => {
         vi.mocked(activate2fa).mockResolvedValue({ message: "ok" });
         render(<TwoFactorCard />);
 
-        fireEvent.click(screen.getByRole("button", { name: /enable two-factor/i }));
+        fireEvent.click(screen.getByRole("button", { name: /activar verificación en dos pasos/i }));
 
         await waitFor(() => expect(screen.getByTestId("qr").textContent).toBe(SETUP.qrCodeUri));
         expect(screen.getByText(SETUP.secret)).toBeTruthy();
 
-        const confirmButton = screen.getByRole("button", { name: "Enable" });
+        const confirmButton = screen.getByRole("button", { name: "Activar" });
         expect((confirmButton as HTMLButtonElement).disabled).toBe(true);
 
-        fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+        fireEvent.change(screen.getByLabelText("Código de verificación"), { target: { value: "123456" } });
         fireEvent.click(confirmButton);
 
         await waitFor(() => expect(activate2fa).toHaveBeenCalledWith("123456"));
         await waitFor(() => expect(checkAuth).toHaveBeenCalled());
-        expect(toast).toHaveBeenCalledWith({ title: "Two-factor authentication enabled" });
+        expect(toast).toHaveBeenCalledWith({ title: "Verificación en dos pasos activada" });
     });
 
     it("shows an error and keeps the dialog open when the code is wrong", async () => {
@@ -75,13 +75,13 @@ describe("TwoFactorCard", () => {
         vi.mocked(activate2fa).mockRejectedValue({ response: { status: 400 } });
         render(<TwoFactorCard />);
 
-        fireEvent.click(screen.getByRole("button", { name: /enable two-factor/i }));
+        fireEvent.click(screen.getByRole("button", { name: /activar verificación en dos pasos/i }));
         await waitFor(() => screen.getByTestId("qr"));
 
-        fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "000000" } });
-        fireEvent.click(screen.getByRole("button", { name: "Enable" }));
+        fireEvent.change(screen.getByLabelText("Código de verificación"), { target: { value: "000000" } });
+        fireEvent.click(screen.getByRole("button", { name: "Activar" }));
 
-        await waitFor(() => expect(screen.getByText("Invalid or expired code.")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText("Código no válido o caducado.")).toBeTruthy());
         expect(checkAuth).not.toHaveBeenCalled();
     });
 
@@ -90,9 +90,9 @@ describe("TwoFactorCard", () => {
         vi.mocked(disable2fa).mockResolvedValue({ message: "2FA disabled" });
         render(<TwoFactorCard />);
 
-        fireEvent.click(screen.getByRole("button", { name: /disable two-factor/i }));
-        fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "654321" } });
-        fireEvent.click(screen.getByRole("button", { name: "Disable" }));
+        fireEvent.click(screen.getByRole("button", { name: /desactivar verificación en dos pasos/i }));
+        fireEvent.change(screen.getByLabelText("Código de verificación"), { target: { value: "654321" } });
+        fireEvent.click(screen.getByRole("button", { name: "Desactivar" }));
 
         await waitFor(() => expect(disable2fa).toHaveBeenCalledWith("654321"));
         await waitFor(() => expect(checkAuth).toHaveBeenCalled());
@@ -102,8 +102,8 @@ describe("TwoFactorCard", () => {
         mockUser = { is2faEnabled: true };
         render(<TwoFactorCard />);
 
-        fireEvent.click(screen.getByRole("button", { name: /disable two-factor/i }));
-        const input = screen.getByLabelText("Verification code") as HTMLInputElement;
+        fireEvent.click(screen.getByRole("button", { name: /desactivar verificación en dos pasos/i }));
+        const input = screen.getByLabelText("Código de verificación") as HTMLInputElement;
         fireEvent.change(input, { target: { value: "12ab34" } });
 
         expect(input.value).toBe("1234");
@@ -112,10 +112,10 @@ describe("TwoFactorCard", () => {
 
 describe("twoFactorErrorMessage", () => {
     it("maps HTTP statuses to readable messages", () => {
-        expect(twoFactorErrorMessage({ response: { status: 429 } })).toContain("Too many attempts");
-        expect(twoFactorErrorMessage({ response: { status: 503 } })).toContain("unavailable");
-        expect(twoFactorErrorMessage({ response: { status: 409 } })).toContain("already active");
-        expect(twoFactorErrorMessage({ response: { status: 400 } })).toBe("Invalid or expired code.");
-        expect(twoFactorErrorMessage(new Error("network"))).toBe("Invalid or expired code.");
+        expect(twoFactorErrorMessage({ response: { status: 429 } })).toContain("Demasiados intentos");
+        expect(twoFactorErrorMessage({ response: { status: 503 } })).toContain("no está disponible");
+        expect(twoFactorErrorMessage({ response: { status: 409 } })).toContain("ya está activa");
+        expect(twoFactorErrorMessage({ response: { status: 400 } })).toBe("Código no válido o caducado.");
+        expect(twoFactorErrorMessage(new Error("network"))).toBe("Código no válido o caducado.");
     });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { getRoleLabel } from "@/lib/roles";
 import {
     LayoutDashboard,
     FileText,
@@ -58,6 +59,7 @@ export type NavItem = {
 
 export type NavGroup = {
     label?: string;
+    sensitiveLabel?: boolean;
     items: NavItem[];
 };
 
@@ -174,7 +176,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         >
                             <div className="p-4 flex items-center justify-between border-b border-slate-800">
                                 <div>
-                                    <h2 className="font-bold">Menu</h2>
+                                    <h2 className="font-bold">Menú</h2>
                                     <p className="text-xs text-slate-400">Hola, <span data-sensitive>{user?.firstName}</span></p>
                                 </div>
                                 <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="text-white">
@@ -186,7 +188,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 {navGroups.map((group, i) => (
                                     <div key={i}>
                                         {group.label && (
-                                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-3">
+                                            <div data-sensitive={group.sensitiveLabel || undefined} className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-3">
                                                 {group.label}
                                             </div>
                                         )}
@@ -215,7 +217,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                         className="flex items-center space-x-3 text-amber-500 w-full px-3 py-2 hover:bg-amber-500/10 rounded-md transition-colors mb-2 bg-amber-500/5"
                                     >
                                         <Ghost size={20} />
-                                        <span>Finalizar Simulación</span>
+                                        <span>Finalizar simulación</span>
                                     </button>
                                 )}
 
@@ -225,10 +227,10 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 >
                                     <Building2 size={20} />
                                     <div className="flex flex-col items-start translate-y-[1px] min-w-0 flex-1">
-                                        <span className="text-sm font-medium">Cambiar Contexto</span>
+                                        <span className="text-sm font-medium">Cambiar contexto</span>
                                         <span className="text-[10px] opacity-70 uppercase tracking-tighter truncate w-full text-left">
-                                            {activeCompany ? `${activeCompany.name} • ` : ''}
-                                            {user?.isPlatformAdmin && !user?.activeRole ? 'Administrador' : (user?.activeRole === 'manager' ? 'Manager' : 'Trabajador')}
+                                            {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
+                                            {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
                                         </span>
                                     </div>
                                 </button>
@@ -264,7 +266,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
 
                                 <button onClick={logout} className="flex items-center space-x-3 text-red-400 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors">
                                     <LogOut size={20} />
-                                    <span>Log Out (Salir)</span>
+                                    <span>Cerrar sesión</span>
                                 </button>
                             </div>
                         </motion.div>
@@ -323,7 +325,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     onClick={() => toggleGroup(i)}
                                     className="flex items-center justify-between w-full text-sm font-bold text-slate-500 uppercase tracking-wider mb-2 px-3 hover:text-slate-300 transition-colors"
                                 >
-                                    <span>{group.label}</span>
+                                    <span data-sensitive={group.sensitiveLabel || undefined}>{group.label}</span>
                                     {openGroups[i] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                 </button>
                             )}
@@ -355,15 +357,15 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             "flex items-center space-x-3 px-3 py-2 text-indigo-400 hover:text-indigo-300 w-full transition-colors mb-2 hover:bg-white/5 rounded-md group",
                             !expanded && "justify-center px-0 mx-auto w-[40px]"
                         )}
-                        title="Cambiar Contexto"
+                        title="Cambiar contexto"
                     >
                         <Building2 size={20} className="flex-shrink-0" />
                         {expanded && (
                             <div className="flex flex-col items-start min-w-0 flex-1">
-                                <span className="text-sm font-medium">Cambiar Contexto</span>
+                                <span className="text-sm font-medium">Cambiar contexto</span>
                                 <span className="text-[10px] opacity-50 uppercase font-bold tracking-tighter truncate w-full text-left">
-                                    {activeCompany ? `${activeCompany.name} • ` : ''}
-                                    {user?.isPlatformAdmin && !user?.activeRole ? 'Administrador' : (user?.activeRole === 'manager' ? 'Manager' : 'Trabajador')}
+                                    {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
+                                    {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
                                 </span>
                             </div>
                         )}
@@ -376,10 +378,10 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 "flex items-center space-x-3 px-3 py-2 text-amber-500 hover:text-amber-600 w-full transition-colors whitespace-nowrap mb-2 bg-amber-500/10 rounded-md",
                                 !expanded && "justify-center px-0 mx-auto w-[40px]"
                             )}
-                            title="Finalizar Simulación"
+                            title="Finalizar simulación"
                         >
                             <Ghost size={20} className="flex-shrink-0" />
-                            {expanded && <span>Finalizar Simulación</span>}
+                            {expanded && <span>Finalizar simulación</span>}
                         </button>
                     )}
 
@@ -462,10 +464,10 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             "flex items-center space-x-3 px-3 py-2 text-slate-400 hover:text-red-400 w-full transition-colors whitespace-nowrap",
                             !expanded && "justify-center px-0"
                         )}
-                        title="Cerrar Sesión"
+                        title="Cerrar sesión"
                     >
                         <LogOut size={20} className="flex-shrink-0" />
-                        {expanded && <span>Log Out (Salir)</span>}
+                        {expanded && <span>Cerrar sesión</span>}
                     </button>
                 </div>
 

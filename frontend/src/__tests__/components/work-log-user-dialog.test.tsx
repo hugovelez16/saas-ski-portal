@@ -83,7 +83,7 @@ describe('UserCreateWorkLogDialog sin tipos de turno activos (#338)', () => {
 
         const crear = screen.getByRole('button', { name: 'Crear' });
         expect(crear).toBeDisabled();
-        expect(screen.queryByLabelText('Hora Inicio')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Hora de inicio')).not.toBeInTheDocument();
 
         fireEvent.click(crear);
         expect(mockedCreateWorkLog).not.toHaveBeenCalled();
@@ -112,8 +112,8 @@ describe('UserCreateWorkLogDialog sin tipos de turno activos (#338)', () => {
         const crear = screen.getByRole('button', { name: 'Crear' });
         expect(crear).toBeEnabled();
 
-        fireEvent.change(screen.getByLabelText('Hora Inicio'), { target: { value: '09:00' } });
-        fireEvent.change(screen.getByLabelText('Hora Fin'), { target: { value: '11:00' } });
+        fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
+        fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '11:00' } });
         fireEvent.click(crear);
 
         await waitFor(() => {

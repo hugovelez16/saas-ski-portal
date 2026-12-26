@@ -92,8 +92,8 @@ describe("ProfilePage: boton Logout segun el shell (#327)", () => {
 
         renderProfile();
 
-        expect(await screen.findByText("User Information")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Logout" })).toBeNull();
+        expect(await screen.findByText("Datos personales")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cerrar sesión" })).toBeNull();
     });
 
     // Issue #327: fuera del shell movil el boton "Logout" sigue disponible.
@@ -102,7 +102,7 @@ describe("ProfilePage: boton Logout segun el shell (#327)", () => {
 
         renderProfile();
 
-        expect(await screen.findByText("User Information")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
+        expect(await screen.findByText("Datos personales")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
     });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster as SonnerToaster } from "sonner";
 import posthog from "posthog-js";
@@ -12,7 +12,14 @@ import { ToastAction } from "@/components/ui/toast";
 import { SupportReportProvider, useSupportReport } from "@/components/support/support-report-context";
 import { useToast } from "@/hooks/use-toast";
 import { setErrorNotifier, type ErrorNotification } from "@/lib/api";
-import { SENSITIVE_ATTR, isRecordingExcluded, maskSensitiveAttribute, stripRequestUrl } from "@/lib/posthog";
+import {
+  SENSITIVE_ATTR,
+  getRecordingBlocked,
+  isRecordingExcluded,
+  maskSensitiveAttribute,
+  stripRequestUrl,
+  subscribeRecordingSession,
+} from "@/lib/posthog";
 
 type CaptureResult = {
   uuid: string;
@@ -43,6 +50,9 @@ export function sanitizeEvent(event: CaptureResult | null): CaptureResult | null
     "$referrer",
     "$initial_current_url",
     "$initial_referrer",
+    // #481: la URL de entrada de la sesion puede llevar query con datos personales.
+    "$session_entry_url",
+    "$session_entry_referrer",
   ];
 
   const sanitizedProperties = { ...event.properties };
@@ -127,6 +137,8 @@ function getQueryClient() {
 
 function PostHogInit({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // #481: sin sesion resuelta o con sesion suplantada no se graba.
+  const blocked = useSyncExternalStore(subscribeRecordingSession, getRecordingBlocked, () => true);
 
   // Layout effect para parar antes de que rrweb (MutationObserver, microtarea) serialice la pantalla excluida.
   useLayoutEffect(() => {
@@ -136,7 +148,7 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const excluded = isRecordingExcluded(pathname);
+    const excluded = isRecordingExcluded(pathname) || blocked;
 
     if (!posthog.__loaded) {
       posthog.init(apiKey, {
@@ -144,6 +156,17 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
         person_profiles: "identified_only",
         capture_pageview: "history_change",
         persistence: "memory",
+        // #481: el texto y los atributos de los elementos pueden llevar datos personales;
+        // la configuracion remota del proyecto no debe activar estas capturas.
+        autocapture: false,
+        rageclick: false,
+        capture_dead_clicks: false,
+        capture_heatmaps: false,
+        // #481: las web vitals llevan la URL con su query; no se activan desde la configuracion remota.
+        capture_performance: { web_vitals: false },
+        // #481: enmascara los parametros de campana y, ademas, token y next (puede anidar un token).
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: ["token", "next"],
         session_recording: {
           maskAllInputs: true,
           maskTextSelector: `[${SENSITIVE_ATTR}]`,
@@ -164,7 +187,7 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
     } else {
       posthog.startSessionRecording();
     }
-  }, [pathname]);
+  }, [pathname, blocked]);
 
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { CompanyResponse, MyCompany } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileText, Calendar, Users, Building2, Banknote, CalendarDays, Package, ScrollText, BarChart3, Bell, LifeBuoy, LucideIcon, Settings, Euro } from "lucide-react";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Suspense } from "react";
@@ -47,10 +47,10 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
         allowedRoles: ["worker"],
     },
     "reports": {
-        href: "/reports",
+        href: "/manager/reports",
         label: "Informes",
         icon: FileText,
-        allowedRoles: ["manager", "worker"],
+        allowedRoles: ["manager"],
     },
     "push_notifications": {
         href: "/manager/notifications",
@@ -123,6 +123,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { href: "/calendar", label: "Calendario", icon: Calendar },
     ];
 
+    // Issue #493: tarifas y tipos de turno del usuario, fuera de /profile.
+    const myRatesNavItem: SidebarNavItem = { href: "/my-rates", label: "Mis tarifas", icon: Euro };
+
+    // Issue #496: informe propio, gratis y sin depender de modulos.
+    const myReportsNavItem: SidebarNavItem = { href: "/reports", label: "Informes Personales", icon: FileText };
+
     // (commonNavItems removed as we move Informes to specific sections)
 
     // Company Selection Guard (Legacy removed as we now use context switching)
@@ -141,7 +147,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { modules = [], isLoading: loadingModules } = useModules(targetCompanyId || undefined);
 
     // Build Nav Groups
-    const navGroups: { label?: string; items: SidebarNavItem[] }[] = [];
+    const navGroups: { label?: string; sensitiveLabel?: boolean; items: SidebarNavItem[] }[] = [];
 
     const isPlatformAdmin = user?.role === 'admin' || user?.isPlatformAdmin;
     const activeRole = user?.activeRole;
@@ -155,7 +161,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
                 return {
                     href: config.href,
-                    label: role === "worker" && mod.codeName === "reports" ? "Informes Personales" : config.label,
+                    label: config.label,
                     icon: config.icon,
                     codeName: mod.codeName
                 };
@@ -204,21 +210,19 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 managerItems.push(reportsItem);
             }
 
+            managerItems.push(myRatesNavItem);
+            managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
+
             navGroups.push({
-                label: activeCompany?.name || "Manager Context",
+                label: activeCompany?.name || "Mi escuela",
+                sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
         } else if (activeRole === 'worker') {
-            const activeModuleItems = getActiveModuleItems("worker");
-            const items = [...workerNavItems];
-
-            const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
-            if (reportsItem) {
-                items.push(reportsItem);
-            }
+            const items = [...workerNavItems, myRatesNavItem, myReportsNavItem];
 
             navGroups.push({
-                label: "Worker Context",
+                label: "Mi trabajo",
                 items: items
             });
         }
@@ -226,17 +230,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         // Regular User Logic (Current behavior)
         if (activeRole === 'worker') {
             const activeModuleItems = getActiveModuleItems("worker");
-            const items = [...workerNavItems];
+            const items = [...workerNavItems, myRatesNavItem];
 
             const dailyReportItem = activeModuleItems.find(item => item.codeName === "worker_daily_report");
             if (dailyReportItem) {
                 items.push(dailyReportItem);
             }
 
-            const reportsItem = activeModuleItems.find(item => item.codeName === "reports");
-            if (reportsItem) {
-                items.push(reportsItem);
-            }
+            items.push(myReportsNavItem);
 
             navGroups.push({
                 label: "Perfil de Trabajador",
@@ -274,8 +275,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 managerItems.push(reportsItem);
             }
 
+            managerItems.push(myRatesNavItem);
+            managerItems.push({ href: "/manager/settings", label: "Ajustes", icon: Settings });
+
             navGroups.push({
-                label: activeCompany?.name || "Manager",
+                label: activeCompany?.name || "Gestión",
+                sensitiveLabel: Boolean(activeCompany?.name),
                 items: managerItems
             });
         }
@@ -354,7 +359,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <p className="text-sm text-slate-500 mb-8">{SUSPENDED_COMPANY_MESSAGE}</p>
                     {CONTACT_EMAIL && (
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 mb-8">
-                            <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto Administrador</p>
+                            <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto del administrador</p>
                             <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline">
                                 {CONTACT_EMAIL}
                             </a>
@@ -367,7 +372,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         }}
                         className="w-full"
                     >
-                        Cerrar Sesión
+                        Cerrar sesión
                     </Button>
                 </div>
             </div>

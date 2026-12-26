@@ -52,6 +52,22 @@ vi.mock("@/lib/api/users", () => ({
     changePassword: vi.fn(),
 }));
 
+// Issue #468: avisos de plataforma (solo administrador) dentro de Mi cuenta.
+vi.mock("@/lib/api/admin-notification-preferences", () => ({
+    getAdminNotificationPreferences: vi.fn(async () => ({
+        pushEnabled: true,
+        pushSupportReports: true,
+        pushRegistrations: true,
+        pushOperationalAlerts: true,
+        emailSupportReports: true,
+        emailOperationalAlerts: true,
+        quietHours: null,
+        consentAt: null,
+        consentRevokedAt: null,
+    })),
+    saveAdminNotificationPreferences: vi.fn(),
+}));
+
 class ResizeObserverStub {
     observe() {}
     unobserve() {}
@@ -138,5 +154,26 @@ describe("ProfilePage: ámbitos de cuenta y empresa", () => {
 
         expect(await screen.findByText("Este dispositivo recibe avisos de tu cuenta.")).toBeInTheDocument();
         expect(await screen.findByText("Elige qué avisos recibes de Escuela Norte.")).toBeInTheDocument();
+    });
+
+    it("con usuario admin muestra Avisos de plataforma dentro de Mi cuenta", async () => {
+        // Issue #468: el bloque de avisos de plataforma pertenece a la seccion de cuenta, no a la de empresa
+        setUser("north");
+        state.user = { ...state.user, role: "admin", activeRole: "admin" };
+
+        renderProfile();
+
+        const cuenta = await screen.findByRole("region", { name: "Mi cuenta" });
+        expect(await within(cuenta).findByText("Avisos de plataforma")).toBeInTheDocument();
+    });
+
+    it("con usuario no admin no muestra Avisos de plataforma", async () => {
+        // Issue #468: el bloque solo aplica a administradores
+        setUser("north");
+
+        renderProfile();
+
+        expect(await screen.findByRole("heading", { level: 2, name: "Mi cuenta" })).toBeInTheDocument();
+        expect(screen.queryByText("Avisos de plataforma")).not.toBeInTheDocument();
     });
 });

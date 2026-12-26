@@ -43,7 +43,8 @@ describe("PrintableReport", () => {
             />
         );
 
-        expect(screen.getByText("Clase particular")).toBeInTheDocument();
+        // La etiqueta aparece en el bloque por tipo y en la fila de detalle
+        expect(screen.getAllByText("Clase particular")).toHaveLength(2);
         expect(screen.getByText("8.0 horas")).toBeInTheDocument();
         expect(screen.getByText("Evento")).toBeInTheDocument();
         expect(screen.getByText("3 turnos")).toBeInTheDocument();
@@ -92,6 +93,6 @@ describe("PrintableReport", () => {
         );
 
         // 200 + 200 de byDay de enero; las filas de detalle solo suman 200
-        expect(screen.getByText(/Total January 2026/i).closest("tr")).toHaveTextContent("400,00");
+        expect(screen.getByText(/Total enero 2026/i).closest("tr")).toHaveTextContent("400,00");
     });
 });

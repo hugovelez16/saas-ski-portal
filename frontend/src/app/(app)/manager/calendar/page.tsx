@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours, format, startOfDay } from "date-fns";
+import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -136,8 +137,10 @@ export default function ManagerCalendarPage() {
         return list.map((log: any) => {
             const member = selectedCompany?.members.find((m: any) => m.userId === log.userId);
             const userName = member ? `${member.user?.firstName} ${member.user?.lastName}` : "Desconocido";
+            const typeLabel = getWorklogTypeLabel(selectedCompany?.worklogDefinitions, log.type);
             return workLogToEvent(log as CalendarLog, {
-                title: `${userName}: ${log.description || log.type}`,
+                title: `${userName}: ${log.description || typeLabel}`,
+                typeLabel,
                 color: colorForMember(log.userId, orderedMemberIds),
                 monitorName: userName,
             });
@@ -299,6 +302,7 @@ export default function ManagerCalendarPage() {
                             date={selectedDay}
                             members={companyMembers}
                             logs={workLogs}
+                            worklogDefinitions={selectedCompany?.worklogDefinitions}
                             viewer={{ userId: currentUser?.id ?? "", role }}
                             selectedMemberId={selectedUserIdFilter}
                             orderedMemberIds={orderedMemberIds}

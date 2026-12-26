@@ -22,6 +22,41 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+### Tipo de Cambio SemVer
+
+MINOR: trabajos propios gratis para cualquier usuario (#495), informes personales y de empresa separados (#496), avisos push y por correo de plataforma al administrador (#468-#472) y correcciones.
+
+### Cambiado
+
+- El informe propio (`/reports`, "Informes Personales") es gratis para todos y solo incluye los turnos propios; los informes de empresa y de empleado pasan a `/manager/reports`, con el módulo `reports` (#496)
+
+### Añadido
+
+- Cualquier usuario crea gratis sus propios trabajos (hasta 5 activos) con "Nuevo trabajo" en "Cambiar contexto" y cambia el nombre del trabajo activo; cada uno es una empresa autónoma en la que es el único miembro (#495)
+- Aviso agrupado al PA por abuso de registro, reenvio y verificacion (correo desechable, limite por correo o token invalido repetidos): umbral por tipo en 15 minutos y cooldown de 60 minutos (#470)
+- `GET /health` incluye `push_loop` (último latido del bucle de avisos y si está a tiempo) para que una sonda externa detecte si se ha parado (#472)
+- Aviso push al PA por cada reporte de soporte, con correo a los PA activos que tienen activado el correo de soporte, y aviso por alta publica (registro o acceso con Google) con resumen agrupado si hay mas de 10 altas en una hora (#469)
+- El administrador de plataforma configura en su perfil ("Avisos de plataforma") los avisos push y por correo de soporte, registros y alertas operativas, y sus horas de silencio (#468)
+- Avisos operativos al PA por push y correo: fallo del correo de verificación, Redis caído, fallos push por empresa, cola de avisos acumulada y fallos repetidos del bucle de avisos, con espera mínima entre avisos repetidos de 30 minutos (60 por empresa) (#471)
+
+### Cambiado
+
+- El modo de cálculo de cada plus de un tipo de turno se elige con dos botones visibles ("Fijo por turno" y "Por hora", "Por día" o "Por unidad") en lugar de un interruptor (#501)
+- Tipos de turno, pluses y tarifas propias pasan del Perfil a la pantalla "Mis tarifas" (`/my-rates`), accesible desde el menú de escritorio y la hoja "Más" del móvil; el Perfil ya no los muestra (#493)
+
+### Corregido
+
+- En móvil el nombre de cada plus ya no se muestra en vertical en el editor de tipos de turno, y los nombres largos se parten sin desbordar la tarjeta, también en las tarifas (#538)
+- Al archivar un worktree, `bin/orca-archive` elimina los contenedores, volúmenes y redes de su proyecto aunque la carpeta o el `.env` ya no existan, y avisa con `[WARNING]` y código de error si algo no se puede borrar (#487)
+- PostHog ya no captura eventos de los elementos pulsados (autocapture, rageclick, dead clicks, mapas de calor y web vitals desactivados), no graba las sesiones suplantadas ni antes de conocer la sesion, enmascara los parametros `token` y `next`, y elimina query y hash de las URL de entrada de sesion (#481).
+- Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
+- Las grabaciones de sesión de PostHog enmascaran el nombre de la empresa en las pantallas grabables (menú lateral, hoja "Más", selector de contexto, panel del manager, informes y diálogos de jornadas) (#485)
+- Detener la suplantación ya no muestra el error "company_id es obligatorio para el administrador de plataforma": la vuelta a `/admin/users` recarga la página completa (#507)
+- Textos en español y con tildes en las pantallas de "Mi trabajo" y "Mi escuela", tipos de turno con su nombre, roles con la misma etiqueta, e importes y fechas en formato español; los CSV de turnos, informes y facturación usan cabeceras en español (#491)
+- En "ver como" del administrador de plataforma ya no aparecen los botones "Añadir Registro" del panel de manager, ni arranca solo el tutorial de bienvenida, ni se invita a activar los avisos push (#447)
+
 ## [1.2.0] - 2026-12-25
 
 ### Tipo de Cambio SemVer

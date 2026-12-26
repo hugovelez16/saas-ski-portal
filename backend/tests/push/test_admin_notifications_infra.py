@@ -10,7 +10,7 @@ Reglas: #467 seccion 4 (company_id nullable; SqlAlchemyPlatformAdminRecipients s
 
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import email_utils
 import models
@@ -70,6 +70,19 @@ async def test_destinatarios_son_solo_los_administradores_activos(db):
 
     assert sorted(ids) == sorted([str(admin_a.id), str(admin_b.id)])
     assert all(isinstance(value, str) for value in ids)
+
+
+async def test_destinatarios_si_la_consulta_falla_hace_rollback_y_relanza():
+    """#469: la sesion no puede quedar abortada en PostgreSQL; la excepcion llega al caso de uso."""
+    from src.push.infrastructure.platform_admin_recipients import SqlAlchemyPlatformAdminRecipients
+
+    session = MagicMock()
+    session.query.side_effect = RuntimeError("consulta fallida")
+
+    with pytest.raises(RuntimeError, match="consulta fallida"):
+        await SqlAlchemyPlatformAdminRecipients(session).list_active_admin_ids()
+
+    session.rollback.assert_called_once_with()
 
 
 # --- Persistencia de avisos sin empresa ---
