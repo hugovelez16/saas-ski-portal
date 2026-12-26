@@ -123,6 +123,23 @@ describe("ExtrasFields (R-TAR-17, R-TAR-18, R-ACC-70)", () => {
         expect(screen.getByText("Por hora")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     });
+
+    // Issue #538: el nombre del plus largo sin espacios no debe desbordar la fila en 390px
+    it("el label del plus puede encogerse y partir palabras largas", () => {
+        render(
+            <ExtrasFields
+                idPrefix="a"
+                unit="hours"
+                options={[{ name: "festivo", per_unit: true }]}
+                value={{ festivo: { value: 3 } }}
+                onChange={vi.fn()}
+            />
+        );
+        const label = screen.getByText("festivo (€)");
+        expect(label).toHaveClass("min-w-24");
+        expect(label).toHaveClass("flex-1");
+        expect(label).toHaveClass("[overflow-wrap:anywhere]");
+    });
 });
 
 describe("buildExtrasFormValues (R-TAR-17)", () => {

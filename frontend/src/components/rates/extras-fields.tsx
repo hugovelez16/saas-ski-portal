@@ -39,7 +39,7 @@ export function ExtrasFields({ options, unit, value, onChange, disabled = false,
                 const inputId = `extra-${idPrefix}-${option.name}`;
                 return (
                     <div key={option.name} className="flex flex-wrap items-center gap-3">
-                        <Label htmlFor={inputId} className="min-w-24 flex-1 text-sm">{option.name} (€)</Label>
+                        <Label htmlFor={inputId} className="min-w-24 flex-1 text-sm [overflow-wrap:anywhere]">{option.name} (€)</Label>
                         <Input
                             id={inputId}
                             type="number"

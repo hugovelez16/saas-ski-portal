@@ -315,13 +315,13 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                                                 key={`${opt.name}-${optIndex}`}
                                                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border bg-white px-2 py-1.5 dark:bg-slate-950"
                                             >
-                                                <span className="min-w-0 flex-1 break-words text-sm font-medium">
+                                                <span className="basis-full min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere] sm:min-w-32 sm:flex-1 sm:basis-0">
                                                     {opt.name}
                                                 </span>
                                                 <div
                                                     role="group"
                                                     aria-label={`Modo de cálculo de ${opt.name}`}
-                                                    className="flex flex-wrap items-center gap-2"
+                                                    className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none"
                                                 >
                                                     <Button
                                                         type="button"

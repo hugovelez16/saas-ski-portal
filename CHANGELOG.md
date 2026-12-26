@@ -42,6 +42,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- En móvil el nombre de cada plus ya no se muestra en vertical en el editor de tipos de turno, y los nombres largos se parten sin desbordar la tarjeta, también en las tarifas (#538)
 - Al archivar un worktree, `bin/orca-archive` elimina los contenedores, volúmenes y redes de su proyecto aunque la carpeta o el `.env` ya no existan, y avisa con `[WARNING]` y código de error si algo no se puede borrar (#487)
 - PostHog ya no captura eventos de los elementos pulsados (autocapture, rageclick, dead clicks, mapas de calor y web vitals desactivados), no graba las sesiones suplantadas ni antes de conocer la sesion, enmascara los parametros `token` y `next`, y elimina query y hash de las URL de entrada de sesion (#481).
 - Entrada "Ajustes" en el menú lateral del manager y en la hoja "Más" del móvil para llegar a los ajustes de la empresa (`/manager/settings`) (#492)
