@@ -60,9 +60,11 @@ async function identifyUser(u: UserProfile) {
   } else {
     try {
       const empresa = await getCompany(companyId, { meta: { silent: true } });
-      // Empresa unipersonal con el nombre por defecto ("Empresa de <Nombre> <Apellido>"): no se envia el nombre real.
+      // Empresa unipersonal (has_single_active_member) con nombre libre elegido por la persona (#495) o con el
+      // nombre por defecto ("Empresa de <Nombre> <Apellido>"): no se envia el nombre real.
       // El prefijo lo fija build_autonomous_company_name en el backend (R-ACC-75); si cambia, hay que cambiar este filtro.
-      propiedades.company_name = empresa.name.startsWith("Empresa de ") ? "usuario" : empresa.name;
+      const esUnipersonal = "has_single_active_member" in empresa && empresa.has_single_active_member === true;
+      propiedades.company_name = esUnipersonal || empresa.name.startsWith("Empresa de ") ? "usuario" : empresa.name;
     } catch {
       // Sin company_name: el identify se envia igualmente
     }

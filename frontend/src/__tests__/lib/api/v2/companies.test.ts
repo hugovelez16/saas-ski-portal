@@ -8,7 +8,13 @@ import {
     deleteCompany,
     listMyCompanies,
     listUserCompanies,
+    createOwnCompany,
+    renameCompany,
 } from '@/lib/api/v2/companies';
+import {
+    createOwnCompany as createOwnCompanyReexport,
+    renameCompany as renameCompanyReexport,
+} from '@/lib/api/companies';
 import type { CompanyCreateV2, CompanyUpdateV2, CompanyFull, CompanyFullWithMembership, Page } from '@/lib/api/v2/types';
 
 vi.mock('@/lib/api', () => ({
@@ -179,6 +185,75 @@ describe('API v2 Companies client', () => {
 
             expect(result[0]).toEqual(withMembership);
             expect(mockedApi.get).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    // Trabajos propios (#495): un usuario crea su empresa autonoma desde el selector de contexto.
+    describe('createOwnCompany (#495)', () => {
+        // R-EMP-06: POST /v2/me/companies crea una empresa autonoma con el usuario como unico miembro
+        it('POST /v2/me/companies con { name } y devuelve el item creado', async () => {
+            const created = { id: 'c-new', name: 'Clases de Ana', role: 'worker' };
+            (mockedApi.post as any).mockResolvedValue({ data: created });
+
+            const result = await createOwnCompany('Clases de Ana');
+
+            expect(mockedApi.post).toHaveBeenCalledTimes(1);
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/me/companies', { name: 'Clases de Ana' });
+            expect(result).toEqual(created);
+        });
+
+        // Conflicto (409) se propaga al llamante; el toast lo pone el interceptor global
+        it('propaga el rechazo de la API (409) sin capturarlo', async () => {
+            const error = Object.assign(new Error('Conflict'), { response: { status: 409 } });
+            (mockedApi.post as any).mockRejectedValue(error);
+
+            await expect(createOwnCompany('Clases de Ana')).rejects.toBe(error);
+        });
+    });
+
+    // Renombrado de empresa autonoma (#495): solo worker unico miembro de empresa no gestionada.
+    describe('renameCompany (#495)', () => {
+        // R-EMP-07: PUT /v2/companies/:id/name cambia el nombre de la empresa autonoma
+        it('PUT /v2/companies/:id/name con { name } y devuelve { id, name }', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: { id: 'c-1', name: 'Clases con Ana' } });
+
+            const result = await renameCompany('c-1', 'Clases con Ana');
+
+            expect(mockedApi.put).toHaveBeenCalledTimes(1);
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/name', { name: 'Clases con Ana' });
+            expect(result).toEqual({ id: 'c-1', name: 'Clases con Ana' });
+        });
+
+        // El cliente no toca el cuerpo: no envia el id ni campos camelCase
+        it('envia solo la clave name en el cuerpo', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: { id: 'c-1', name: 'X' } });
+
+            await renameCompany('c-1', 'X');
+
+            const sentBody = (mockedApi.put as any).mock.calls[0][1];
+            expect(Object.keys(sentBody)).toEqual(['name']);
+        });
+    });
+
+    // Reexport desde lib/api/companies.ts: mismos nombres, mismo resultado que el cliente v2.
+    describe('reexport desde lib/api/companies (#495)', () => {
+        it('createOwnCompany de lib/api/companies hace la misma peticion y devuelve lo mismo', async () => {
+            const created = { id: 'c-new', name: 'Clases de Ana', role: 'worker' };
+            (mockedApi.post as any).mockResolvedValue({ data: created });
+
+            const result = await createOwnCompanyReexport('Clases de Ana');
+
+            expect(mockedApi.post).toHaveBeenCalledWith('/v2/me/companies', { name: 'Clases de Ana' });
+            expect(result).toEqual(created);
+        });
+
+        it('renameCompany de lib/api/companies hace la misma peticion y devuelve lo mismo', async () => {
+            (mockedApi.put as any).mockResolvedValue({ data: { id: 'c-1', name: 'Clases con Ana' } });
+
+            const result = await renameCompanyReexport('c-1', 'Clases con Ana');
+
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/companies/c-1/name', { name: 'Clases con Ana' });
+            expect(result).toEqual({ id: 'c-1', name: 'Clases con Ana' });
         });
     });
 });

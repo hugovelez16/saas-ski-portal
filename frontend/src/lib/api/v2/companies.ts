@@ -5,6 +5,7 @@ import {
     CompanyFullWithMembers,
     CompanyFullWithMembership,
     CompanyManagerSettings,
+    CompanyNameOut,
     CompanyManagerSettingsUpdate,
     CompanyReduced,
     CompanyUpdateV2,
@@ -52,6 +53,18 @@ export const deleteCompany = async (companyId: string): Promise<void> => {
 /** GET /v2/me/companies. Empresas activas del usuario autenticado (solo id, name y role). */
 export const listMyCompanies = async (): Promise<MyCompanyItem[]> => {
     const response = await api.get<MyCompanyItem[]>("/v2/me/companies");
+    return response.data;
+};
+
+/** POST /v2/me/companies: crea un trabajo propio (empresa autonoma) del usuario autenticado (#495). */
+export const createOwnCompany = async (name: string): Promise<MyCompanyItem> => {
+    const response = await api.post<MyCompanyItem>("/v2/me/companies", { name });
+    return response.data;
+};
+
+/** PUT /v2/companies/{companyId}/name (worker unico de empresa autonoma, manager no; PA si). */
+export const renameCompany = async (companyId: string, name: string): Promise<CompanyNameOut> => {
+    const response = await api.put<CompanyNameOut>(`/v2/companies/${companyId}/name`, { name });
     return response.data;
 };
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Building2, User, ShieldCheck, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getRoleLabel } from "@/lib/roles";
+import { NewOwnCompany, RenameActiveCompany } from "@/components/auth/own-company-forms";
 
 interface ScopeSelectionDialogProps {
     open: boolean;
@@ -182,11 +183,23 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                             Entrar
                                         </Button>
                                     )}
+
+                                    {!isPlatformAdmin && isCurrentCompany && (
+                                        <div className="mt-2">
+                                            <RenameActiveCompany companyId={company.id} nombreActual={company.name} />
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })
                     )}
                 </div>
+
+                {!isPlatformAdmin && !user?.isReadOnlyView && (
+                    <div className="border-t border-slate-100 pt-3">
+                        <NewOwnCompany onCreada={() => onOpenChange(false)} />
+                    </div>
+                )}
             </DialogContent>
         </Dialog>
     );

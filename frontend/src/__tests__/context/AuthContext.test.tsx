@@ -71,7 +71,7 @@ const TestComponent = ({ onAuthReady }: { onAuthReady?: (auth: any) => void }) =
 // Un string es una empresa gestionada (is_managed: true); un objeto permite fijar is_managed.
 const apiPorUrl = (
   user: UserProfile,
-  empresas: Record<string, string | Error | { name: string; is_managed: boolean }> = { c1: "Escuela Uno" }
+  empresas: Record<string, string | Error | { name: string; is_managed: boolean; has_single_active_member?: boolean }> = { c1: "Escuela Uno" }
 ) => {
   vi.mocked(api.get).mockImplementation((url: string) => {
     if (url === "/v2/me") return Promise.resolve({ data: user });
@@ -1223,6 +1223,26 @@ describe("AuthContext", () => {
       // Issue #480: la empresa unipersonal con el nombre por defecto no envia el nombre real
       vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
       apiPorUrl(workerUser(), { c1: { name: "Empresa de Ana Lopez", is_managed: false } });
+
+      renderProbe();
+
+      await waitFor(() => {
+        expect(posthog.identify).toHaveBeenCalledWith("u1", {
+          role: "worker",
+          company_id: "c1",
+          company_name: "usuario",
+        });
+      });
+      const llamadas = vi.mocked(posthog.identify).mock.calls.flat();
+      expect(JSON.stringify(llamadas)).not.toContain("Ana Lopez");
+    });
+
+    it("empresa unipersonal con nombre libre elegido por la persona identifica con company_name 'usuario'", async () => {
+      // #495: el nombre de un trabajo propio lo escribe una persona; con un unico miembro activo no se envia
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+      apiPorUrl(workerUser(), {
+        c1: { name: "Clases con Ana Lopez", is_managed: false, has_single_active_member: true },
+      });
 
       renderProbe();
 
