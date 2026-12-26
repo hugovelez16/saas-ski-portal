@@ -40,6 +40,8 @@ jobs:
               - 'tests/hooks/**'
               - '.claude/hooks/**'
               - '.githooks/**'
+              - 'bin/orca-*'
+              - 'bin/project-name.sh'
 
   # Si un job se salta por `if:`, GitHub lo da por satisfecho en la proteccion de
   # ramas. Si no se salta, una marca en actions/cache (clave <job>-ok-<hash de
@@ -176,7 +178,7 @@ jobs:
       - name: Calcular hash de las entradas
         id: hash
         working-directory: ${{ github.workspace }}
-        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', '.claude/hooks/**', '.githooks/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', '.claude/hooks/**', '.githooks/**', 'bin/orca-*', 'bin/project-name.sh') }}" >> "$GITHUB_OUTPUT"
 
       - name: Consultar marca de codigo ya probado
         id: mark

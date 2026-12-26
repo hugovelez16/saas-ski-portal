@@ -100,13 +100,35 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
    ultima accion: `$ORCA worktree rm --worktree path:<ruta> --run-hooks
    --allow-failed-archive-hook --delete-branch --json`. Antes cierra la issue
    si sigue abierta y publica el informe como comentario.
-   `--run-hooks` lanza `./bin/orca-archive`, que baja el stack del worktree con
-   `down -v`. Tu solo archivas a mano (desde Orca) los worktrees sin merge
+   `--run-hooks` lanza `./bin/orca-archive` (ver "Hook de archivado").
+   `--allow-failed-archive-hook` archiva el worktree aunque el hook falle:
+   revisa la salida del archivado y anota en el informe cualquier `[WARNING]`.
+   Como `/issue-work` publica su informe antes de archivar, comprueba despues
+   desde el checkout principal con `./bin/orca-archive <ruta>`, que repite el
+   aviso si queda algo.
+   Tu solo archivas a mano (desde Orca) los worktrees sin merge
    (`NO APTO`, checks en rojo, migracion con paso previo) cuando ya no los
    necesites, o si Orca no estaba disponible. Para worktrees creados a mano,
    skill `workspace-clean`.
 
 6. **Actualizar** el checkout principal: `/daily-sync`.
+
+## Hook de archivado
+
+`./bin/orca-archive [ruta]` calcula el proyecto Compose a partir de la ruta del
+worktree (`ski_<nombre>`, con la misma funcion que `./bin/orca-setup`, en
+`bin/project-name.sh`). Sin argumento usa `ORCA_WORKTREE_PATH` o el directorio
+actual. Elimina por la etiqueta `com.docker.compose.project` los contenedores,
+volumenes y redes de ese proyecto, y ningun otro. No usa `docker compose` ni lee
+`.env`, asi que funciona aunque la carpeta ya no exista, y se puede repetir.
+
+Si imprime `[WARNING]` sale con codigo distinto de cero y queda algo sin borrar.
+Corrige la causa que indique (motor parado, volumen en uso) y repitelo desde el
+checkout principal, aunque el worktree ya este archivado:
+
+```bash
+./bin/orca-archive <ruta-del-worktree-archivado>
+```
 
 ## Agentes externos
 
@@ -131,6 +153,7 @@ claude "/issue-work <n>"
 Limpieza, despues de confirmar que el PR esta fusionado:
 
 ```bash
+./bin/orca-archive ../saas-ski-portal.worktrees/<n>-<descripcion>
 git worktree remove ../saas-ski-portal.worktrees/<n>-<descripcion>
 git branch -d <tipo>/<n>-<descripcion>
 ```
