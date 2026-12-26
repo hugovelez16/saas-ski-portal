@@ -14,6 +14,7 @@ import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-s
 import { AdminNotificationPreferences } from "@/components/push/admin-notification-preferences";
 import { PushPreferences } from "@/components/push/push-preferences";
 import { PushSettings } from "@/components/push/push-settings";
+import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +62,8 @@ export default function ProfilePage() {
   const { toast } = useToast();
   // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
   const isMobileLayout = useMobileLayout();
+  // Issue #557: "Cambiar contexto" sale de la hoja "Más" y vive aqui en el movil.
+  const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
   const hasPassword = user?.hasPassword !== false;
   const [passwordSetupSent, setPasswordSetupSent] = useState(false);
   // Queries
@@ -160,7 +163,14 @@ export default function ProfilePage() {
             Cerrar sesión
           </Button>
         )}
+        {isMobileLayout && (
+          <Button variant="outline" className="min-h-11 w-full" onClick={() => setIsScopeDialogOpen(true)}>
+            <Building2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Cambiar contexto
+          </Button>
+        )}
       </div>
+      {isMobileLayout && <ScopeSelectionDialog open={isScopeDialogOpen} onOpenChange={setIsScopeDialogOpen} />}
 
       <div className="min-w-0 space-y-8 md:space-y-10">
         <section aria-labelledby="profile-account-heading" className="min-w-0 space-y-4">

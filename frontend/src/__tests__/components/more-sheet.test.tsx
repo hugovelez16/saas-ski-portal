@@ -1,6 +1,7 @@
 // Tests de la hoja "Más" del shell movil (#301, reorganizacion del menu #327).
 // Las entradas se agrupan en Cuenta, Ayuda y Sesión; cada entrada es un objetivo
 // tactil de al menos 44 px (min-h-11).
+// #557: la hoja se acorta (sin Cambiar contexto, Asistente, WhatsApp ni Información legal).
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -87,24 +88,51 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
         mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
     });
 
-    // Issue #327: el grupo Cuenta reune perfil y cambio de contexto.
-    it("el grupo Cuenta contiene Perfil (enlace a /profile) y Cambiar contexto", () => {
+    // Issue #327: el grupo Cuenta reune el perfil.
+    it("el grupo Cuenta contiene Perfil (enlace a /profile)", () => {
         renderSheet();
 
-        const cuenta = group("Cuenta");
-        expect(within(cuenta).getByRole("link", { name: "Perfil" })).toHaveAttribute("href", "/profile");
-        expect(within(cuenta).getByRole("button", { name: "Cambiar contexto" })).toBeInTheDocument();
+        expect(within(group("Cuenta")).getByRole("link", { name: "Perfil" })).toHaveAttribute("href", "/profile");
     });
 
-    // Issue #327: el grupo Ayuda reune ayuda, asistente, soporte e informacion legal.
-    it("el grupo Ayuda contiene Ayuda, Asistente, Soporte e Información legal", () => {
+    // Issue #557: el grupo Ayuda solo conserva Ayuda y Soporte.
+    it("el grupo Ayuda contiene Ayuda y Soporte", () => {
         renderSheet();
 
         const ayuda = group("Ayuda");
         expect(within(ayuda).getByRole("button", { name: "Ayuda" })).toBeInTheDocument();
-        expect(within(ayuda).getByRole("link", { name: "Asistente" })).toBeInTheDocument();
         expect(within(ayuda).getByRole("button", { name: "Soporte" })).toBeInTheDocument();
-        expect(within(ayuda).getByRole("link", { name: "Información legal" })).toHaveAttribute("href", "/aviso-legal");
+    });
+
+    // Issue #557: filas movidas al perfil y al boton flotante de ayuda.
+    it.each(["Cambiar contexto", "Asistente", "WhatsApp", "Información legal"])(
+        "ya no muestra la fila %s",
+        (name) => {
+            renderSheet();
+
+            expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+            expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+        },
+    );
+
+    // Issue #557: trabajador (4 secciones) y gestor con todos los modulos (7) caben sin scroll.
+    it.each([4, 7])("con %i secciones la hoja tiene como mucho 12 filas", (count) => {
+        const items = Array.from({ length: count }, (_, i) => ({
+            href: `/seccion-${i}`,
+            label: `Seccion ${i}`,
+            icon: Home,
+        }));
+        const queryClient = new QueryClient();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MoreSheet open={true} onOpenChange={vi.fn()} items={items} />
+            </QueryClientProvider>,
+        );
+
+        const dialog = screen.getByRole("dialog");
+        const rows = within(dialog).queryAllByRole("link").length +
+            within(dialog).queryAllByRole("button").filter((b) => b.className.includes("min-h-11")).length;
+        expect(rows).toBeLessThanOrEqual(12);
     });
 
     // Issue #327: el grupo Sesión contiene solo Cerrar sesión.
@@ -138,18 +166,6 @@ describe("MoreSheet: acciones (#327)", () => {
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await waitFor(() => expect(mocks.startTutorial).toHaveBeenCalledTimes(1));
-    });
-
-    // Issue #327: Asistente es un enlace a /help y no lanza el tutorial.
-    it("Asistente es un enlace a /help y no lanza el tutorial", async () => {
-        renderSheet();
-
-        const asistente = within(group("Ayuda")).getByRole("link", { name: "Asistente" });
-        expect(asistente).toHaveAttribute("href", "/help");
-
-        fireEvent.click(asistente);
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(mocks.startTutorial).not.toHaveBeenCalled();
     });
 
     // Issue #327: Soporte abre el formulario de soporte.
@@ -193,36 +209,6 @@ describe("MoreSheet: objetivos tactiles (#327)", () => {
         for (const entry of entries) {
             expect(entry.className).toContain("min-h-11");
         }
-    });
-});
-
-// Issue #497: acceso WhatsApp de soporte en el grupo Ayuda, justo despues de Soporte.
-describe("MoreSheet: acceso WhatsApp de soporte (#497)", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
-    });
-
-    it("el grupo Ayuda muestra WhatsApp justo despues de Soporte", () => {
-        renderSheet();
-
-        const ayuda = group("Ayuda");
-        const soporte = within(ayuda).getByRole("button", { name: "Soporte" });
-        const whatsapp = within(ayuda).getByRole("link", { name: "WhatsApp" });
-        expect(soporte.compareDocumentPosition(whatsapp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it("el enlace WhatsApp usa wa.me con el nombre del usuario, target, rel, clase ph-no-capture y min-h-11", () => {
-        renderSheet();
-
-        const link = within(group("Ayuda")).getByRole("link", { name: "WhatsApp" });
-        // Usuario de prueba sin apellido y sin empresas cargadas: el mensaje solo lleva el nombre.
-        const message = "Hola, necesito ayuda con Vesotel Jornadas. Soy Luis.";
-        expect(link).toHaveAttribute("href", `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`);
-        expect(link).toHaveAttribute("target", "_blank");
-        expect(link).toHaveAttribute("rel", "noopener noreferrer");
-        expect(link).toHaveClass("ph-no-capture");
-        expect(link.className).toContain("min-h-11");
     });
 });
 
