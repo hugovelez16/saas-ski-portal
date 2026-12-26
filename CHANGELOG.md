@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Aviso push al PA por cada reporte de soporte, con correo a los PA activos que tienen activado el correo de soporte, y aviso por alta publica (registro o acceso con Google) con resumen agrupado si hay mas de 10 altas en una hora (#469)
+
 ### Cambiado
 
 - El modo de cálculo de cada plus de un tipo de turno se elige con dos botones visibles ("Fijo por turno" y "Por hora", "Por día" o "Por unidad") en lugar de un interruptor (#501)

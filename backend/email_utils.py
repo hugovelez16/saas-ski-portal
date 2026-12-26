@@ -243,14 +243,22 @@ async def send_work_log_notification_email(
     await FastMail(conf).send_message(message)
 
 
-async def send_support_report_email(report: SupportReport, reporter_email: str) -> None:
-    """Envia a SUPPORT_EMAIL el reporte de soporte (issue #59). Sin SUPPORT_EMAIL solo registra y no falla.
+async def send_support_report_email(
+    report: SupportReport, reporter_email: str, recipients: list[str] | None = None
+) -> None:
+    """Envia el reporte de soporte (issue #59) a `recipients` o, si es None, a SUPPORT_EMAIL.
 
-    Todo el texto del usuario (asunto, descripcion, URL, navegador y detalle tecnico) se escapa en el HTML.
+    Sin destinatarios solo registra y no falla. Todo el texto del usuario (asunto, descripcion, URL, navegador y
+    detalle tecnico) se escapa en el HTML.
     """
-    recipient = os.getenv("SUPPORT_EMAIL", "").strip()
-    if not recipient:
-        logger.warning("SUPPORT_EMAIL no configurado: el reporte de soporte %s no se envia", report.id)
+    if recipients is None:
+        support_email = os.getenv("SUPPORT_EMAIL", "").strip()
+        if not support_email:
+            logger.warning("SUPPORT_EMAIL no configurado: el reporte de soporte %s no se envia", report.id)
+            return
+        recipients = [support_email]
+    if not recipients:
+        logger.warning("Sin destinatarios para el reporte de soporte %s: no se envia", report.id)
         return
     kind = "Error" if report.type == "error" else "Reporte manual"
     # Sin saltos de linea: el asunto del usuario no puede inyectar cabeceras de correo.
@@ -284,7 +292,7 @@ async def send_support_report_email(report: SupportReport, reporter_email: str) 
     ]
     message = MessageSchema(
         subject=f"[Soporte] {kind}: {subject_text}",
-        recipients=[recipient],
+        recipients=list(recipients),
         body=html_content,
         alternative_body="\n".join(text_lines),
         subtype=MessageType.html,
