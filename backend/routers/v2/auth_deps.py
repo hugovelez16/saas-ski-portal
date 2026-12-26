@@ -32,6 +32,7 @@ from src.access.infrastructure.email_verification_repository import SqlAlchemyEm
 from src.access.infrastructure.google_oauth_provider import AuthlibGoogleOAuthProvider
 from src.access.infrastructure.public_registration_notifier import PushPublicRegistrationNotifier
 from src.access.infrastructure.redis_rate_limiter import RedisRateLimiter
+from src.access.infrastructure.registration_abuse_signal import PushRegistrationAbuseSignal
 from src.access.infrastructure.security.auth_adapters import (
     AuthPasswordHasher,
     EmailUserMailer,
@@ -49,7 +50,15 @@ from src.access.infrastructure.user_session_repository import SqlAlchemyUserSess
 from src.audit.infrastructure.audit_repository import SqlAlchemyAuditLog
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
+from src.push.application.use_cases.enqueue_platform_admin_notification import (
+    EnqueuePlatformAdminNotificationUseCase,
+)
 from src.push.application.use_cases.notify_public_registration import NotifyPublicRegistrationUseCase
+from src.push.application.use_cases.notify_registration_abuse import NotifyRegistrationAbuseUseCase
+from src.push.infrastructure.abuse_counter import RedisAbuseCounter
+from src.push.infrastructure.background_tasks_queue import DetachedNotificationQueue
+from src.push.infrastructure.notification_event_repository import SqlAlchemyNotificationEventRepository
+from src.push.infrastructure.platform_admin_recipients import SqlAlchemyPlatformAdminRecipients
 from src.push.infrastructure.registration_activity import SqlAlchemyRegistrationActivity
 
 from routers.v2.push_deps import get_enqueue_platform_admin_notification_use_case
@@ -185,6 +194,21 @@ def get_public_registration_notifier(background_tasks: BackgroundTasks, db: Sess
     return PushPublicRegistrationNotifier(db, use_case)
 
 
+def get_registration_abuse_signal(db: Session) -> PushRegistrationAbuseSignal:
+    """Avisos al PA por abuso de registro, verificacion y reenvio (#470). La cola no usa BackgroundTasks, que
+    FastAPI descarta en las respuestas de error."""
+    use_case = NotifyRegistrationAbuseUseCase(
+        counter=RedisAbuseCounter(),
+        enqueue=EnqueuePlatformAdminNotificationUseCase(
+            recipients=SqlAlchemyPlatformAdminRecipients(db),
+            events=SqlAlchemyNotificationEventRepository(db),
+            queue=DetachedNotificationQueue(),
+            now=lambda: datetime.now(UTC),
+        ),
+    )
+    return PushRegistrationAbuseSignal(db, use_case)
+
+
 def get_register_user_use_case(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
@@ -199,6 +223,7 @@ def get_register_user_use_case(
         SqlAlchemyAuditLog(db),
         RedisRateLimiter(),
         registration_notifier=get_public_registration_notifier(background_tasks, db),
+        abuse_signal=get_registration_abuse_signal(db),
     )
 
 
@@ -227,6 +252,7 @@ def get_verify_email_use_case(db: Session = Depends(get_db)) -> VerifyEmailUseCa
         SqlAlchemyUserRepository(db),
         SqlAlchemyEmailVerificationRepository(db),
         SqlAlchemyAuditLog(db),
+        abuse_signal=get_registration_abuse_signal(db),
     )
 
 
@@ -236,4 +262,5 @@ def get_resend_verification_use_case(db: Session = Depends(get_db)) -> ResendVer
         SqlAlchemyEmailVerificationRepository(db),
         EmailVerificationMailer(),
         RedisRateLimiter(),
+        abuse_signal=get_registration_abuse_signal(db),
     )

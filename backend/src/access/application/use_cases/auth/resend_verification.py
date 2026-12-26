@@ -5,12 +5,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Optional
 
-from src.access.application.use_cases.auth.abuse_limits import enforce_email_limit
+from src.access.application.use_cases.auth.abuse_limits import check_registration_abuse
 from src.access.application.use_cases.auth.models import VerificationEmailTask
 from src.access.domain.entities.email_verification import EmailVerificationToken, generate_verification_token
 from src.access.domain.ports.auth_ports import EmailVerificationMailerPort
 from src.access.domain.ports.email_verification_repository_port import EmailVerificationRepositoryPort
 from src.access.domain.ports.rate_limiter_port import RateLimiterPort
+from src.access.domain.ports.registration_abuse_signal_port import RegistrationAbuseSignalPort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 
 logger = logging.getLogger(__name__)
@@ -23,16 +24,18 @@ class ResendVerificationUseCase:
         verification_repo: EmailVerificationRepositoryPort,
         mailer: EmailVerificationMailerPort,
         rate_limiter: RateLimiterPort,
+        abuse_signal: RegistrationAbuseSignalPort | None = None,
     ):
         self.user_repo = user_repo
         self.verification_repo = verification_repo
         self.mailer = mailer
         self.rate_limiter = rate_limiter
+        self.abuse_signal = abuse_signal
 
     async def execute(self, *, email: str) -> Optional[VerificationEmailTask]:
         """Invalida tokens previos y crea uno nuevo en BD; iguala el trabajo si no procede enviar."""
         normalized_email = email.strip().lower()
-        enforce_email_limit(self.rate_limiter, "resend", normalized_email)
+        await check_registration_abuse(self.rate_limiter, "resend", normalized_email, self.abuse_signal)
         now = datetime.now(UTC)
         raw_token, token_hash = generate_verification_token()
         user = await self.user_repo.get_by_email(normalized_email)

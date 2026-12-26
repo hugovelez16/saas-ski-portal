@@ -30,6 +30,9 @@ from src.push.infrastructure.work_log_reminder_source import SqlAlchemyWorkLogRe
 
 logger = logging.getLogger(__name__)
 
+# Referencias fuertes a los jobs en curso: asyncio solo guarda una debil y podrian recogerse por el GC.
+_detached_jobs: set[asyncio.Task] = set()
+
 # Latido del bucle de avisos en memoria del proceso (issue #472). Lo escribe `push_notifications_loop` tras
 # cada ciclo completado y lo lee `/health`. No se comparte entre procesos. Indica solo que el bucle sigue
 # vivo: `process_pending_notifications_job` captura los errores de sus pasos, asi que el latido no garantiza
@@ -70,6 +73,19 @@ class BackgroundTasksQueue(NotificationQueuePort):
 
     def enqueue(self, event_ids: list[str]) -> None:
         self._background_tasks.add_task(dispatch_notifications_job, list(event_ids))
+
+
+class DetachedNotificationQueue(NotificationQueuePort):
+    """Cola que programa el despacho con `asyncio.create_task` en lugar de `BackgroundTasks` (issue #470).
+
+    Motivo: FastAPI descarta las tareas de fondo cuando la respuesta es de error (422, 429, 400), y los avisos de
+    abuso de registro se generan justo en esas respuestas. Debe llamarse dentro del bucle de eventos en ejecucion.
+    """
+
+    def enqueue(self, event_ids: list[str]) -> None:
+        task = asyncio.get_running_loop().create_task(dispatch_notifications_job(list(event_ids)))
+        _detached_jobs.add(task)
+        task.add_done_callback(_detached_jobs.discard)
 
 
 async def dispatch_notifications_job(event_ids: list[str]) -> None:

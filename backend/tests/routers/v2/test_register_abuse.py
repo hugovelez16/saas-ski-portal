@@ -190,7 +190,8 @@ def test_register_rejects_disposable_domains_with_generic_422(client, db, monkey
     assert db.query(models.Company).filter(models.Company.name == REGISTER_COMPANY_NAME).count() == 0
     assert _tokens_for(db, lowered) == 0
     assert sent == []
-    assert not any(key.startswith("abuse:") for key in fake_redis.store)
+    # Las claves abuse:alert:* (#470) pueden existir; el rechazo no debe tocar los contadores de registro ni reenvio.
+    assert not any(key.startswith(("abuse:register:", "abuse:resend:")) for key in fake_redis.store)
 
 
 def test_register_accepts_company_domain_and_lookalike_domain(client, db, monkeypatch):
@@ -211,7 +212,8 @@ def test_resend_rejects_disposable_domain_with_generic_422(client, db, monkeypat
 
     assert _tokens_for(db, [email]) == 0
     assert sent == []
-    assert not any(key.startswith("abuse:") for key in fake_redis.store)
+    # Las claves abuse:alert:* (#470) pueden existir; el rechazo no debe tocar los contadores de registro ni reenvio.
+    assert not any(key.startswith(("abuse:register:", "abuse:resend:")) for key in fake_redis.store)
 
 
 def test_disposable_domain_list_file_contains_required_domains():
