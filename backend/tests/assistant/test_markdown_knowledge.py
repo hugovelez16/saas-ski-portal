@@ -354,7 +354,12 @@ def test_limite_max_total_chars(tmp_path):
 # #619 (punto 1): la lista de ficheros de dominio es cerrada y tiene exactamente estos siete ficheros
 def test_archivos_dominio_es_la_lista_cerrada():
     assert markdown_knowledge.ARCHIVOS_DOMINIO == DOMINIO_ESPERADO
-    assert ARCHIVOS_RAIZ == ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
+    assert ARCHIVOS_RAIZ == (
+        "glosario.md",
+        "planes-y-precios.md",
+        "producto/mapa-de-pantallas.md",
+        "producto/preguntas-frecuentes.md",
+    )
 
 
 # #619 (punto 1): en docs/ reales, dominio/*.md salvo README.md coincide exactamente con la lista cerrada
