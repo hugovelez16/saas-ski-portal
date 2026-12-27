@@ -30,12 +30,19 @@ function canStartGesture(target: EventTarget | null, node: HTMLElement): boolean
 }
 
 /** Cierra una hoja inferior al deslizarla hacia abajo (#532). */
-export function useSwipeToClose(node: HTMLElement | null, enabled: boolean, onClose: () => void): void {
+export function useSwipeToClose(
+    node: HTMLElement | null,
+    enabled: boolean,
+    onClose: () => void,
+    canClose?: () => boolean,
+): void {
     const onCloseRef = useRef(onClose);
+    const canCloseRef = useRef(canClose);
 
     useEffect(() => {
         onCloseRef.current = onClose;
-    }, [onClose]);
+        canCloseRef.current = canClose;
+    }, [onClose, canClose]);
 
     useEffect(() => {
         if (!node || !enabled) return;
@@ -90,7 +97,7 @@ export function useSwipeToClose(node: HTMLElement | null, enabled: boolean, onCl
             const velocity = dy / (event.timeStamp - current.time);
             const shouldClose =
                 dy >= CLOSE_DISTANCE_PX || (dy >= FLICK_DISTANCE_PX && velocity >= FLICK_VELOCITY_PX_MS);
-            if (!shouldClose) {
+            if (!shouldClose || canCloseRef.current?.() === false) {
                 node.style.transform = "";
                 return;
             }

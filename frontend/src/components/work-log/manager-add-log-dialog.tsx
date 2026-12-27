@@ -389,7 +389,7 @@ export function ManagerAddWorkLogDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950" onOpenAutoFocus={(e) => e.preventDefault()}>
+            <DialogContent dismissOutside="if-untouched" animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950" onOpenAutoFocus={(e) => e.preventDefault()}>
                 <DialogHeader>
                     <DialogTitle>Añadir Registro - <span data-sensitive>{companyName}</span></DialogTitle>
                     <DialogDescription>
@@ -409,6 +409,7 @@ export function ManagerAddWorkLogDialog({
                                         <Badge key={userId} variant="secondary" className="flex items-center gap-1 py-1">
                                             <span data-sensitive>{name}</span>
                                             <X
+                                                data-dirty-control
                                                 className="h-3 w-3 cursor-pointer hover:text-destructive"
                                                 onClick={() => toggleUser(userId)}
                                             />

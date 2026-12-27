@@ -395,7 +395,7 @@ export default function AdminCompaniesPage() {
             )}
 
             <Dialog open={pendingChange !== null} onOpenChange={(open) => { if (!open) closePendingChange(); }}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent variant="alert" className="sm:max-w-[425px]">
                     {pendingChange && (() => {
                         const info = describePendingChange(pendingChange);
                         return (
