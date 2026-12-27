@@ -22,6 +22,8 @@ import { MobileCreateWorkLogDialog } from "@/components/mobile/mobile-create-wor
 import { MobileHeader } from "@/components/mobile/mobile-header";
 import { MoreSheet } from "@/components/mobile/more-sheet";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
+// Issue #645: restauracion de scroll del contenedor movil.
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport";
 import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
@@ -122,6 +124,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         if (isHelpPage) return;
         scrollFocusedFieldIntoView(mobileMainRef.current, event.target);
     }, [isHelpPage]);
+
+    // Issue #645: restaura el scroll del <main> movil al volver atras (se llama antes de cualquier return condicional).
+    useScrollRestoration(mobileMainRef, pathname);
 
     const adminNavItems = [
         { href: "/admin/companies", label: "Gestión de Empresas", icon: Building2 },
@@ -451,6 +456,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             <ViewAsBanner />
                             <div
                                 data-tutorial="content"
+                                data-mobile-content=""
                                 className={cn(
                                     "flex-1 p-4 has-[[data-fill-viewport]]:flex has-[[data-fill-viewport]]:flex-col",
                                     isHelpPage && "flex min-h-0 flex-col",

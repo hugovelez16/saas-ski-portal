@@ -6,9 +6,11 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { toast } from "sonner";
-import { Building2, CalendarDays, Loader2 } from "lucide-react";
+import { Building2, CalendarDays } from "lucide-react";
+// Issue #645: esqueleto de tarjeta durante la carga.
+import { CardSkeleton } from "@/components/ui/skeletons";
 import {
   type CalendarLog,
   WorkLogCalendar,
@@ -26,7 +28,7 @@ const MODULE_INACTIVE_MESSAGE = "El módulo Parte diario no está activo para tu
 
 export default function DailyReportPage() {
   const { user } = useAuth();
-  const router = useRouter();
+  const router = useNavRouter();
   const redirected = useRef(false);
   const companyId = user?.activeCompanyId ?? null;
   // Un 403 para un worker es falta de permiso (el guard lo redirige); para el admin de plataforma
@@ -115,12 +117,8 @@ export default function DailyReportPage() {
         </p>
       ) : (
         <>
-          {isLoading && (
-            <div className="flex items-center text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Cargando parte diario...
-            </div>
-          )}
+          {/* Issue #645: esqueleto de tarjeta mientras carga el parte diario. */}
+          {isLoading && <CardSkeleton className="mb-4" />}
           <div className="min-w-0 overflow-x-auto rounded-xl border bg-white p-4 shadow-sm dark:bg-slate-950">
             <WorkLogCalendar
               events={events}

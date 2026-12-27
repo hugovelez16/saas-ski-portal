@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react"
 import { ArrowLeft } from "lucide-react"
-import { useRouter } from "next/navigation"
-
+import { useNavRouter } from "@/hooks/use-nav-router"
 import { cn } from "@/lib/utils"
+import { setNavDirection } from "@/lib/nav-direction"
 
 interface BackButtonProps {
     /** Ruta de reserva cuando no hay historial propio. */
@@ -21,7 +21,7 @@ function hasOwnHistory(): boolean {
 
 // Issue #532: boton "Volver" del shell movil y de las paginas legales.
 export function BackButton({ fallbackHref, className, children }: BackButtonProps) {
-    const router = useRouter()
+    const router = useNavRouter()
 
     return (
         <button
@@ -32,9 +32,12 @@ export function BackButton({ fallbackHref, className, children }: BackButtonProp
                 className,
             )}
             onClick={() => {
+                // Issue #645: el boton siempre retrocede; la direccion "back" se fija antes de navegar.
+                setNavDirection("back")
                 if (hasOwnHistory()) {
                     router.back()
                 } else {
+                    // replace recalcula la direccion frente a la ruta actual; el fallback suele ser un nivel superior.
                     router.replace(fallbackHref)
                 }
             }}

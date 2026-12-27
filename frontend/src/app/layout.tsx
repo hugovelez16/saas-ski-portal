@@ -2,6 +2,8 @@ import { AuthProvider } from "@/context/AuthContext";
 import "./globals.css";
 import type { Metadata, Viewport } from 'next';
 import { Providers } from "@/components/providers";
+import { ViewTransitions } from "next-view-transitions";
+import { NavDirectionTracker } from "@/components/nav-direction-tracker";
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +38,15 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body>
-        <Providers>
-          <AuthProvider>
-            {children}
-          </AuthProvider>
-        </Providers>
+        {/* Issue #645: transiciones de ruta tipo app en movil (ver globals.css) */}
+        <ViewTransitions>
+          <NavDirectionTracker />
+          <Providers>
+            <AuthProvider>
+              {children}
+            </AuthProvider>
+          </Providers>
+        </ViewTransitions>
       </body>
     </html>
   );

@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getCompany } from "@/lib/api/companies";
 import { BroadcastForm } from "@/components/push/broadcast-form";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+// Issue #645: esqueleto de tarjeta durante la carga.
+import { CardSkeleton } from "@/components/ui/skeletons";
 import { usePermissions } from "@/hooks/use-permissions";
 
 // Avisos del manager al equipo (issue #98, F3). Solo manager de la empresa y PA; en "ver como" no se envia.
@@ -25,8 +26,9 @@ export default function ManagerNotificationsPage() {
 
     if (authLoading || (isLoadingCompany && selectedCompanyId)) {
         return (
-            <div className="flex h-[50vh] items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            // Issue #645: esqueleto de tarjeta en lugar de spinner.
+            <div className="flex h-[50vh] items-center justify-center p-4">
+                <CardSkeleton className="w-full max-w-md" />
             </div>
         );
     }

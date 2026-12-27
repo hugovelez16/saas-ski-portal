@@ -13,9 +13,10 @@ import {
     getSortedRowModel,
     useReactTable,
 } from "@tanstack/react-table"
-import { ArrowUpDown, ChevronDown, MoreHorizontal, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronDown, MoreHorizontal, ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -214,14 +215,19 @@ export function DataTable<TData, TValue>({
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
-                            <TableRow>
-                                <TableCell colSpan={columns.length} className="h-32 text-center">
-                                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                                        <ArrowUpDown className="h-8 w-8 animate-spin text-indigo-500" />
-                                        <span>Cargando datos...</span>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
+                            // Issue #645: filas esqueleto en lugar de spinner mientras carga.
+                            Array.from({ length: 5 }, (_, rowIndex) => (
+                                <TableRow key={`skeleton-${rowIndex}`} data-testid="skeleton-row">
+                                    {Array.from({ length: columns.length }, (_, colIndex) => (
+                                        <TableCell key={colIndex} className="py-4">
+                                            {rowIndex === 0 && colIndex === 0 && (
+                                                <span className="sr-only">Cargando datos</span>
+                                            )}
+                                            <Skeleton className="h-4 w-full" />
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            ))
                         ) : table.getRowModel().rows?.length ? (
                             table.getRowModel().rows.map((row) => (
                                 <TableRow
@@ -229,7 +235,8 @@ export function DataTable<TData, TValue>({
                                     onClick={() => onRowClick?.(row.original)}
                                     className={cn(
                                         "transition-colors hover:bg-slate-200/50 dark:hover:bg-slate-800/50 even:bg-slate-100/40 dark:even:bg-slate-900/40",
-                                        onRowClick && "cursor-pointer active:bg-slate-200/50 dark:active:bg-slate-700/50"
+                                        // Issue #645: feedback tactil en filas clicables (sin cambiar tamanos).
+                                        onRowClick && "tap-feedback cursor-pointer active:bg-slate-100 dark:active:bg-slate-700/50"
                                     )}
                                 >
                                     {row.getVisibleCells().map((cell) => (

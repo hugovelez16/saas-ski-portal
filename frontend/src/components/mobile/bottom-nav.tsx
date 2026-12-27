@@ -1,10 +1,12 @@
 "use client";
 
-import Link from 'next/link';
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
+import { TransitionLink } from '@/components/transition-link';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useVisualViewport } from '@/hooks/use-visual-viewport';
+import { registerTabOrder } from '@/lib/nav-direction';
 import { cn } from '@/lib/utils';
 
 // Issue #301: barra de navegacion inferior del shell movil.
@@ -26,7 +28,7 @@ const isActivePath = (pathname: string, href: string) =>
 
 const tabClass = (active: boolean) =>
     [
-        'flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs landscape:min-h-12 landscape:flex-row landscape:gap-2',
+        'tap-feedback flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs landscape:min-h-12 landscape:flex-row landscape:gap-2 active:bg-slate-200',
         active ? 'bg-slate-100 text-slate-900' : 'text-slate-500',
     ].join(' ');
 
@@ -36,11 +38,16 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
     const { keyboardOpen } = useVisualViewport();
     const showCreate = Boolean(onCreate) && canCreateWorkLog && hasActiveWorkLogTypes;
 
+    // Issue #645: el orden de las pestañas decide la direccion de las transiciones entre ellas.
+    useEffect(() => {
+        registerTabOrder(items.map((item) => item.href));
+    }, [items]);
+
     const renderItem = (item: BottomNavItem) => {
         const active = isActivePath(pathname, item.href);
         const Icon = item.icon;
         return (
-            <Link
+            <TransitionLink
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
@@ -48,7 +55,7 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
             >
                 <Icon className="h-6 w-6" aria-hidden="true" />
                 <span className="text-xs">{item.label}</span>
-            </Link>
+            </TransitionLink>
         );
     };
 
@@ -72,7 +79,7 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
                             type="button"
                             onClick={onCreate}
                             aria-label="Añadir registro"
-                            className="-mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md landscape:mt-0 landscape:h-11 landscape:w-11"
+                            className="tap-feedback -mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-slate-50 shadow-md landscape:mt-0 landscape:h-11 landscape:w-11 active:bg-slate-700"
                         >
                             <Plus className="h-6 w-6" aria-hidden="true" />
                         </button>

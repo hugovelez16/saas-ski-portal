@@ -56,7 +56,13 @@ pies de atribucion ("Generated with Claude Code" o similares) en commits ni PR.
 3. `/release`:
    1. Crea una issue de release.
    2. Abre a `develop` el PR `chore(release): prepara v0.28.0`, que pasa
-      `[Unreleased]` a `## [0.28.0] - <fecha>`.
+      `[Unreleased]` a `## [0.28.0] - <fecha>` y anade la entrada de la
+      version (`version: "0.28.0"`) a `frontend/src/content/novedades.ts`, en
+      el mismo PR. El job `Novedades de la version` de CI
+      (`node scripts/check-novedades.mjs`) lo exige en los PR cuyo titulo
+      empieza por `chore(release): prepara` y en los PR con base `main`.
+      Toda version lleva al menos una frase, aunque sea generica ("Mejoras
+      internas y de seguridad."): nunca se publica una version sin entrada.
    3. Abre el PR de `develop` a `main`. El usuario hace el merge y se publican
       `v0.28.0` y `latest`.
 4. Un PR `chore/<n>-subir-version` lleva `develop` a `0.29.0`.
