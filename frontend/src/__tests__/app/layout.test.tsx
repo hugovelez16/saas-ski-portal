@@ -780,3 +780,83 @@ describe('AppLayout: cambio de contrasena obligatorio (#535)', () => {
         expect(screen.queryByText('No estás vinculado a ninguna empresa')).not.toBeInTheDocument();
     });
 });
+
+// #588 (R-ACC-107): la suplantacion no obliga al cambio de contrasena del operador; el usuario suplantado
+// con mustChangePassword ve la app normal. Solo la sesion propia (isImpersonated false) redirige.
+describe('AppLayout: suplantacion y cambio de contrasena (#588)', () => {
+    const pushMock = vi.fn();
+
+    function setUser(overrides: Record<string, unknown>) {
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'worker-id',
+                email: 'ana@test.com',
+                firstName: 'Ana',
+                role: 'user',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'comp-1',
+                mustChangePassword: true,
+                ...overrides,
+            },
+            loading: false,
+            logout: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => true,
+        } as unknown as ReturnType<typeof useModules>);
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        pushMock.mockClear();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<typeof useRouter>);
+    });
+
+    afterEach(() => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+    });
+
+    // #588: suplantado con mustChangePassword no se redirige a /force-change-password y carga las empresas
+    it('usuario no admin suplantado con mustChangePassword en /dashboard no redirige y muestra el contenido', () => {
+        setUser({ isImpersonated: true });
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'comp-1', name: 'Escuela Norte' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        render(
+            <AppLayout>
+                <div>Contenido del dashboard</div>
+            </AppLayout>
+        );
+
+        expect(pushMock).not.toHaveBeenCalledWith('/force-change-password');
+        expect(useQuery).toHaveBeenCalledWith(
+            expect.objectContaining({ queryKey: ['myCompanies'], enabled: true })
+        );
+        expect(screen.getByText('Contenido del dashboard')).toBeInTheDocument();
+    });
+
+    // #588 regresion: la sesion propia (no suplantada) con mustChangePassword sigue redirigiendo
+    it('sesion propia (isImpersonated false) con mustChangePassword en /dashboard redirige a /force-change-password', () => {
+        setUser({ isImpersonated: false });
+        vi.mocked(useQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        render(
+            <AppLayout>
+                <div>Contenido protegido</div>
+            </AppLayout>
+        );
+
+        expect(pushMock).toHaveBeenCalledWith('/force-change-password');
+        expect(screen.queryByText('Contenido protegido')).not.toBeInTheDocument();
+    });
+});
