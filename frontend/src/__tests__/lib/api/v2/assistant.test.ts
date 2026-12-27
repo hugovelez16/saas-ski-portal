@@ -40,8 +40,16 @@ describe('Assistant API v2 Client', () => {
         expect(mockedApi.post).toHaveBeenCalledWith(
             '/v2/assistant/ask',
             { question: 'Como registro una jornada?', history },
-            { meta: { silent: true } },
+            { meta: { silent: true }, timeout: 50_000 },
         );
+    });
+
+    it('usa un timeout de 50 s por encima del de servidor (45 s)', async () => {
+        // Issue #622: el cliente espera mas que el backend (ASSISTANT_TIMEOUT_SECONDS por defecto 45)
+        await askAssistant('Pregunta', []);
+
+        const options = (mockedApi.post as any).mock.calls[0][2];
+        expect(options.timeout).toBe(50_000);
     });
 
     it('devuelve response.data.answer', async () => {

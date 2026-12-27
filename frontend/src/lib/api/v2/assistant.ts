@@ -7,6 +7,8 @@ export const ASSISTANT_MAX_HISTORY = 10;
 export const ASSISTANT_MAX_QUESTION = 2000;
 /** Longitud maxima del contenido de cada turno del historial. */
 export const ASSISTANT_MAX_CONTENT = 4000;
+/** Espera maxima de la respuesta: por encima del tope del servidor (ASSISTANT_TIMEOUT_SECONDS, 45 s). */
+export const ASSISTANT_TIMEOUT_MS = 50_000;
 
 /**
  * POST /v2/assistant/ask. Solo envia pregunta e historial: rol y empresa los
@@ -25,6 +27,7 @@ export const askAssistant = async (
     };
     const response = await api.post<{ answer: string }>("/v2/assistant/ask", body, {
         meta: { silent: true },
+        timeout: ASSISTANT_TIMEOUT_MS,
     });
     return response.data.answer;
 };
