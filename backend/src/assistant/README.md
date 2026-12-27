@@ -55,7 +55,7 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 - `ASSISTANT_PROVIDER`: vacio o ausente deja el asistente no configurado. Valor valido: `claude_cli`.
 - `CLAUDE_CODE_OAUTH_TOKEN`: obligatorio con `claude_cli`. Nunca se registra.
 - `CLAUDE_CLI_PATH`: ejecutable del CLI (defecto `claude`).
-- `ASSISTANT_TIMEOUT_SECONDS`: tiempo maximo de la llamada (defecto 60).
+- `ASSISTANT_TIMEOUT_SECONDS`: tiempo maximo de la llamada (defecto 45; menor que el timeout de 50 s del cliente y los 60 s del gateway).
 - `ASSISTANT_MAX_OUTPUT_CHARS`: maximo de caracteres de la respuesta (defecto 8000).
 - `ASSISTANT_MAX_CONCURRENCY`: tope de procesos `claude` simultaneos (defecto 4). Al agotarse, la peticion
   responde 503 sin esperar. El tope es por proceso uvicorn: el Dockerfile arranca uvicorn sin `--workers`;

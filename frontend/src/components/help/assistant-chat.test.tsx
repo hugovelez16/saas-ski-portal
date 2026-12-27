@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
-import { askAssistant } from "@/lib/api/v2/assistant";
+import { askAssistant, ASSISTANT_MAX_HISTORY } from "@/lib/api/v2/assistant";
 import { AssistantChat, ASSISTANT_NAME } from "@/components/help/assistant-chat";
 
 vi.mock("@/lib/api/v2/assistant", async (importOriginal) => {
@@ -11,7 +11,24 @@ vi.mock("@/lib/api/v2/assistant", async (importOriginal) => {
   };
 });
 
+// Issue #622: el chat lee el usuario de sesion para decidir si persiste la conversacion.
+const USUARIO_PRUEBA: Record<string, string> = { id: "u1", activeCompanyId: "c1", activeRole: "worker" };
+const authState = vi.hoisted(() => ({
+  user: null as Record<string, string> | null,
+}));
+
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: authState.user }),
+}));
+
 const mockedAsk = vi.mocked(askAssistant);
+
+// Issue #622: cada test arranca sin conversacion guardada y con sesion activa.
+beforeEach(() => {
+  sessionStorage.clear();
+  mockedAsk.mockReset();
+  authState.user = { ...USUARIO_PRUEBA };
+});
 
 function getInput() {
   return screen.getByRole("textbox", { name: "Pregunta" });
@@ -42,11 +59,11 @@ describe("AssistantChat", () => {
     expect(ASSISTANT_NAME).toBe("Asistente de ayuda");
   });
 
-  // Seccion #254: entrada de texto acotada a 2000 caracteres y boton Enviar
-  it("muestra textarea 'Pregunta' con maxLength 2000 y boton Enviar deshabilitado si esta vacio", () => {
+  // Seccion #254 y #622: el limite de 2000 caracteres se muestra con contador, no con maxlength
+  it("muestra textarea 'Pregunta' sin atributo maxlength y boton Enviar deshabilitado si esta vacio", () => {
     render(<AssistantChat />);
 
-    expect(getInput()).toHaveAttribute("maxlength", "2000");
+    expect(getInput()).not.toHaveAttribute("maxlength");
     expect(getSend()).toBeDisabled();
 
     fireEvent.change(getInput(), { target: { value: "Hola" } });
@@ -173,7 +190,8 @@ describe("AssistantChat", () => {
     ask("Pregunta que falla");
     await screen.findByRole("alert");
 
-    expect(screen.getByText("Pregunta que falla")).toBeInTheDocument();
+    // El texto tambien vuelve al campo: la busqueda se acota a la conversacion.
+    expect(within(screen.getByRole("log")).getByText("Pregunta que falla")).toBeInTheDocument();
 
     ask("Pregunta que falla");
     expect(await screen.findByText("Respuesta tras reintento")).toBeInTheDocument();
@@ -449,5 +467,419 @@ describe("AssistantChat: areas tactiles en movil (#559)", () => {
     render(<AssistantChat />);
 
     expect(getSend()).toHaveClass("min-h-11", "min-w-11");
+  });
+});
+
+const EJEMPLO = "¿Cómo registro una jornada?";
+
+function getRetry() {
+  return screen.getByRole("button", { name: "Reintentar" });
+}
+
+function getNewConversation() {
+  return screen.getByRole("button", { name: "Nueva conversación" });
+}
+
+function escribir(texto: string) {
+  fireEvent.change(getInput(), { target: { value: texto } });
+}
+
+// Devuelve los turnos de usuario del log cuyo texto coincide exactamente.
+function turnosDeUsuario(texto: string): HTMLElement[] {
+  const log = screen.getByRole("log");
+  return Array.from(log.querySelectorAll<HTMLElement>('[data-role="user"]')).filter(
+    (turno) => turno.textContent === texto,
+  );
+}
+
+// Issue #622: reintento tras error, pregunta que se mantiene en el campo y en el log.
+describe("AssistantChat: reintento y borrador (#622)", () => {
+  // Issue #622: 429, 503, 504 y error de red conservan el texto y la pregunta fallida
+  it.each([
+    ["429", () => httpError(429, "30")],
+    ["503", () => httpError(503)],
+    ["504", () => httpError(504)],
+    ["de red", () => new Error("network")],
+  ])("ante error %s el campo conserva el texto y la pregunta sigue en el log", async (_nombre, crearError) => {
+    mockedAsk.mockRejectedValue(crearError());
+    render(<AssistantChat />);
+
+    ask("Pregunta que falla");
+    await screen.findByRole("alert");
+
+    expect(getInput()).toHaveValue("Pregunta que falla");
+    expect(within(screen.getByRole("log")).getByText("Pregunta que falla")).toBeInTheDocument();
+    expect(getRetry()).toBeInTheDocument();
+  });
+
+  // Issue #622: Reintentar reenvia la pregunta con el historial de intercambios completos
+  it("Reintentar reenvia la pregunta fallida; tras el exito aparece una vez, no se duplica y el campo queda vacio", async () => {
+    mockedAsk
+      .mockResolvedValueOnce("Respuesta previa")
+      .mockRejectedValueOnce(httpError(504))
+      .mockResolvedValueOnce("Respuesta OK")
+      .mockResolvedValueOnce("Respuesta siguiente");
+    render(<AssistantChat />);
+
+    ask("Pregunta previa");
+    await screen.findByText("Respuesta previa");
+    ask("Pregunta que falla");
+    await screen.findByRole("alert");
+
+    fireEvent.click(getRetry());
+    expect(await screen.findByText("Respuesta OK")).toBeInTheDocument();
+
+    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta que falla", [
+      { role: "user", content: "Pregunta previa" },
+      { role: "assistant", content: "Respuesta previa" },
+    ]);
+    expect(turnosDeUsuario("Pregunta que falla")).toHaveLength(1);
+    expect(getInput()).toHaveValue("");
+
+    ask("Siguiente");
+    await screen.findByText("Respuesta siguiente");
+    expect(mockedAsk).toHaveBeenLastCalledWith("Siguiente", [
+      { role: "user", content: "Pregunta previa" },
+      { role: "assistant", content: "Respuesta previa" },
+      { role: "user", content: "Pregunta que falla" },
+      { role: "assistant", content: "Respuesta OK" },
+    ]);
+  });
+
+  // Issue #622: un ejemplo que falla tambien se puede reintentar
+  it("con un ejemplo que falla, Reintentar vuelve a enviarlo", async () => {
+    mockedAsk.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce("Respuesta del ejemplo");
+    render(<AssistantChat />);
+
+    fireEvent.click(screen.getByRole("button", { name: EJEMPLO }));
+    await screen.findByRole("alert");
+    fireEvent.click(getRetry());
+
+    expect(await screen.findByText("Respuesta del ejemplo")).toBeInTheDocument();
+    expect(mockedAsk).toHaveBeenLastCalledWith(EJEMPLO, []);
+    expect(turnosDeUsuario(EJEMPLO)).toHaveLength(1);
+  });
+});
+
+// Issue #622: boton Nueva conversacion, visible solo con mensajes.
+describe("AssistantChat: nueva conversacion (#622)", () => {
+  // Issue #622: al abrir el chat no hay boton Nueva conversacion
+  it("no muestra 'Nueva conversacion' al abrir y sí cuando hay mensajes", async () => {
+    mockedAsk.mockResolvedValue("Respuesta");
+    render(<AssistantChat />);
+
+    expect(screen.queryByRole("button", { name: "Nueva conversación" })).not.toBeInTheDocument();
+
+    ask("Pregunta");
+    await screen.findByText("Respuesta");
+    expect(getNewConversation()).toBeInTheDocument();
+  });
+
+  // Issue #559 y #622: el boton Nueva conversacion cumple el area tactil minima
+  it("el boton 'Nueva conversacion' tiene min-h-11", async () => {
+    mockedAsk.mockResolvedValue("Respuesta");
+    render(<AssistantChat />);
+
+    ask("Pregunta");
+    await screen.findByText("Respuesta");
+    expect(getNewConversation()).toHaveClass("min-h-11");
+  });
+
+  // Issue #622: vacia historial y campo; tras vaciar, el historial enviado es vacio
+  it("vacia el historial y el campo, y la siguiente pregunta se envia sin historial", async () => {
+    mockedAsk.mockResolvedValueOnce("Respuesta uno").mockResolvedValueOnce("Respuesta dos");
+    render(<AssistantChat />);
+
+    ask("Pregunta uno");
+    await screen.findByText("Respuesta uno");
+    escribir("Borrador");
+
+    fireEvent.click(getNewConversation());
+
+    expect(turnosDeUsuario("Pregunta uno")).toHaveLength(0);
+    expect(screen.queryByText("Respuesta uno")).not.toBeInTheDocument();
+    expect(getInput()).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Nueva conversación" })).not.toBeInTheDocument();
+
+    ask("Pregunta dos");
+    await screen.findByText("Respuesta dos");
+    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta dos", []);
+  });
+
+  // Issue #622: una respuesta que llega tras vaciar la conversacion no reaparece
+  it("una respuesta tardia no reaparece tras 'Nueva conversacion'", async () => {
+    let resolverRespuesta: (value: string) => void = () => undefined;
+    mockedAsk.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        resolverRespuesta = resolve;
+      }),
+    );
+    render(<AssistantChat />);
+
+    ask("Pregunta en curso");
+    await screen.findByText("Pensando...");
+    fireEvent.click(getNewConversation());
+
+    await act(async () => {
+      resolverRespuesta("Respuesta tardia tras reinicio");
+    });
+
+    expect(screen.queryByText("Respuesta tardia tras reinicio")).not.toBeInTheDocument();
+    expect(turnosDeUsuario("Pregunta en curso")).toHaveLength(0);
+    expect(screen.queryByText("Pensando...")).not.toBeInTheDocument();
+  });
+});
+
+// Issue #622: persistencia en sessionStorage, solo con usuario de sesion.
+describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
+  let storageKey = "";
+
+  beforeAll(async () => {
+    // Modulo nuevo de la implementacion. Especificador no literal: si no existe, solo fallan estos tests y no todo el fichero.
+    const modulo: string = "@/lib/assistant-conversation";
+    ({ ASSISTANT_STORAGE_KEY: storageKey } = await import(/* @vite-ignore */ modulo));
+  });
+
+  // Issue #622: historial y borrador se restauran al desmontar y volver a montar
+  it("restaura historial y borrador al desmontar y volver a montar", async () => {
+    mockedAsk.mockResolvedValue("Respuesta guardada");
+    const { unmount } = render(<AssistantChat />);
+    ask("Pregunta guardada");
+    await screen.findByText("Respuesta guardada");
+    escribir("Borrador pendiente");
+    unmount();
+
+    expect(sessionStorage.getItem(storageKey)).not.toBeNull();
+
+    render(<AssistantChat />);
+    expect(await screen.findByText("Respuesta guardada")).toBeInTheDocument();
+    expect(within(screen.getByRole("log")).getByText("Pregunta guardada")).toBeInTheDocument();
+    expect(getInput()).toHaveValue("Borrador pendiente");
+  });
+
+  // Issue #622: como maximo ASSISTANT_MAX_HISTORY mensajes guardados (los mas recientes)
+  it("guarda como maximo ASSISTANT_MAX_HISTORY mensajes y restaura solo esos", async () => {
+    const { unmount } = render(<AssistantChat />);
+    for (let indice = 1; indice <= 6; indice++) {
+      mockedAsk.mockResolvedValueOnce(`Respuesta ${indice}`);
+      ask(`Pregunta ${indice}`);
+      await screen.findByText(`Respuesta ${indice}`);
+    }
+    unmount();
+
+    render(<AssistantChat />);
+    mockedAsk.mockResolvedValueOnce("Respuesta nueva");
+    ask("Nueva");
+    await screen.findByText("Respuesta nueva");
+
+    const ultimos = Array.from({ length: ASSISTANT_MAX_HISTORY / 2 }, (_, i) => i + 2).flatMap((n) => [
+      { role: "user", content: `Pregunta ${n}` },
+      { role: "assistant", content: `Respuesta ${n}` },
+    ]);
+    expect(mockedAsk).toHaveBeenLastCalledWith("Nueva", ultimos);
+  });
+
+  // Issue #622: sin usuario autenticado no se guarda ni se restaura nada
+  it("no guarda ni restaura la conversacion sin usuario autenticado", async () => {
+    authState.user = null;
+    mockedAsk.mockResolvedValue("Respuesta sin sesion");
+    const { unmount } = render(<AssistantChat />);
+    ask("Pregunta sin sesion");
+    await screen.findByText("Respuesta sin sesion");
+    unmount();
+
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+
+    render(<AssistantChat />);
+    expect(screen.queryByText("Respuesta sin sesion")).not.toBeInTheDocument();
+  });
+
+  // Issue #622: la conversacion solo se restaura para el mismo usuario, empresa y rol
+  it.each([
+    ["otro usuario", { id: "u2" }],
+    ["otra empresa", { activeCompanyId: "c2" }],
+    ["otro rol", { activeRole: "manager" }],
+  ])("no restaura la conversacion si cambia %s", async (_nombre, cambio) => {
+    mockedAsk.mockResolvedValue("Respuesta de otro usuario");
+    const { unmount } = render(<AssistantChat />);
+    ask("Pregunta de otro usuario");
+    await screen.findByText("Respuesta de otro usuario");
+    unmount();
+
+    authState.user = { ...USUARIO_PRUEBA, ...cambio };
+    render(<AssistantChat />);
+
+    expect(screen.queryByText("Respuesta de otro usuario")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pregunta de otro usuario")).not.toBeInTheDocument();
+  });
+
+  // Issue #622: si se desmonta con una peticion en curso, la pregunta vuelve al campo
+  it("al desmontar con una peticion en curso devuelve la pregunta al campo", () => {
+    mockedAsk.mockReturnValue(new Promise<string>(() => undefined));
+    const { unmount } = render(<AssistantChat />);
+    ask("Pregunta en vuelo");
+    unmount();
+
+    render(<AssistantChat />);
+    expect(getInput()).toHaveValue("Pregunta en vuelo");
+  });
+
+  // Issue #622: Nueva conversacion tambien borra lo guardado
+  it("'Nueva conversacion' borra la conversacion guardada", async () => {
+    mockedAsk.mockResolvedValue("Respuesta a borrar");
+    const { unmount } = render(<AssistantChat />);
+    ask("Pregunta a borrar");
+    await screen.findByText("Respuesta a borrar");
+    fireEvent.click(getNewConversation());
+    unmount();
+
+    render(<AssistantChat />);
+    expect(screen.queryByText("Respuesta a borrar")).not.toBeInTheDocument();
+  });
+});
+
+// Issue #622: el scroll va al inicio de la respuesta si es mas alta que el log.
+describe("AssistantChat: scroll a la respuesta (#622)", () => {
+  const restauraciones: Array<() => void> = [];
+
+  afterEach(() => {
+    restauraciones.splice(0).reverse().forEach((restaurar) => restaurar());
+  });
+
+  function definirPropiedad(objeto: object, nombre: string, descriptor: PropertyDescriptor) {
+    const original = Object.getOwnPropertyDescriptor(objeto, nombre);
+    Object.defineProperty(objeto, nombre, { configurable: true, ...descriptor });
+    restauraciones.push(() => {
+      if (original) Object.defineProperty(objeto, nombre, original);
+      else Reflect.deleteProperty(objeto, nombre);
+    });
+  }
+
+  // Mide el log (300 px de alto, tope en 100 px) y la respuesta (top 450 px) y devuelve el mock de scrollTo.
+  function prepararMedidas(alturaRespuesta: number) {
+    const log = screen.getByRole("log");
+    const scrollTo = vi.fn();
+    definirPropiedad(HTMLElement.prototype, "scrollTo", { value: scrollTo, writable: true });
+    definirPropiedad(HTMLElement.prototype, "clientHeight", {
+      get(this: HTMLElement) {
+        return this.getAttribute("role") === "log" ? 300 : 0;
+      },
+    });
+    definirPropiedad(HTMLElement.prototype, "offsetHeight", {
+      get(this: HTMLElement) {
+        return this.getAttribute("data-role") === "assistant" ? alturaRespuesta : 0;
+      },
+    });
+    definirPropiedad(HTMLElement.prototype, "getBoundingClientRect", {
+      value: function (this: HTMLElement) {
+        const top = this.getAttribute("role") === "log" ? 100 : 450;
+        return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) };
+      },
+    });
+    Object.defineProperty(log, "scrollTop", { configurable: true, get: () => 1000 });
+    Object.defineProperty(log, "scrollHeight", { configurable: true, get: () => 2000 });
+    return scrollTo;
+  }
+
+  // Issue #622: respuesta mas alta que el log -> top = scrollTop + top(respuesta) - top(log) = 1000 + 450 - 100
+  it("con respuesta mas alta que el log desplaza al inicio de esa respuesta", async () => {
+    mockedAsk.mockResolvedValue("Respuesta larga");
+    render(<AssistantChat />);
+    const scrollTo = prepararMedidas(500);
+
+    ask("Pregunta larga");
+    await screen.findByText("Respuesta larga");
+
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 1350 }));
+  });
+
+  // Issue #622: respuesta que cabe en el log -> top = scrollHeight
+  it("con respuesta que cabe en el log desplaza al final del log", async () => {
+    mockedAsk.mockResolvedValue("Respuesta corta");
+    render(<AssistantChat />);
+    const scrollTo = prepararMedidas(200);
+
+    ask("Pregunta corta");
+    await screen.findByText("Respuesta corta");
+
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 2000 }));
+  });
+});
+
+// Issue #622: mensajes de error por tiempo de espera.
+describe("AssistantChat: tiempo de espera (#622)", () => {
+  // Issue #622: sin respuesta a tiempo (ECONNABORTED) se avisa de la demora
+  it("ante ECONNABORTED muestra el aviso de demora", async () => {
+    mockedAsk.mockRejectedValue(
+      Object.assign(new Error("timeout of 50000ms exceeded"), { code: "ECONNABORTED" }),
+    );
+    render(<AssistantChat />);
+
+    ask("Pregunta lenta");
+    const alerta = await screen.findByRole("alert");
+
+    expect(alerta.textContent).toBe("La respuesta tarda demasiado, inténtalo de nuevo.");
+  });
+
+  // Issue #622: 504 del gateway se trata igual que la demora
+  it("ante 504 muestra el aviso de demora", async () => {
+    mockedAsk.mockRejectedValue(httpError(504));
+    render(<AssistantChat />);
+
+    ask("Pregunta lenta");
+    const alerta = await screen.findByRole("alert");
+
+    expect(alerta.textContent).toBe("La respuesta tarda demasiado, inténtalo de nuevo.");
+  });
+});
+
+// Issue #622: contador de caracteres sobre el limite de 2000.
+describe("AssistantChat: contador de caracteres (#622)", () => {
+  // Issue #622: al quedar 200 caracteres o menos se muestra el contador
+  it("muestra 'Quedan 200 caracteres' al quedar 200 disponibles", () => {
+    render(<AssistantChat />);
+
+    escribir("a".repeat(1800));
+
+    expect(screen.getByText("Quedan 200 caracteres")).toBeInTheDocument();
+  });
+
+  // Issue #622: con 201 o mas caracteres disponibles no se muestra contador
+  it("no muestra contador con 201 caracteres disponibles", () => {
+    render(<AssistantChat />);
+
+    escribir("a".repeat(1799));
+
+    expect(screen.queryByText(/Quedan \d+ caracteres/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sobran \d+ caracteres/)).not.toBeInTheDocument();
+  });
+
+  // Issue #622: exactamente 2000 caracteres se pueden enviar
+  it("acepta exactamente 2000 caracteres y los envia", async () => {
+    mockedAsk.mockResolvedValue("Respuesta larga permitida");
+    render(<AssistantChat />);
+    const pregunta = "a".repeat(2000);
+
+    escribir(pregunta);
+    expect(getSend()).toBeEnabled();
+    fireEvent.click(getSend());
+
+    expect(await screen.findByText("Respuesta larga permitida")).toBeInTheDocument();
+    expect(mockedAsk).toHaveBeenCalledWith(pregunta, []);
+  });
+
+  // Issue #622: sin maxlength, por encima de 2000 se muestra el exceso y se bloquea el envio
+  it("por encima de 2000 muestra 'Sobran N caracteres', bloquea Enviar y Enter no envia", () => {
+    render(<AssistantChat />);
+    const pregunta = "a".repeat(2005);
+
+    escribir(pregunta);
+
+    expect(screen.getByText("Sobran 5 caracteres")).toBeInTheDocument();
+    expect(getInput()).toHaveValue(pregunta);
+    expect(getSend()).toBeDisabled();
+
+    fireEvent.keyDown(getInput(), { key: "Enter", code: "Enter" });
+    expect(mockedAsk).not.toHaveBeenCalled();
   });
 });

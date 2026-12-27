@@ -34,7 +34,7 @@ La credencial solo entra por variable de entorno del despliegue; los compose de 
 | `ASSISTANT_PROVIDER` | `claude_cli` | Vacio o ausente: 503. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | token de `claude setup-token` | Secreto. Definirlo como secreto de Komodo. `.env.example` lo lista sin valor. |
 | `CLAUDE_CLI_PATH` | `claude` (defecto) | Solo cambiarlo si el binario esta en otra ruta. |
-| `ASSISTANT_TIMEOUT_SECONDS` | `60` (defecto) | Tiempo maximo por pregunta. |
+| `ASSISTANT_TIMEOUT_SECONDS` | `45` (defecto) | Tiempo maximo por pregunta. |
 | `ASSISTANT_MAX_OUTPUT_CHARS` | `8000` (defecto) | Recorte de la respuesta. |
 
 Pasos: en Komodo, abre el stack del entorno (dev o produccion), anade las variables y redespliega `backend`. Para dev local, ponlas en el `.env` del worktree (no versionado).
