@@ -46,6 +46,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Chat del asistente de ayuda: tras un error se conserva el texto y se puede reintentar; la conversacion se mantiene al navegar o recargar (se borra al cerrar sesion) y hay boton "Nueva conversación"; las respuestas largas se muestran desde su inicio; aviso de espera agotada a los 50 s (el backend corta a los 45 s por defecto) y contador de caracteres (#622)
 - Pantallas de acceso en iPhone: con el teclado abierto la tarjeta se desplaza dentro de su propio contenedor (ajustado al viewport visual) y el documento queda fijo, de modo que se llega al checkbox de terminos y al boton principal sin temblores (#631).
 - El test e2e del dashboard móvil del trabajador espera las etiquetas actuales de las métricas del mes y ya no busca "Cobrado" ni "Pendiente" (#595)
+- Scroll en móvil: el contenedor de la aplicación ya no se recoloca siguiendo el viewport visual sin teclado (en "Turnos" el contenido saltaba o se movía al revés), y el documento queda fijo de modo que solo se desplaza el contenido (#649)
 
 ## [1.4.0] - 2026-12-27
 
