@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import { askAssistant, ASSISTANT_MAX_HISTORY } from "@/lib/api/v2/assistant";
 import { AssistantChat, ASSISTANT_NAME } from "@/components/help/assistant-chat";
 
@@ -760,6 +760,8 @@ describe("AssistantChat: scroll a la respuesta (#622)", () => {
   const restauraciones: Array<() => void> = [];
 
   afterEach(() => {
+    // Desmontar antes de restaurar: un efecto pendiente del chat no debe tocar scrollTop/scrollTo ya restaurados.
+    cleanup();
     restauraciones.splice(0).reverse().forEach((restaurar) => restaurar());
   });
 
@@ -793,18 +795,37 @@ describe("AssistantChat: scroll a la respuesta (#622)", () => {
         return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) };
       },
     });
-    Object.defineProperty(log, "scrollTop", { configurable: true, get: () => 1000 });
-    Object.defineProperty(log, "scrollHeight", { configurable: true, get: () => 2000 });
+    let scrollTop = 1000;
+    definirPropiedad(log, "scrollTop", {
+      get: () => scrollTop,
+      set: (valor: number) => {
+        scrollTop = valor;
+      },
+    });
+    definirPropiedad(log, "scrollHeight", { get: () => 2000 });
     return scrollTo;
+  }
+
+  // Devuelve la funcion que entrega la respuesta de askAssistant cuando el test la llama, para fijar el momento del efecto final.
+  function respuestaDiferida() {
+    let resolver!: (valor: AskReply) => void;
+    mockedAsk.mockReturnValue(
+      new Promise<AskReply>((resolve) => {
+        resolver = resolve;
+      }),
+    );
+    return (answer: string) => act(async () => resolver(respuesta(answer)));
   }
 
   // Issue #622: respuesta mas alta que el log -> top = scrollTop + top(respuesta) - top(log) = 1000 + 450 - 100
   it("con respuesta mas alta que el log desplaza al inicio de esa respuesta", async () => {
-    mockedAsk.mockResolvedValue(respuesta("Respuesta larga"));
+    const entregar = respuestaDiferida();
     render(<AssistantChat />);
     const scrollTo = prepararMedidas(500);
 
     ask("Pregunta larga");
+    scrollTo.mockClear();
+    await entregar("Respuesta larga");
     await screen.findByText("Respuesta larga");
 
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 1350 }));
@@ -812,14 +833,29 @@ describe("AssistantChat: scroll a la respuesta (#622)", () => {
 
   // Issue #622: respuesta que cabe en el log -> top = scrollHeight
   it("con respuesta que cabe en el log desplaza al final del log", async () => {
-    mockedAsk.mockResolvedValue(respuesta("Respuesta corta"));
+    const entregar = respuestaDiferida();
     render(<AssistantChat />);
     const scrollTo = prepararMedidas(200);
 
     ask("Pregunta corta");
+    scrollTo.mockClear();
+    await entregar("Respuesta corta");
     await screen.findByText("Respuesta corta");
 
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 2000 }));
+  });
+
+  // Issue #622: sin scrollTo (jsdom) el chat asigna scrollTop directamente al final del log.
+  it("sin scrollTo asigna scrollTop al final del log", async () => {
+    mockedAsk.mockResolvedValue(respuesta("Respuesta sin scrollTo"));
+    render(<AssistantChat />);
+    prepararMedidas(200);
+    definirPropiedad(HTMLElement.prototype, "scrollTo", { value: undefined, writable: true });
+
+    ask("Pregunta sin scrollTo");
+    await screen.findByText("Respuesta sin scrollTo");
+
+    await waitFor(() => expect(screen.getByRole("log").scrollTop).toBe(2000));
   });
 });
 

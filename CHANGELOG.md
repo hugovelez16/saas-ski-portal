@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Las pruebas del scroll del chat del asistente desmontan el chat antes de restaurar las medidas simuladas y comprueban el efecto final, por lo que ya no fallan de forma intermitente (#680)
 - Las pruebas del aviso de pluses sin importe de "Mis tarifas" esperan las tarifas cargadas antes de leer o editar el formulario (#578)
 - El mapa de pantallas que usa el asistente de ayuda distingue móvil y escritorio en los importes de empresa gestionada y en "Exportar CSV" de "Turnos" (#637)
 - Un surrogate suelto en un campo que no pasa la validación responde 422 en lugar de 500 (#639)
