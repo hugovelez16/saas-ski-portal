@@ -33,6 +33,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- El asistente de ayuda tiene en cuenta las dos preguntas anteriores del usuario al buscar documentación, envía como máximo 4 fragmentos relevantes (ninguno si nada casa) y avisa al modelo cuando no hay documentación (#618)
 - Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
 - Campos de fecha y hora en Safari de iPhone: una regla comun en `globals.css` alinea el valor de los campos `date`, `time`, `datetime-local` y `month` (centrado vertical y a la izquierda, sin hueco inferior), con lo que el filtro movil de turnos ("Desde" y "Hasta") deja de verse roto (#615).
 
