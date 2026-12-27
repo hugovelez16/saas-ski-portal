@@ -17,6 +17,7 @@ import { deleteWorkLog } from "@/lib/api/v2/work-logs"
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog"
 import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet"
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useState } from "react"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [applyToGroup, setApplyToGroup] = useState(false)
   const isMobile = useMobileLayout()
+  const { confirm, confirmDialog } = useConfirm()
 
   // Queries
   const { data: workLogs = [], isLoading: loadingLogs } = useQuery({
@@ -98,7 +100,7 @@ export default function DashboardPage() {
   }
 
   const handleDeleteLog = async (log: WorkLog) => {
-    if (!window.confirm("¿Seguro que quieres eliminar este turno?")) return
+    if (!(await confirm({ title: "Eliminar turno", description: "¿Seguro que quieres eliminar este turno?" }))) return
     try {
       await deleteWorkLog(log.id)
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
@@ -249,6 +251,7 @@ export default function DashboardPage() {
         }}
         onDelete={handleDeleteLog}
       />
+      {confirmDialog}
     </div>
   )
 }

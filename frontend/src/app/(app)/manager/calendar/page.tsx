@@ -18,6 +18,7 @@ import {
 import { DayTimeline, type DayTimelineSlotClick } from "@/components/work-log-calendar/day-timeline";
 import { MemberLegend } from "./member-legend";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
@@ -42,6 +43,7 @@ export default function ManagerCalendarPage() {
     const queryClient = useQueryClient();
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -348,7 +350,11 @@ export default function ManagerCalendarPage() {
                     setIsCreateOpen(true);
                 }}
                 onDelete={async (log) => {
-                    if (confirm("¿Estás seguro de que deseas eliminar este registro de trabajo?")) {
+                    const confirmed = await confirm({
+                        title: "Eliminar registro",
+                        description: "¿Estás seguro de que deseas eliminar este registro de trabajo?",
+                    });
+                    if (confirmed) {
                         try {
                             await deleteWorkLog(log.id);
                             toast({ title: "Éxito", description: "Registro eliminado correctamente." });
@@ -389,6 +395,7 @@ export default function ManagerCalendarPage() {
             >
                 <span className="hidden" />
             </ManagerAddWorkLogDialog>
+            {confirmDialog}
         </div>
     );
 }
