@@ -166,4 +166,40 @@ describe("AcceptInvitationPage", () => {
             expect(screen.getByText(/mismo correo/)).toBeInTheDocument();
         });
     });
+
+    // Issue #532: con sesion iniciada y la invitacion sin aceptar, enlace "Ir al inicio" hacia /home.
+    describe("enlace Ir al inicio (#532)", () => {
+        it('con sesion iniciada y sin aceptar muestra "Ir al inicio" con href /home', async () => {
+            authState.user = { id: "u-1", email: "monitor@sierra.es" };
+
+            render(<AcceptInvitationPage />);
+
+            await screen.findByRole("button", { name: "Aceptar invitacion" });
+            expect(screen.getByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", "/home");
+        });
+
+        it('sin sesion iniciada no muestra "Ir al inicio"', async () => {
+            authState.user = null;
+
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            expect(screen.queryByRole("link", { name: "Ir al inicio" })).not.toBeInTheDocument();
+        });
+
+        it('tras aceptar la invitacion "Ir al inicio" ya no se muestra', async () => {
+            authState.user = { id: "u-1", email: "monitor@sierra.es" };
+            acceptInvitation.mockResolvedValue({
+                company_id: "c-1",
+                company_name: "Escuela Sierra",
+                membership: { user_id: "u-1", company_id: "c-1", role: "worker", is_active: true },
+            });
+
+            render(<AcceptInvitationPage />);
+
+            fireEvent.click(await screen.findByRole("button", { name: "Aceptar invitacion" }));
+            expect(await screen.findByText("Invitacion aceptada")).toBeInTheDocument();
+            expect(screen.queryByRole("link", { name: "Ir al inicio" })).not.toBeInTheDocument();
+        });
+    });
 });

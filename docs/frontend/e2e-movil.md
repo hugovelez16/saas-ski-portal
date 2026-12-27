@@ -21,6 +21,7 @@ npm run test:e2e
 - Si hay un servidor en esa URL se reutiliza; si no, Playwright lanza `npm run dev`.
 - Las capturas (dashboard, calendario, lista y hoja "Más") se guardan en `frontend/e2e/screenshots/<proyecto>-<pantalla>.png`. Junto con `e2e/.results/` y `playwright-report/` estan ignoradas por git.
 - `frontend/e2e/dashboard-worker-movil.spec.ts` (issue #302) captura el dashboard movil de un worker en empresa autonoma (`movil-vertical-dashboard-autonoma.png`, `movil-vertical-detalle-autonoma.png`) y gestionada (`movil-vertical-dashboard-gestionada.png`); solo corre en `movil-vertical`.
+- `frontend/e2e/navegacion-y-hojas-movil.spec.ts` (issue #532) comprueba el boton de volver, las paginas legales, el cierre de la hoja "Más" (deslizar, X y pulsar fuera) y, en `movil-vertical`, el paso 2FA y el alta de turno con el viewport reducido por el teclado. El viewport reducido aproxima el teclado virtual; el comportamiento real se comprueba en un dispositivo.
 
 ## CI
 

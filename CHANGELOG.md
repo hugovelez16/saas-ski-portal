@@ -52,6 +52,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
 - Avisos huérfanos (sin `deliver_after`): el bucle los reintenta tras 10 min, los descarta a las 24 h sin enviar y una excepción en un aviso ya no detiene el lote (#531)
 - Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y botón de crear turno en lugar del diseño de escritorio (#562)
+- Móvil: toda pantalla fuera de la barra inferior, los textos legales y las pantallas de acceso (incluido el código 2FA) tienen una salida visible para volver; las hojas inferiores se cierran al deslizar hacia abajo, y los diálogos de alta de usuario y de tarifas permiten llegar al botón de guardar con el teclado abierto (#532)
 
 ### Seguridad
 

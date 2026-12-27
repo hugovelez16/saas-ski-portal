@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { useState, useMemo, useEffect } from "react";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { useToast } from "@/hooks/use-toast";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
 import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
@@ -408,6 +409,7 @@ export default function UserDetailPage() {
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const userId = params.userId as string;
+    const isMobileLayout = useMobileLayout();
 
 
 
@@ -458,9 +460,12 @@ export default function UserDetailPage() {
     return (
         <div className="space-y-6">
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                    <ArrowLeft className="h-5 w-5" />
-                </Button>
+                {/* En movil "Volver" va en la cabecera */}
+                {!isMobileLayout && (
+                    <Button variant="ghost" size="icon" onClick={() => router.back()}>
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                )}
                 <div className="flex-1">
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">{user.firstName} {user.lastName}</h1>
                     <div className="flex items-center gap-2 text-muted-foreground">

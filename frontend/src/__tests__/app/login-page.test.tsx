@@ -247,4 +247,83 @@ describe("LoginPage", () => {
       expect(within(dialog).getByText(/Correo: contacto@vesotel\.com/)).toBeInTheDocument();
     });
   });
+
+  // Issue #532: volver atras desde el login. En credenciales, enlace a la pagina de inicio;
+  // en el paso 2FA, boton que regresa al formulario de credenciales.
+  describe("volver atras (#532)", () => {
+    // Codigo de 6 digitos generado en cada prueba (nunca literal).
+    const codigoAleatorio = () => crypto.randomUUID().replace(/\D/g, "").padEnd(6, "0").slice(0, 6);
+
+    const campoOtp = (indice: number) => document.getElementById(`otp-${indice}`) as HTMLInputElement;
+
+    async function entrarEnPasoDeCodigo() {
+      loginMock.mockResolvedValueOnce({ requires2FA: true });
+      fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "monitor@vesotel.com" } });
+      fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: crypto.randomUUID() } });
+      fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+      expect(await screen.findByText("Código de Verificación")).toBeInTheDocument();
+    }
+
+    // Issue #532: en el paso de credenciales el enlace lleva a la pagina de inicio.
+    it('en el paso de credenciales muestra el enlace "Volver a la página de inicio" con href /', () => {
+      render(<LoginPage />);
+
+      expect(screen.getByRole("link", { name: "Volver a la página de inicio" })).toHaveAttribute("href", "/");
+    });
+
+    // Issue #532: en el paso 2FA el enlace a la pagina de inicio desaparece.
+    it("en el paso 2FA no muestra el enlace a la pagina de inicio", async () => {
+      render(<LoginPage />);
+
+      await entrarEnPasoDeCodigo();
+
+      expect(screen.queryByRole("link", { name: "Volver a la página de inicio" })).not.toBeInTheDocument();
+    });
+
+    // Issue #532: en el paso 2FA el boton regresa al formulario de credenciales sin verificar nada.
+    it('en el paso 2FA "Volver a iniciar sesión" regresa al formulario de credenciales', async () => {
+      render(<LoginPage />);
+
+      await entrarEnPasoDeCodigo();
+      fireEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
+
+      expect(await screen.findByLabelText("Correo electrónico")).toBeInTheDocument();
+      expect(screen.queryByText("Código de Verificación")).not.toBeInTheDocument();
+      expect(verify2FAMock).not.toHaveBeenCalled();
+    });
+
+    // Issue #532: volver borra el codigo parcial: al entrar otra vez en el paso 2FA los campos estan vacios.
+    it("volver borra el codigo introducido", async () => {
+      render(<LoginPage />);
+
+      await entrarEnPasoDeCodigo();
+      codigoAleatorio()
+        .slice(0, 3)
+        .split("")
+        .forEach((digito, indice) => fireEvent.change(campoOtp(indice), { target: { value: digito } }));
+      fireEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
+
+      await entrarEnPasoDeCodigo();
+
+      expect(campoOtp(0)).toHaveValue("");
+      expect(campoOtp(2)).toHaveValue("");
+    });
+
+    // Issue #532: volver borra el mensaje de error del paso 2FA.
+    it("volver borra el mensaje de error del codigo", async () => {
+      render(<LoginPage />);
+
+      await entrarEnPasoDeCodigo();
+      verify2FAMock.mockRejectedValueOnce({ response: { status: 401 } });
+      codigoAleatorio()
+        .split("")
+        .forEach((digito, indice) => fireEvent.change(campoOtp(indice), { target: { value: digito } }));
+      expect(await screen.findByText("Código incorrecto o expirado")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
+
+      expect(await screen.findByLabelText("Correo electrónico")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
 });
