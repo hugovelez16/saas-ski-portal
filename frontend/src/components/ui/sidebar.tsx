@@ -31,6 +31,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useNovedades } from "@/context/NovedadesContext";
 import { NovedadesPunto } from "@/components/novedades-punto";
+import { AppVersion, VERSION_LABEL } from "@/components/app-version";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
@@ -73,7 +74,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { user, logout, stopImpersonation } = useAuth();
     const whatsAppUrl = useSupportWhatsAppUrl();
     const { openSupportReport } = useSupportReport();
-    const { abrirNovedades } = useNovedades();
+    const { abrirNovedades, hayNovedadesNuevas } = useNovedades();
     const { start } = useTutorial();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -254,11 +255,13 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                 <button
                                     type="button"
                                     onClick={() => { abrirNovedades(); setMobileOpen(false); }}
+                                    aria-label={`Novedades, versión ${VERSION_LABEL}${hayNovedadesNuevas ? ", hay novedades nuevas" : ""}`}
                                     className="flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
                                 >
                                     <Newspaper size={18} className="flex-shrink-0" />
                                     <span>Novedades</span>
-                                    <NovedadesPunto className="ml-auto" />
+                                    <AppVersion className="ml-auto text-slate-400" />
+                                    <NovedadesPunto />
                                 </button>
 
                                 <button
@@ -459,8 +462,8 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                     <button
                         type="button"
                         onClick={() => abrirNovedades()}
-                        aria-label="Novedades"
-                        title="Novedades"
+                        aria-label={`Novedades, versión ${VERSION_LABEL}${hayNovedadesNuevas ? ", hay novedades nuevas" : ""}`}
+                        title={`Novedades, versión ${VERSION_LABEL}`}
                         className={cn(
                             "relative flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
                             !expanded && "justify-center px-0"
@@ -468,7 +471,8 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                     >
                         <Newspaper size={18} className="flex-shrink-0" />
                         {expanded && <span>Novedades</span>}
-                        <NovedadesPunto className={expanded ? "ml-auto" : "absolute right-1 top-1"} />
+                        {expanded && <AppVersion className="ml-auto text-slate-400" />}
+                        <NovedadesPunto className={expanded ? undefined : "absolute right-1 top-1"} />
                     </button>
 
                     <button
