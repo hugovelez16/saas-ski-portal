@@ -5,8 +5,6 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { describeLoadError } from "@/lib/api";
@@ -16,14 +14,12 @@ import {
   type AdminNotificationPreferences as AdminPreferencesData,
   type AdminNotificationPreferencesInput,
 } from "@/lib/api/admin-notification-preferences";
-import type { QuietHours } from "@/lib/api/push";
+
+import { FilaInterruptor, QuietHoursFieldset, silencioDesde, ZONA_POR_DEFECTO } from "./quiet-hours";
 
 // Avisos de plataforma del administrador (issue #468). Solo para rol admin, fuera de la suplantacion
 // y del modo "ver como" (el backend responde 403 en ese modo). La validacion de horas de silencio
-// es la misma que en PushPreferences.
-
-const ZONAS_HORARIAS = ["Europe/Madrid", "Atlantic/Canary", "Europe/Lisbon", "Europe/London", "UTC"];
-const ZONA_POR_DEFECTO = "Europe/Madrid";
+// y el bloque de horas de silencio se comparten con PushPreferences, ver quiet-hours.tsx.
 
 interface Borrador {
   pushEnabled: boolean;
@@ -37,8 +33,6 @@ interface Borrador {
   zona: string;
 }
 
-type Silencio = { ok: true; quietHours: QuietHours | null } | { ok: false; mensaje: string };
-
 function borradorDesde(prefs: AdminPreferencesData): Borrador {
   return {
     pushEnabled: prefs.pushEnabled,
@@ -51,50 +45,6 @@ function borradorDesde(prefs: AdminPreferencesData): Borrador {
     fin: prefs.quietHours?.end ?? "",
     zona: prefs.quietHours?.timezone ?? ZONA_POR_DEFECTO,
   };
-}
-
-function silencioDesde(borrador: Borrador): Silencio {
-  const { inicio, fin, zona } = borrador;
-  if (!inicio && !fin) return { ok: true, quietHours: null };
-  if (!inicio || !fin) {
-    return { ok: false, mensaje: "Indica el inicio y el fin de silencio, o deja ambos vacíos." };
-  }
-  if (inicio === fin) {
-    return { ok: false, mensaje: "El inicio y el fin de silencio no pueden coincidir." };
-  }
-  return { ok: true, quietHours: { start: inicio, end: fin, timezone: zona } };
-}
-
-interface FilaInterruptorProps {
-  id: string;
-  etiqueta: string;
-  descripcion: string;
-  checked: boolean;
-  disabled?: boolean;
-  onCheckedChange: (valor: boolean) => void;
-}
-
-function FilaInterruptor({ id, etiqueta, descripcion, checked, disabled, onCheckedChange }: FilaInterruptorProps) {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0 space-y-0.5">
-        <Label htmlFor={id} className="text-sm font-medium">
-          {etiqueta}
-        </Label>
-        <p className="text-sm text-slate-500">{descripcion}</p>
-      </div>
-      {/* Checkbox nativo con rol switch: el Switch de shadcn (Radix) necesita ResizeObserver, que jsdom no trae. */}
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={(evento) => onCheckedChange(evento.target.checked)}
-        className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-      />
-    </div>
-  );
 }
 
 /** Avisos de plataforma del administrador (soporte, registros, alertas operativas y correo). Solo rol admin. */
@@ -281,60 +231,17 @@ export function AdminNotificationPreferences() {
             />
           </div>
 
-          <fieldset className="min-w-0 space-y-3 border-t border-slate-200 pt-4">
-            <legend className="text-sm font-medium text-slate-900">Horas de silencio</legend>
-            <p className="text-sm text-slate-500">
-              Durante este tramo los avisos push esperan a que termine el silencio. Las alertas críticas llegan al momento.
-            </p>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="admin-silencio-inicio">Inicio de silencio</Label>
-                <Input
-                  id="admin-silencio-inicio"
-                  type="time"
-                  value={borrador.inicio}
-                  onChange={(evento) => cambiar("inicio", evento.target.value)}
-                />
-              </div>
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="admin-silencio-fin">Fin de silencio</Label>
-                <Input
-                  id="admin-silencio-fin"
-                  type="time"
-                  value={borrador.fin}
-                  onChange={(evento) => cambiar("fin", evento.target.value)}
-                />
-              </div>
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="admin-silencio-zona">Zona horaria</Label>
-                <select
-                  id="admin-silencio-zona"
-                  value={borrador.zona}
-                  onChange={(evento) => cambiar("zona", evento.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  {ZONAS_HORARIAS.map((zona) => (
-                    <option key={zona} value={zona}>
-                      {zona}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {prefs.quietHours && (
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={quitarSilencio}
-                  disabled={guardando}
-                  className="min-h-11"
-                >
-                  Quitar horas de silencio
-                </Button>
-              </div>
-            )}
-          </fieldset>
+          <QuietHoursFieldset
+            idPrefix="admin-silencio"
+            descripcion="Durante este tramo los avisos push esperan a que termine el silencio. Las alertas críticas llegan al momento."
+            inicio={borrador.inicio}
+            fin={borrador.fin}
+            zona={borrador.zona}
+            puedeQuitar={Boolean(prefs.quietHours)}
+            guardando={guardando}
+            onCambiar={(campo, valor) => cambiar(campo, valor)}
+            onQuitar={quitarSilencio}
+          />
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={!dirty || guardando}>
