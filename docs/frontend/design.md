@@ -109,7 +109,8 @@ Movil: ver seccion 6.3. Hoy usa tarjetas tintadas `bg-indigo-100`, `bg-sky-100`,
 
 ### 6.1 Modo movil
 
-- `useMobileLayout()` (`hooks/use-mobile-layout.ts`) es verdadero solo en vertical y con menos de 1024 px: `(orientation: portrait) and (max-width: 1023px)`. En horizontal o a partir de 1024 px se ve el escritorio.
+- `useMobileLayout()` (`hooks/use-mobile-layout.ts`) es verdadero en vertical y con menos de 1024 px (`(orientation: portrait) and (max-width: 1023px)`), o en telefono horizontal tactil con altura de 500 px o menos (`(orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)`, issue #562). Tablets y escritorio, tambien en horizontal, ven el escritorio.
+- En horizontal el shell movil usa una barra inferior compacta (`landscape:min-h-12`, fila de icono y texto, boton "Añadir registro" de 44 px, barra de 64 px como maximo) y compensa las zonas seguras laterales de la muesca.
 - Es un estado de cliente (`useState(false)` y efecto con `matchMedia`): el primer render es siempre escritorio. No usar `useMobileLayout` para decidir contenido critico en servidor.
 - Un solo punto de entrada: `app/(app)/layout.tsx:62` decide el shell. Las pantallas llaman al hook para cambiar su contenido (`app/(app)/dashboard/page.tsx:46`, `components/dashboard/overview-v2.tsx:44`).
 

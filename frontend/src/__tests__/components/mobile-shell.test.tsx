@@ -825,3 +825,98 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
         }
     });
 });
+
+describe('Shell movil en horizontal de telefono (#562)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        // La altura base debe coincidir con la del visualViewport; si no, se detecta teclado abierto.
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 });
+        vv = createFakeVisualViewport(390, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: originalInnerHeight });
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+    });
+
+    it('con teclado cerrado el main reserva el alto de la barra compacta en horizontal', () => {
+        // #562: en 844x390 la barra mide 3.5rem; el main debe dejar ese hueco y el safe-area inferior
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const main = document.querySelector('[data-mobile-shell="true"] main');
+        expect(main).toHaveClass('landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    });
+
+    it('con teclado abierto el main no reserva el hueco de la barra en horizontal', () => {
+        // #562: con el teclado abierto la barra se oculta y el main va sin padding inferior
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        act(() => {
+            vv.height = 200;
+            vv.offsetTop = 0;
+            vv.emit('resize');
+        });
+
+        const main = document.querySelector('[data-mobile-shell="true"] main');
+        expect(main).toHaveClass('pb-0');
+        expect(main).not.toHaveClass('landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    });
+
+    it('en horizontal el shell movil no renderiza el menu lateral de escritorio', () => {
+        // #562: el telefono horizontal usa el shell movil, no el Sidebar
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(document.querySelector('[data-mobile-shell="true"]')).not.toBeNull();
+        expect(screen.queryByTestId('sidebar')).not.toBeInTheDocument();
+    });
+});

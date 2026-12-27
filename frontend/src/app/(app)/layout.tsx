@@ -403,7 +403,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <div
                         data-mobile-shell="true"
                         className={cn(
-                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50",
+                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50 landscape:pl-[env(safe-area-inset-left)] landscape:pr-[env(safe-area-inset-right)]",
                             isHelpPage && "overscroll-none",
                         )}
                         style={
@@ -419,7 +419,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             className={cn(
                                 "flex min-h-0 flex-1 flex-col overflow-x-hidden overscroll-contain",
                                 isHelpPage ? "overflow-hidden" : "overflow-y-auto",
-                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]",
+                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))] landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]",
                             )}
                         >
                             <ViewAsBanner />

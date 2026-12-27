@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
-// Issue #301: el shell movil se activa solo en orientacion vertical y ancho menor de 1024 px.
-export const MOBILE_LAYOUT_QUERY = '(orientation: portrait) and (max-width: 1023px)';
+// Issue #301: el shell movil se activa en orientacion vertical y ancho menor de 1024 px.
+// Issue #562: tambien en telefono horizontal (puntero tactil, altura <= 500 px). Tablets y escritorio sin cambios.
+export const MOBILE_LAYOUT_QUERY =
+    '(orientation: portrait) and (max-width: 1023px), (orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)';
 
 export function useMobileLayout(): boolean {
     const [isMobile, setIsMobile] = useState(false);
