@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Novedades de cada versión: al pulsar la versión al pie de la aplicación se abre "Novedades" (hoja inferior en móvil, diálogo en escritorio) con frases sencillas de las últimas versiones, tomadas de un fichero de contenido versionado sin llamadas al servidor (#537)
 - Tarifas: accion para recalcular, por trabajador y rango de fechas, los turnos que quedaron sin sumar un plus porque no tenia importe, con vista previa de los importes y registro en auditoria (#564)
 - Turnos: cada plus por unidad activado admite una cantidad propia (p. ej. 2 noches en un tutorial de 3 dias), prellenada con la duracion y editable en el formulario; el desglose guarda y muestra el modo, el precio unitario y la cantidad de cada plus (#548)
 
