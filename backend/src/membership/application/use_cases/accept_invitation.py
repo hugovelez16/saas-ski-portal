@@ -59,6 +59,13 @@ class AcceptInvitationUseCase:
 
     async def execute(self, *, user_id: str, token: str) -> AcceptInvitationResult:
         """Valida el token y el correo de sesion, comprueba limites y crea/reactiva la membresia."""
+        try:
+            return await self._execute(user_id=user_id, token=token)
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.member_repo.release_locks()
+
+    async def _execute(self, *, user_id: str, token: str) -> AcceptInvitationResult:
         now = datetime.now(UTC)
         token_hash = hash_invitation_token(token)
         invitation = await self.invitation_repo.get_by_token_hash(token_hash, for_update=True)

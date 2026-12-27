@@ -100,3 +100,7 @@ class UserRepositoryPort(ABC):
     @abstractmethod
     async def clear_two_factor(self, user_id: str) -> None:
         """Desactiva 2FA y borra el secreto sin revocar las sesiones activas."""
+
+    @abstractmethod
+    async def release_locks(self) -> None:
+        """Cierra la transaccion abierta sin confirmar nada y libera los bloqueos de `get_by_id(for_update=True)` y `count_active_platform_admins(for_update=True)`."""

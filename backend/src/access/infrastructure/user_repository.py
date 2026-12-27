@@ -171,6 +171,9 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
     async def rollback(self) -> None:
         self.db.rollback()
 
+    async def release_locks(self) -> None:
+        self.db.rollback()
+
     async def mark_email_verified(self, user_id: str, verified_at: datetime, *, commit: bool = True) -> None:
         orm_user = self._orm_user(user_id)
         if orm_user is None or orm_user.email_verified_at is not None:
