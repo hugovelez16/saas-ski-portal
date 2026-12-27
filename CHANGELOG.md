@@ -31,6 +31,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Avisos: el formulario de horas de silencio y la fila de interruptor de las preferencias de avisos y de los avisos de plataforma del administrador viven en un solo módulo, sin cambio de comportamiento (#525)
 - Ajustes: el botón de guardar permanece deshabilitado mientras no hay cambios, y se avisa al cerrar la pestaña o navegar a otra pantalla con cambios sin guardar (#547)
 - El aviso para activar los avisos de turno ocupa una sola fila compacta, con botones de 44 px, e indica que hay que activarlos también en el Perfil (#558)
 - Hoja "Más" del móvil: cabe sin scroll (quita las filas Cambiar contexto, Asistente, WhatsApp e Información legal, que pasan al Perfil y al botón de ayuda) y la X de cierre de las hojas mide 44 px (#557)
