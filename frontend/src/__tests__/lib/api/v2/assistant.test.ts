@@ -19,7 +19,7 @@ const mockedApi = vi.mocked(api);
 describe('Assistant API v2 Client', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'respuesta' } });
+        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'respuesta', needs_human: false } });
     });
 
     it('expone los limites del contrato', () => {
@@ -52,12 +52,15 @@ describe('Assistant API v2 Client', () => {
         expect(options.timeout).toBe(50_000);
     });
 
-    it('devuelve response.data.answer', async () => {
-        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'Pulsa Nuevo parte' } });
+    it('devuelve { answer, needsHuman } a partir de response.data.answer y needs_human', async () => {
+        // #621: el cliente devuelve objeto; needs_human llega en snake_case y se expone en camelCase
+        (mockedApi.post as any).mockResolvedValue({
+            data: { answer: 'Pulsa Nuevo parte', needs_human: true },
+        });
 
-        const answer = await askAssistant('Pregunta', []);
+        const reply = await askAssistant('Pregunta', []);
 
-        expect(answer).toBe('Pulsa Nuevo parte');
+        expect(reply).toEqual({ answer: 'Pulsa Nuevo parte', needsHuman: true });
     });
 
     it('acota el historial a los ultimos 10 turnos (12 turnos -> 10 ultimos)', async () => {
@@ -125,5 +128,52 @@ describe('Assistant API v2 Client', () => {
         expect(body).not.toHaveProperty('role');
         expect(body).not.toHaveProperty('companyId');
         expect(body).not.toHaveProperty('activeRole');
+    });
+
+    // #621: el dispositivo se envia en el cuerpo para que el backend elija el prompt de movil o escritorio
+    it('envia device "mobile" en el cuerpo cuando se pasa', async () => {
+        await askAssistant('Pregunta', [], 'mobile');
+
+        const body = (mockedApi.post as any).mock.calls[0][1];
+        expect(body).toEqual({ question: 'Pregunta', history: [], device: 'mobile' });
+    });
+
+    it('envia device "desktop" en el cuerpo cuando se pasa', async () => {
+        await askAssistant('Pregunta', [], 'desktop');
+
+        const body = (mockedApi.post as any).mock.calls[0][1];
+        expect(body.device).toBe('desktop');
+    });
+
+    it('no incluye la clave device cuando no se pasa', async () => {
+        await askAssistant('Pregunta', []);
+
+        const body = (mockedApi.post as any).mock.calls[0][1];
+        expect(body).not.toHaveProperty('device');
+    });
+
+    // #621: needsHuman solo es true con needs_human === true; cualquier otro valor cuenta como false
+    it('needsHuman es false cuando el backend responde needs_human false', async () => {
+        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'ok', needs_human: false } });
+
+        const reply = await askAssistant('Pregunta', []);
+
+        expect(reply.needsHuman).toBe(false);
+    });
+
+    it('needsHuman es false cuando la respuesta no trae needs_human', async () => {
+        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'ok' } });
+
+        const reply = await askAssistant('Pregunta', []);
+
+        expect(reply.needsHuman).toBe(false);
+    });
+
+    it.each([['true'], [1], [null]])('needsHuman es false si needs_human vale %j (no es booleano true)', async (valor) => {
+        (mockedApi.post as any).mockResolvedValue({ data: { answer: 'ok', needs_human: valor } });
+
+        const reply = await askAssistant('Pregunta', []);
+
+        expect(reply.needsHuman).toBe(false);
     });
 });
