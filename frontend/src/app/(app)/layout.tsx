@@ -15,7 +15,6 @@ import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
-import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
@@ -453,7 +452,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             <div
                                 data-tutorial="content"
                                 className={cn(
-                                    "flex-1 p-4",
+                                    "flex-1 p-4 has-[[data-fill-viewport]]:flex has-[[data-fill-viewport]]:flex-col",
                                     isHelpPage && "flex min-h-0 flex-col",
                                     isHelpPage && keyboardOpen && "pb-2",
                                 )}
@@ -463,11 +462,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 )}
                                 {children}
                             </div>
-                            {!keyboardOpen && (
-                                <footer className="shrink-0 px-4 py-1.5 text-center">
-                                    <AppVersion />
-                                </footer>
-                            )}
                         </main>
                         <BottomNav
                             items={mobileBarItems}
@@ -521,9 +515,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             )}
                             {children}
                         </div>
-                        <footer className="shrink-0 px-4 py-1.5 text-center md:px-8">
-                            <AppVersion />
-                        </footer>
                     </main>
                     <HelpButton />
                 </div>

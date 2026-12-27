@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AppLayout from '@/app/(app)/layout';
 import { useAuth } from '@/context/AuthContext';
@@ -302,7 +302,8 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     });
 
-    it('omite LegalFooter del pie del layout operativo pero mantiene AppVersion y el enlace legal directo en Sidebar', () => {
+    // #643: el pie (footer) desaparece en escritorio; la version vive en la entrada Novedades del sidebar.
+    it('no renderiza pie (footer) en el layout operativo y la version va en la entrada Novedades del sidebar', () => {
         vi.mocked(useAuth).mockReturnValue({
             user: {
                 id: 'worker-id',
@@ -330,7 +331,10 @@ describe('AppLayout Sidebar Integration for Platform Admin', () => {
         );
 
         expect(screen.queryByRole('navigation', { name: 'Información legal' })).not.toBeInTheDocument();
-        expect(screen.getByTestId('app-version')).toBeInTheDocument();
+        // #643: el pie no existe; el unico app-version es el de la entrada Novedades del sidebar.
+        expect(document.querySelector('footer')).toBeNull();
+        const entradaNovedades = screen.getByRole('button', { name: /^Novedades, versión / });
+        expect(within(entradaNovedades).getByTestId('app-version')).toBeInTheDocument();
 
         const legalLink = screen.getByRole('link', { name: 'Información legal' });
         expect(legalLink).toHaveAttribute('href', '/aviso-legal');

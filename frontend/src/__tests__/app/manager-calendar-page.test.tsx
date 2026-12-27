@@ -147,6 +147,16 @@ describe('Calendario del manager', () => {
         expect(barAna.dataset.color).not.toBe(barLuis.dataset.color);
     });
 
+    it('#643: solo la vista de dia marca la raiz con data-fill-viewport', async () => {
+        const { container } = render(<ManagerCalendarPage />, { wrapper });
+
+        const weekBtn = await screen.findByRole('button', { name: 'Semana' });
+        expect(container.querySelector('[data-fill-viewport]')).not.toBeNull();
+
+        fireEvent.click(weekBtn);
+        expect(container.querySelector('[data-fill-viewport]')).toBeNull();
+    });
+
     it('cambia a FullCalendar en Semana sin timeGridDay y mantiene eventos con colores e importes', async () => {
         render(<ManagerCalendarPage />, { wrapper });
 

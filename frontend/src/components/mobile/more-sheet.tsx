@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useAuth } from "@/context/AuthContext";
 import { useNovedades } from "@/context/NovedadesContext";
 import { NovedadesPunto } from "@/components/novedades-punto";
+import { AppVersion, VERSION_LABEL } from "@/components/app-version";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useTutorial } from "@/components/help/tutorial";
 import { INSTALL_IPHONE_STEP_ID, resolveIphoneInstallVariant, type IphoneInstallVariant } from "@/lib/help";
@@ -46,7 +47,7 @@ const getClientInstallVariant = (): IphoneInstallVariant | null =>
 export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
     const { user, logout, stopImpersonation } = useAuth();
     const { openSupportReport } = useSupportReport();
-    const { abrirNovedades } = useNovedades();
+    const { abrirNovedades, hayNovedadesNuevas } = useNovedades();
     const { start, startAtStep } = useTutorial();
     const installVariant = useSyncExternalStore(
         subscribeNoop,
@@ -139,10 +140,12 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                     // Tras cerrar la hoja, Radix devuelve el foco al disparador; las novedades se abren despues.
                                     setTimeout(abrirNovedades, 0);
                                 }}
+                                aria-label={`Novedades, versión ${VERSION_LABEL}${hayNovedadesNuevas ? ", hay novedades nuevas" : ""}`}
                             >
                                 <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Novedades</span>
-                                <NovedadesPunto className="ml-auto" />
+                                <AppVersion className="ml-auto" />
+                                <NovedadesPunto />
                             </button>
 
                             <button

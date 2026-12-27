@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 // La UI muestra la version desplegada leida de NEXT_PUBLIC_APP_VERSION.
 // config.ts evalua la variable al importarse, por eso se recarga el modulo tras stubEnv.
@@ -9,16 +9,10 @@ async function renderAppVersion(props: { className?: string } = {}) {
     return render(<AppVersion {...props} />);
 }
 
-// Issue #614: AppVersion abre las novedades del NovedadesProvider, no tiene dialogo propio.
-async function renderAppVersionConNovedades() {
+async function cargarVersionLabel(): Promise<string> {
     vi.resetModules();
-    const { AppVersion } = await import("@/components/app-version");
-    const { NovedadesProvider } = await import("@/context/NovedadesContext");
-    return render(
-        <NovedadesProvider>
-            <AppVersion />
-        </NovedadesProvider>,
-    );
+    const { VERSION_LABEL } = await import("@/components/app-version");
+    return VERSION_LABEL;
 }
 
 beforeEach(() => {
@@ -74,41 +68,48 @@ describe("AppVersion", () => {
     });
 });
 
-describe("AppVersion: novedades (#614)", () => {
-    // Issue #614: el boton conserva su etiqueta accesible con la version.
-    it("conserva la aria-label 'Ver novedades, versión' con la etiqueta de version", async () => {
+describe("AppVersion: solo texto, no es un boton (#643)", () => {
+    // #643: la version deja de ser boton; se renderiza como span sin acciones.
+    it("renderiza un span con data-testid app-version y no un boton", async () => {
         vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "0.30.0-dev.2");
 
-        await renderAppVersionConNovedades();
+        await renderAppVersion();
 
-        expect(screen.getByTestId("app-version")).toHaveAttribute(
-            "aria-label",
-            "Ver novedades, versión v0.30.0-dev.2",
-        );
+        const version = screen.getByTestId("app-version");
+        expect(version.tagName).toBe("SPAN");
+        expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 
-    // Issue #614: pulsar la version abre el dialogo de novedades del provider.
-    it("pulsar la version abre el dialogo de novedades", async () => {
+    // #643: la version no tiene manejador de clic; pulsarla no abre las novedades del provider.
+    it("pulsar la version no abre ningun dialogo aunque haya NovedadesProvider", async () => {
         vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "0.30.0-dev.2");
+        vi.resetModules();
+        const { AppVersion } = await import("@/components/app-version");
+        const { NovedadesProvider } = await import("@/context/NovedadesContext");
+        render(
+            <NovedadesProvider>
+                <AppVersion />
+            </NovedadesProvider>,
+        );
 
-        await renderAppVersionConNovedades();
+        fireEvent.click(screen.getByTestId("app-version"));
 
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+});
 
-        fireEvent.click(screen.getByTestId("app-version"));
+describe("VERSION_LABEL (#643)", () => {
+    // #643: VERSION_LABEL coincide con el texto que muestra AppVersion.
+    it("es 'v' seguido de la version cuando NEXT_PUBLIC_APP_VERSION esta definida", async () => {
+        vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "1.5.0");
 
-        const dialogo = screen.getByRole("dialog");
-        expect(within(dialogo).getByRole("heading", { name: "Novedades" })).toBeInTheDocument();
+        expect(await cargarVersionLabel()).toBe("v1.5.0");
     });
 
-    // Issue #614: AppVersion no monta un dialogo propio; solo existe el del provider.
-    it("al abrir las novedades solo hay un dialogo en pantalla", async () => {
-        vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "0.30.0-dev.2");
+    // #643: sin version fijada en el build la etiqueta es 'dev' sin prefijo.
+    it("es 'dev' sin prefijo cuando la variable no esta definida", async () => {
+        delete process.env.NEXT_PUBLIC_APP_VERSION;
 
-        await renderAppVersionConNovedades();
-
-        fireEvent.click(screen.getByTestId("app-version"));
-
-        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+        expect(await cargarVersionLabel()).toBe("dev");
     });
 });
