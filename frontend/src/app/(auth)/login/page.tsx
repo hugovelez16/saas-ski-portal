@@ -9,17 +9,8 @@ import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { AuthShell } from "@/components/auth/auth-shell"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { CONTACT_EMAIL } from "@/lib/config"
 import { LegalFooter } from "@/components/legal-footer"
 import { googleSignInUrl, resendVerificationV2 } from "@/lib/api/v2/auth"
 import { isSafeInternalPath } from "@/lib/safe-internal-path"
@@ -185,11 +176,10 @@ export default function LoginPage() {
       footer={
         <>
           {!showTwoFactor && (
-            <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+            <Link href="/" className="inline-flex items-center py-3.5 underline-offset-4 hover:underline hover:text-foreground">
               Volver a la página de inicio
             </Link>
           )}
-          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
       }
@@ -202,6 +192,15 @@ export default function LoginPage() {
                     Modo desarrollo activo: Acceso directo como {devEmail}
                   </div>
                 )}
+                <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                  <GoogleIcon />
+                  Continuar con Google
+                </Button>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span>o con tu correo</span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                     Correo electrónico
@@ -345,50 +344,11 @@ export default function LoginPage() {
               </Button>
             )}
             {!showTwoFactor && (
-              <>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span>o</span>
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
-                <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-                  <GoogleIcon />
-                  Continuar con Google
-                </Button>
-                <p className="text-center text-sm text-muted-foreground">
-                  ¿No tienes cuenta?{" "}
-                  <Link href={registerHref} className="underline underline-offset-4 hover:text-foreground">Crear cuenta</Link>
-                </p>
-              </>
+              <p className="text-center text-sm text-muted-foreground">
+                ¿No tienes cuenta?{" "}
+                <Link href={registerHref} className="underline underline-offset-4 hover:text-foreground">Crear cuenta</Link>
+              </p>
             )}
-            <p className="text-center text-xs text-muted-foreground">
-              Consulta los{" "}
-              <Link href="/terminos" className="underline underline-offset-4 hover:text-foreground">términos de uso</Link>{" "}
-              y la{" "}
-              <Link href="/privacidad" className="underline underline-offset-4 hover:text-foreground">política de privacidad</Link>.
-            </p>
-            {/* Botón para solicitar acceso */}
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="link" className="w-full text-xs text-muted-foreground mt-2">
-                  Solicitar acceso
-                </Button>
-              </DialogTrigger>
-              <DialogContent dismissOutside="if-untouched">
-                <DialogHeader>
-                  <DialogTitle>Solicitar acceso</DialogTitle>
-                  <DialogDescription>
-                    Contacta con el administrador para solicitar acceso a la plataforma.
-                    {CONTACT_EMAIL && (
-                      <>
-                        <br /><br />
-                        Correo: {CONTACT_EMAIL}
-                      </>
-                    )}
-                  </DialogDescription>
-                </DialogHeader>
-              </DialogContent>
-            </Dialog>
           </form>
     </AuthShell>
   )
