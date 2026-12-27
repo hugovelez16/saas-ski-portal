@@ -38,6 +38,8 @@ jobs:
               - 'frontend/**'
               - '.github/workflows/ci.yml'
               - 'tests/hooks/**'
+              - 'tests/scripts/**'
+              - 'scripts/check-novedades.mjs'
               - '.claude/hooks/**'
               - '.githooks/**'
               - 'bin/orca-*'
@@ -178,7 +180,7 @@ jobs:
       - name: Calcular hash de las entradas
         id: hash
         working-directory: ${{ github.workspace }}
-        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', '.claude/hooks/**', '.githooks/**', 'bin/orca-*', 'bin/project-name.sh') }}" >> "$GITHUB_OUTPUT"
+        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', 'tests/scripts/**', 'scripts/check-novedades.mjs', '.claude/hooks/**', '.githooks/**', 'bin/orca-*', 'bin/project-name.sh') }}" >> "$GITHUB_OUTPUT"
 
       - name: Consultar marca de codigo ya probado
         id: mark
@@ -205,7 +207,7 @@ jobs:
         if: steps.mark.outputs.cache-hit != 'true'
         working-directory: ${{ github.workspace }}
         # Sin comillas: Node 20 no expande globs en --test, lo hace el shell.
-        run: node --test tests/hooks/*.test.mjs
+        run: node --test tests/hooks/*.test.mjs tests/scripts/*.test.mjs
 
       - name: Instalar dependencias del frontend
         if: steps.mark.outputs.cache-hit != 'true'
@@ -242,3 +244,24 @@ jobs:
         with:
           path: .ci-mark
           key: frontend-qa-ok-${{ steps.hash.outputs.value }}
+
+  # Solo en el PR de release que prepara el CHANGELOG y en los PR a `main`: ahi la
+  # version ya esta fijada y debe tener su entrada en las Novedades. En el resto de
+  # PR no corre, para no bloquear a `develop` mientras acumula la version siguiente.
+  novedades:
+    name: Novedades de la version
+    if: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.event.pull_request.title, 'chore(release): prepara')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Comprobar la entrada de la version en las Novedades
+        run: node scripts/check-novedades.mjs
