@@ -4,17 +4,17 @@ Lista cerrada: `dominio/*.md` (solo hijos directos), `glosario.md`, `planes-y-pr
 `producto/mapa-de-pantallas.md` (#328), relativos a `docs_dir`. Nada mas se lee. Las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` se devuelven como
 `[ID] texto`, con sufijos que marcan la regla como objetivo o como accion de gestor/PA para el rol del
 asistente. El resto del contenido se devuelve por seccion de encabezado (## o ###).
+La puntuacion y el umbral de relevancia estan en `markdown_ranking.py`.
 """
 
-import math
 import os
 import re
-import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from src.assistant.domain.assistant import AssistantRole, KnowledgeSourcePort
+from src.assistant.infrastructure.markdown_ranking import normalizar, ordenar
 
 SUFIJO_OBJETIVO = " (regla objetivo, aun no implementada)"
 SUFIJO_ROL = " (accion exclusiva de gestor o administrador; no disponible para tu rol)"
@@ -22,29 +22,13 @@ SUFIJO_ROL = " (accion exclusiva de gestor o administrador; no disponible para t
 ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
 ESTADO_RETIRADA = "retirada"
 ESTADO_ABIERTO = "abierto"
-MIN_LETRAS_PALABRA = 4
 MIN_ESPACIO_TRUNCADO = 8
-RAIZ_LETRAS = 4
-TOPE_APARICIONES = 2
-PUNTOS_TITULO = 2
-STOPWORDS = frozenset(
-    "para como pero esta este estos estas esto eso esa ese sobre entre desde hasta cuando donde "
-    "porque tambien todo toda todos todas otro otra otros otras tiene tengo puede pueden hacer algo "
-    "quien cual cuales estan hay fue ser son las los del una unos unas que con por muy mas sus".split()
-)
 
 # Fila de regla: la primera celda es un identificador R-XXX-nn (la cabecera no lo cumple).
 RE_ID_REGLA = re.compile(r"^R-[A-Z]+-\d+$")
 RE_ENCABEZADO = re.compile(r"^(#{2,3})\s+(.*\S)\s*$")
 RE_SEPARADOR = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?$")
 RE_PA = re.compile(r"\bPA\b")
-RE_PALABRA = re.compile(r"[a-z]+")
-
-
-def _normalizar(texto: str) -> str:
-    """Minusculas, sin tildes, para comparar y puntuar."""
-    descompuesto = unicodedata.normalize("NFKD", texto.casefold())
-    return "".join(c for c in descompuesto if not unicodedata.combining(c))
 
 
 def _truncar(texto: str, limite: int) -> str:
@@ -86,7 +70,7 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
     def __init__(
         self,
         docs_dir: Path,
-        max_fragments: int = 5,
+        max_fragments: int = 4,
         max_fragment_chars: int = 800,
         max_total_chars: int = 3000,
     ) -> None:
@@ -96,19 +80,13 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
         self._max_total_chars = max_total_chars
         self._fragmentos: list[_Fragmento] | None = None
 
-    def find_relevant(self, question: str, role: AssistantRole) -> list[str]:
-        palabras = _palabras_utiles(question)
-        if not palabras:
-            return []
-        fragmentos = self._cargar()
-        pesos = _pesos(palabras, fragmentos)
-        puntuados = []
-        for orden, fragmento in enumerate(fragmentos):
-            puntuacion = _puntuar(fragmento, palabras, pesos)
-            if puntuacion > 0:
-                puntuados.append((-puntuacion, orden, fragmento))
-        puntuados.sort(key=lambda item: (item[0], item[1]))
-        textos = [_mostrar(fragmento, role, self._max_fragment_chars) for _, _, fragmento in puntuados]
+    def find_relevant(
+        self, question: str, role: AssistantRole, previous_questions: Sequence[str] = ()
+    ) -> list[str]:
+        textos = [
+            _mostrar(fragmento, role, self._max_fragment_chars)
+            for fragmento in ordenar(self._cargar(), question, previous_questions)
+        ]
         return self._limitar(textos)
 
     def _limitar(self, textos: list[str]) -> list[str]:
@@ -156,47 +134,6 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
         candidatos = [ruta for ruta in candidatos if ruta.is_file()]
         reales_regulares = {ruta.resolve() for ruta in candidatos if not ruta.is_symlink()}
         return [ruta for ruta in candidatos if not ruta.is_symlink() or ruta.resolve() in reales_regulares]
-
-
-def _raiz(palabra: str) -> str:
-    """Raiz aproximada para que "invito" encuentre "invitaciones" y "suspendo" encuentre "suspension"."""
-    return palabra[:RAIZ_LETRAS] if len(palabra) > RAIZ_LETRAS else palabra
-
-
-def _puntuar(fragmento: _Fragmento, palabras: list[str], pesos: dict[str, float]) -> float:
-    """Apariciones de cada palabra (con tope) por su peso, y un extra si esta en el titulo de la seccion.
-
-    Sin tope ni peso, las tablas largas del glosario y los casos limite ganaban a las secciones cortas del
-    mapa (#429). El peso baja para las palabras que aparecen en muchos fragmentos ("turno", "empresa").
-    """
-    puntos = 0.0
-    for palabra in palabras:
-        raiz = _raiz(palabra)
-        apariciones = fragmento.busqueda.count(raiz)
-        if apariciones:
-            extra = PUNTOS_TITULO if raiz in fragmento.titulo else 0
-            puntos += (min(apariciones, TOPE_APARICIONES) + extra) * pesos[palabra]
-    return puntos
-
-
-def _pesos(palabras: list[str], fragmentos: list[_Fragmento]) -> dict[str, float]:
-    """Peso tipo IDF: log(1 + total / fragmentos que contienen la palabra)."""
-    total = len(fragmentos)
-    pesos = {}
-    for palabra in palabras:
-        raiz = _raiz(palabra)
-        con_palabra = sum(1 for fragmento in fragmentos if raiz in fragmento.busqueda)
-        pesos[palabra] = math.log(1 + total / con_palabra) if con_palabra else 0.0
-    return pesos
-
-
-def _palabras_utiles(pregunta: str) -> list[str]:
-    """Palabras de al menos 4 letras, sin tildes ni stopwords, sin repetir."""
-    vistas: list[str] = []
-    for palabra in RE_PALABRA.findall(_normalizar(pregunta)):
-        if len(palabra) >= MIN_LETRAS_PALABRA and palabra not in STOPWORDS and palabra not in vistas:
-            vistas.append(palabra)
-    return vistas
 
 
 def _mostrar(fragmento: _Fragmento, role: AssistantRole, limite: int) -> str:
@@ -259,10 +196,10 @@ def _parsear(contenido: str) -> list[_Fragmento]:
 def _fragmento_regla(celdas: list[str]) -> _Fragmento:
     id_regla, regla, estado, _origen, codigo = celdas[0], celdas[1], celdas[2], celdas[3], celdas[4]
     texto = f"[{id_regla}] {regla}"
-    normal = _normalizar(regla)
+    normal = normalizar(regla)
     return _Fragmento(
         texto=texto,
-        busqueda=_normalizar(texto),
+        busqueda=normalizar(texto),
         es_regla=True,
         objetivo="objetivo" in codigo.casefold() or estado.casefold() == ESTADO_ABIERTO,
         menciona_manager="manager" in normal,
@@ -272,7 +209,7 @@ def _fragmento_regla(celdas: list[str]) -> _Fragmento:
 
 
 def _fragmento_texto(texto: str, titulo: str = "") -> _Fragmento:
-    return _Fragmento(texto=texto, busqueda=_normalizar(texto), titulo=_normalizar(titulo))
+    return _Fragmento(texto=texto, busqueda=normalizar(texto), titulo=normalizar(titulo))
 
 
 def build_knowledge_source(env: Mapping[str, str] | None = None) -> KnowledgeSourcePort:

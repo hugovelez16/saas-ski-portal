@@ -5,6 +5,7 @@ Reglas: ADR-0013 (el rol sale de BD y se aplica el menor privilegio).
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -45,8 +46,14 @@ class KnowledgeSourcePort(ABC):
     """Puerto de la fuente de documentacion. La implementacion real llega con #252."""
 
     @abstractmethod
-    def find_relevant(self, question: str, role: AssistantRole) -> list[str]:
-        """Devuelve los fragmentos de documentacion relevantes para la pregunta y el rol."""
+    def find_relevant(
+        self, question: str, role: AssistantRole, previous_questions: Sequence[str] = ()
+    ) -> list[str]:
+        """Devuelve los fragmentos de documentacion relevantes para la pregunta y el rol.
+
+        `previous_questions` son preguntas anteriores del usuario: dan contexto y pesan menos que la actual.
+        Si ningun fragmento es suficientemente relevante devuelve una lista vacia.
+        """
 
 
 def resolve_assistant_role(is_platform_admin: bool, membership_role: str | None) -> AssistantRole:

@@ -146,14 +146,31 @@ def test_prompts_de_sistema_distintos_por_rol():
     assert len(prompts) == len(AssistantRole)
 
 
-# Spec #251 (prompt): sin documentacion ni historial solo aparece la pregunta
-def test_prompt_de_usuario_sin_docs_ni_historial_solo_incluye_pregunta():
+# #618 (criterio 3): sin documentacion el prompt lo dice en el sitio del bloque "Documentación:"
+def test_prompt_de_usuario_sin_docs_indica_que_no_hay_documentacion():
     prompt = build_user_prompt("como registro mis turnos", [], [])
 
-    texto = _sin_tildes(prompt)
-    assert "como registro mis turnos" in prompt
-    assert "documentacion" not in texto
-    assert "conversacion previa" not in texto
+    assert prompt == ("Documentación:\nNo hay documentación para esta pregunta.\n\nPregunta:\ncomo registro mis turnos")
+
+
+# #618 (criterio 3): con historial y sin docs el aviso precede a la conversacion previa
+def test_prompt_de_usuario_sin_docs_con_historial_mantiene_el_resto():
+    historial = [ConversationTurn(role="user", content="hola")]
+
+    prompt = build_user_prompt("y ahora que", historial, [])
+
+    assert prompt == (
+        "Documentación:\nNo hay documentación para esta pregunta."
+        "\n\nConversación previa:\nUsuario: hola"
+        "\n\nPregunta:\ny ahora que"
+    )
+
+
+# #618 (criterio 3): con documentacion el prompt no cambia
+def test_prompt_de_usuario_con_docs_queda_igual():
+    prompt = build_user_prompt("que hago", [], ["Doc uno", "Doc dos"])
+
+    assert prompt == "Documentación:\nDoc uno\n\nDoc dos\n\nPregunta:\nque hago"
 
 
 # Spec #251 (prompt): los bloques aparecen en orden documentacion, historial y pregunta al final

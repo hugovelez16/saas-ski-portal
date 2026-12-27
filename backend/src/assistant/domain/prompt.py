@@ -28,6 +28,8 @@ _DESCRIPCION_ROL = {
 
 _ETIQUETA_TURNO = {"user": "Usuario", "assistant": "Asistente"}
 
+_SIN_DOCUMENTACION = "No hay documentación para esta pregunta."
+
 
 def build_system_prompt(role: AssistantRole) -> str:
     """Prompt de sistema: la base mas una linea con el rol del usuario."""
@@ -37,11 +39,10 @@ def build_system_prompt(role: AssistantRole) -> str:
 def build_user_prompt(question: str, history: list[ConversationTurn], context_docs: list[str]) -> str:
     """Prompt de usuario con los bloques Documentacion, Conversacion previa y Pregunta (en ese orden).
 
-    Los bloques de documentacion e historial solo aparecen si tienen contenido; la pregunta va siempre al final.
+    El bloque de documentacion va siempre (sin documentos lo dice); el de historial solo si tiene contenido.
+    La pregunta va siempre al final.
     """
-    bloques: list[str] = []
-    if context_docs:
-        bloques.append("Documentación:\n" + "\n\n".join(context_docs))
+    bloques = ["Documentación:\n" + ("\n\n".join(context_docs) or _SIN_DOCUMENTACION)]
     if history:
         lineas = [f"{_ETIQUETA_TURNO.get(turno.role, 'Usuario')}: {turno.content}" for turno in history]
         bloques.append("Conversación previa:\n" + "\n".join(lineas))
