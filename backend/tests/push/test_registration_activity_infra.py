@@ -35,8 +35,14 @@ def _register_audit(db, at: datetime, action: str = AuditAction.USER_REGISTERED)
     db.commit()
 
 
-def _events_of_kind(db) -> list[models.NotificationEvent]:
-    return db.query(models.NotificationEvent).filter_by(kind=KIND).order_by(models.NotificationEvent.created_at).all()
+def _events_of_kind(db, target_user_id) -> list[models.NotificationEvent]:
+    """Avisos pa_user_registered dirigidos a `target_user_id`: otros workers pueden dejar avisos en la BD compartida."""
+    return (
+        db.query(models.NotificationEvent)
+        .filter_by(kind=KIND, target_user_id=target_user_id)
+        .order_by(models.NotificationEvent.created_at)
+        .all()
+    )
 
 
 def _enqueue_use_case(db, at: datetime) -> EnqueuePlatformAdminNotificationUseCase:
@@ -128,11 +134,11 @@ async def test_rafaga_de_altas_produce_avisos_individuales_un_resumen_y_nada_mas
 
     for _ in range(10):
         await _alta(db, NOW)
-    assert len(_events_of_kind(db)) == 10
-    assert all(event.body == NORMAL_BODY for event in _events_of_kind(db))
+    assert len(_events_of_kind(db, admin.id)) == 10
+    assert all(event.body == NORMAL_BODY for event in _events_of_kind(db, admin.id))
 
     await _alta(db, NOW)
-    events = _events_of_kind(db)
+    events = _events_of_kind(db, admin.id)
     summaries = [event for event in events if event.body == SUMMARY_11]
     assert len(events) == 11
     assert len(summaries) == 1
@@ -140,25 +146,25 @@ async def test_rafaga_de_altas_produce_avisos_individuales_un_resumen_y_nada_mas
     assert summaries[0].company_id is None
 
     await _alta(db, NOW)
-    assert len(_events_of_kind(db)) == 11
+    assert len(_events_of_kind(db, admin.id)) == 11
 
 
 async def test_resumen_no_se_repite_dentro_de_la_hora_y_si_se_repite_pasada_la_hora(db):
     """#469 seccion C: el resumen cubre 60 min; a los 59 min no se repite, a los 61 min con rafaga vuelve a salir."""
-    make_user(db, role="admin")
+    admin = make_user(db, role="admin")
     for _ in range(11):
         await _alta(db, NOW)
-    assert len(_events_of_kind(db)) == 11
+    assert len(_events_of_kind(db, admin.id)) == 11
 
     # 59 min despues el resumen sigue dentro de la ventana: el alta no genera nada.
     await _alta(db, NOW + timedelta(minutes=59))
-    assert len(_events_of_kind(db)) == 11
+    assert len(_events_of_kind(db, admin.id)) == 11
 
     # 61 min despues el resumen ya no esta en la ventana; con mas de 10 altas en ella sale otro resumen.
     later = NOW + timedelta(minutes=61)
     for _ in range(11):
         await _alta(db, later)
-    summaries = [event for event in _events_of_kind(db) if event.body == SUMMARY_11]
+    summaries = [event for event in _events_of_kind(db, admin.id) if event.body == SUMMARY_11]
     assert len(summaries) == 2
     assert sorted(_as_utc(event.created_at) for event in summaries) == [NOW, later]
 
