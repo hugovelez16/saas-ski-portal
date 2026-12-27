@@ -342,18 +342,20 @@ export default function ProfilePage() {
             {/* Two-Factor Authentication Section */}
             <TwoFactorCard />
 
-            {/* Notificaciones push (issue #96) */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Notificaciones</CardTitle>
-                <CardDescription>
-                  Este dispositivo recibe avisos de tu cuenta.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <PushSettings />
-              </CardContent>
-            </Card>
+            {/* Notificaciones push (issue #96); sin escritura en ver como (#517, R-ACC-47, R-ACC-101) */}
+            {!user?.isReadOnlyView && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Notificaciones</CardTitle>
+                  <CardDescription>
+                    Este dispositivo recibe avisos de tu cuenta.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <PushSettings />
+                </CardContent>
+              </Card>
+            )}
 
             {/* Avisos de plataforma del administrador (issue #468); se oculta para el resto de roles */}
             <AdminNotificationPreferences />
@@ -385,7 +387,7 @@ export default function ProfilePage() {
 
             <div className="grid grid-cols-1 gap-6">
               {/* Preferencias de avisos push (issue #99) */}
-              {user && (
+              {user && !user.isReadOnlyView && (
                 <Card>
                   <CardHeader>
                     <CardTitle>Preferencias de avisos</CardTitle>

@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Perfil: en "ver como" (modo solo lectura) ya no se muestran el control de notificaciones del dispositivo ni las preferencias de avisos (#517)
 - Panel del gestor: el botón "Añadir Registro" de la tarjeta de hoy abre el diálogo de alta de registro, igual que el de la cabecera (#516)
 - Calendario del gestor: en "ver como" (modo solo lectura) ya no se muestra el botón "Añadir Registro" (#518)
 - Nombre de empresa: el alta y el renombrado rechazan con 422 los caracteres de control (NUL, saltos de línea, tabulador y resto de la categoría Unicode `Cc`) (#534)
