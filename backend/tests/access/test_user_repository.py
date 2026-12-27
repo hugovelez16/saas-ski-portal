@@ -1,17 +1,20 @@
+import os
 import secrets
+import uuid
 from types import SimpleNamespace
 
 import models
 import psycopg2.errors
 import pytest
-from sqlalchemy import text, update
+from database import Base
+from sqlalchemy import create_engine, text, update
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.shared.domain.domain_exceptions import ConflictException
 
-from tests.conftest import engine
 from tests.factories import make_user
 
 
@@ -29,6 +32,29 @@ class _Session:
 
 def _integrity_error(original):
     return IntegrityError("INSERT", {}, original)
+
+
+@pytest.fixture
+def scratch_engine():
+    """Base PostgreSQL desechable en el mismo servidor de test, con el esquema creado con Base.metadata.create_all.
+    Aislada de la base de test compartida: los workers de pytest -n auto no ven los usuarios confirmados por los
+    tests de bloqueo. Al final dispone el engine y borra la base entera con DROP DATABASE ... WITH (FORCE)."""
+    url = make_url(os.environ["TEST_DATABASE_URL"])
+    db_name = f"{url.database}_lock_{uuid.uuid4().hex[:8]}"
+    admin = create_engine(url, isolation_level="AUTOCOMMIT")
+    engine = None
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE DATABASE "{db_name}"'))
+        engine = create_engine(url.set(database=db_name))
+        Base.metadata.create_all(engine)
+        yield engine
+    finally:
+        if engine is not None:
+            engine.dispose()
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE)'))
+        admin.dispose()
 
 
 def test_user_repository_converts_duplicate_functional_index_error_and_rolls_back():
@@ -95,20 +121,21 @@ def test_user_query_compiles_for_update_only_when_requested(db):
 
 
 @pytest.mark.postgres
-async def test_for_update_lock_blocks_second_session_until_first_commits():
+async def test_for_update_lock_blocks_second_session_until_first_commits(scratch_engine):
     """#215, R-ACC-32: get_by_id(for_update=True) bloquea la fila en PostgreSQL. Otra sesion falla con
     LockNotAvailable bajo lock_timeout y, tras el commit de la primera, relee el valor nuevo bajo bloqueo.
-    Usa sesiones independientes (no la fixture `db`, que envuelve todo en una transaccion revertida)."""
+    Usa sesiones independientes sobre `scratch_engine` (base desechable propia, no la fixture `db`, que envuelve
+    todo en una transaccion revertida, ni la base de test compartida). La base entera se borra al terminar."""
     email = f"lock-{secrets.token_hex(8)}@test.com"
-    setup = Session(bind=engine)
+    setup = Session(bind=scratch_engine)
     try:
         user = make_user(setup, email=email)
         user_id = str(user.id)
     finally:
         setup.close()
 
-    sess_a = Session(bind=engine)
-    sess_b = Session(bind=engine)
+    sess_a = Session(bind=scratch_engine)
+    sess_b = Session(bind=scratch_engine)
     try:
         locked_a = await SqlAlchemyUserRepository(sess_a).get_by_id(user_id, for_update=True)
         assert locked_a is not None
@@ -131,29 +158,24 @@ async def test_for_update_lock_blocks_second_session_until_first_commits():
         sess_a.close()
         sess_b.rollback()
         sess_b.close()
-        cleanup = Session(bind=engine)
-        try:
-            cleanup.query(models.User).filter(models.User.id == user_id).delete()
-            cleanup.commit()
-        finally:
-            cleanup.close()
 
 
 @pytest.mark.postgres
-async def test_count_for_update_locks_platform_admin_rows_until_commit():
+async def test_count_for_update_locks_platform_admin_rows_until_commit(scratch_engine):
     """#237, R-ACC-32: count_active_platform_admins(for_update=True) bloquea a los PA activos en PostgreSQL. Otra
     sesion que pide get_by_id(for_update=True) sobre ese PA falla con LockNotAvailable hasta el commit de la primera.
-    Usa sesiones independientes (no la fixture `db`)."""
+    Usa sesiones independientes sobre `scratch_engine` (base desechable propia, no la fixture `db` ni la base de
+    test compartida). La base entera se borra al terminar."""
     email = f"pa-lock-{secrets.token_hex(8)}@test.com"
-    setup = Session(bind=engine)
+    setup = Session(bind=scratch_engine)
     try:
         admin = make_user(setup, email=email, role="admin", password=secrets.token_urlsafe(16))
         admin_id = str(admin.id)
     finally:
         setup.close()
 
-    sess_a = Session(bind=engine)
-    sess_b = Session(bind=engine)
+    sess_a = Session(bind=scratch_engine)
+    sess_b = Session(bind=scratch_engine)
     try:
         active_admins = await SqlAlchemyUserRepository(sess_a).count_active_platform_admins(for_update=True)
         assert active_admins >= 1
@@ -168,9 +190,3 @@ async def test_count_for_update_locks_platform_admin_rows_until_commit():
         sess_a.close()
         sess_b.rollback()
         sess_b.close()
-        cleanup = Session(bind=engine)
-        try:
-            cleanup.query(models.User).filter(models.User.id == admin_id).delete()
-            cleanup.commit()
-        finally:
-            cleanup.close()
