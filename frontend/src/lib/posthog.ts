@@ -82,3 +82,26 @@ export function subscribeRecordingSession(listener: () => void): () => void {
 export function resetRecordingSession(): void {
   cambiarSesionGrabacion(null, false);
 }
+
+// #509: true si la sesion es o ha sido suplantada en esta carga de pagina. Sus eventos no se envian a PostHog.
+export function isImpersonationSeen(): boolean {
+  return bloqueoSuplantacion || sesionSuplantada === true;
+}
+
+const CANAL_SUPLANTACION = "impersonation-started";
+
+// #509: la pestana que inicia una suplantacion avisa a las demas (cookies compartidas) para que dejen de grabar.
+export function announceImpersonationStarted(): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  const canal = new BroadcastChannel(CANAL_SUPLANTACION);
+  canal.postMessage("started");
+  canal.close();
+}
+
+// #509: escucha el aviso de otra pestana. Devuelve la funcion que cancela la escucha.
+export function onImpersonationStartedElsewhere(listener: () => void): () => void {
+  if (typeof BroadcastChannel === "undefined") return () => {};
+  const canal = new BroadcastChannel(CANAL_SUPLANTACION);
+  canal.onmessage = () => listener();
+  return () => canal.close();
+}

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
 import {
   Providers,
+  beforeSendEvent,
   sanitizeEvent,
   shouldRetryQuery,
   stripUrl,
@@ -974,5 +975,77 @@ describe("ApiErrorNotifier con soporte", () => {
       expect.objectContaining({ title: "Sin permiso", description: "No tienes acceso a esta empresa" }),
     );
     expect(toastMock.mock.calls[0][0].action).toBeUndefined();
+  });
+});
+
+// #509: beforeSendEvent descarta los eventos de una sesion suplantada y sanea el resto.
+describe("beforeSendEvent (#509)", () => {
+  const eventoConUrl = () => {
+    const token = crypto.randomUUID();
+    return {
+      uuid: crypto.randomUUID(),
+      event: "$pageview",
+      properties: {
+        $current_url: `https://app.example.test/dashboard?token=${token}#seccion`,
+      },
+    };
+  };
+
+  beforeEach(() => {
+    resetRecordingSession();
+  });
+
+  afterEach(() => {
+    resetRecordingSession();
+  });
+
+  // Sesion no suplantada: el evento pasa saneado (sin query ni hash).
+  it("devuelve el evento saneado para una sesion no suplantada (#509)", () => {
+    setRecordingSession(false);
+    const evento = eventoConUrl();
+
+    const resultado = beforeSendEvent(evento);
+
+    expect(resultado?.properties.$current_url).toBe("https://app.example.test/dashboard");
+  });
+
+  // Sesion suplantada: el evento se descarta (null) y no llega a PostHog.
+  it("devuelve null para una sesion suplantada (#509)", () => {
+    setRecordingSession(true);
+
+    expect(beforeSendEvent(eventoConUrl())).toBeNull();
+  });
+
+  // Latch: tras detectar la suplantacion, una sesion posterior no suplantada sigue descartando eventos.
+  it("sigue devolviendo null tras una sesion no suplantada posterior (#509)", () => {
+    setRecordingSession(true);
+    setRecordingSession(false);
+
+    expect(beforeSendEvent(eventoConUrl())).toBeNull();
+  });
+
+  // Sesion aun sin resolver: no se sabe si es suplantada, el evento se descarta.
+  it("devuelve null mientras la sesion no esta resuelta (#509)", () => {
+    setRecordingSession(null);
+
+    expect(beforeSendEvent(eventoConUrl())).toBeNull();
+  });
+
+  // Tras resetRecordingSession (solo tests) la marca desaparece y los eventos vuelven a enviarse.
+  it("vuelve a enviar eventos saneados al resolverse una sesion normal tras resetRecordingSession (#509)", () => {
+    setRecordingSession(true);
+    resetRecordingSession();
+    setRecordingSession(false);
+
+    const resultado = beforeSendEvent(eventoConUrl());
+
+    expect(resultado?.properties.$current_url).toBe("https://app.example.test/dashboard");
+  });
+
+  // Evento nulo con sesion normal: se mantiene el comportamiento de sanitizeEvent.
+  it("devuelve null para un evento nulo con sesion no suplantada (#509)", () => {
+    setRecordingSession(false);
+
+    expect(beforeSendEvent(null)).toBeNull();
   });
 });

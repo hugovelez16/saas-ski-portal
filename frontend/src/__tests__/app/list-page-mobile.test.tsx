@@ -246,7 +246,8 @@ describe('ListPage en movil (#303)', () => {
 
         for (const label of ['Desde', 'Hasta']) {
             const input = screen.getByLabelText(label);
-            for (const cls of ['min-h-11', 'w-full', 'min-w-0', 'max-w-full', 'appearance-none']) {
+            // appearance: none ya no va en la clase: lo aplica la regla comun de globals.css (#615)
+            for (const cls of ['min-h-11', 'w-full', 'min-w-0', 'max-w-full']) {
                 expect(input).toHaveClass(cls);
             }
             // input -> label (flex) -> div grid

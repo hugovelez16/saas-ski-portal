@@ -455,7 +455,7 @@ export default function ListPage() {
                 aria-label="Desde"
                 value={mobileDateFrom}
                 onChange={(e) => updateMobileDate(e.target.value, mobileDateTo)}
-                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
@@ -465,7 +465,7 @@ export default function ListPage() {
                 aria-label="Hasta"
                 value={mobileDateTo}
                 onChange={(e) => updateMobileDate(mobileDateFrom, e.target.value)}
-                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
           </div>

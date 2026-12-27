@@ -26,6 +26,11 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
 
+### Corregido
+
+- Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
+- Campos de fecha y hora en Safari de iPhone: una regla comun en `globals.css` alinea el valor de los campos `date`, `time`, `datetime-local` y `month` (centrado vertical y a la izquierda, sin hueco inferior), con lo que el filtro movil de turnos ("Desde" y "Hasta") deja de verse roto (#615).
+
 ## [1.4.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer

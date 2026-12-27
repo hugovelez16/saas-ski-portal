@@ -41,6 +41,15 @@ export function stripUrl(value: unknown): unknown {
   }
 }
 
+// #509: sin sesion resuelta o con sesion suplantada no se envian eventos (decision del usuario en la issue;
+// lo conservador es descartar tambien el $pageview inicial anterior a /v2/me). El resto se sanea.
+export function beforeSendEvent(event: CaptureResult | null): CaptureResult | null {
+  if (getRecordingBlocked()) {
+    return null;
+  }
+  return sanitizeEvent(event);
+}
+
 export function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event || !event.properties) {
     return event;
@@ -179,7 +188,7 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
         },
         enable_recording_console_log: false,
         disable_session_recording: excluded,
-        before_send: (event) => sanitizeEvent(event),
+        before_send: (event) => beforeSendEvent(event),
       });
     }
 
