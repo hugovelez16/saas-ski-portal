@@ -34,6 +34,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- El servidor ya no se queda colgado cuando dos peticiones simultáneas de alta de trabajo propio, aceptación de invitación, baja de miembro o cambio de usuario terminan sin guardar: los bloqueos de base de datos se liberan en todas las salidas (#590)
 - El asistente de ayuda deja de recibir documentacion interna: lista cerrada de ficheros, del dominio solo las reglas y sin identificadores, endpoints ni codigos HTTP; las tablas se envian por fila con su encabezado y un fragmento llega a 1200 caracteres (#619)
 - El asistente de ayuda tiene en cuenta las dos preguntas anteriores del usuario al buscar documentación, envía como máximo 4 fragmentos relevantes (ninguno si nada casa) y avisa al modelo cuando no hay documentación (#618)
 - Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
