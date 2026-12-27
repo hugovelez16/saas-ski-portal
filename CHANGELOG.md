@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
+
 ### Cambiado
 
 - Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).

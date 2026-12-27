@@ -2,9 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Ghost, HelpCircle, LifeBuoy, LogOut, Smartphone, User, type LucideIcon } from "lucide-react";
+import { Ghost, HelpCircle, LifeBuoy, LogOut, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
+import { useNovedades } from "@/context/NovedadesContext";
+import { NovedadesPunto } from "@/components/novedades-punto";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useTutorial } from "@/components/help/tutorial";
 import { INSTALL_IPHONE_STEP_ID, resolveIphoneInstallVariant, type IphoneInstallVariant } from "@/lib/help";
@@ -15,6 +17,7 @@ import { cn } from "@/lib/utils";
 // Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y Sesión.
 // Issue #557: sin titulos de grupo y sin las filas Cambiar contexto, Asistente, WhatsApp e Informacion
 // legal (viven en el perfil y en la ayuda de la cabecera, #559) para que la hoja quepa sin scroll.
+// Issue #614: fila Novedades en el grupo Ayuda, con el punto de novedades sin ver.
 export interface MoreSheetItem {
     href: string;
     label: string;
@@ -42,6 +45,7 @@ const getClientInstallVariant = (): IphoneInstallVariant | null =>
 export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
     const { user, logout, stopImpersonation } = useAuth();
     const { openSupportReport } = useSupportReport();
+    const { abrirNovedades } = useNovedades();
     const { start, startAtStep } = useTutorial();
     const installVariant = useSyncExternalStore(
         subscribeNoop,
@@ -125,6 +129,20 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                     <span>Instalar en iPhone</span>
                                 </button>
                             )}
+
+                            <button
+                                type="button"
+                                className={rowClass}
+                                onClick={() => {
+                                    close();
+                                    // Tras cerrar la hoja, Radix devuelve el foco al disparador; las novedades se abren despues.
+                                    setTimeout(abrirNovedades, 0);
+                                }}
+                            >
+                                <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                <span>Novedades</span>
+                                <NovedadesPunto className="ml-auto" />
+                            </button>
 
                             <button
                                 type="button"

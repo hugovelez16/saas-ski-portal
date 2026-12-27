@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NovedadesDialog } from "@/components/novedades-dialog";
 import { AppVersion } from "@/components/app-version";
+import { NovedadesProvider } from "@/context/NovedadesContext";
 import { compararVersiones, NOVEDADES, ordenarNovedades, type Novedad } from "@/content/novedades";
 
 const DESORDENADAS: Novedad[] = [
@@ -104,14 +105,22 @@ describe("NovedadesDialog", () => {
 
 describe("AppVersion con novedades", () => {
     it("no muestra las novedades hasta pulsar la version", () => {
-        render(<AppVersion />);
+        render(
+            <NovedadesProvider>
+                <AppVersion />
+            </NovedadesProvider>,
+        );
 
         expect(screen.getByTestId("app-version").tagName).toBe("BUTTON");
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("abre las novedades al pulsar y las cierra con la X", () => {
-        render(<AppVersion />);
+        render(
+            <NovedadesProvider>
+                <AppVersion />
+            </NovedadesProvider>,
+        );
 
         fireEvent.click(screen.getByTestId("app-version"));
         expect(screen.getByRole("dialog", { name: "Novedades" })).toBeInTheDocument();
@@ -121,7 +130,11 @@ describe("AppVersion con novedades", () => {
     });
 
     it("es un boton enfocable que se cierra con Escape", () => {
-        render(<AppVersion />);
+        render(
+            <NovedadesProvider>
+                <AppVersion />
+            </NovedadesProvider>,
+        );
 
         const boton = screen.getByTestId("app-version");
         boton.focus();
