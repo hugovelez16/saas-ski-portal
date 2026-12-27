@@ -31,6 +31,13 @@ ARCHIVOS_DOMINIO = (
 )
 ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
 ARCHIVO_CON_PREAMBULO = "planes-y-precios.md"
+ARCHIVO_MAPA = "mapa-de-pantallas.md"
+# Secciones ## del mapa (titulo exacto del encabezado) que no llegan a ciertos roles (#621). Sus ### y su
+# texto propio heredan la restriccion. El administrador de plataforma ve todo.
+RESTRICCIONES_MAPA: Mapping[str, frozenset[AssistantRole]] = {
+    "Gestor (manager)": frozenset({AssistantRole.WORKER}),
+    "Administrador de plataforma": frozenset({AssistantRole.WORKER, AssistantRole.MANAGER}),
+}
 # Columnas de tabla que describen el codigo, no el producto (encabezados normalizados).
 COLUMNAS_OMITIDAS = frozenset({"nombre en codigo", "donde vive"})
 ESTADO_RETIRADA = "retirada"
@@ -75,6 +82,8 @@ class _Fragmento:
     menciona_manager: bool = False
     menciona_pa: bool = False
     menciona_worker: bool = False
+    # Roles a los que no se devuelve el fragmento (solo secciones del mapa de pantallas, #621).
+    excluidos: frozenset[AssistantRole] = frozenset()
 
 
 class MarkdownKnowledgeSource(KnowledgeSourcePort):
@@ -96,9 +105,10 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
     def find_relevant(
         self, question: str, role: AssistantRole, previous_questions: Sequence[str] = ()
     ) -> list[str]:
+        visibles = [fragmento for fragmento in self._cargar() if role not in fragmento.excluidos]
         textos = [
             _mostrar(fragmento, role, self._max_fragment_chars)
-            for fragmento in ordenar(self._cargar(), question, previous_questions)
+            for fragmento in ordenar(visibles, question, previous_questions)
         ]
         return self._limitar(textos)
 
@@ -135,7 +145,8 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
                 if ruta.parent.name == "dominio":
                     fragmentos.extend(_parsear_reglas(contenido))
                 else:
-                    fragmentos.extend(_parsear_secciones(contenido, ruta.name == ARCHIVO_CON_PREAMBULO))
+                    restricciones = RESTRICCIONES_MAPA if ruta.name == ARCHIVO_MAPA else {}
+                    fragmentos.extend(_parsear_secciones(contenido, ruta.name == ARCHIVO_CON_PREAMBULO, restricciones))
             self._fragmentos = fragmentos
         return self._fragmentos
 
@@ -194,18 +205,22 @@ def _parsear_reglas(contenido: str) -> list[_Fragmento]:
     return fragmentos
 
 
-def _parsear_secciones(contenido: str, con_preambulo: bool) -> list[_Fragmento]:
-    """Un fragmento por fila de tabla y otro con el texto de cada seccion (## o ###)."""
+def _parsear_secciones(contenido: str, con_preambulo: bool, restricciones: Mapping) -> list[_Fragmento]:
+    """Un fragmento por fila de tabla y otro con el texto de cada seccion (## o ###).
+
+    `restricciones` indica, por titulo de seccion ##, los roles excluidos; un ### hereda el de su ## padre.
+    """
     fragmentos: list[_Fragmento] = []
     titulo = ""
     texto_seccion: list[str] = []
     cabecera: list[str] = []
     cargar = con_preambulo
+    excluidos: frozenset[AssistantRole] = frozenset()
 
     def anadir(cuerpo: str) -> None:
         if cuerpo:
             base = f"{titulo}: {cuerpo}" if titulo else cuerpo
-            fragmentos.append(_fragmento_texto(base, titulo))
+            fragmentos.append(_fragmento_texto(base, titulo, excluidos))
 
     def cerrar_seccion() -> None:
         anadir(sanear(" ".join(texto_seccion)))
@@ -217,6 +232,8 @@ def _parsear_secciones(contenido: str, con_preambulo: bool) -> list[_Fragmento]:
         if encabezado:
             cerrar_seccion()
             titulo = sanear(encabezado.group(2))
+            if len(encabezado.group(1)) == 2:
+                excluidos = restricciones.get(encabezado.group(2), frozenset())
             cabecera = []
             cargar = True
         elif not cargar or not limpia:
@@ -264,8 +281,8 @@ def _fragmento_regla(celdas: list[str], texto: str) -> _Fragmento:
     )
 
 
-def _fragmento_texto(texto: str, titulo: str = "") -> _Fragmento:
-    return _Fragmento(texto=texto, busqueda=normalizar(texto), titulo=normalizar(titulo))
+def _fragmento_texto(texto: str, titulo: str = "", excluidos: frozenset[AssistantRole] = frozenset()) -> _Fragmento:
+    return _Fragmento(texto=texto, busqueda=normalizar(texto), titulo=normalizar(titulo), excluidos=excluidos)
 
 
 def build_knowledge_source(env: Mapping[str, str] | None = None) -> KnowledgeSourcePort:

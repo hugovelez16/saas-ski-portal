@@ -20,12 +20,34 @@ class AssistantRole(StrEnum):
     PLATFORM_ADMIN = "platform_admin"
 
 
+class CompanyMode(StrEnum):
+    """Tipo de empresa activa del usuario: gestionada (el gestor registra turnos) o autonoma (#621)."""
+
+    MANAGED = "managed"
+    AUTONOMOUS = "autonomous"
+
+
+class Device(StrEnum):
+    """Dispositivo desde el que escribe el usuario; cambia el recorrido de pantallas que se explica (#621)."""
+
+    MOBILE = "mobile"
+    DESKTOP = "desktop"
+
+
 @dataclass(frozen=True)
 class ConversationTurn:
     """Turno de la conversacion previa. `role` es "user" o "assistant"."""
 
     role: str
     content: str
+
+
+@dataclass(frozen=True)
+class AssistantReply:
+    """Respuesta al usuario. `needs_human` indica que el asistente deriva el caso a una persona (#621)."""
+
+    answer: str
+    needs_human: bool
 
 
 class AssistantPort(ABC):
@@ -38,8 +60,11 @@ class AssistantPort(ABC):
         role: AssistantRole,
         history: list[ConversationTurn],
         context_docs: list[str],
+        company_mode: CompanyMode | None = None,
+        device: Device | None = None,
     ) -> str:
-        """Devuelve la respuesta en texto para la pregunta, el rol, el historial y los documentos dados."""
+        """Devuelve la respuesta en texto para la pregunta, el rol, el historial, los documentos, el tipo de
+        empresa y el dispositivo dados. `company_mode` y `device` pueden ser None si no se conocen."""
 
 
 class KnowledgeSourcePort(ABC):
