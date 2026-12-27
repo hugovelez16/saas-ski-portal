@@ -18,6 +18,7 @@ from contracts import (
     validate_allowed_email_domain,
     validate_not_disposable_email,
 )
+from sqlalchemy import or_, select
 from src.work_log.application.use_cases.create_work_log import CreateWorkLogUseCase
 from src.work_log.domain.services.overlap import find_overlaps
 from src.work_log.domain.services.work_log_calculation_service import calculate_work_log
@@ -51,15 +52,19 @@ def _demo_company(db, *, tax_config: dict | None = None) -> models.Company:
     )
 
 
-def _snapshot_db(db) -> tuple[dict, dict, dict]:
+def _snapshot_db(db, company_id) -> tuple[dict, dict, dict]:
+    # Issue #676: acotado a la empresa Demo; otros tests/workers comparten la BD en CI y sus datos no deben alterarla.
     db.expire_all()
+    member_user_ids = select(models.CompanyMember.user_id).where(models.CompanyMember.company_id == company_id)
     users = {
         str(u.id): (u.email, u.role.value, u.is_active)
-        for u in db.query(models.User).all()
+        for u in db.query(models.User)
+        .filter(or_(models.User.id.in_(member_user_ids), models.User.email.endswith(".demo@example.com")))
+        .all()
     }
     members = {
         (str(m.user_id), str(m.company_id)): (m.role.value, m.is_active, m.is_gross, repr(m.rates_config))
-        for m in db.query(models.CompanyMember).all()
+        for m in db.query(models.CompanyMember).filter(models.CompanyMember.company_id == company_id).all()
     }
     logs = {
         str(w.id): (
@@ -73,7 +78,7 @@ def _snapshot_db(db) -> tuple[dict, dict, dict]:
             float(w.gross_amount),
             float(w.net_amount) if w.net_amount is not None else None,
         )
-        for w in db.query(models.WorkLog).all()
+        for w in db.query(models.WorkLog).filter(models.WorkLog.company_id == company_id).all()
     }
     return users, members, logs
 
@@ -255,16 +260,19 @@ def test_demo_jornada_declares_dieta_as_fixed_option_and_members_only_carry_valu
 
 
 def test_idempotent_second_run_does_not_duplicate(db, script):
-    _demo_company(db)
+    demo = _demo_company(db)
 
     first = script.run(db, dry_run=False, reference_date=date(2026, 3, 15))
-    snap_after_first = _snapshot_db(db)
+    snap_after_first = _snapshot_db(db, demo.id)
     second = script.run(db, dry_run=False, reference_date=date(2026, 3, 15))
-    snap_after_second = _snapshot_db(db)
+    snap_after_second = _snapshot_db(db, demo.id)
 
     assert first.users_created == 12
     assert first.memberships_created == 12
     assert first.work_logs_created > 0
+    # La instantanea acotada no puede estar vacia: la igualdad pasaria sin comprobar nada.
+    assert len(snap_after_first[1]) == 12
+    assert len(snap_after_first[2]) == first.work_logs_created
 
     assert second.worklog_definitions_added == 0
     assert second.users_created == 0
@@ -272,6 +280,35 @@ def test_idempotent_second_run_does_not_duplicate(db, script):
     assert second.rates_updated == 0
     assert second.work_logs_created == 0
     assert snap_after_second == snap_after_first
+
+
+def test_idempotent_snapshot_ignores_data_of_other_companies(db, script):
+    # Issue #676: la instantanea de idempotencia (#334) solo mira la empresa Demo;
+    # datos de otra empresa confirmados entre dos ejecuciones no deben alterarla.
+    demo = _demo_company(db)
+    script.run(db, dry_run=False, reference_date=date(2026, 3, 15))
+    snap_before = _snapshot_db(db, demo.id)
+
+    other = make_company(
+        db,
+        name="Escuela Ajena",
+        tax_config={"IRPF": 0.12},
+        worklog_definitions={"clase": {"unit": "hours", "label": "Clase", "options": [], "is_active": True}},
+    )
+    other_user = make_user(db)
+    make_member(
+        db,
+        other_user,
+        other,
+        rates_config={"clase": {"base_rate": 35.0, "tax_overrides": {}}},
+        is_gross=False,
+    )
+    make_work_log(db, other_user, other, type="clase", start_date=date(2026, 3, 10), end_date=date(2026, 3, 10))
+
+    script.run(db, dry_run=False, reference_date=date(2026, 3, 15))
+    snap_after = _snapshot_db(db, demo.id)
+
+    assert snap_after == snap_before
 
 
 def test_only_touches_demo_company_leaves_other_company_untouched(db, script):
@@ -325,8 +362,8 @@ def test_only_touches_demo_company_leaves_other_company_untouched(db, script):
 
 @pytest.mark.parametrize("env_value", ["production", "prod", "PRODUCTION", " Prod "])
 def test_refuses_production_environment(db, script, monkeypatch, capsys, env_value):
-    _demo_company(db)
-    before = _snapshot_db(db)
+    demo = _demo_company(db)
+    before = _snapshot_db(db, demo.id)
     monkeypatch.setenv("ENVIRONMENT", env_value)
 
     with pytest.raises(RuntimeError):
@@ -337,19 +374,19 @@ def test_refuses_production_environment(db, script, monkeypatch, capsys, env_val
 
     assert code != 0
     assert "[ERROR]" in captured.err
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, demo.id) == before
 
 
 def test_dry_run_counts_without_writing(db, script):
     demo = _demo_company(db)
     defs_before = dict(demo.worklog_definitions)
-    snap_before = _snapshot_db(db)
+    snap_before = _snapshot_db(db, demo.id)
 
     dry = script.run(db, dry_run=True, reference_date=date(2026, 3, 15))
 
     db.refresh(demo)
     assert dict(demo.worklog_definitions) == defs_before
-    assert _snapshot_db(db) == snap_before
+    assert _snapshot_db(db, demo.id) == snap_before
     assert dry.users_created == 12
     assert dry.memberships_created == 12
     assert dry.worklog_definitions_added == 2
@@ -385,17 +422,17 @@ def test_main_cli_dry_run_apply_and_missing_demo(db, script, own_session, capsys
     assert script.main([]) == 1
     assert "[ERROR]" in capsys.readouterr().err
 
-    _demo_company(db)
-    snap_before = _snapshot_db(db)
+    demo = _demo_company(db)
+    snap_before = _snapshot_db(db, demo.id)
 
     assert script.main(["--dry-run"]) == 0
     out_dry = capsys.readouterr().out
     assert "--dry-run" in out_dry
-    assert _snapshot_db(db) == snap_before
+    assert _snapshot_db(db, demo.id) == snap_before
 
     assert script.main([]) == 0
-    assert _snapshot_db(db) != snap_before
-    snap_after = _snapshot_db(db)
+    assert _snapshot_db(db, demo.id) != snap_before
+    snap_after = _snapshot_db(db, demo.id)
 
     assert script.main([]) == 0
-    assert _snapshot_db(db) == snap_after
+    assert _snapshot_db(db, demo.id) == snap_after
