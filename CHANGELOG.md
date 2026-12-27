@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Tests del frontend: los fallos intermitentes de `npm test` (selector de fecha del calendario y otros tests de jsdom) venian de superar el plazo de 5 s por defecto con la CPU cargada; el plazo de cada test pasa a 20 s y el de las esperas por condicion (`findBy*`, `waitFor`) a 10 s (#647)
+
 ## [1.5.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer
