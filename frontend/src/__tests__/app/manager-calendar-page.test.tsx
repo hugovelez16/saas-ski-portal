@@ -8,6 +8,9 @@ import ManagerCalendarPage from '@/app/(app)/manager/calendar/page';
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
 const detailsDialogProps = vi.hoisted(() => ({ current: null as any }));
 const addDialogProps = vi.hoisted(() => ({ current: null as any }));
+const authUser = vi.hoisted(() => ({
+    current: { id: 'u-manager', activeCompanyId: 'c1', activeRole: 'manager', isReadOnlyView: false } as any,
+}));
 const todayStr = vi.hoisted(() => {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -22,7 +25,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/context/AuthContext', () => ({
     useAuth: () => ({
-        user: { id: 'u-manager', activeCompanyId: 'c1', activeRole: 'manager' },
+        user: authUser.current,
         loading: false,
     }),
 }));
@@ -112,6 +115,22 @@ describe('Calendario del manager', () => {
         calendarProps.current = null;
         detailsDialogProps.current = null;
         addDialogProps.current = null;
+        authUser.current = { id: 'u-manager', activeCompanyId: 'c1', activeRole: 'manager', isReadOnlyView: false };
+    });
+
+    // #518 / R-ACC-47: el boton Añadir Registro solo aparece fuera del modo solo lectura
+    it('#518 R-ACC-47: el manager sin solo lectura ve el boton Añadir Registro', async () => {
+        render(<ManagerCalendarPage />, { wrapper });
+
+        expect(await screen.findByRole('button', { name: 'Añadir Registro' })).not.toBeNull();
+    });
+
+    it('#518 R-ACC-47: en modo solo lectura no aparece el boton Añadir Registro', async () => {
+        authUser.current = { ...authUser.current, isReadOnlyView: true };
+        render(<ManagerCalendarPage />, { wrapper });
+
+        await screen.findByRole('button', { name: 'Semana' });
+        expect(screen.queryByRole('button', { name: 'Añadir Registro' })).toBeNull();
     });
 
     it('R-ACC-78: abre por defecto en el parte diario por monitor con colores distintos e importes visibles', async () => {

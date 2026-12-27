@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Trash2, Save } from "lucide-react";
 import { parsePercentNumber } from "@/components/admin/tax-overrides-fields";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 export const TAX_NAME_MAX = 50;
 export const TAX_MAX_ENTRIES = 20;
@@ -90,18 +91,33 @@ export function taxRowsToConfig(rows: TaxRow[]): Record<string, number> {
     return out;
 }
 
+/** Forma comparable de las filas: sin espacios, valor numerico y sin depender del orden. */
+function comparableRows(rows: TaxRow[]): string {
+    const normalized = rows.map((row) => {
+        const parsed = parsePercentNumber(row.value);
+        return [row.key.trim(), Number.isFinite(parsed) ? parsed : row.value.trim()] as const;
+    });
+    return JSON.stringify([...normalized].sort((a, b) => a[0].localeCompare(b[0])));
+}
+
 interface TaxConfigBuilderProps {
     initialValue: Record<string, number>;
     onSave: (value: Record<string, number>) => void;
+    saving?: boolean;
 }
 
-export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps) {
-    const [rows, setRows] = useState<TaxRow[]>([]);
+export function TaxConfigBuilder({ initialValue, onSave, saving = false }: TaxConfigBuilderProps) {
+    const [rows, setRows] = useState<TaxRow[]>(() => taxConfigToRows(initialValue));
+    // Referencia guardada: cambia a la vez que las filas para no marcar cambios al recargar.
+    const [baseline, setBaseline] = useState<TaxRow[]>(() => taxConfigToRows(initialValue));
     const [errors, setErrors] = useState<Record<number, TaxRowErrors>>({});
     const [globalError, setGlobalError] = useState<string | undefined>();
+    const dirty = comparableRows(rows) !== comparableRows(baseline);
+    useUnsavedChanges(dirty);
 
     useEffect(() => {
         setRows(taxConfigToRows(initialValue));
+        setBaseline(taxConfigToRows(initialValue));
         setErrors({});
         setGlobalError(undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,7 +235,7 @@ export function TaxConfigBuilder({ initialValue, onSave }: TaxConfigBuilderProps
                     <Plus className="h-4 w-4 mr-2" />
                     Añadir impuesto
                 </Button>
-                <Button type="button" onClick={handleSave} className="min-w-[120px]">
+                <Button type="button" onClick={handleSave} disabled={!dirty || saving} className="min-w-[120px]">
                     <Save className="h-4 w-4 mr-2" />
                     Guardar
                 </Button>

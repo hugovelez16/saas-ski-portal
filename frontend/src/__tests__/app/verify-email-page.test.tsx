@@ -67,7 +67,7 @@ describe("VerifyEmailPage", () => {
 
     expect(await screen.findByText(/caducado|ya se ha usado/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pendiente@escuela.es" } });
+    fireEvent.change(screen.getByLabelText("Correo electrónico"),{ target: { value: "pendiente@escuela.es" } });
     fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     await waitFor(() => {
@@ -84,5 +84,28 @@ describe("VerifyEmailPage", () => {
 
     expect(screen.getByText(/enlace no válido/i)).toBeInTheDocument();
     expect(verifyEmailMock).not.toHaveBeenCalled();
+  });
+
+  // Issue #532: "Volver a iniciar sesion" con href /login en los estados verificando y caducado.
+  describe("enlace Volver a iniciar sesión (#532)", () => {
+    // R-AUTH-VER-01: mientras se verifica el correo el enlace de vuelta ya esta disponible
+    it("muestra Volver a iniciar sesión con href /login mientras se verifica el correo", () => {
+      verifyEmailMock.mockReturnValueOnce(new Promise(() => {}));
+
+      render(<VerifyEmailPage />);
+
+      expect(screen.getByText("Verificando tu correo...")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Volver a iniciar sesión" })).toHaveAttribute("href", "/login");
+    });
+
+    // R-AUTH-VER-03: con el enlace caducado tambien se ofrece volver a iniciar sesion
+    it("muestra Volver a iniciar sesión con href /login cuando el enlace ha caducado", async () => {
+      verifyEmailMock.mockRejectedValueOnce({ response: { status: 400 } });
+
+      render(<VerifyEmailPage />);
+
+      expect(await screen.findByText(/caducado|ya se ha usado/i)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Volver a iniciar sesión" })).toHaveAttribute("href", "/login");
+    });
   });
 });

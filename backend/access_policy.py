@@ -17,6 +17,11 @@ VIEW_AS_WRITE_ALLOWLIST = frozenset({"/v2/auth/switch-scope", "/v2/auth/logout",
 IMPERSONATION_WRITE_ALLOWLIST = frozenset(
     {"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/stop-impersonation"}
 )
+# R-ACC-107: con el cambio de contrasena pendiente solo se admiten estas rutas. No figuran refresh-token,
+# logout, verify-2fa ni stop-impersonation porque no pasan por get_verified_user (no se comprueba aqui).
+PASSWORD_CHANGE_ALLOWLIST = frozenset(
+    {("GET", "/v2/me"), ("POST", "/v2/me/change-password"), ("POST", "/v2/me/password-setup-email")}
+)
 
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_FORBIDDEN = "No tienes permisos para esta accion"
@@ -28,6 +33,7 @@ MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si er
 MSG_CREATE_OWN_COMPANY_FORBIDDEN = "Solo los usuarios normales pueden dar de alta trabajos propios"
 MSG_VIEW_AS_READONLY = "Modo 'ver como' de solo lectura: sal del modo para modificar datos"
 MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
+MSG_PASSWORD_CHANGE_REQUIRED = "Debes cambiar tu contrasena antes de continuar"
 
 _ROLE_RANK = {ROLE_WORKER: 1, ROLE_MANAGER: 2}
 
@@ -71,6 +77,15 @@ def assert_impersonation_read_only(token_scope: str | None, method: str, path: s
         normalized_path = path.removeprefix("/api") if path.startswith("/api/") else path
         if path not in IMPERSONATION_WRITE_ALLOWLIST and normalized_path not in IMPERSONATION_WRITE_ALLOWLIST:
             raise PolicyError(403, MSG_IMPERSONATION_READONLY)
+
+
+def assert_password_change_done(must_change_password: bool, token_scope: str | None, method: str, path: str) -> None:
+    """Con el cambio de contrasena pendiente solo se admite la lista blanca; la suplantacion queda exenta (R-ACC-107)."""
+    if not must_change_password or token_scope == "impersonated":
+        return
+    normalized_path = path.removeprefix("/api") if path.startswith("/api/") else path
+    if (method.upper(), normalized_path) not in PASSWORD_CHANGE_ALLOWLIST:
+        raise PolicyError(403, MSG_PASSWORD_CHANGE_REQUIRED)
 
 
 def _rank(role: str | None) -> int:

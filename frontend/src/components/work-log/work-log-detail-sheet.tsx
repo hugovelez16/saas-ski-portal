@@ -46,6 +46,15 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
         .filter(([, value]) => Boolean(value))
         .map(([key]) => key);
     const canEdit = canEditWorkLog(log);
+    // Issue #548: desglose de pluses desde el snapshot (solo empresas autonomas, donde se ven importes).
+    const displayLines: Array<{ label?: unknown; value?: unknown; type?: unknown }> = Array.isArray(log.calculationSnapshot?.display_lines)
+        ? log.calculationSnapshot.display_lines
+        : [];
+    const extraLines = isManaged ? [] : displayLines.filter((line) => line?.type === "extra");
+    // Issue #554: plus marcado que no se sumo al turno por no tener importe en la tarifa.
+    const missingExtras: string[] = Array.isArray(log.calculationSnapshot?.missing_extras)
+        ? log.calculationSnapshot.missing_extras
+        : [];
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -98,7 +107,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
 
                     {activeOptions.length > 0 && (
                         <div className="space-y-2">
-                            <h4 className="border-b pb-1 font-semibold">Opciones activas</h4>
+                            <h4 className="border-b pb-1 font-semibold">Pluses activos</h4>
                             <div className="flex flex-wrap gap-2">
                                 {activeOptions.map((option) => (
                                     <span key={option} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
@@ -106,6 +115,32 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                                     </span>
                                 ))}
                             </div>
+                        </div>
+                    )}
+
+                    {extraLines.length > 0 && (
+                        <div className="space-y-2">
+                            <h4 className="border-b pb-1 font-semibold">Desglose de pluses</h4>
+                            <ul className="space-y-1">
+                                {extraLines.map((line, index) => (
+                                    <li key={`${String(line.label)}-${index}`} className="flex items-baseline justify-between gap-3">
+                                        <span className="min-w-0 break-words">{String(line.label ?? "")}</span>
+                                        <span className="whitespace-nowrap font-medium" data-sensitive>
+                                            {formatCurrency(Number(line.value) || 0)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    {missingExtras.length > 0 && (
+                        <div className="space-y-1">
+                            {missingExtras.map((extra) => (
+                                <p key={extra} className="text-xs text-amber-700">
+                                    {`El plus ${extra} no tiene importe en la tarifa y no se ha sumado al turno`}
+                                </p>
+                            ))}
                         </div>
                     )}
 

@@ -26,7 +26,7 @@ fichero. Las reglas con origen S, T o P vienen de las decisiones de la revision 
 | `start_time`, `end_time` | hora | No | Horas del turno; sin ellas el turno cubre el dia completo a efectos de solape |
 | `duration` | numerico | No | Duracion en la unidad del tipo (horas, dias o fija) |
 | `gross_amount`, `net_amount` | numerico | Si (R-TUR-16) | Importes guardados del turno, calculados al crear y al recalcular |
-| `extra_data` | JSON | No | Extras dinamicos (`has_night`...) y `group_id` del grupo |
+| `extra_data` | JSON | No | Extras dinamicos (`has_night`...), pluses activados (`opciones`), cantidad de los pluses por unidad (`cantidades`, R-TAR-20) y `group_id` del grupo |
 | `description` | texto | No | Texto libre |
 | `calculation_snapshot` | JSON | No | Copia de tarifas, definiciones e impuestos usados (R-TUR-19) |
 | `created_at`, `updated_at` | fecha y hora | Si | Control |
@@ -102,7 +102,7 @@ En estas reglas, "ver" significa que el servidor devuelve el dato (ronda 2, 4.1)
 | ID | Regla | Estado | Origen |
 |---|---|---|---|
 | R-TUR-33 | Aprobacion de turnos y cierre de periodo: aplazados hasta que un cliente lo pida, sin estados nuevos | Cerrado (aplazado) | 6.2, 10, O24, Repaso 2026-11-25 |
-| R-TUR-34 | Aceptacion de turnos en empresa gestionada y cantidad editable de cada plus por turno: aplazados hasta que un cliente lo pida | Cerrado (aplazado) | S7, S5, O24, Repaso 2026-11-25 |
+| R-TUR-34 | Aceptacion de turnos en empresa gestionada: aplazada hasta que un cliente lo pida. Cantidad editable de cada plus por unidad en el turno: implementada segun R-TAR-20 (`extra_data.cantidades`); cambiarla recalcula el importe con el snapshot del turno (R-TUR-19) y editar otros campos lo conserva. Una edicion que envia `extra_data` sin `cantidades` en un turno que las tenia cuenta como cambio: se recalcula con la duracion | Cerrado (aceptacion aplazada) | S7, S5, O24, Repaso 2026-11-25, #548 |
 
 ## Casos limite
 

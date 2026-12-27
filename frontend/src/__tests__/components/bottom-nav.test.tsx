@@ -351,3 +351,37 @@ describe('BottomNav con teclado virtual (#337)', () => {
         expect(nav).not.toHaveAttribute('aria-hidden');
     });
 });
+
+describe('BottomNav en horizontal de telefono (#562)', () => {
+    beforeEach(() => {
+        vi.mocked(usePathname).mockReturnValue('/');
+        setPermissions(true);
+    });
+
+    it('los enlaces de la barra usan barra compacta en horizontal (min-h-12 y fila)', () => {
+        // #562: en horizontal la barra inferior se compacta; los enlaces pasan a 48 px y a icono y texto en linea
+        renderNav();
+
+        const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+        const links = within(nav).getAllByRole('link');
+        expect(links.length).toBeGreaterThan(0);
+        links.forEach((link) => expect(link).toHaveClass('landscape:min-h-12', 'landscape:flex-row'));
+    });
+
+    it('el boton "Más" usa la misma barra compacta en horizontal', () => {
+        // #562: "Más" comparte la clase de pestana y debe compactarse igual que los enlaces
+        renderNav();
+
+        const more = within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('button', { name: 'Más' });
+        expect(more).toHaveClass('landscape:min-h-12', 'landscape:flex-row');
+    });
+
+    it('el boton "Añadir registro" se reduce a 44 px en horizontal y pierde el desplazamiento vertical', () => {
+        // #562: el "+" de 56 px no cabe en 390 px de alto; en horizontal pasa a 44 px sin margen negativo
+        setPermissions(true);
+        renderNav();
+
+        const addButton = screen.getByRole('button', { name: 'Añadir registro' });
+        expect(addButton).toHaveClass('landscape:mt-0', 'landscape:h-11', 'landscape:w-11');
+    });
+});

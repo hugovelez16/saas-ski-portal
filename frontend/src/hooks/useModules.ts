@@ -18,7 +18,7 @@ export function useModules(companyId?: string) {
     const { data: modules = [], isLoading } = useQuery<AppModule[]>({
         queryKey: ["myModules", user?.id, activeCompanyId],
         queryFn: () => getMyModules(activeCompanyId),
-        enabled: !!user,
+        enabled: !!user && !user.mustChangePassword,
         staleTime: 5 * 60 * 1000, // 5 minutos — los módulos cambian poco
     });
 

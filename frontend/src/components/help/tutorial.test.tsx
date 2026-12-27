@@ -7,6 +7,8 @@ import {
   hasSeenInstallGuide,
   markInstallGuideSeen,
   INSTALL_IPHONE_STEP_ID,
+  getTutorialSteps,
+  type HelpRole,
 } from "@/lib/help";
 
 let mockUser: Record<string, unknown> | null = null;
@@ -331,5 +333,43 @@ describe("TutorialProvider", () => {
       fireEvent.click(screen.getByRole("button", { name: "Iniciar" }));
       expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
     });
+  });
+});
+
+// Issue #543: el tutorial documenta los trabajos propios (cambio de contexto y renombrado).
+function findStep(role: HelpRole, mobile: boolean, id: string): string {
+  const step = getTutorialSteps(role, mobile).find((s) => s.id === id);
+  if (!step) throw new Error(`Falta el paso "${id}" (rol ${role}, movil ${mobile})`);
+  return step.description;
+}
+
+describe("contenido del tutorial sobre trabajos propios (#543)", () => {
+  // R-543-01: escritorio, paso "context" de worker y manager.
+  for (const role of ["worker", "manager"] as const) {
+    it(`escritorio (${role}): el paso context documenta el cambio de contexto y el renombrado de trabajos propios`, () => {
+      const description = findStep(role, false, "context");
+      expect(description).toContain("Cambiar contexto");
+      expect(description).toContain("trabajo propio");
+      expect(description).toMatch(/renombr/i);
+    });
+  }
+
+  // R-543-02: movil, paso "more" de worker y manager; sin referencias a panel lateral.
+  for (const role of ["worker", "manager"] as const) {
+    it(`movil (${role}): el paso more documenta el cambio de contexto y el renombrado, sin hablar de panel lateral`, () => {
+      const description = findStep(role, true, "more");
+      expect(description).toContain("Cambiar contexto");
+      expect(description).toContain("trabajo propio");
+      expect(description).toMatch(/renombr/i);
+      expect(description).not.toMatch(/lateral|sidebar|panel/i);
+    });
+  }
+
+  // R-543-03: admin no gestiona trabajos propios; ningun paso lo menciona (escritorio y movil).
+  it.each([false, true])("admin (movil=%s): ningun paso menciona trabajos propios", (mobile) => {
+    const steps = getTutorialSteps("admin", mobile);
+    for (const step of steps) {
+      expect(step.description, `paso ${step.id}`).not.toContain("trabajo propio");
+    }
   });
 });

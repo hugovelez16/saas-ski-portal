@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ProfilePage from "@/app/(app)/profile/page";
 
@@ -29,6 +29,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/hooks/use-toast", () => ({
     useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/components/auth/scope-selection-dialog", () => ({
+    ScopeSelectionDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Selector de contexto" /> : null),
 }));
 
 vi.mock("@/components/auth/two-factor-card", () => ({
@@ -104,5 +108,26 @@ describe("ProfilePage: boton Logout segun el shell (#327)", () => {
 
         expect(await screen.findByText("Datos personales")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
+    });
+
+    // Issue #557: "Cambiar contexto" sale de la hoja "Más" y vive en el perfil movil.
+    it("con useMobileLayout=true muestra Cambiar contexto y abre el selector", async () => {
+        layoutState.mobile = true;
+
+        renderProfile();
+
+        const button = await screen.findByRole("button", { name: "Cambiar contexto" });
+        expect(button.className).toContain("min-h-11");
+        fireEvent.click(button);
+        expect(await screen.findByRole("dialog", { name: "Selector de contexto" })).toBeInTheDocument();
+    });
+
+    it("con useMobileLayout=false no muestra Cambiar contexto (esta en el menu lateral)", async () => {
+        layoutState.mobile = false;
+
+        renderProfile();
+
+        expect(await screen.findByText("Datos personales")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cambiar contexto" })).toBeNull();
     });
 });

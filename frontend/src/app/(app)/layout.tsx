@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
 import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
+import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
@@ -134,10 +135,10 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     // Company Selection Guard (Legacy removed as we now use context switching)
 
     // Fetch My Companies (Used for both Manager and Worker special access)
-    const { data: myCompanies = [] } = useQuery<MyCompany[]>({
+    const { data: myCompanies = [], isLoading: loadingCompanies } = useQuery<MyCompany[]>({
         queryFn: getMyCompanies,
         queryKey: ['myCompanies'],
-        enabled: !!user
+        enabled: !!user && !user.mustChangePassword
     });
 
     // ... (managedCompanies removed as legacy switcher is gone)
@@ -327,6 +328,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           ? "Perfil"
           : "Vesotel";
 
+    // Issue #532: sin "Volver" en las raices de la barra; en el resto, reserva al padre mas cercano del menu.
+    const mobileBackHref = barHrefs.has(pathname)
+        ? undefined
+        : [...allNavItems, ...mobileBarItems]
+              .map((item) => item.href)
+              .filter((href) => pathname.startsWith(href + "/"))
+              .sort((a, b) => b.length - a.length)[0] ?? mobileBarItems[0]?.href ?? "/";
+
     useEffect(() => {
         if (!loading) {
             if (!user) {
@@ -337,11 +346,23 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         }
     }, [user, loading, router, pathname]);
 
-    if (loading || loadingModules) {
+    if (loading || loadingModules || loadingCompanies) {
         return <AppSplash />;
     }
 
     if (!user) return null;
+
+    // Issue #535 (R-ACC-107): con el cambio pendiente la API responde 403 al resto de rutas; va antes del aviso "sin empresa".
+    if (user.mustChangePassword) {
+        if (pathname !== '/force-change-password') return <AppSplash />;
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+                <main className="w-full max-w-md">
+                    {children}
+                </main>
+            </div>
+        );
+    }
 
     // "No Company" Warning Screen
     if (user.role !== 'admin' && myCompanies.length === 0 && !loading) {
@@ -383,21 +404,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
     // ... (previous logic)
 
-
-
-
-
-
-    if (user?.mustChangePassword && pathname === '/force-change-password') {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-                <main className="w-full max-w-md">
-                    {children}
-                </main>
-            </div>
-        );
-    }
-
     if (isMobileLayout) {
         return (
             <TutorialProvider>
@@ -405,7 +411,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <div
                         data-mobile-shell="true"
                         className={cn(
-                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50",
+                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50 landscape:pl-[env(safe-area-inset-left)] landscape:pr-[env(safe-area-inset-right)]",
                             isHelpPage && "overscroll-none",
                         )}
                         style={
@@ -414,14 +420,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 : undefined
                         }
                     >
-                        <MobileHeader title={mobileTitle} />
+                        <MobileHeader title={mobileTitle} backHref={mobileBackHref} />
                         <main
                             ref={mobileMainRef}
                             onFocusCapture={handleMobileFocusCapture}
                             className={cn(
                                 "flex min-h-0 flex-1 flex-col overflow-x-hidden overscroll-contain",
                                 isHelpPage ? "overflow-hidden" : "overflow-y-auto",
-                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]",
+                                keyboardOpen ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))] landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]",
                             )}
                         >
                             <ViewAsBanner />
@@ -459,7 +465,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 user={user}
                             />
                         )}
-                        <HelpButton />
                     </div>
                 </SidebarProvider>
             </TutorialProvider>
@@ -512,6 +517,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
         <Suspense fallback={<AppSplash />}>
             <SwRegister />
+            <UnsavedChangesGuard />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>
     );

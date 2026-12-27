@@ -124,7 +124,7 @@ export function UserDialog() {
                     Add New User
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-xl border-none shadow-2xl">
+            <DialogContent className="sm:max-w-[500px] p-0 overflow-x-hidden overflow-y-auto rounded-xl border-none shadow-2xl">
                 <div className="bg-gradient-to-br from-primary/10 via-background to-background p-6">
                     <DialogHeader className="mb-6">
                         <div className="flex items-center gap-3 mb-2">

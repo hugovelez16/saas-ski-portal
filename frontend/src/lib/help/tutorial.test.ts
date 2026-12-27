@@ -355,6 +355,50 @@ describe('tutorial en modo movil (#327)', () => {
     });
 });
 
+// Issue #559: el boton flotante de ayuda desaparece en movil; la ayuda vive en la cabecera
+// y las filas Asistente y Cambiar contexto ya no estan en la hoja "Más" (#557).
+describe('tutorial movil tras mover la ayuda a la cabecera (#559)', () => {
+    // Issue #559: el paso del asistente movil apunta al boton "?" de la cabecera, sin target propio.
+    it.each(ALL_VARIANTS)('el paso assistant movil apunta al boton de ayuda para el rol %s', (role) => {
+        const step = getTutorialSteps(role, true).find((s) => s.id === 'assistant');
+        expect(step).toBeDefined();
+        expect(step!.target).toBe(HELP_BUTTON_TARGET);
+    });
+
+    // Issue #559: el paso del asistente movil indica el icono de asistente de la cabecera o el boton "?".
+    it.each(ALL_VARIANTS)('el paso assistant movil describe el icono de cabecera y el boton de ayuda para el rol %s', (role) => {
+        const step = getTutorialSteps(role, true).find((s) => s.id === 'assistant');
+        expect(step).toBeDefined();
+        expect(step!.description).toMatch(/icono de asistente de la cabecera/);
+        expect(step!.description).toMatch(/botón «\?»/);
+        expect(step!.description).toContain('«Preguntar al asistente»');
+        expect(step!.description).not.toMatch(/Más/);
+    });
+
+    // Issue #559: el paso del menu "Más" no promete cambio de contexto/empresa ni el asistente.
+    it.each(ALL_VARIANTS)('el paso Más movil no menciona cambio de contexto ni asistente para el rol %s', (role) => {
+        const step = getTutorialSteps(role, true).find((s) => s.id === 'more');
+        expect(step).toBeDefined();
+        expect(step!.description).not.toMatch(/cambiar de (contexto|empresa)/i);
+        expect(step!.description).not.toMatch(/asistente/i);
+    });
+
+    // Issue #559: en movil ningun paso menciona el boton flotante de ayuda.
+    it.each(ALL_VARIANTS)('ningun paso movil menciona boton flotante para el rol %s', (role) => {
+        for (const step of getTutorialSteps(role, true)) {
+            expect(step.description).not.toMatch(/flotante/i);
+            expect(step.title).not.toMatch(/flotante/i);
+        }
+    });
+
+    // Issue #559: escritorio conserva su paso del asistente con target del boton de ayuda.
+    it.each(ALL_VARIANTS)('escritorio mantiene el paso assistant con boton de ayuda para el rol %s', (role) => {
+        const step = getTutorialSteps(role, false).find((s) => s.id === 'assistant');
+        expect(step).toBeDefined();
+        expect(step!.target).toBe(HELP_BUTTON_TARGET);
+    });
+});
+
 describe('tutorial en modo escritorio sin cambios (#327)', () => {
     // Issue #327: con mobile=false el recorrido conserva el menu lateral y el contexto.
     it.each(ALL_VARIANTS)('con mobile=false incluye targets menu y context para el rol %s', (role) => {

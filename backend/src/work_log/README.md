@@ -8,7 +8,7 @@ y neto, tarifa por tipo, extras e impuestos, y la foto del calculo
 Estructura:
 - `application/use_cases/`: `create_work_log.py`, `create_work_log_bulk.py`,
   `update_work_log.py`, `preview_work_log_recalculation.py`,
-  `delete_work_log.py`; auxiliares en `compute_updated_values.py` y
+  `recalculate_missing_extras.py` (#564), `delete_work_log.py`; auxiliares en `compute_updated_values.py` y
   `write_common.py` (#231). Lecturas (#232): `list_work_logs.py`,
   `get_work_log_summary.py`, `get_work_log_report.py`,
   `get_billing_summary.py`, `get_daily_report.py`.
@@ -52,6 +52,8 @@ Estructura:
   `POST /v2/work-logs/bulk`, `PUT /v2/work-logs/{id}`,
   `POST /v2/work-logs/{id}/recalculate-preview`, `DELETE /v2/work-logs/{id}`.
   La autorizacion vive en el router.
+- Pluses sin importe (#564, R-TAR-31): `backend/routers/v2/work_log_missing_extras.py`
+  (`POST /v2/companies/{id}/members/{user_id}/work-logs/recalculate-missing-extras` y su `/preview`).
 - Lecturas (#232): `backend/routers/v2/work_logs_read.py` (`GET /v2/work-logs`,
   `/summary`, `/reports`, `/billing-summary`) y `backend/routers/v2/daily_report.py`
   (`GET /v2/companies/{id}/daily-report`).

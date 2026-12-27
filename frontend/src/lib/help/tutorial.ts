@@ -87,7 +87,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa o de rol.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa o de rol, creas un trabajo propio o renombras el activo si es un trabajo propio.",
             target: CONTEXT,
         },
         {
@@ -119,7 +119,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa, creas un trabajo propio o renombras el activo si es un trabajo propio.",
             target: CONTEXT,
         },
         {
@@ -162,17 +162,21 @@ const MOBILE_MORE_STEP: TutorialStep = {
     id: "more",
     title: "Menú Más",
     description:
-        "Pulsa Más para abrir tu perfil, cambiar de contexto o de empresa, la ayuda, el asistente, el soporte y cerrar sesión.",
+        "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión.",
     target: '[data-tutorial="more"]',
 };
 
+// Issue #559: en movil la ayuda vive en la cabecera (icono de asistente y boton "?").
 const MOBILE_ASSISTANT_STEP: TutorialStep = {
     id: "assistant",
     title: "Pregunta al asistente",
     description:
-        "Abre Más y pulsa «Asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
-    target: '[data-tutorial="more"]',
+        "Toca el icono de asistente de la cabecera o el botón «?» y pulsa «Preguntar al asistente» para chatear con el asistente de ayuda sobre cómo usar la aplicación.",
+    target: HELP_BUTTON,
 };
+
+const MOBILE_MORE_CONTEXT_DESCRIPTION =
+    "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión. En tu perfil, «Cambiar contexto» te deja crear un trabajo propio y renombrar el activo si es un trabajo propio.";
 
 const INSTALL_IPHONE_SAFARI_STEP: TutorialStep = {
     id: INSTALL_IPHONE_STEP_ID,
@@ -228,7 +232,9 @@ export function getTutorialSteps(
         steps = [
             byId("welcome"),
             MOBILE_NAV_STEPS[key],
-            MOBILE_MORE_STEP,
+            key === "admin"
+                ? MOBILE_MORE_STEP
+                : { ...MOBILE_MORE_STEP, description: MOBILE_MORE_CONTEXT_DESCRIPTION },
             byId("content"),
             MOBILE_ASSISTANT_STEP,
             HELP_STEP,

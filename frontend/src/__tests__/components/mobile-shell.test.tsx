@@ -13,12 +13,13 @@ import { useMobileLayout } from '@/hooks/use-mobile-layout';
 const navMocks = vi.hoisted(() => ({
     push: vi.fn(),
     replace: vi.fn(),
+    back: vi.fn(),
     invalidateQueries: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(() => '/dashboard'),
-    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace })),
+    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace, back: navMocks.back })),
     useSearchParams: vi.fn(() => ({ get: vi.fn(() => null) })),
 }));
 
@@ -88,7 +89,7 @@ vi.mock('@/components/ui/sidebar', () => ({
 }));
 
 vi.mock('@/components/help/help-button', () => ({
-    HelpButton: () => null,
+    HelpButton: () => <button type="button" data-testid="help-button" />,
 }));
 
 vi.mock('@/components/push/push-preferences', () => ({
@@ -207,6 +208,36 @@ describe('Shell movil', () => {
         expect(screen.queryByText('Cerrar sesión')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Más' }));
         expect(screen.getByText('Cerrar sesión')).toBeInTheDocument();
+    });
+
+    // Issue #559: en movil HelpButton solo llega a traves de la cabecera, en una unica instancia.
+    it('en modo movil HelpButton aparece una sola vez, dentro de la cabecera', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const helpButtons = screen.getAllByTestId('help-button');
+        expect(helpButtons).toHaveLength(1);
+        expect(helpButtons[0].closest('header')).not.toBeNull();
+    });
+
+    // Issue #559: en escritorio HelpButton sigue en el shell, una vez y fuera de la cabecera.
+    it('en modo no movil HelpButton aparece una vez y fuera de la cabecera', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const helpButtons = screen.getAllByTestId('help-button');
+        expect(helpButtons).toHaveLength(1);
+        expect(helpButtons[0].closest('header')).toBeNull();
     });
 });
 
@@ -793,5 +824,312 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
                 value: originalScrollY,
             });
         }
+    });
+});
+
+// Issue #532: boton Volver en la cabecera del shell movil. Solo fuera de la barra inferior.
+// Reserva: el href de menu que sea padre estricto de la ruta; si no hay, el primer elemento de la barra.
+describe('Shell movil: boton Volver (#532)', () => {
+    const trabajador = {
+        id: 'u1',
+        email: 'trabajador@example.test',
+        role: 'user',
+        firstName: 'Ana',
+        isPlatformAdmin: false,
+        activeRole: 'worker',
+        activeCompanyId: 'c1',
+    };
+    const manager = { ...trabajador, activeRole: 'manager' };
+    const admin = {
+        id: 'a1',
+        email: 'admin@example.test',
+        role: 'admin',
+        firstName: 'Admin',
+        isPlatformAdmin: true,
+        activeRole: undefined,
+    };
+
+    function conUsuario(user: Record<string, unknown>) {
+        vi.mocked(useAuth).mockReturnValue({
+            user,
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+    }
+
+    function conRuta(path: string, movil = true) {
+        vi.mocked(usePathname).mockReturnValue(path);
+        vi.mocked(useMobileLayout).mockReturnValue(movil);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    }
+
+    function botonVolver() {
+        return screen.queryByRole('button', { name: 'Volver' });
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        // Sin historial propio: el boton sustituye la entrada por la reserva.
+        Object.defineProperty(window.history, 'length', { value: 1, configurable: true });
+    });
+
+    afterEach(() => {
+        delete (window.history as unknown as { length?: number }).length;
+    });
+
+    // Issue #532: las entradas de la barra inferior de worker no llevan Volver.
+    it.each(['/dashboard', '/calendar', '/list'])('worker en %s no muestra Volver', (ruta) => {
+        conUsuario(trabajador);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: cualquier ruta fuera de la barra inferior de worker muestra Volver en la cabecera.
+    it.each(['/profile', '/help', '/my-rates'])('worker en %s muestra Volver dentro del header', (ruta) => {
+        conUsuario(trabajador);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const cabecera = document.querySelector('header');
+        expect(cabecera).not.toBeNull();
+        expect(within(cabecera!).getByRole('button', { name: 'Volver' })).toBeInTheDocument();
+    });
+
+    // Issue #532: /profile no tiene padre en el menu; la reserva es el primer elemento de la barra (/dashboard).
+    it('worker en /profile sin historial vuelve a /dashboard', () => {
+        conUsuario(trabajador);
+        conRuta('/profile');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/dashboard');
+    });
+
+    // Issue #532: /my-rates sin padre estricto en el menu usa el primer elemento de la barra.
+    it('worker en /my-rates sin historial vuelve a /dashboard', () => {
+        conUsuario(trabajador);
+        conRuta('/my-rates');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/dashboard');
+    });
+
+    // Issue #532: las entradas de la barra inferior de manager no llevan Volver.
+    it.each(['/manager/dashboard', '/manager/calendar', '/manager/shifts'])('manager en %s no muestra Volver', (ruta) => {
+        conUsuario(manager);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: manager en /manager/users/abc: el padre estricto /manager/users es la reserva.
+    it('manager en /manager/users/abc muestra Volver y vuelve a /manager/users', () => {
+        conUsuario(manager);
+        conRuta('/manager/users/abc');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/manager/users');
+    });
+
+    // Issue #532: admin sin activeRole: las entradas de su barra inferior no llevan Volver.
+    it.each(['/admin/companies', '/admin/users', '/admin/modules'])('admin sin activeRole en %s no muestra Volver', (ruta) => {
+        conUsuario(admin);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: admin en /admin/users/abc: el padre estricto /admin/users es la reserva.
+    it('admin sin activeRole en /admin/users/abc vuelve a /admin/users', () => {
+        conUsuario(admin);
+        conRuta('/admin/users/abc');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/admin/users');
+    });
+
+    // Issue #532: admin en /profile sin padre en el menu: primer elemento de su barra (/admin/companies).
+    it('admin sin activeRole en /profile vuelve a /admin/companies', () => {
+        conUsuario(admin);
+        conRuta('/profile');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/admin/companies');
+    });
+
+    // Issue #532: el boton Volver es del shell movil; el escritorio no lo pinta.
+    it('en escritorio no muestra Volver aunque la ruta no sea de la barra', () => {
+        conUsuario(trabajador);
+        conRuta('/profile', false);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+});
+
+describe('Shell movil en horizontal de telefono (#562)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    let vv: FakeVisualViewport;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+
+        vi.mocked(useAuth).mockReturnValue({
+            user: {
+                id: 'u1',
+                email: 'trabajador@example.test',
+                role: 'user',
+                firstName: 'Ana',
+                isPlatformAdmin: false,
+                activeRole: 'worker',
+                activeCompanyId: 'c1',
+            },
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+
+        // La altura base debe coincidir con la del visualViewport; si no, se detecta teclado abierto.
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 390 });
+        vv = createFakeVisualViewport(390, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: originalInnerHeight });
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+    });
+
+    it('con teclado cerrado el main reserva el alto de la barra compacta en horizontal', () => {
+        // #562: en 844x390 la barra mide 3.5rem; el main debe dejar ese hueco y el safe-area inferior
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const main = document.querySelector('[data-mobile-shell="true"] main');
+        expect(main).toHaveClass('landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    });
+
+    it('con teclado abierto el main no reserva el hueco de la barra en horizontal', () => {
+        // #562: con el teclado abierto la barra se oculta y el main va sin padding inferior
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        act(() => {
+            vv.height = 200;
+            vv.offsetTop = 0;
+            vv.emit('resize');
+        });
+
+        const main = document.querySelector('[data-mobile-shell="true"] main');
+        expect(main).toHaveClass('pb-0');
+        expect(main).not.toHaveClass('landscape:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    });
+
+    it('en horizontal el shell movil no renderiza el menu lateral de escritorio', () => {
+        // #562: el telefono horizontal usa el shell movil, no el Sidebar
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(document.querySelector('[data-mobile-shell="true"]')).not.toBeNull();
+        expect(screen.queryByTestId('sidebar')).not.toBeInTheDocument();
     });
 });

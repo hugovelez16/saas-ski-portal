@@ -20,16 +20,16 @@ class ConfirmPasswordResetUseCase:
     async def execute(self, *, token: str, new_password: str) -> None:
         email = self.reset_tokens.verify_token(token)
         if not email:
-            raise BadRequestException("Invalid or expired reset token.")
+            raise BadRequestException("El enlace de recuperación no es válido o ha caducado.")
 
         user = await self.user_repo.get_by_email(email)
         if not user:
             # Respuesta uniforme con token invalido (R-ACC-88): no revela si el usuario existe.
-            raise BadRequestException("Invalid or expired reset token.")
+            raise BadRequestException("El enlace de recuperación no es válido o ha caducado.")
 
         # Reclamo atomico antes de cambiar la contrasena: solo una peticion gana el token.
         if not self.reset_tokens.consume_token(token):
-            raise BadRequestException("Invalid or expired reset token.")
+            raise BadRequestException("El enlace de recuperación no es válido o ha caducado.")
 
         hashed_password = self.hasher.hash(new_password)
         # set_password sin keep_refresh_token_hash revoca todas las sesiones activas (R-ACC-88).

@@ -82,12 +82,14 @@ describe("HelpButton: enlace al asistente de ayuda (#310)", () => {
 
 // Issue #327: con una hoja o dialogo abierto (p. ej. la hoja "Más") el boton flotante
 // no debe competir con el dialogo: se oculta mientras haya un [role="dialog"][data-state="open"].
-describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327)", () => {
+// Issue #559: en movil el boton ya no se oculta con dialogos (ver bloque #559 de movil); estos tests son de escritorio.
+describe("HelpButton: ocultacion mientras hay un dialogo abierto (#327, escritorio)", () => {
   const HELP_BUTTON_SELECTOR = '[data-tutorial="help-button"]';
   let dialog: HTMLDivElement | null = null;
 
   beforeEach(() => {
     mockPathname = "/dashboard";
+    mockMobileLayout = false;
   });
 
   afterEach(() => {
@@ -255,7 +257,7 @@ const createFakeVisualViewport = (height: number, offsetTop = 0): FakeVisualView
 };
 
 // Issue #366: con el teclado abierto en movil el boton flotante se oculta para no solaparse.
-describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
+describe("HelpButton en movil: no usa posicion flotante ni se oculta con teclado (#366, sustituido por #559)", () => {
   const HELP_BUTTON_SELECTOR = '[data-tutorial="help-button"]';
   const originalVisualViewport = window.visualViewport;
   const originalInnerHeight = window.innerHeight;
@@ -283,7 +285,8 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
     });
   });
 
-  it("en movil y /help se oculta con el teclado abierto (incluido PWA iOS) y vuelve al cerrarse", () => {
+  // Issue #559: en movil el boton vive en la cabecera y no se oculta con el teclado virtual (incluido PWA iOS).
+  it("en movil y /help no se oculta con el teclado abierto ni al cerrarse", () => {
     renderHelpButton();
     const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
     expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
@@ -294,10 +297,11 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
       vv.emit("resize");
     });
 
-    expect(button).toHaveAttribute("aria-hidden", "true");
-    expect(button).toHaveAttribute("tabindex", "-1");
-    expect(button).toHaveClass("invisible", "pointer-events-none");
-    expect(screen.queryByRole("button", OPEN_BUTTON)).toBeNull();
+    expect(button).not.toHaveAttribute("aria-hidden", "true");
+    expect(button).not.toHaveAttribute("tabindex", "-1");
+    expect(button).not.toHaveClass("invisible");
+    expect(button).not.toHaveClass("pointer-events-none");
+    expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
 
     act(() => {
       Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
@@ -310,6 +314,7 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
     expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
   });
 
+  // Issue #366 (escritorio): el teclado virtual no oculta el boton flotante de escritorio.
   it("en escritorio no se oculta cuando se reduce visualViewport", () => {
     mockMobileLayout = false;
     renderHelpButton();
@@ -323,5 +328,95 @@ describe("HelpButton: ocultacion con teclado virtual en movil (#366)", () => {
     expect(button).not.toHaveAttribute("aria-hidden", "true");
     expect(button).not.toHaveClass("invisible");
     expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
+  });
+});
+
+// Issue #559: en movil el boton de ayuda se dibuja en linea (sin fixed) para vivir en la cabecera,
+// junto al enlace al asistente de ayuda, y ambos cumplen el area tactil minima.
+describe("HelpButton en movil: en linea en la cabecera (#559)", () => {
+  const HELP_BUTTON_SELECTOR = '[data-tutorial="help-button"]';
+  const ASSISTANT_LINK = { name: "Asistente de ayuda" };
+  let dialog: HTMLDivElement | null = null;
+
+  beforeEach(() => {
+    mockPathname = "/dashboard";
+    mockMobileLayout = true;
+  });
+
+  afterEach(() => {
+    dialog?.remove();
+    dialog = null;
+    mockMobileLayout = false;
+  });
+
+  // Issue #559: el boton no usa posicion fija y cumple el area tactil minima de 44px.
+  it("el boton de ayuda se dibuja en linea, sin clase fixed, con min-h-11 y min-w-11", () => {
+    renderHelpButton();
+
+    const button = screen.getByRole("button", OPEN_BUTTON);
+    expect(button).toHaveAttribute("data-tutorial", "help-button");
+    expect(button).not.toHaveClass("fixed");
+    expect(button).toHaveClass("min-h-11", "min-w-11");
+  });
+
+  // Issue #559: el enlace al asistente aparece en movil hacia /help con area tactil minima de 44px.
+  it("muestra el enlace 'Asistente de ayuda' hacia /help con min-h-11 y min-w-11", () => {
+    renderHelpButton();
+
+    const link = screen.getByRole("link", ASSISTANT_LINK);
+    expect(link).toHaveAttribute("href", "/help");
+    expect(link).toHaveClass("min-h-11", "min-w-11");
+  });
+
+  // Issue #559: dentro de /help (y sus subrutas) no se ofrece el enlace al mismo asistente.
+  it.each(["/help", "/help/nueva"])("en %s no muestra el enlace 'Asistente de ayuda'", (path) => {
+    mockPathname = path;
+    renderHelpButton();
+
+    expect(screen.queryByRole("link", ASSISTANT_LINK)).toBeNull();
+  });
+
+  // Issue #559: el boton sigue abriendo la hoja de ayuda de la pagina actual.
+  it("el boton sigue abriendo la hoja de ayuda de la pagina actual", async () => {
+    renderHelpButton();
+
+    fireEvent.click(screen.getByRole("button", OPEN_BUTTON));
+
+    expect(await screen.findByRole("link", ASK_LINK)).toHaveAttribute("href", "/help");
+  });
+
+  // Issue #559: con otro dialogo abierto el boton de ayuda en movil sigue visible y accesible.
+  it("con otro dialogo abierto sigue accesible y sin aria-hidden", async () => {
+    renderHelpButton();
+    const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
+
+    dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-state", "open");
+    document.body.appendChild(dialog);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(button).not.toHaveAttribute("aria-hidden", "true");
+    expect(button).not.toHaveClass("invisible");
+    expect(screen.getByRole("button", OPEN_BUTTON)).toBeInTheDocument();
+  });
+});
+
+// Issue #559: en escritorio el boton sigue flotante y no ofrece el enlace al asistente.
+describe("HelpButton en escritorio: sin cambios por #559", () => {
+  const HELP_BUTTON_SELECTOR = '[data-tutorial="help-button"]';
+
+  beforeEach(() => {
+    mockPathname = "/dashboard";
+    mockMobileLayout = false;
+  });
+
+  // Issue #559: el boton de escritorio conserva la posicion flotante fija y no muestra el enlace al asistente.
+  it("el boton es flotante (fixed) y no muestra el enlace 'Asistente de ayuda'", () => {
+    renderHelpButton();
+
+    const button = document.querySelector(HELP_BUTTON_SELECTOR) as HTMLElement;
+    expect(button).toHaveClass("fixed");
+    expect(screen.queryByRole("link", { name: "Asistente de ayuda" })).toBeNull();
   });
 });

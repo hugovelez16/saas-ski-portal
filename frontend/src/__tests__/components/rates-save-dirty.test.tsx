@@ -163,6 +163,15 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
     });
 
     describe("MyRatesPage", () => {
+        // #515: los inputs se pintan antes de que el efecto haga reset con las tarifas;
+        // no leer ni editar el formulario hasta ver el valor cargado.
+        async function waitForLoadedValue(label: string | RegExp, value: string) {
+            await waitFor(() => {
+                expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(value);
+            });
+            return screen.getByLabelText(label) as HTMLInputElement;
+        }
+
         function setupProfileMocks() {
             mocks.getCompany.mockResolvedValue({
                 id: mocks.companyId,
@@ -226,8 +235,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupExtrasMocks(true);
             renderWithQuery(<MyRatesPage />);
 
-            const input = await screen.findByLabelText("festivo (€)");
-            expect((input as HTMLInputElement).value).toBe("5");
+            const input = await waitForLoadedValue("festivo (€)", "5");
             expect(input).toBeDisabled();
             // R-TAR-17: el modo de calculo es texto, no un switch
             expect(screen.getByText("Por hora")).toBeInTheDocument();
@@ -240,7 +248,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupExtrasMocks(false);
             renderWithQuery(<MyRatesPage />);
 
-            const input = await screen.findByLabelText("festivo (€)");
+            const input = await waitForLoadedValue("festivo (€)", "5");
             fireEvent.change(input, { target: { value: "9" } });
             const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => expect(saveButton).toBeEnabled());
@@ -256,7 +264,7 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupExtrasMocks(false);
             renderWithQuery(<MyRatesPage />);
 
-            const rateInput = await screen.findByLabelText(/Tarifa para Particular/i);
+            const rateInput = await waitForLoadedValue(/Tarifa para Particular/i, "30");
             fireEvent.change(rateInput, { target: { value: "31" } });
             const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => expect(saveButton).toBeEnabled());
@@ -272,12 +280,12 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<MyRatesPage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
+            const rateInput = await waitForLoadedValue(/Tarifa para Particular/i, "30");
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
 
-            const rateInput = screen.getByLabelText(/Tarifa para Particular/i);
             fireEvent.change(rateInput, { target: { value: "40" } });
             await waitFor(() => {
                 expect(saveButton).toBeEnabled();
@@ -293,7 +301,8 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<MyRatesPage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
+            await waitForLoadedValue(/Tarifa para Particular/i, "30");
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
@@ -314,12 +323,12 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             setupProfileMocks();
             renderWithQuery(<MyRatesPage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
+            const rateInput = await waitForLoadedValue(/Tarifa para Particular/i, "30");
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
 
-            const rateInput = screen.getByLabelText(/Tarifa para Particular/i);
             fireEvent.change(rateInput, { target: { value: "40" } });
             await waitFor(() => {
                 expect(saveButton).toBeEnabled();
@@ -340,12 +349,12 @@ describe("Guardar tarifas solo con cambios (#357)", () => {
             mocks.updateUserRates.mockRejectedValueOnce(new Error("Network error"));
             renderWithQuery(<MyRatesPage />);
 
-            const saveButton = await screen.findByRole("button", { name: "Guardar tarifas" });
+            const rateInput = await waitForLoadedValue(/Tarifa para Particular/i, "30");
+            const saveButton = screen.getByRole("button", { name: "Guardar tarifas" });
             await waitFor(() => {
                 expect(saveButton).toBeDisabled();
             });
 
-            const rateInput = screen.getByLabelText(/Tarifa para Particular/i);
             fireEvent.change(rateInput, { target: { value: "40" } });
             await waitFor(() => {
                 expect(saveButton).toBeEnabled();

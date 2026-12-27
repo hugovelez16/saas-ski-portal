@@ -165,14 +165,40 @@ def invocar(funcion, entrada: dict) -> dict:
     )
 
 
-def _esperado(dorado: dict, entrada: dict) -> str:
-    """Dorado serializado, con snapshot.definition sustituida por la definicion usada (R-TAR-15).
+def _esperado(dorado: dict, entrada: dict) -> dict:
+    """Copia del dorado, con snapshot.definition sustituida por la definicion usada (R-TAR-15).
 
-    El dorado se genero con la definicion antigua (sin options); el resto de la salida se compara byte a byte.
+    El dorado se genero con la definicion antigua (sin options). Sin ajustes de plus: ver _normaliza_pluses.
     """
     esperado = copy.deepcopy(dorado[entrada["id"]])
     esperado["snapshot"]["definition"] = _definicion(entrada)
-    return json.dumps(esperado)
+    return esperado
+
+
+def _normaliza_pluses(obtenido: dict, esperado: dict) -> dict:
+    """Ajusta el dorado a la salida con cantidad por plus (#548, R-TAR-20). Devuelve `esperado` ajustado.
+
+    El dorado usa la etiqueta "Extra: <plus>" y no tiene extras_detail. Solo se sustituyen dos cosas, ambas
+    comprobadas con assert: (1) la etiqueta de cada linea extra, si el value coincide y la etiqueta nueva empieza
+    por "Plus <plus>:" con la misma clave; (2) calculations.extras_detail, si sus amount coinciden con
+    calculations.extras del dorado. Los importes siguen comparandose byte a byte.
+    """
+    lineas_obtenidas = [linea for linea in obtenido["snapshot"]["display_lines"] if linea["type"] == "extra"]
+    lineas_esperadas = [linea for linea in esperado["snapshot"]["display_lines"] if linea["type"] == "extra"]
+    assert len(lineas_obtenidas) == len(lineas_esperadas)
+    for obtenida, esperada in zip(lineas_obtenidas, lineas_esperadas):
+        assert esperada["label"].startswith("Extra: ")
+        clave = esperada["label"][len("Extra: ") :]
+        assert obtenida["value"] == esperada["value"]
+        assert obtenida["label"].startswith(f"Plus {clave}:")
+        esperada["label"] = obtenida["label"]
+
+    calc_obtenido = obtenido["snapshot"]["calculations"]
+    calc_esperado = esperado["snapshot"]["calculations"]
+    detalle = calc_obtenido["extras_detail"]
+    assert {clave: d["amount"] for clave, d in detalle.items()} == calc_esperado["extras"]
+    calc_esperado["extras_detail"] = detalle
+    return esperado
 
 
 def _servicio():
@@ -204,14 +230,14 @@ def test_dorado_contiene_exactamente_los_ids_de_entrada(dorado):
 def test_dominio_reproduce_el_dorado(entrada, dorado):
     # #230: sin cambio de comportamiento; comparacion de cadena (tipos, orden de claves, etiquetas)
     obtenido = invocar(_servicio().calculate_work_log, entrada)
-    assert json.dumps(obtenido) == _esperado(dorado, entrada)
+    assert json.dumps(obtenido) == json.dumps(_normaliza_pluses(obtenido, _esperado(dorado, entrada)))
 
 
 @pytest.mark.parametrize("entrada", ENTRADAS, ids=IDS)
 def test_crud_reproduce_el_dorado(entrada, dorado):
     # #230: la referencia actual sigue reproduciendo el dorado (red de seguridad del refactor)
     obtenido = invocar(calculate_work_log, entrada)
-    assert json.dumps(obtenido) == _esperado(dorado, entrada)
+    assert json.dumps(obtenido) == json.dumps(_normaliza_pluses(obtenido, _esperado(dorado, entrada)))
 
 
 def test_definicion_sin_unit_lanza_error_de_unidad():

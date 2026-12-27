@@ -37,8 +37,12 @@ def recalc_inputs_changed(log: WorkLog, new_data: dict) -> bool:
         if field in new_data and new_data[field] != getattr(log, field):
             return True
     if "extra_data" in new_data:
-        new_options = (new_data["extra_data"] or {}).get("opciones")
-        if new_options != (log.extra_data or {}).get("opciones"):
+        new_extra = new_data["extra_data"] or {}
+        old_extra = log.extra_data or {}
+        if new_extra.get("opciones") != old_extra.get("opciones"):
+            return True
+        # #548 (R-TAR-20): la cantidad por plus entra en el importe; None o ausente cuentan como {}
+        if (new_extra.get("cantidades") or {}) != (old_extra.get("cantidades") or {}):
             return True
     return False
 

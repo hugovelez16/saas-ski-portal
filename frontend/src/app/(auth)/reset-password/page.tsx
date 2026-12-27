@@ -1,11 +1,11 @@
 "use client"
 
 import { useState, Suspense } from "react"
-import Image from "next/image"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
-import { Loader2, KeyRound, CheckCircle2 } from "lucide-react"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { Loader2, CheckCircle2 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { resetPassword } from "@/lib/api/users"
 import { LegalFooter } from "@/components/legal-footer"
@@ -130,38 +130,22 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/login-bg.png')" }}
-    >
-      <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.webp"
-              alt="Vesotel Logo"
-              width={80}
-              height={80}
-              priority
-              className="object-contain"
-              style={{ width: "auto", height: "auto" }}
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold">Establecer Contraseña</CardTitle>
-          <CardDescription>
-            Introduce tu nueva contraseña de acceso.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
-            <ResetPasswordForm />
-          </Suspense>
-        </CardContent>
-        <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-          <span>Vesotel Work Management © 2026</span>
+    <AuthShell
+      title="Establecer Contraseña"
+      description="Introduce tu nueva contraseña de acceso."
+      footer={
+        <>
+          <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+            Volver a iniciar sesión
+          </Link>
+          <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
-        </CardFooter>
-      </Card>
-    </div>
+        </>
+      }
+    >
+      <Suspense fallback={<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+        <ResetPasswordForm />
+      </Suspense>
+    </AuthShell>
   )
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle, Loader2, Building2, LogIn, LogOut } from "lucide-react";
@@ -12,7 +11,7 @@ import { formatErrorDetail } from "@/lib/api";
 import { InvitationPreviewOut } from "@/lib/api/v2/types";
 import { Button } from "@/components/ui/button";
 import { GoogleIcon } from "@/components/auth/google-icon";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { LegalFooter } from "@/components/legal-footer";
 
 function AcceptInvitationContent() {
@@ -197,6 +196,11 @@ function AcceptInvitationContent() {
                         {accepting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {accepting ? "Aceptando..." : "Aceptar invitacion"}
                     </Button>
+                    <div className="text-center">
+                        <Link href="/home" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                            Ir al inicio
+                        </Link>
+                    </div>
                 </div>
             )}
         </div>
@@ -205,44 +209,25 @@ function AcceptInvitationContent() {
 
 export default function AcceptInvitationPage() {
     return (
-        <div
-            className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-            style={{ backgroundImage: "url('/login-bg.png')" }}
-        >
-            <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-                <CardHeader className="text-center">
-                    <div className="flex justify-center mb-4">
-                        <Image
-                            src="/logo.webp"
-                            alt="Vesotel Logo"
-                            width={80}
-                            height={80}
-                            priority
-                            className="object-contain"
-                            style={{ width: "auto", height: "auto" }}
-                        />
-                    </div>
-                    <CardTitle className="text-2xl font-bold">Invitacion a empresa</CardTitle>
-                    <CardDescription>
-                        Revisa los datos de la invitacion antes de confirmar tu incorporacion.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Suspense
-                        fallback={
-                            <div className="flex justify-center py-6">
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                            </div>
-                        }
-                    >
-                        <AcceptInvitationContent />
-                    </Suspense>
-                </CardContent>
-                <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-                    <span>Vesotel Work Management 2026</span>
+        <AuthShell
+            title="Invitacion a empresa"
+            description="Revisa los datos de la invitacion antes de confirmar tu incorporacion."
+            footer={
+                <>
+                    <span>Vesotel Jornadas 2026</span>
                     <LegalFooter />
-                </CardFooter>
-            </Card>
-        </div>
+                </>
+            }
+        >
+            <Suspense
+                fallback={
+                    <div className="flex justify-center py-6">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                }
+            >
+                <AcceptInvitationContent />
+            </Suspense>
+        </AuthShell>
     );
 }

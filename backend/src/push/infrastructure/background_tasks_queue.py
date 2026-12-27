@@ -112,7 +112,7 @@ async def dispatch_notifications_job(event_ids: list[str]) -> None:
 
 
 async def process_pending_notifications_job() -> None:
-    """Pasada periodica (#99): genera los recordatorios de turno y despacha los avisos aplazados que toca enviar.
+    """Pasada periodica (#99): genera los recordatorios de turno y despacha los avisos aplazados y huerfanos que toca enviar.
 
     Usa una sesion propia por paso. Registra los fallos y no los propaga, para que el bucle siga vivo.
     Al final evalua los avisos operativos al PA (#471); un fallo de esa evaluacion no interrumpe nada.
@@ -153,14 +153,14 @@ async def _generate_reminders_job() -> list[str] | None:
 
 
 async def _list_due_ids_job() -> list[str] | None:
-    """Ids de los avisos aplazados vencidos, o None si la consulta fallo."""
+    """Ids de los avisos aplazados vencidos y de los huerfanos a reintentar, o None si la consulta fallo."""
     db = database.SessionLocal()
     try:
         return await SqlAlchemyNotificationEventRepository(db).list_due_pending_ids(
             datetime.now(UTC), CLEANUP_BATCH_SIZE
         )
     except Exception:
-        logger.exception("Fallo la consulta de avisos aplazados pendientes")
+        logger.exception("Fallo la consulta de avisos aplazados y huerfanos pendientes")
         return None
     finally:
         db.close()

@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ignoreToastInteraction } from "@/components/ui/toast"
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
 
 const Dialog = DialogPrimitive.Root
@@ -45,7 +46,7 @@ interface DialogContentProps
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, style, onFocusCapture, animation = "default", ...props }, ref) => {
+>(({ className, children, style, onFocusCapture, onInteractOutside, animation = "default", ...props }, ref) => {
   // Con el teclado virtual abierto (#326) el dialogo se centra en el viewport visual.
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const { keyboardOpen, height: viewportHeight, offsetTop } = useVisualViewport()
@@ -98,6 +99,10 @@ const DialogContent = React.forwardRef<
           if (keyboardOpen) {
             scrollFocusedFieldIntoView(contentRef.current, event.target)
           }
+        }}
+        onInteractOutside={(event) => {
+          ignoreToastInteraction(event)
+          onInteractOutside?.(event)
         }}
         {...props}
       >

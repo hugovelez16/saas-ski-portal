@@ -33,7 +33,7 @@ import RegisterPage from "@/app/(auth)/register/page";
 function fillForm(overrides: { password?: string; accept?: boolean } = {}) {
   fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ana" } });
   fireEvent.change(screen.getByLabelText("Apellido"), { target: { value: "Pérez" } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@escuela.es" } });
+  fireEvent.change(screen.getByLabelText("Correo electrónico"),{ target: { value: "ana@escuela.es" } });
   fireEvent.change(screen.getByLabelText("Contraseña"), {
     target: { value: overrides.password ?? crypto.randomUUID() },
   });

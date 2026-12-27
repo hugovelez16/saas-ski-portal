@@ -195,4 +195,45 @@ describe("MyRatesPage: tarjeta de tipos de turno y pluses (#466)", () => {
         expect((await screen.findAllByText(COMPANY_NAME)).length).toBeGreaterThan(0);
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
     });
+
+    // #556: la primera tarjeta es la de tarifas y los tipos van despues en un desplegable cerrado
+    it("muestra las tarifas antes que los tipos de turno y el desplegable va cerrado si ya hay tipos", async () => {
+        state.companies = [
+            {
+                id: "company-1",
+                name: COMPANY_NAME,
+                worklogDefinitions: { particular: { label: "Particular", unit: "hours", options: [], is_active: true } },
+                isManaged: false,
+                hasSingleActiveMember: true,
+                role: "worker",
+            },
+        ];
+        setUser();
+
+        renderMyRates();
+
+        const trigger = await screen.findByRole("button", { name: CARD_TITLE });
+        const ratesTitle = screen.getByText("Tarifas de la empresa");
+        expect(ratesTitle.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    // #556: empresa recien creada sin tipos, el desplegable se abre solo
+    it("abre el desplegable cuando la empresa no tiene tipos de turno", async () => {
+        state.companies = [
+            {
+                id: "company-1",
+                name: COMPANY_NAME,
+                worklogDefinitions: {},
+                isManaged: false,
+                hasSingleActiveMember: true,
+                role: "worker",
+            },
+        ];
+        setUser();
+
+        renderMyRates();
+
+        expect(await screen.findByRole("button", { name: CARD_TITLE })).toHaveAttribute("aria-expanded", "true");
+    });
 });

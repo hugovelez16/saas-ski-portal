@@ -6,7 +6,7 @@ import { Providers } from "@/components/providers";
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: "Clases Vesotel",
+  title: "Vesotel Jornadas",
   description: "Gestión de Jornadas de Esquí",
   appleWebApp: {
     title: "Vesotel",

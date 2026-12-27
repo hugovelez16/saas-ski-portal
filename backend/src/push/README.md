@@ -60,6 +60,16 @@ Reglas de avisos de turno:
 - Sin suscripcion activa: si el ajuste `email_fallback` esta activo y el kind es `work_log_assigned` o
   `work_log_cancelled`, se envia email de respaldo; en otro caso el aviso queda `descartado`.
 - Retencion: cada despacho borra, como mucho `CLEANUP_BATCH_SIZE`, los avisos de mas de `RETENTION_DAYS` dias.
+- Estados finales (#531): todo aviso pendiente acaba `enviado`, `fallido` o `descartado`. Aplica tambien a
+  los avisos al PA.
+- Huerfanos (#531): un aviso pendiente sin `deliver_after` lo despacha el alta y, si no sale, el bucle periodico lo
+  reintenta solo cuando lleva mas de `ORPHAN_GRACE_MINUTES` (10) min creado. Con mas de `ORPHAN_MAX_AGE_HOURS` (24) h
+  sin `deliver_after` se descarta sin enviar, ni push ni email.
+- Aislamiento (#531): una excepcion al despachar un aviso hace `rollback()`, deja ese aviso `fallido` y no afecta al
+  resto del lote. Si falla la lectura del aviso, no se marca.
+- Limitaciones (#531): si el proceso se corta entre el envio y `mark_status`, o si `mark_status` falla, el aviso puede
+  duplicarse o quedar `fallido` con un push o correo ya enviado. Una tarea de fondo que tarde mas de 10 min puede
+  solaparse con el bucle y despachar el mismo aviso dos veces.
 
 Difusiones del manager (issue #98, F3):
 

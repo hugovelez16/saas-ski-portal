@@ -11,6 +11,7 @@ from src.work_log.application.use_cases.write_common import (
     WorkLogWriteResult,
     adjust_end_date_for_midnight,
     drop_calculated_keys,
+    missing_extra_warnings,
     overlap_warnings,
     owner_name,
     rate_is_missing,
@@ -103,4 +104,5 @@ class CreateWorkLogBulkUseCase:
         warnings = []
         for log in created:
             warnings.extend(await overlap_warnings(self.work_log_repo, log, with_user_id=True))
+            warnings.extend(missing_extra_warnings(log, with_user_id=True))
         return WorkLogWriteResult(created[0], warnings)

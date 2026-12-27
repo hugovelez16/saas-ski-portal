@@ -22,6 +22,57 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+### Tipo de Cambio SemVer
+
+MINOR: novedades de cada version, recalculo de turnos sin plus, cantidad por plus, mejoras de la experiencia movil (horizontal, volver atras, teclado) y correcciones de avisos, pluses y ver como.
+
+### Anadido
+
+- Documentación de los trabajos propios: el tutorial guiado, el mapa de pantallas, el glosario y los planes explican cómo crear y renombrar un trabajo propio (máximo 5 activos) y que el informe propio es gratis (#543)
+- Novedades de cada versión: al pulsar la versión al pie de la aplicación se abre "Novedades" (hoja inferior en móvil, diálogo en escritorio) con frases sencillas de las últimas versiones, tomadas de un fichero de contenido versionado sin llamadas al servidor (#537)
+- Tarifas: accion para recalcular, por trabajador y rango de fechas, los turnos que quedaron sin sumar un plus porque no tenia importe, con vista previa de los importes y registro en auditoria (#564)
+- Turnos: cada plus por unidad activado admite una cantidad propia (p. ej. 2 noches en un tutorial de 3 dias), prellenada con la duracion y editable en el formulario; el desglose guarda y muestra el modo, el precio unitario y la cantidad de cada plus (#548)
+
+### Cambiado
+
+- Avisos: el formulario de horas de silencio y la fila de interruptor de las preferencias de avisos y de los avisos de plataforma del administrador viven en un solo módulo, sin cambio de comportamiento (#525)
+- Ajustes: el botón de guardar permanece deshabilitado mientras no hay cambios, y se avisa al cerrar la pestaña o navegar a otra pantalla con cambios sin guardar (#547)
+- El aviso para activar los avisos de turno ocupa una sola fila compacta, con botones de 44 px, e indica que hay que activarlos también en el Perfil (#558)
+- Hoja "Más" del móvil: cabe sin scroll (quita las filas Cambiar contexto, Asistente, WhatsApp e Información legal, que pasan al Perfil y al botón de ayuda) y la X de cierre de las hojas mide 44 px (#557)
+- Mis tarifas: avisa de los pluses sin importe (aviso visible en la tarjeta de tarifas y en el mensaje al guardar, sin impedir guardar) y la tarjeta de tipos de turno indica dónde se fija el importe (#563)
+- Mis tarifas: muestra primero las tarifas y deja los tipos de turno y pluses en un desplegable cerrado al final, abierto solo si la empresa aún no tiene tipos (#556)
+
+### Corregido
+
+- Test de Mis tarifas: el caso de cambio de tarifa neta a bruta espera a que el formulario cargue antes de pulsar el botón, lo que elimina el fallo intermitente en CI (#523)
+- Perfil: en "ver como" (modo solo lectura) ya no se muestran el control de notificaciones del dispositivo ni las preferencias de avisos (#517)
+- Panel del gestor: el botón "Añadir Registro" de la tarjeta de hoy abre el diálogo de alta de registro, igual que el de la cabecera (#516)
+- Calendario del gestor: en "ver como" (modo solo lectura) ya no se muestra el botón "Añadir Registro" (#518)
+- Nombre de empresa: el alta y el renombrado rechazan con 422 los caracteres de control (NUL, saltos de línea, tabulador y resto de la categoría Unicode `Cc`) (#534)
+- Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
+- Tests del frontend: las pruebas de Mis tarifas esperan a que las tarifas estén cargadas en el formulario antes de leerlo o editarlo, y dejan de fallar de forma intermitente con la máquina cargada (#515)
+- Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
+- Aceptación de invitaciones en móvil: usa el mismo contenedor que las pantallas de autenticación y se adapta al teclado virtual (#573)
+- Los CSV de turnos llevan duracion, importe bruto y neto, y el de la lista muestra el nombre de la empresa (#512)
+- **Ficha de usuario del administrador**: guardar la configuracion de una empresa ya no borra los pluses del miembro, la tarjeta muestra y permite editar su importe, y el boton y los titulos usan los colores de la aplicacion (#566)
+- Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)
+- Los avisos de error y confirmacion se ven por encima de dialogos y hojas y se pueden cerrar con ellos abiertos (#555)
+- Móvil: la ayuda pasa del botón flotante, que tapaba contenido, a la cabecera, con acceso al asistente en un toque; los ejemplos, el campo de texto y el botón Enviar del chat miden al menos 44 px (#559)
+- Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
+- Avisos huérfanos (sin `deliver_after`): el bucle los reintenta tras 10 min, los descarta a las 24 h sin enviar y una excepción en un aviso ya no detiene el lote (#531)
+- Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y botón de crear turno en lugar del diseño de escritorio (#562)
+- Móvil: toda pantalla fuera de la barra inferior, los textos legales y las pantallas de acceso (incluido el código 2FA) tienen una salida visible para volver; las hojas inferiores se cierran al deslizar hacia abajo, y los diálogos de alta de usuario y de tarifas permiten llegar al botón de guardar con el teclado abierto (#532)
+
+### Eliminado
+
+- Frontend: se borra el componente `ReportGenerationDialog`, que no se usaba en ninguna pantalla, junto con sus dos tests del informe por mes (#571)
+
+### Seguridad
+
+- La API exige el cambio de contraseña obligatorio: con el cambio pendiente responde 403 a todo salvo consultar el usuario propio, cambiar la contraseña, renovar la sesión y cerrarla; la suplantación de solo lectura no se bloquea, y la pantalla de cambio se muestra aunque no se hayan cargado las empresas del usuario (#535)
+
 ## [1.3.1] - 2026-12-26
 
 ### Tipo de Cambio SemVer

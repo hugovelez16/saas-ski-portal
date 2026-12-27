@@ -6,6 +6,8 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ignoreToastInteraction } from "@/components/ui/toast"
+import { useSwipeToClose } from "@/hooks/use-swipe-to-close"
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
 
 const Sheet = SheetPrimitive.Root
@@ -57,13 +59,20 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
     React.ElementRef<typeof SheetPrimitive.Content>,
     SheetContentProps
->(({ side = "right", className, children, style, onFocusCapture, ...props }, ref) => {
+>(({ side = "right", className, children, style, onFocusCapture, onInteractOutside, ...props }, ref) => {
     const contentRef = React.useRef<HTMLDivElement | null>(null)
+    const closeRef = React.useRef<HTMLButtonElement | null>(null)
+    // El contenido solo se monta al abrir: el nodo va en estado para suscribir el gesto.
+    const [contentNode, setContentNode] = React.useState<HTMLDivElement | null>(null)
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport()
+
+    // Cerrar con click sobre Close sirve para hojas controladas y no controladas.
+    useSwipeToClose(contentNode, side === "bottom", () => closeRef.current?.click())
 
     const setRefs = React.useCallback(
         (node: HTMLDivElement | null) => {
             contentRef.current = node
+            setContentNode(node)
             if (typeof ref === "function") {
                 ref(node)
             } else if (ref) {
@@ -111,9 +120,20 @@ const SheetContent = React.forwardRef<
                         scrollFocusedFieldIntoView(contentRef.current, event.target)
                     }
                 }}
+                onInteractOutside={(event) => {
+                    ignoreToastInteraction(event)
+                    onInteractOutside?.(event)
+                }}
                 {...props}
             >
-                <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
+                {side === "bottom" && (
+                    <div
+                        aria-hidden="true"
+                        data-testid="sheet-handle"
+                        className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-slate-300"
+                    />
+                )}
+                <SheetPrimitive.Close ref={closeRef} className="absolute right-2 top-2 flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
                     <X className="h-4 w-4" />
                     <span className="sr-only">Cerrar</span>
                 </SheetPrimitive.Close>

@@ -109,7 +109,8 @@ Movil: ver seccion 6.3. Hoy usa tarjetas tintadas `bg-indigo-100`, `bg-sky-100`,
 
 ### 6.1 Modo movil
 
-- `useMobileLayout()` (`hooks/use-mobile-layout.ts`) es verdadero solo en vertical y con menos de 1024 px: `(orientation: portrait) and (max-width: 1023px)`. En horizontal o a partir de 1024 px se ve el escritorio.
+- `useMobileLayout()` (`hooks/use-mobile-layout.ts`) es verdadero en vertical y con menos de 1024 px (`(orientation: portrait) and (max-width: 1023px)`), o en telefono horizontal tactil con altura de 500 px o menos (`(orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)`, issue #562). Tablets y escritorio, tambien en horizontal, ven el escritorio.
+- En horizontal el shell movil usa una barra inferior compacta (`landscape:min-h-12`, fila de icono y texto, boton "Añadir registro" de 44 px, barra de 64 px como maximo) y compensa las zonas seguras laterales de la muesca.
 - Es un estado de cliente (`useState(false)` y efecto con `matchMedia`): el primer render es siempre escritorio. No usar `useMobileLayout` para decidir contenido critico en servidor.
 - Un solo punto de entrada: `app/(app)/layout.tsx:62` decide el shell. Las pantallas llaman al hook para cambiar su contenido (`app/(app)/dashboard/page.tsx:46`, `components/dashboard/overview-v2.tsx:44`).
 
@@ -119,9 +120,11 @@ Origen: `app/(app)/layout.tsx:353-362`, `components/mobile/`.
 
 - Contenedor: `flex min-h-screen flex-col bg-slate-50`; contenido con `p-4` y `pb-[calc(4rem+env(safe-area-inset-bottom))]` para no quedar tapado por la barra inferior.
 - Cabecera (`components/mobile/mobile-header.tsx`): fija arriba (`sticky top-0 z-40`), fila `h-14 px-4`, relleno superior `pt-[env(safe-area-inset-top)]`. Color objetivo: `bg-slate-900 text-white` (hoy `bg-indigo-700`, L12, y avatar `bg-indigo-900`, L18).
+- Volver atras (issue #532): en una aplicacion instalada no hay barra del navegador, asi que toda pantalla necesita una salida visible. La cabecera muestra `BackButton` (`components/mobile/back-button.tsx`, 44 px) en toda ruta que no sea exactamente una entrada de la barra inferior. Usa el historial propio y, si no lo hay, la ruta de reserva que calcula `app/(app)/layout.tsx`. Una pantalla de detalle no pinta otro boton de volver en movil. Las pantallas fuera del shell (legales, autenticacion, invitacion) llevan su propia salida.
+- Hojas inferiores (issue #532): `SheetContent side="bottom"` incluye el tirador y el cierre al deslizar hacia abajo (`hooks/use-swipe-to-close.ts`); no hay que anadir nada en cada hoja. El gesto solo empieza con el contenido arriba del todo y nunca desde un campo de texto. Los dialogos centrados no son hojas y no se deslizan.
 - Barra inferior (`components/mobile/bottom-nav.tsx`): `fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]` (L55); elementos `min-h-11` (L27); activo hoy `bg-indigo-100 text-indigo-700` (L28), objetivo `bg-slate-100 text-slate-900`; inactivo `text-slate-500`. Boton central elevado `h-14 w-14 rounded-full` (L65), hoy `bg-indigo-700`, objetivo `bg-slate-900`.
-- Hoja inferior "Mas" (`components/mobile/more-sheet.tsx`): `SheetContent side="bottom"` con `max-h-[85vh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]` (L54); filas `min-h-11 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100` (L28); icono de empresa hoy `text-indigo-600` (L100), objetivo `text-slate-700`.
-- El boton flotante de ayuda sube sobre la barra inferior: `bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]` (`components/help/help-button.tsx:63`).
+- Hoja inferior "Mas" (`components/mobile/more-sheet.tsx`): sin titulos de grupo ni filas de Cambiar contexto, Asistente, WhatsApp e Informacion legal (viven en el perfil y en la ayuda de la cabecera), para que quepa sin scroll a 390x844; `SheetContent side="bottom"` con `max-h-[85vh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]` (L54); filas `min-h-11 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100` (L28); icono de empresa hoy `text-indigo-600` (L100), objetivo `text-slate-700`.
+- Ayuda en movil: sin boton flotante. La cabecera lleva el enlace directo al asistente (`/help`, oculto en esa ruta) y el boton "?" con la ayuda de la pagina (`components/help/help-button.tsx`), ambos de 44 px. El boton flotante queda solo en escritorio.
 
 ### 6.3 Reglas de diseno movil
 

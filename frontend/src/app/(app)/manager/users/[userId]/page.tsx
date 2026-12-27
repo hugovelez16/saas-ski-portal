@@ -28,6 +28,7 @@ import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
 import { PlanLimitInfo } from "@/lib/api/v2/types";
 import { describeLoadError } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { User, WorkLog } from "@/lib/types";
 import { OverviewV3 } from "@/components/dashboard/overview-v2";
 import { AnalyticsV2 as AnalyticsV3 } from "@/components/dashboard/analytics-v2";
@@ -51,6 +52,7 @@ import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/com
 import { RateModeField } from "@/components/rate-mode-field";
 import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
 import { ExtrasFields } from "@/components/rates/extras-fields";
+import { MissingExtrasRecalcDialog } from "@/components/rates/missing-extras-recalc-dialog";
 
 const numericSchema = z.preprocess(
     (val) => (val === "" || val === undefined || val === null ? 0 : val),
@@ -221,6 +223,15 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 </div>
             </CardHeader>
             <CardContent className="pt-6">
+                {user?.id && (
+                    <div className="mb-6">
+                        <MissingExtrasRecalcDialog
+                            companyId={company.id}
+                            userId={user.id}
+                            worklogDefinitions={worklogDefinitions}
+                        />
+                    </div>
+                )}
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-8">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -379,6 +390,7 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
     const router = useRouter();
     const { user: currentUser } = useAuth();
     const activeCompanyId = currentUser?.activeCompanyId ?? null;
+    const isMobileLayout = useMobileLayout();
 
     const { toast } = useToast();
     const queryClient = useQueryClient();
@@ -641,10 +653,13 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
 
     return (
         <div className="space-y-6">
-            <Button variant="ghost" onClick={() => router.back()} className="pl-0 hover:bg-transparent">
-                <ChevronLeft className="mr-2 h-4 w-4" />
-                Volver
-            </Button>
+            {/* En movil "Volver" va en la cabecera */}
+            {!isMobileLayout && (
+                <Button variant="ghost" onClick={() => router.back()} className="pl-0 hover:bg-transparent">
+                    <ChevronLeft className="mr-2 h-4 w-4" />
+                    Volver
+                </Button>
+            )}
 
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">

@@ -64,6 +64,7 @@ endpoints de una empresa, a traves de `deps.authorize`.
 | R-ACC-15 | Sin token, o con token mal firmado, caducado o en la lista negra (`jti`), responde 401 | Cerrado | 3.2 n.1 | `backend/auth.py:get_verified_user`. Hallazgo #78: acepta refresh tokens |
 | R-ACC-16 | Si el usuario del token no existe o tiene `users.is_active = false`, responde 401 | Cerrado | 3.2 n.2 | `backend/auth.py:get_verified_user` |
 | R-ACC-17 | Solo los scopes `full` e `impersonated` acceden a endpoints normales | Cerrado | 3.2 n.3 | `backend/auth.py:get_verified_user` rechaza `2fa_pending`; un scope desconocido no se rechaza (solo los emite el backend) |
+| R-ACC-107 | Con `users.must_change_password = true`, toda ruta autenticada responde 403 "Debes cambiar tu contrasena antes de continuar", salvo las necesarias para salir de ese estado: `GET /api/v2/me`, `POST /api/v2/me/change-password`, `POST /api/v2/me/password-setup-email` (unica via con `has_password = false`, R-ACC-104), `POST /api/v2/auth/refresh-token` y `POST /api/v2/auth/logout`. Tampoco lo comprueban `verify-2fa` (necesaria para iniciar sesion; el token que emite si queda sujeto a la regla), `stop-impersonation` ni el feed `.ics`, que usa su propio token (R-ACC-99). El flag se lee de BD en cada peticion: al cambiar la contrasena, el mismo token vuelve a servir. Rige tambien para el PA con su propia sesion; en "ver como" el cambio de contrasena sigue siendo una escritura prohibida (R-ACC-47), asi que debe cerrar sesion y volver a entrar. No rige en suplantacion (`scope = impersonated`): el flag del suplantado no bloquea al PA, que sigue en solo lectura (R-ACC-66) | Cerrado | #535 | `backend/access_policy.py:assert_password_change_done`, `PASSWORD_CHANGE_ALLOWLIST`, `backend/auth.py:get_verified_user` |
 | R-ACC-18 | Quien no es PA y no tiene membresia activa en la empresa recibe 403 | Cerrado | 3.2 n.5 | `backend/access_policy.py:authorize_company`, `backend/src/membership/infrastructure/company_member_repository.py:SqlAlchemyCompanyMemberRepository` |
 | R-ACC-19 | Quien no es PA y opera sobre una empresa suspendida recibe 403 | Cerrado | 3.2 n.4, 4.5 | `backend/access_policy.py:authorize_company` |
 | R-ACC-20 | La membresia se comprueba antes que la suspension: un no miembro recibe el mismo 403 tanto si la empresa esta suspendida como si no | Cerrado | 9 (P-5) | `backend/access_policy.py:authorize_company` |
@@ -238,6 +239,8 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | PA inicia suplantacion sin `reason` valido o vacio | 422 | R-ACC-103 |
 | Usuario de Google (`has_password = false`) llama a `POST /api/v2/me/change-password` | 400; `has_password` sigue `false` | R-ACC-104 |
 | Usuario con `has_password = true` llama a `POST /api/v2/me/password-setup-email` | 400; no se envia correo | R-ACC-104 |
+| Usuario con `must_change_password = true` pide `GET /api/v2/work-logs` | 403 con mensaje propio; tras cambiar la contrasena, 200 con el mismo token | R-ACC-107 |
+| PA suplanta a un usuario con `must_change_password = true` y lee sus turnos | 200, en solo lectura | R-ACC-107, R-ACC-66 |
 | Usuario de Google completa el enlace de `password-setup-email` | `has_password` pasa a `true`, revoca todas las sesiones activas y permite login con correo y contrasena | R-ACC-104 |
 
 ## Relacion con otras entidades

@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { useState, useMemo, useEffect } from "react";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { useToast } from "@/hooks/use-toast";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
 import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
@@ -49,7 +50,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TaxOverridesFields, compactTaxOverrides, exceedsMaxTaxSum } from "@/components/admin/tax-overrides-fields";
 import { RateModeField } from "@/components/rate-mode-field";
-import { parseRateInputValue, normalizeTaxOverridesChange } from "@/lib/utils/rate-form";
+import { parseRateInputValue, normalizeTaxOverridesChange, buildExtrasFormValues, buildRateEntry } from "@/lib/utils/rate-form";
+import { ExtrasFields } from "@/components/rates/extras-fields";
+import { MissingExtrasRecalcDialog } from "@/components/rates/missing-extras-recalc-dialog";
 
 const LOGS_PAGE_SIZE = 50;
 
@@ -65,7 +68,8 @@ const memberConfigSchema = z.object({
     isGross: z.boolean(),
     rates: z.record(numericSchema),
     // Fracciones 0..1 o null (sin override); NaN = entrada invalida en pantalla
-    taxOverrides: z.record(z.number().min(0).max(1).nullable())
+    taxOverrides: z.record(z.number().min(0).max(1).nullable()),
+    extras: z.record(z.record(z.object({ value: z.union([z.number().min(0), z.literal("")]) }))).default({})
 });
 
 type MemberConfigValues = z.infer<typeof memberConfigSchema>;
@@ -86,7 +90,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             isActive: company.isActiveMember ?? true,
             isGross: false,
             rates: {},
-            taxOverrides: {}
+            taxOverrides: {},
+            extras: {}
         }
     });
     const { isDirty } = form.formState;
@@ -120,7 +125,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
             isActive: company.isActiveMember ?? true,
             isGross,
             rates: initialRates,
-            taxOverrides
+            taxOverrides,
+            extras: buildExtrasFormValues(definitions, rates)
         });
     }, [company.id, company.role, company.isActiveMember, company.isGross, worklogDefinitionsStr, ratesConfigStr, form]);
 
@@ -174,10 +180,12 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
         for (const key of shiftKeys) {
             const baseRate = Number(values.rates[key]) || 0;
             normalizedRates[key] = baseRate;
-            newRatesConfig[key] = {
-                base_rate: baseRate,
-                tax_overrides: normalizedTaxOverrides
-            };
+            newRatesConfig[key] = buildRateEntry({
+                existingEntry: company.ratesConfig?.[key],
+                baseRate,
+                taxOverrides: normalizedTaxOverrides,
+                formExtras: values.extras?.[key],
+            });
         }
 
         mutation.mutate({
@@ -191,6 +199,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 isGross: values.isGross,
                 rates: normalizedRates,
                 taxOverrides: normalizedTaxOverrides,
+                extras: buildExtrasFormValues(worklogDefinitions, newRatesConfig),
             },
         });
     }
@@ -205,10 +214,10 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
     };
 
     return (
-        <Card className="border-indigo-100 dark:border-indigo-900 shadow-sm overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between bg-indigo-50/30 dark:bg-indigo-950/10 border-b">
+        <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between bg-slate-50 dark:bg-slate-900/50 border-b">
                 <div className="flex items-center gap-2">
-                    <Building2 className="h-5 w-5 text-indigo-600" />
+                    <Building2 className="h-5 w-5 text-slate-700" />
                     <div>
                         <CardTitle className="text-lg">{company.name}</CardTitle>
                         <CardDescription className="text-xs">ID: {company.id}</CardDescription>
@@ -222,11 +231,20 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                 </div>
             </CardHeader>
             <CardContent className="pt-6">
+                {user?.id && (
+                    <div className="mb-6">
+                        <MissingExtrasRecalcDialog
+                            companyId={company.id}
+                            userId={user.id}
+                            worklogDefinitions={worklogDefinitions}
+                        />
+                    </div>
+                )}
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-8">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div className="md:col-span-1 space-y-4">
-                                <h3 className="text-sm font-semibold flex items-center gap-2 text-indigo-600">
+                                <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-slate-100">
                                     <Shield className="h-4 w-4" />
                                     Membresía
                                 </h3>
@@ -270,7 +288,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                             </div>
 
                             <div className="md:col-span-2 space-y-4">
-                                <h3 className="text-sm font-semibold flex items-center gap-2 text-indigo-600">
+                                <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-slate-100">
                                     <Wallet className="h-4 w-4" />
                                     Tarifas por Turno
                                 </h3>
@@ -302,12 +320,31 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                                         />
                                     ))}
                                 </div>
+                                {Object.entries(worklogDefinitions).filter(([, def]: [string, any]) => def.options?.length).map(([key, def]: [string, any]) => (
+                                    <FormField
+                                        key={`extras-${key}`}
+                                        control={form.control}
+                                        name={`extras.${key}`}
+                                        render={({ field }) => (
+                                            <div className="space-y-1">
+                                                <p className="text-sm font-medium">Pluses de {def.label}</p>
+                                                <ExtrasFields
+                                                    idPrefix={key}
+                                                    options={def.options}
+                                                    unit={def.unit}
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                />
+                                            </div>
+                                        )}
+                                    />
+                                ))}
                             </div>
                         </div>
 
                         <div className="space-y-4 border-t pt-6">
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-2">
-                                <h3 className="text-sm font-semibold flex items-center gap-2 text-indigo-600">
+                                <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-slate-100">
                                     <Database className="h-4 w-4" />
                                     Impuestos y Deducciones (Per-User)
                                 </h3>
@@ -347,7 +384,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                         </div>
 
                         <div className="flex justify-end pt-2">
-                            <Button type="submit" disabled={mutation.isPending || !isDirty} className="bg-indigo-600 hover:bg-indigo-700 shadow-md transition-all">
+                            <Button type="submit" disabled={mutation.isPending || !isDirty} className="shadow-md transition-all">
                                 {mutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
                                 Actualizar Configuración en {company.name}
                             </Button>
@@ -372,6 +409,7 @@ export default function UserDetailPage() {
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const userId = params.userId as string;
+    const isMobileLayout = useMobileLayout();
 
 
 
@@ -422,9 +460,12 @@ export default function UserDetailPage() {
     return (
         <div className="space-y-6">
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                    <ArrowLeft className="h-5 w-5" />
-                </Button>
+                {/* En movil "Volver" va en la cabecera */}
+                {!isMobileLayout && (
+                    <Button variant="ghost" size="icon" onClick={() => router.back()}>
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                )}
                 <div className="flex-1">
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">{user.firstName} {user.lastName}</h1>
                     <div className="flex items-center gap-2 text-muted-foreground">

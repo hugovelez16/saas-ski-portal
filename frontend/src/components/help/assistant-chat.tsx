@@ -116,6 +116,7 @@ export function AssistantChat() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                className="h-auto min-h-11 whitespace-normal text-left"
                                 disabled={loading}
                                 onClick={() => void send(example)}
                             >
@@ -166,7 +167,7 @@ export function AssistantChat() {
                     maxLength={ASSISTANT_MAX_QUESTION}
                     rows={1}
                     placeholder="Escribe tu pregunta..."
-                    className="min-h-10 resize-none"
+                    className="min-h-11 resize-none"
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={handleKeyDown}
@@ -175,6 +176,7 @@ export function AssistantChat() {
                     type="submit"
                     size="icon"
                     aria-label="Enviar"
+                    className="min-h-11 min-w-11"
                     disabled={loading || draft.trim() === ""}
                 >
                     <Send className="h-4 w-4" />

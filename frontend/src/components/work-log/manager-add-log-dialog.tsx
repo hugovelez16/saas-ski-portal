@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -27,6 +28,14 @@ import { X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Input } from "@/components/ui/input";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
+import { validateWorkLogForm, type WorkLogFormErrors } from "@/lib/work-log-form-validation";
+import { useWorkLogDefaults, type UseWorkLogDefaultsParams } from "@/hooks/use-work-log-defaults";
+
+// Issue #561: sugerencias del alta (tipo y horas). Componente sin salida, montado solo con el diálogo abierto.
+function ManagerLogDefaults(props: UseWorkLogDefaultsParams) {
+    useWorkLogDefaults(props);
+    return null;
+}
 
 interface ManagerAddWorkLogDialogProps {
     companyId: string;
@@ -83,12 +92,21 @@ export function ManagerAddWorkLogDialog({
     } | null>(null);
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
 
+    // Issue #561: obligatorios por campo. Solo se muestran tras pulsar Guardar/Recalcular.
+    const [submitted, setSubmitted] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
+    const formRef = useRef<HTMLDivElement>(null);
+
     // Reset or Initialize when opening
     useEffect(() => {
         if (open) {
             setSearchQuery('');
+            setSubmitted(false);
+            const isAlta = !initialData?.id;
+            const hoy = format(new Date(), 'yyyy-MM-dd');
             setFormData(prev => ({
-                ...prev,
+                // Alta: formulario limpio (sin arrastrar el estado anterior); edicion: se conserva prev
+                ...(isAlta ? {} : prev),
                 companyId: companyId,
                 hasCoordination: false,
                 hasNight: false,
@@ -99,7 +117,13 @@ export function ManagerAddWorkLogDialog({
                     startTime: initialData.startTime || undefined,
                     endTime: initialData.endTime || undefined,
                     date: initialData.date || undefined,
-                } : {})
+                } : {}),
+                // Issue #561: en alta la fecha por defecto es hoy (local), salvo initialData.date
+                ...(isAlta ? {
+                    date: initialData?.date || hoy,
+                    startDate: initialData?.startDate || hoy,
+                    endDate: initialData?.endDate || hoy,
+                } : {}),
             }));
 
             if (initialData?.userId) {
@@ -108,18 +132,19 @@ export function ManagerAddWorkLogDialog({
                 setSelectedUserIds([]);
             }
 
-            if (initialData?.type) {
+            if (isAlta) {
+                setLogType(initialData?.type ?? '');
+            } else if (initialData?.type) {
                 setLogType(initialData.type);
             }
         } else {
-            // Only reset if closing (and we want to clear)
-            // But usually we reset ON open to fresh state or defaults.
-            // Let's reset on CLOSE to be clean.
+            // Issue #561: al cerrar se vacian usuarios, tipo y busqueda, tambien en modo controlado;
+            // si no, al reabrir las sugerencias se calculan con el usuario anterior.
+            setSelectedUserIds([]);
+            setLogType('');
+            setSearchQuery('');
             if (!isControlled) { // If controlled, parent might handle reset, but safe to do here.
                 setFormData({ companyId: companyId, hasCoordination: false, hasNight: false, arrivesPrior: false });
-                setSelectedUserIds([]);
-                setLogType('');
-                setSearchQuery('');
             }
         }
     }, [open, companyId, initialData, isControlled]);
@@ -135,36 +160,48 @@ export function ManagerAddWorkLogDialog({
     // Issue #338: en creacion no se da de alta si la empresa no tiene tipos de turno activos
     const blockCreate = !initialData?.id && !hasActiveWorklogTypes(worklogDefinitions);
 
-    const buildSharedData = (): any | null => {
-        if (selectedUserIds.length === 0) {
-            toast({ title: "Error", description: "Por favor, selecciona al menos un usuario.", variant: "destructive" });
-            return null;
-        }
+    // Issue #561: unidad del tipo elegido y obligatorios por campo (derivados del estado actual)
+    const currentDef = (worklogDefinitions || {})[logType] || null;
+    const validationUnit = currentDef?.unit;
+    const validationErrors = (): WorkLogFormErrors => validateWorkLogForm({
+        unit: validationUnit,
+        date: formData.date,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+        userCount: selectedUserIds.length,
+    });
+    const fieldErrors: WorkLogFormErrors = submitted ? validationErrors() : {};
 
+    // Issue #561: el foco va al primer campo invalido en orden DOM (el buscador de usuarios va antes).
+    useEffect(() => {
+        if (focusRequest === 0) return;
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }, [focusRequest]);
+
+    // Devuelve true si hay obligatorios vacios: marca el envio y enfoca, sin toast.
+    const rejectIncompleteFields = (): boolean => {
+        const hayErrores = Object.keys(validationErrors()).length > 0;
+        if (hayErrores) {
+            setSubmitted(true);
+            setFocusRequest((n) => n + 1);
+        }
+        return hayErrores;
+    };
+
+    // Issue #561: sugerencias de tipo y horas desde el ultimo turno; solo con un unico usuario.
+    // Se montan aparte (ManagerLogDefaults) solo con el diálogo abierto: la consulta necesita QueryClient.
+    const singleUserId = selectedUserIds.length === 1 ? selectedUserIds[0] : null;
+    const typePickedRef = useRef(false);
+
+    const buildSharedData = (): any | null => {
         if (blockCreate) {
             toast({ title: "Error", description: "Tu empresa aún no tiene tipos de turno activos.", variant: "destructive" });
             return null;
         }
 
-        const currentDef = (worklogDefinitions || {})[logType] || null;
-        const isRange = currentDef?.unit === "days";
-        const isFixed = currentDef?.unit === "fixed";
-
-        if (isRange) {
-            if (!formData.startDate || !formData.endDate) {
-                toast({ title: "Error", description: "Fecha de inicio y fin son obligatorias.", variant: "destructive" });
-                return null;
-            }
-        } else {
-            if (!formData.date) {
-                toast({ title: "Error", description: "La fecha es obligatoria.", variant: "destructive" });
-                return null;
-            }
-            if (!isFixed && (!formData.startTime || !formData.endTime)) {
-                toast({ title: "Error", description: "Las horas de inicio y fin son obligatorias.", variant: "destructive" });
-                return null;
-            }
-        }
+        const isRange = validationUnit === "days";
 
         const sharedData: any = {
             ...formData,
@@ -214,6 +251,7 @@ export function ManagerAddWorkLogDialog({
 
     const handleRequestRecalculate = async () => {
         if (!initialData?.id) return;
+        if (rejectIncompleteFields()) return;
         const sharedData = buildSharedData();
         if (!sharedData) return;
 
@@ -237,6 +275,7 @@ export function ManagerAddWorkLogDialog({
     };
 
     const handleSubmit = async () => {
+        if (rejectIncompleteFields()) return;
         const sharedData = buildSharedData();
         if (!sharedData) return;
 
@@ -338,7 +377,10 @@ export function ManagerAddWorkLogDialog({
 
     return (
         <>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(isOpen) => {
+            if (!isOpen) setSubmitted(false);
+            setOpen(isOpen);
+        }}>
             <DialogTrigger asChild>
                 {children ?? (
                     <Button>
@@ -355,7 +397,7 @@ export function ManagerAddWorkLogDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="grid gap-4 py-4">
+                <div className="grid gap-4 py-4" ref={formRef}>
                     <div className="grid gap-2">
                         <Label>Usuarios seleccionados ({selectedUserIds.length})</Label>
                         <div className="flex flex-wrap gap-2 border p-2 rounded-md min-h-[40px] bg-slate-50 dark:bg-slate-900">
@@ -384,6 +426,8 @@ export function ManagerAddWorkLogDialog({
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="h-8 text-xs my-1"
+                            aria-invalid={fieldErrors.users ? true : undefined}
+                            aria-describedby={fieldErrors.users ? "users-error" : undefined}
                         />
                         <div className="h-[120px] w-full border rounded-md p-2 overflow-y-auto bg-white dark:bg-slate-950">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -411,6 +455,9 @@ export function ManagerAddWorkLogDialog({
                                 )}
                             </div>
                         </div>
+                        {fieldErrors.users && (
+                            <p id="users-error" role="alert" className="text-xs text-destructive">{fieldErrors.users}</p>
+                        )}
                     </div>
 
                     {/* Shared Form */}
@@ -422,6 +469,8 @@ export function ManagerAddWorkLogDialog({
                         companies={companies}
                         hideCompanySelector={true}
                         editingType={initialData?.id ? initialData.type : undefined}
+                        errors={fieldErrors}
+                        onTypePicked={() => { typePickedRef.current = true; }}
                     />
                 </div>
 
@@ -452,6 +501,20 @@ export function ManagerAddWorkLogDialog({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        {open && (
+            <ManagerLogDefaults
+                open={open}
+                enabled={!initialData?.id}
+                companyId={companyId}
+                userId={singleUserId}
+                definitions={worklogDefinitions}
+                logType={logType}
+                setLogType={setLogType}
+                setFormData={setFormData}
+                initialType={initialData?.type ?? null}
+                typePickedRef={typePickedRef}
+            />
+        )}
         <RecalculateConfirmDialog
             open={pendingConfirm !== null}
             preview={pendingConfirm?.preview ?? null}

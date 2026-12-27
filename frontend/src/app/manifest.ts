@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 // Issue #95: manifiesto web de la PWA (instalacion en pantalla de inicio).
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Clases Vesotel",
+    name: "Vesotel Jornadas",
     short_name: "Vesotel",
     description: "Gestión de Jornadas de Esquí",
     start_url: "/",

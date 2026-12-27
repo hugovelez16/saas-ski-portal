@@ -14,6 +14,7 @@ import { CalendarFeedSettings } from "@/components/calendar-feed/calendar-feed-s
 import { AdminNotificationPreferences } from "@/components/push/admin-notification-preferences";
 import { PushPreferences } from "@/components/push/push-preferences";
 import { PushSettings } from "@/components/push/push-settings";
+import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { LegalFooter } from "@/components/legal-footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,8 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { useToast } from "@/hooks/use-toast";
+import { guardedNavigate } from "@/components/unsaved-changes-guard";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { getCompany } from "@/lib/api/companies";
 import { updateMe, changePassword, requestPasswordSetupEmail } from "@/lib/api/users";
@@ -61,6 +64,8 @@ export default function ProfilePage() {
   const { toast } = useToast();
   // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
   const isMobileLayout = useMobileLayout();
+  // Issue #557: "Cambiar contexto" sale de la hoja "Más" y vive aqui en el movil.
+  const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
   const hasPassword = user?.hasPassword !== false;
   const [passwordSetupSent, setPasswordSetupSent] = useState(false);
   // Queries
@@ -90,6 +95,11 @@ export default function ProfilePage() {
     }
   });
 
+  // Issue #547: leer isDirty en el render suscribe el formState de react-hook-form.
+  const userDirty = userForm.formState.isDirty;
+  const passwordDirty = passwordForm.formState.isDirty;
+  useUnsavedChanges(userDirty || passwordDirty);
+
   // Sync user form
   useEffect(() => {
     if (user) {
@@ -104,7 +114,8 @@ export default function ProfilePage() {
   // Mutations
   const userMutation = useMutation({
     mutationFn: (values: { firstName: string; lastName: string }) => updateMe(values),
-    onSuccess: async () => {
+    onSuccess: async (_data, values) => {
+      userForm.reset(values, { keepValues: true });
       await checkAuth();
       toast({ title: "Perfil actualizado" });
     },
@@ -156,11 +167,18 @@ export default function ProfilePage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Perfil</h1>
         {!isMobileLayout && (
-          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
+          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => guardedNavigate(router, "/login")}>
             Cerrar sesión
           </Button>
         )}
+        {isMobileLayout && (
+          <Button variant="outline" className="min-h-11 w-full" onClick={() => setIsScopeDialogOpen(true)}>
+            <Building2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Cambiar contexto
+          </Button>
+        )}
       </div>
+      {isMobileLayout && <ScopeSelectionDialog open={isScopeDialogOpen} onOpenChange={setIsScopeDialogOpen} />}
 
       <div className="min-w-0 space-y-8 md:space-y-10">
         <section aria-labelledby="profile-account-heading" className="min-w-0 space-y-4">
@@ -220,7 +238,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" className="min-h-11" disabled={userMutation.isPending}>
+                  <Button type="submit" className="min-h-11" disabled={!userDirty || userMutation.isPending}>
                     {userMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Guardar datos
                   </Button>
@@ -287,7 +305,7 @@ export default function ProfilePage() {
                   />
 
                   <div className="md:col-span-2">
-                    <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
+                    <Button type="submit" className="min-h-11" disabled={!passwordDirty || passwordMutation.isPending} variant="outline">
                       {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Actualizar contraseña
                     </Button>
@@ -324,18 +342,20 @@ export default function ProfilePage() {
             {/* Two-Factor Authentication Section */}
             <TwoFactorCard />
 
-            {/* Notificaciones push (issue #96) */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Notificaciones</CardTitle>
-                <CardDescription>
-                  Este dispositivo recibe avisos de tu cuenta.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <PushSettings />
-              </CardContent>
-            </Card>
+            {/* Notificaciones push (issue #96); sin escritura en ver como (#517, R-ACC-47, R-ACC-101) */}
+            {!user?.isReadOnlyView && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Notificaciones</CardTitle>
+                  <CardDescription>
+                    Este dispositivo recibe avisos de tu cuenta.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <PushSettings />
+                </CardContent>
+              </Card>
+            )}
 
             {/* Avisos de plataforma del administrador (issue #468); se oculta para el resto de roles */}
             <AdminNotificationPreferences />
@@ -367,7 +387,7 @@ export default function ProfilePage() {
 
             <div className="grid grid-cols-1 gap-6">
               {/* Preferencias de avisos push (issue #99) */}
-              {user && (
+              {user && !user.isReadOnlyView && (
                 <Card>
                   <CardHeader>
                     <CardTitle>Preferencias de avisos</CardTitle>

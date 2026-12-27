@@ -33,7 +33,15 @@ class NotificationEventRepositoryPort(ABC):
 
     @abstractmethod
     async def list_due_pending_ids(self, now: datetime, limit: int) -> list[str]:
-        """Ids de avisos pendientes con `deliver_after` <= now, mas antiguos primero (como mucho `limit`)."""
+        """Ids de avisos pendientes que toca despachar, mas antiguos primero (como mucho `limit`).
+
+        Incluye los aplazados con `deliver_after` <= now y los huerfanos (sin `deliver_after`) con `created_at` <=
+        now - ORPHAN_GRACE_MINUTES (#531). El orden es coalesce(deliver_after, created_at).
+        """
+
+    @abstractmethod
+    async def rollback(self) -> None:
+        """Revierte la transaccion no confirmada de la sesion (tras una excepcion al despachar un aviso, #531)."""
 
     @abstractmethod
     async def reminder_exists(self, company_id: str, user_id: str, expires_at: datetime) -> bool:

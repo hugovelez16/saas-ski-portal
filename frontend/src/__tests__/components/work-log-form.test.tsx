@@ -153,3 +153,90 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
         expect(screen.queryByText('Tu empresa aún no tiene tipos de turno')).not.toBeInTheDocument();
     });
 });
+
+// Issue #554: aviso en el formulario de turno cuando un plus marcado no tiene importe en la tarifa
+// del miembro (rates_config del miembro, por tipo: { base_rate, extras: { [plus]: { value } } }).
+const AVISO_PLUS_SIN_IMPORTE = 'este plus no tiene importe en tu tarifa';
+
+const clasePlusIdioma = {
+    label: 'Clase particular',
+    unit: 'hours',
+    options: [{ name: 'Idioma', per_unit: false }],
+    is_active: true,
+};
+
+const renderFormConTarifa = (
+    opciones: Record<string, boolean>,
+    ratesConfig?: Record<string, any> | null,
+) => {
+    const setLogType = vi.fn();
+    const setFormData = vi.fn();
+    const companies = [{ id: COMPANY_ID, name: 'Escuela Norte', worklogDefinitions: { particular: clasePlusIdioma } }];
+    render(
+        <WorkLogForm
+            formData={{ companyId: COMPANY_ID, extraData: { datos: {}, opciones } }}
+            setFormData={setFormData}
+            logType="particular"
+            setLogType={setLogType}
+            companies={companies}
+            hideCompanySelector
+            ratesConfig={ratesConfig}
+        />,
+    );
+    return { setLogType, setFormData };
+};
+
+describe('WorkLogForm aviso de plus sin importe en la tarifa (#554)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    // Issue #554: plus marcado y sin importe en la tarifa del tipo -> aviso visible.
+    it('plus marcado sin importe en extras muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true }, { particular: { base_rate: 20, extras: {} } });
+
+        expect(screen.getByText(AVISO_PLUS_SIN_IMPORTE)).toBeInTheDocument();
+    });
+
+    // Issue #554: plus marcado sin entrada alguna para el tipo en rates_config -> aviso visible.
+    it('plus marcado sin tarifa para el tipo muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true }, { otro: { base_rate: 20, extras: {} } });
+
+        expect(screen.getByText(AVISO_PLUS_SIN_IMPORTE)).toBeInTheDocument();
+    });
+
+    // Issue #554: plus marcado con importe numerico en la tarifa -> sin aviso.
+    it('plus marcado con importe en la tarifa no muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true }, { particular: { base_rate: 20, extras: { Idioma: { value: 5 } } } });
+
+        expect(screen.queryByText(AVISO_PLUS_SIN_IMPORTE)).not.toBeInTheDocument();
+    });
+
+    // Issue #554: importe 0 es un importe valido (numero), no hay aviso.
+    it('plus marcado con importe 0 no muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true }, { particular: { base_rate: 20, extras: { Idioma: { value: 0 } } } });
+
+        expect(screen.queryByText(AVISO_PLUS_SIN_IMPORTE)).not.toBeInTheDocument();
+    });
+
+    // Issue #554: plus sin marcar no genera aviso aunque no tenga importe.
+    it('plus no marcado sin importe no muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: false }, { particular: { base_rate: 20, extras: {} } });
+
+        expect(screen.queryByText(AVISO_PLUS_SIN_IMPORTE)).not.toBeInTheDocument();
+    });
+
+    // Issue #554: sin prop ratesConfig (la tarifa no se conoce) no se avisa.
+    it('sin prop ratesConfig no muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true });
+
+        expect(screen.queryByText(AVISO_PLUS_SIN_IMPORTE)).not.toBeInTheDocument();
+    });
+
+    // Issue #554: ratesConfig null se trata como ausente, igual que undefined.
+    it('con ratesConfig null no muestra el aviso', () => {
+        renderFormConTarifa({ Idioma: true }, null);
+
+        expect(screen.queryByText(AVISO_PLUS_SIN_IMPORTE)).not.toBeInTheDocument();
+    });
+});

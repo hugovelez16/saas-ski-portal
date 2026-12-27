@@ -306,4 +306,38 @@ describe("push-preferences: PushInvitation", () => {
     expect(await screen.findByRole("button", { name: /activar/i })).toBeInTheDocument();
     expect(pushApi.getPushPreferences).toHaveBeenCalledWith(companyId);
   });
+
+  // Issue #558: aviso de turnos compacto. El texto visible de la invitacion es fijo.
+  it("muestra el texto compacto exacto de la invitacion", async () => {
+    // Issue #558, criterio 1: texto visible exacto de la invitacion
+    pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
+
+    render(<PushInvitation companyId={companyId} userId={userId} />);
+    await screen.findByRole("button", { name: /activar/i });
+
+    expect(
+      screen.getByText("Avisos de turno. Actívalos aquí y en tu Perfil."),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra los textos antiguos de la invitacion", async () => {
+    // Issue #558, criterio 1: retirados "Avisos de turno en este dispositivo" y "seccion Notificaciones de tu perfil"
+    pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
+
+    render(<PushInvitation companyId={companyId} userId={userId} />);
+    await screen.findByRole("button", { name: /activar/i });
+
+    expect(screen.queryByText(/Avisos de turno en este dispositivo/)).toBeNull();
+    expect(screen.queryByText(/sección Notificaciones de tu perfil/)).toBeNull();
+  });
+
+  it("los botones Activar y Ahora no tienen zona tactil minima de 44 px (min-h-11)", async () => {
+    // Issue #558, criterio 2: zona tactil de 44 px en los dos botones de la invitacion
+    pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
+
+    render(<PushInvitation companyId={companyId} userId={userId} />);
+
+    expect(await screen.findByRole("button", { name: /activar/i })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: /ahora no/i })).toHaveClass("min-h-11");
+  });
 });

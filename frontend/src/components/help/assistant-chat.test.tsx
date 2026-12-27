@@ -425,3 +425,29 @@ describe("AssistantChat con teclado virtual (#337)", () => {
     expect(root).not.toHaveAttribute("data-keyboard-open");
   });
 });
+
+// Issue #559: en movil los controles tactiles del asistente cumplen el area minima de 44px.
+describe("AssistantChat: areas tactiles en movil (#559)", () => {
+  const EXAMPLES = ["¿Cómo registro una jornada?", "¿Cómo cambio de empresa?", "¿Dónde veo mis turnos?"];
+
+  // Issue #559: los botones de ejemplo tienen min-h-11.
+  it.each(EXAMPLES)("el boton de ejemplo '%s' tiene min-h-11", (example) => {
+    render(<AssistantChat />);
+
+    expect(screen.getByRole("button", { name: example })).toHaveClass("min-h-11");
+  });
+
+  // Issue #559: el campo de texto tiene min-h-11.
+  it("el textarea 'Pregunta' tiene min-h-11", () => {
+    render(<AssistantChat />);
+
+    expect(getInput()).toHaveClass("min-h-11");
+  });
+
+  // Issue #559: el boton Enviar tiene min-h-11 y min-w-11.
+  it("el boton Enviar tiene min-h-11 y min-w-11", () => {
+    render(<AssistantChat />);
+
+    expect(getSend()).toHaveClass("min-h-11", "min-w-11");
+  });
+});

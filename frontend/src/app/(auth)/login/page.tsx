@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useAuth } from "@/context/AuthContext"
 import { getLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company"
@@ -9,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { AuthShell } from "@/components/auth/auth-shell"
 import {
   Dialog,
   DialogContent,
@@ -18,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Loader2, Terminal } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { CONTACT_EMAIL } from "@/lib/config"
 import { LegalFooter } from "@/components/legal-footer"
@@ -181,27 +180,20 @@ export default function LoginPage() {
   const registerHref = returnPath ? `/register?next=${encodeURIComponent(returnPath)}` : "/register"
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/login-bg.png')" }}
+    <AuthShell
+      title="Vesotel Jornadas"
+      footer={
+        <>
+          {!showTwoFactor && (
+            <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+              Volver a la página de inicio
+            </Link>
+          )}
+          <span>Vesotel Jornadas © 2026</span>
+          <LegalFooter />
+        </>
+      }
     >
-      <Card className="w-full max-w-md bg-white/95 backdrop-blur-sm shadow-xl border-slate-200">
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.webp"
-              alt="Vesotel Logo"
-              width={80}
-              height={80}
-              priority
-              className="object-contain" // Use object-contain to ensure it fits nicely
-              style={{ width: "auto", height: "auto" }} // Nextjs aspect ratio fix
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold">Clases Vesotel</CardTitle>
-          {/* <CardDescription>Management Backoffice</CardDescription> Removed as requested */}
-        </CardHeader>
-        <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             {!showTwoFactor ? (
               <>
@@ -212,7 +204,7 @@ export default function LoginPage() {
                 )}
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    Email
+                    Correo electrónico
                   </label>
                   <Input
                     id="email"
@@ -226,15 +218,15 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <label htmlFor="password" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                      Password
+                      Contraseña
                     </label>
-                    <Button 
-                      type="button" 
-                      variant="link" 
-                      className="px-0 h-auto text-xs" 
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="px-0 h-auto text-xs"
                       onClick={() => router.push("/forgot-password")}
                     >
-                      Forgot password?
+                      ¿Olvidaste tu contraseña?
                     </Button>
                   </div>
                   <PasswordInput
@@ -335,8 +327,23 @@ export default function LoginPage() {
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading ? "Signing in..." : isDevMode ? "Entrar como Administrador (Dev)" : "Sign In"}
+              {isLoading ? "Iniciando sesión..." : isDevMode ? "Entrar como administrador (desarrollo)" : "Iniciar sesión"}
             </Button>
+            {showTwoFactor && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 w-full"
+                disabled={isLoading}
+                onClick={() => {
+                  setShowTwoFactor(false)
+                  setTwoFactorCode("")
+                  setError("")
+                }}
+              >
+                Volver a iniciar sesión
+              </Button>
+            )}
             {!showTwoFactor && (
               <>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -360,22 +367,22 @@ export default function LoginPage() {
               y la{" "}
               <Link href="/privacidad" className="underline underline-offset-4 hover:text-foreground">política de privacidad</Link>.
             </p>
-            {/* Request Access Button */}
+            {/* Botón para solicitar acceso */}
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="link" className="w-full text-xs text-muted-foreground mt-2">
-                  Request Access
+                  Solicitar acceso
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Request Access</DialogTitle>
+                  <DialogTitle>Solicitar acceso</DialogTitle>
                   <DialogDescription>
-                    Please contact the administrator to request access to the platform.
+                    Contacta con el administrador para solicitar acceso a la plataforma.
                     {CONTACT_EMAIL && (
                       <>
                         <br /><br />
-                        Email: {CONTACT_EMAIL}
+                        Correo: {CONTACT_EMAIL}
                       </>
                     )}
                   </DialogDescription>
@@ -383,12 +390,6 @@ export default function LoginPage() {
               </DialogContent>
             </Dialog>
           </form>
-        </CardContent>
-        <CardFooter className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-          <span>Vesotel Work Management © 2026</span>
-          <LegalFooter />
-        </CardFooter>
-      </Card>
-    </div>
+    </AuthShell>
   )
 }

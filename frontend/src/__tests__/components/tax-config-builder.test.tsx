@@ -85,9 +85,11 @@ describe("conversion de escala", () => {
 });
 
 describe("TaxConfigBuilder", () => {
-    it("no precarga valores y guarda {} cuando no hay filas", () => {
+    it("no precarga valores y guarda {} cuando se quitan todas las filas", () => {
+        // Issue #547: Guardar exige un cambio; quitar el unico impuesto deja la configuracion vacia
         const onSave = vi.fn();
-        render(<TaxConfigBuilder initialValue={{}} onSave={onSave} />);
+        render(<TaxConfigBuilder initialValue={{ IRPF: 0.15 }} onSave={onSave} />);
+        fireEvent.click(screen.getByRole("button", { name: /Quitar impuesto IRPF/i }));
         expect(screen.queryByLabelText(/Nombre del impuesto/i)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
         expect(onSave).toHaveBeenCalledWith({});
@@ -137,6 +139,8 @@ describe("TaxConfigBuilder", () => {
         render(<TaxConfigBuilder initialValue={{ IRPF: 0.6, SS: 0.5 }} onSave={onSave} />);
         expect(screen.getByText(/110%/)).toBeInTheDocument();
         expect(screen.getByRole("alert")).toHaveTextContent(/100%/);
+        // Issue #547: Guardar exige un cambio previo; se renombra sin tocar la suma
+        fireEvent.change(screen.getAllByLabelText(/Nombre del impuesto/i)[0], { target: { value: "IRPF2" } });
         fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
         expect(onSave).not.toHaveBeenCalled();
     });
@@ -146,8 +150,10 @@ describe("TaxConfigBuilder", () => {
         render(<TaxConfigBuilder initialValue={{ IRPF: 0.7, SS: 0.3 }} onSave={onSave} />);
         expect(screen.getByText(/100%/)).toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        // Issue #547: Guardar exige un cambio previo; se renombra SS sin alterar los porcentajes
+        fireEvent.change(screen.getAllByLabelText(/Nombre del impuesto/i)[1], { target: { value: "Seguridad" } });
         fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
-        expect(onSave).toHaveBeenCalledWith({ IRPF: 0.7, SS: 0.3 });
+        expect(onSave).toHaveBeenCalledWith({ IRPF: 0.7, Seguridad: 0.3 });
     });
 
     it("acepta coma decimal en los porcentajes y calcula correctamente la fraccion 0..1", () => {

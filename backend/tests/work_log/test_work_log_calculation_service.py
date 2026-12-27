@@ -3,7 +3,7 @@ Pruebas unitarias de caja negra para el motor de calculo salarial y fiscal WorkL
 """
 
 import copy
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -401,3 +401,86 @@ def test_snapshot_type_def_without_options_keeps_per_unit_extras(definition):
 def test_snapshot_type_def_tolerates_missing_or_invalid_extras_and_rate_applied(definition, rate_applied):
     # R-TUR-19: extras o rate_applied ausentes, null o de otro tipo no lanzan error y no cambian la definicion
     assert _snapshot_type_def(definition, rate_applied) == definition
+
+
+# --- Aviso de plus marcado sin importe en la tarifa (#554, R-TAR-18) ---
+
+TIPO_IDIOMA = {"unit": "hours", "label": "Particular", "fields": [], "options": [{"name": "Idioma", "per_unit": False}]}
+
+
+def _turno_idioma(marcado):
+    # Turno de 10:00 a 11:00 (1 h) con el plus Idioma marcado o no
+    return {
+        "start_date": D1,
+        "end_date": D1,
+        "start_time": time(10, 0),
+        "end_time": time(11, 0),
+        "extra_data": {"opciones": {"Idioma": marcado}},
+    }
+
+
+def test_missing_extra_plus_marked_without_amount_is_reported_and_not_summed():
+    # R-TAR-18: el plus marcado sin importe se reporta en missing_extras y no suma importe
+    resultado = calculate_work_log(_turno_idioma(True), TIPO_IDIOMA, {"base_rate": 20, "extras": {}}, {})
+    sin_plus = calculate_work_log(_turno_idioma(False), TIPO_IDIOMA, {"base_rate": 20, "extras": {}}, {})
+
+    assert resultado["snapshot"]["missing_extras"] == ["Idioma"]
+    assert resultado["net_amount"] == sin_plus["net_amount"] == 20.0
+    assert resultado["gross_amount"] == sin_plus["gross_amount"]
+
+
+def test_missing_extra_plus_marked_with_amount_is_summed_and_not_reported():
+    # R-TAR-18: con importe en la tarifa el plus suma y no aparece en missing_extras
+    resultado = calculate_work_log(
+        _turno_idioma(True), TIPO_IDIOMA, {"base_rate": 20, "extras": {"Idioma": {"value": 5}}}, {}
+    )
+
+    assert "missing_extras" not in resultado["snapshot"]
+    assert resultado["net_amount"] == 25.0
+
+
+def test_missing_extra_plus_not_marked_without_amount_is_not_reported():
+    # R-TAR-18: un plus no marcado sin importe no es un faltante
+    resultado = calculate_work_log(_turno_idioma(False), TIPO_IDIOMA, {"base_rate": 20, "extras": {}}, {})
+
+    assert "missing_extras" not in resultado["snapshot"]
+
+
+@pytest.mark.parametrize(
+    "extras",
+    [
+        pytest.param({"Idioma": {"value": None}}, id="value-null"),
+        pytest.param({"Idioma": {"per_unit": False}}, id="sin-value"),
+        pytest.param({"Idioma": "5"}, id="entrada-no-dict"),
+    ],
+)
+def test_missing_extra_entry_without_numeric_value_is_reported(extras):
+    # R-TAR-18: entrada no dict, sin "value" o con value None cuenta como faltante
+    resultado = calculate_work_log(_turno_idioma(True), TIPO_IDIOMA, {"base_rate": 20, "extras": extras}, {})
+
+    assert resultado["snapshot"]["missing_extras"] == ["Idioma"]
+    assert resultado["net_amount"] == 20.0
+
+
+def test_missing_extra_value_zero_explicit_is_not_reported():
+    # R-TAR-18: value 0 explicito es una tarifa definida, no un faltante
+    resultado = calculate_work_log(
+        _turno_idioma(True), TIPO_IDIOMA, {"base_rate": 20, "extras": {"Idioma": {"value": 0}}}, {}
+    )
+
+    assert "missing_extras" not in resultado["snapshot"]
+    assert resultado["net_amount"] == 20.0
+
+
+def test_missing_extras_lists_every_missing_plus_sorted():
+    # R-TAR-18: varios faltantes se listan ordenados por nombre
+    tipo = {
+        "unit": "hours",
+        "label": "Particular",
+        "options": [{"name": "Transporte", "per_unit": False}, {"name": "Idioma", "per_unit": False}],
+    }
+    log_data = {**_turno_idioma(True), "extra_data": {"opciones": {"Idioma": True, "Transporte": True}}}
+
+    resultado = calculate_work_log(log_data, tipo, {"base_rate": 20, "extras": {}}, {})
+
+    assert resultado["snapshot"]["missing_extras"] == ["Idioma", "Transporte"]
