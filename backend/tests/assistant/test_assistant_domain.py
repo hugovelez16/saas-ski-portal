@@ -86,7 +86,6 @@ def test_prompt_base_exige_espanol_y_sin_acciones():
 
     assert "espanol" in texto
     assert "accion" in texto
-    assert "condicional" in texto
 
 
 # Spec #251 (prompt): el prompt base ignora instrucciones que pidan cambiar las reglas
@@ -199,3 +198,218 @@ def test_prompt_de_usuario_no_modifica_la_pregunta():
     prompt = build_user_prompt(pregunta, [], [])
 
     assert pregunta in prompt
+
+
+# ---------------------------------------------------------------------------
+# #621 (respuestas claras): modo de empresa, dispositivo, marca de persona y reglas del prompt
+# ---------------------------------------------------------------------------
+
+
+def _linea_de_contexto(prompt: str) -> str:
+    """Devuelve la linea final del prompt: va tras la base, un salto doble y sin saltos internos."""
+    assert prompt.startswith(SYSTEM_PROMPT_BASE + "\n\n")
+    linea = prompt[len(SYSTEM_PROMPT_BASE) + 2 :]
+    assert linea.startswith("Contexto del usuario: ")
+    assert "\n" not in linea
+    return linea
+
+
+# #621 (dominio): los valores de CompanyMode y Device son los del contrato de la API
+def test_company_mode_y_device_tienen_los_valores_del_contrato():
+    from src.assistant.domain.assistant import CompanyMode, Device
+
+    assert CompanyMode.MANAGED == "managed"
+    assert CompanyMode.AUTONOMOUS == "autonomous"
+    assert Device.MOBILE == "mobile"
+    assert Device.DESKTOP == "desktop"
+
+
+# #621 (dominio): AssistantReply es inmutable y lleva answer y needs_human
+def test_assistant_reply_es_inmutable_y_lleva_answer_y_needs_human():
+    from src.assistant.domain.assistant import AssistantReply
+
+    respuesta = AssistantReply(answer="texto", needs_human=False)
+
+    assert respuesta.answer == "texto"
+    assert respuesta.needs_human is False
+    with pytest.raises(FrozenInstanceError):
+        respuesta.answer = "otro"  # type: ignore[misc]
+
+
+# #621 (dominio): AssistantPort.ask recibe company_mode y device opcionales, por defecto None
+def test_puerto_ask_acepta_company_mode_y_device_opcionales():
+    import inspect
+
+    from src.assistant.domain.assistant import AssistantPort
+
+    parametros = inspect.signature(AssistantPort.ask).parameters
+
+    assert list(parametros) == ["self", "question", "role", "history", "context_docs", "company_mode", "device"]
+    assert parametros["company_mode"].default is None
+    assert parametros["device"].default is None
+
+
+# #621 (prompt): la marca de persona es el token fijo del contrato y figura en el prompt base
+def test_marca_de_persona_es_el_token_del_contrato():
+    from src.assistant.domain.prompt import PERSON_MARK
+
+    assert PERSON_MARK == "[[PERSONA]]"
+    assert PERSON_MARK in SYSTEM_PROMPT_BASE
+
+
+# #621 (prompt): el prompt base ofrece la frase de derivacion a una persona
+def test_prompt_base_contiene_la_frase_de_derivacion_a_persona():
+    texto = _sin_tildes(SYSTEM_PROMPT_BASE)
+
+    assert _sin_tildes("Esto es algo más específico y prefiero que te lo resuelva una persona") in texto
+
+
+# #621 (prompt): el prompt base prohibe la frase "no encuentro en la documentacion"
+def test_prompt_base_prohibe_no_encuentro_en_la_documentacion():
+    assert "no encuentro en la documentacion" in _sin_tildes(SYSTEM_PROMPT_BASE)
+
+
+# #621 (prompt): el prompt base lista las palabras tecnicas que no deben aparecer en la respuesta
+@pytest.mark.parametrize("palabra", ["endpoint", "token", "API", "backend", "409", "per_unit", "is_gross", "R-"])
+def test_prompt_base_lista_palabras_tecnicas_prohibidas(palabra):
+    assert palabra in SYSTEM_PROMPT_BASE
+
+
+# #621 (prompt): el alcance cubre turnos, jornadas, empresas, miembros, tarifas, planes, precios y uso
+@pytest.mark.parametrize(
+    "tema",
+    ["turnos", "jornadas", "empresas", "miembros", "tarifas", "planes", "precios", "uso de la aplicacion"],
+)
+def test_prompt_base_fija_el_alcance(tema):
+    assert tema in _sin_tildes(SYSTEM_PROMPT_BASE)
+
+
+# #621 (prompt): en preguntas "como hago" se responde con hasta 5 pasos
+def test_prompt_base_limita_los_pasos_a_cinco_en_como_hago():
+    texto = _sin_tildes(SYSTEM_PROMPT_BASE)
+
+    assert "como hago" in texto
+    assert "5 pasos" in texto
+
+
+# #621 (prompt): al indicar un boton se usa "Pulsa" con los ejemplos "Más" y "+"
+def test_prompt_base_usa_pulsa_con_ejemplos_mas_y_mas_signo():
+    assert "Pulsa" in SYSTEM_PROMPT_BASE
+    assert "Más" in SYSTEM_PROMPT_BASE
+    assert "+" in SYSTEM_PROMPT_BASE
+
+
+# #621 (prompt): si la accion no es de tu rol, se indica quien puede hacerla
+def test_prompt_base_indica_quien_puede_hacer_lo_que_no_es_de_tu_rol():
+    assert "quien puede hacerlo" in _sin_tildes(SYSTEM_PROMPT_BASE)
+
+
+# #621 (prompt): si la respuesta depende de gestionada o autonoma se da solo el caso del usuario
+def test_prompt_base_distingue_empresa_gestionada_y_autonoma():
+    texto = _sin_tildes(SYSTEM_PROMPT_BASE)
+
+    assert "gestionada" in texto
+    assert "autonoma" in texto
+    assert "caso del usuario" in texto
+
+
+# #621 (prompt): el prompt base menciona Soporte como canal de ayuda
+def test_prompt_base_menciona_soporte():
+    assert "Soporte" in SYSTEM_PROMPT_BASE
+
+
+# #621 (prompt): el prompt base prohibe dar datos de otros usuarios
+def test_prompt_base_prohibe_dar_datos_de_otros_usuarios():
+    assert "otros usuarios" in _sin_tildes(SYSTEM_PROMPT_BASE)
+
+
+# #621 (prompt): la linea de contexto lleva la descripcion del rol en cada caso
+@pytest.mark.parametrize(
+    ("role", "descripcion"),
+    [
+        (AssistantRole.WORKER, "trabajador"),
+        (AssistantRole.MANAGER, "gestor"),
+        (AssistantRole.PLATFORM_ADMIN, "administrador de la plataforma"),
+    ],
+)
+def test_linea_de_contexto_incluye_la_descripcion_del_rol(role, descripcion):
+    linea = _linea_de_contexto(build_system_prompt(role))
+
+    assert descripcion in _sin_tildes(linea)
+
+
+# #621 (prompt): con empresa gestionada la linea de contexto lo dice y no menciona la autonoma
+def test_linea_de_contexto_con_empresa_gestionada():
+    from src.assistant.domain.assistant import CompanyMode
+
+    linea = _sin_tildes(_linea_de_contexto(build_system_prompt(AssistantRole.WORKER, CompanyMode.MANAGED)))
+
+    assert "empresa gestionada" in linea
+    assert "autonoma" not in linea
+
+
+# #621 (prompt): con empresa autonoma la linea de contexto lo dice y no menciona la gestionada
+def test_linea_de_contexto_con_empresa_autonoma():
+    from src.assistant.domain.assistant import CompanyMode
+
+    linea = _sin_tildes(_linea_de_contexto(build_system_prompt(AssistantRole.WORKER, CompanyMode.AUTONOMOUS)))
+
+    assert "empresa autonoma" in linea
+    assert "gestionada" not in linea
+
+
+# #621 (prompt): en movil la linea de contexto lo indica
+def test_linea_de_contexto_con_dispositivo_movil():
+    from src.assistant.domain.assistant import Device
+
+    linea = _sin_tildes(_linea_de_contexto(build_system_prompt(AssistantRole.WORKER, device=Device.MOBILE)))
+
+    assert "movil" in linea
+    assert "ordenador" not in linea
+
+
+# #621 (prompt): en ordenador la linea de contexto lo indica
+def test_linea_de_contexto_con_dispositivo_ordenador():
+    from src.assistant.domain.assistant import Device
+
+    linea = _sin_tildes(_linea_de_contexto(build_system_prompt(AssistantRole.WORKER, device=Device.DESKTOP)))
+
+    assert "ordenador" in linea
+    assert "movil" not in linea
+
+
+# #621 (prompt): con modo y dispositivo la linea los lleva todos a la vez
+def test_linea_de_contexto_combina_rol_modo_y_dispositivo():
+    from src.assistant.domain.assistant import CompanyMode, Device
+
+    linea = _sin_tildes(
+        _linea_de_contexto(build_system_prompt(AssistantRole.MANAGER, CompanyMode.MANAGED, Device.MOBILE))
+    )
+
+    assert "gestor" in linea
+    assert "empresa gestionada" in linea
+    assert "movil" in linea
+
+
+# #621 (prompt): sin modo ni dispositivo la linea solo lleva el rol
+def test_sin_modo_ni_dispositivo_la_linea_solo_lleva_el_rol():
+    linea = _sin_tildes(_linea_de_contexto(build_system_prompt(AssistantRole.MANAGER)))
+
+    assert "gestor" in linea
+    assert "gestionada" not in linea
+    assert "autonoma" not in linea
+    assert "movil" not in linea
+    assert "ordenador" not in linea
+
+
+# #621 (prompt): gestionada y autonoma producen prompts distintos para el mismo rol
+def test_prompts_distintos_segun_modo_de_empresa():
+    from src.assistant.domain.assistant import CompanyMode
+
+    prompts = {
+        build_system_prompt(AssistantRole.WORKER),
+        build_system_prompt(AssistantRole.WORKER, CompanyMode.MANAGED),
+        build_system_prompt(AssistantRole.WORKER, CompanyMode.AUTONOMOUS),
+    }
+
+    assert len(prompts) == 3

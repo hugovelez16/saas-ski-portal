@@ -21,8 +21,14 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 
 ## Puertos
 
-- Expone: `AssistantPort` (`ask(question, role, history, context_docs)`) y `KnowledgeSourcePort`
-  (`find_relevant(question, role)`).
+- Expone: `AssistantPort` (`ask(question, role, history, context_docs, company_mode=None, device=None)`),
+  `KnowledgeSourcePort` (`find_relevant(question, role)`) y el resultado `AssistantReply` (`answer`,
+  `needs_human`). `CompanyMode` (`managed`/`autonomous`) y `Device` (`mobile`/`desktop`) son enums del dominio (#621).
+- Al modelo llegan solo el rol, el tipo de empresa y el dispositivo, nunca ids, nombres ni correos. El
+  caso de uso quita la marca de persona del texto y pone `needs_human` a True si la marca aparece o si no hay
+  documentacion (#621).
+- En el mapa de pantallas, la seccion `## Gestor (manager)` no llega a `worker` y la de
+  `## Administrador de plataforma` no llega a `worker` ni a `manager` (`RESTRICCIONES_MAPA`, #621). Solo afecta al mapa.
 - `KnowledgeSourcePort` lo implementa `MarkdownKnowledgeSource` (#252) sobre la lista cerrada de
   `knowledge/` (siete ficheros de `dominio/` en `ARCHIVOS_DOMINIO`, `glosario.md`, `planes-y-precios.md` y
   `producto/mapa-de-pantallas.md`, #328: rutas y menus reales por rol; el prompt base obliga a citar solo
@@ -43,7 +49,8 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 
 - `POST /api/v2/assistant/ask` (`backend/routers/v2/assistant.py`). Cuerpo: `question` (1 a 2000
   caracteres tras recortar) e `history` (maximo 10 turnos de `user` o `assistant`, de 1 a 4000
-  caracteres). Respuesta: `{"answer": "..."}`.
+  caracteres), y `device` opcional (`mobile` o `desktop`). Respuesta: `{"answer": "...", "needs_human": false}`.
+  El modo de empresa sale de la empresa activa de la sesion, nunca del cuerpo.
 - Codigos: 200, 401 sin sesion, 422 por validacion, 429 si el usuario supera el limite por minuto o por
   dia (cabecera `Retry-After` con los segundos hasta reintentar; el asistente no se llama), 503 si el
   proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91).

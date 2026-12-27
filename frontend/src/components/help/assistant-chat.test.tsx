@@ -21,7 +21,24 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: authState.user }),
 }));
 
+// Issue #621: el dispositivo lo decide useMobileLayout y el enlace de WhatsApp sale del hook de soporte.
+const hooks = vi.hoisted(() => ({
+  mobile: false,
+  whatsappUrl: `https://wa.me/${crypto.randomUUID()}`,
+}));
+
+vi.mock("@/hooks/use-mobile-layout", () => ({
+  useMobileLayout: () => hooks.mobile,
+}));
+
+vi.mock("@/hooks/use-support-whatsapp-url", () => ({
+  useSupportWhatsAppUrl: () => hooks.whatsappUrl,
+}));
+
 const mockedAsk = vi.mocked(askAssistant);
+type AskReply = Awaited<ReturnType<typeof askAssistant>>;
+// Respuesta del cliente de API (#621): texto y marca needsHuman.
+const respuesta = (answer: string, needsHuman = false): AskReply => ({ answer, needsHuman });
 
 // Issue #622: cada test arranca sin conversacion guardada y con sesion activa.
 beforeEach(() => {
@@ -72,21 +89,21 @@ describe("AssistantChat", () => {
 
   // Seccion #254: al enviar se muestra la pregunta del usuario y la respuesta como texto
   it("muestra la pregunta del usuario y luego la respuesta del asistente", async () => {
-    mockedAsk.mockResolvedValue("Pulsa Nuevo parte en el calendario");
+    mockedAsk.mockResolvedValue(respuesta("Pulsa Nuevo parte en el calendario"));
     render(<AssistantChat />);
 
     ask("Como creo un parte?");
 
     expect(await screen.findByText("Pulsa Nuevo parte en el calendario")).toBeInTheDocument();
     expect(screen.getByText("Como creo un parte?")).toBeInTheDocument();
-    expect(mockedAsk).toHaveBeenCalledWith("Como creo un parte?", []);
+    expect(mockedAsk).toHaveBeenCalledWith("Como creo un parte?", [], "desktop");
   });
 
   // Seccion #254: mientras carga se muestra 'Pensando...' y se bloquea el envio
   it("muestra 'Pensando...' y bloquea el envio mientras carga", async () => {
-    let resolveAnswer: (value: string) => void = () => undefined;
+    let resolveAnswer: (value: AskReply) => void = () => undefined;
     mockedAsk.mockReturnValue(
-      new Promise<string>((resolve) => {
+      new Promise<AskReply>((resolve) => {
         resolveAnswer = resolve;
       }),
     );
@@ -102,14 +119,14 @@ describe("AssistantChat", () => {
     expect(mockedAsk).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      resolveAnswer("Respuesta tardia");
+      resolveAnswer(respuesta("Respuesta tardia"));
     });
     await waitFor(() => expect(screen.queryByText("Pensando...")).not.toBeInTheDocument());
   });
 
   // Seccion #254: la respuesta se renderiza como texto plano, nunca como HTML
   it("renderiza la respuesta como texto literal, sin elementos script ni b en el DOM", async () => {
-    mockedAsk.mockResolvedValue("<script>alert(1)</script> y <b>x</b>");
+    mockedAsk.mockResolvedValue(respuesta("<script>alert(1)</script> y <b>x</b>"));
     const { container } = render(<AssistantChat />);
 
     ask("Pregunta con marcado");
@@ -121,7 +138,7 @@ describe("AssistantChat", () => {
 
   // Seccion #254: el historial previo se envia sin la pregunta actual
   it("envia el historial de turnos previos y la pregunta nueva como question", async () => {
-    mockedAsk.mockResolvedValueOnce("Respuesta 1").mockResolvedValueOnce("Respuesta 2");
+    mockedAsk.mockResolvedValueOnce(respuesta("Respuesta 1")).mockResolvedValueOnce(respuesta("Respuesta 2"));
     render(<AssistantChat />);
 
     ask("Pregunta 1");
@@ -133,7 +150,7 @@ describe("AssistantChat", () => {
     expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta 2", [
       { role: "user", content: "Pregunta 1" },
       { role: "assistant", content: "Respuesta 1" },
-    ]);
+    ], "desktop");
   });
 
   // Seccion #254: error generico en role="alert"
@@ -184,7 +201,7 @@ describe("AssistantChat", () => {
 
   // Seccion #254: tras un error la pregunta permanece y se puede reintentar
   it("tras un error mantiene la pregunta en la conversacion y permite reintentar", async () => {
-    mockedAsk.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce("Respuesta tras reintento");
+    mockedAsk.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(respuesta("Respuesta tras reintento"));
     render(<AssistantChat />);
 
     ask("Pregunta que falla");
@@ -196,7 +213,7 @@ describe("AssistantChat", () => {
     ask("Pregunta que falla");
     expect(await screen.findByText("Respuesta tras reintento")).toBeInTheDocument();
     // El turno fallido no es un intercambio completo: no entra en el historial
-    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta que falla", []);
+    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta que falla", [], "desktop");
   });
 
   // Seccion #310: textos de bienvenida y ejemplos de preguntas del asistente
@@ -238,18 +255,18 @@ describe("AssistantChat", () => {
 
   // Seccion #310: pulsar un ejemplo envia esa pregunta con historial vacio
   it.each(EXAMPLES)("al pulsar el ejemplo '%s' se envia esa pregunta", async (example) => {
-    mockedAsk.mockResolvedValue("Respuesta de ejemplo");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta de ejemplo"));
     render(<AssistantChat />);
 
     fireEvent.click(within(welcomeBubble()).getByRole("button", { name: example }));
 
-    expect(mockedAsk).toHaveBeenCalledWith(example, []);
+    expect(mockedAsk).toHaveBeenCalledWith(example, [], "desktop");
     expect(await screen.findByText("Respuesta de ejemplo")).toBeInTheDocument();
   });
 
   // Seccion #310: la bienvenida sigue como primer mensaje tras varios turnos
   it("conserva la bienvenida como primer mensaje tras varios turnos", async () => {
-    mockedAsk.mockResolvedValueOnce("Respuesta 1").mockResolvedValueOnce("Respuesta 2");
+    mockedAsk.mockResolvedValueOnce(respuesta("Respuesta 1")).mockResolvedValueOnce(respuesta("Respuesta 2"));
     render(<AssistantChat />);
 
     ask("Pregunta 1");
@@ -277,13 +294,13 @@ describe("AssistantChat", () => {
 
   // Seccion #310: Enter sin Shift envia la pregunta
   it("envia la pregunta al pulsar Enter sin Shift", async () => {
-    mockedAsk.mockResolvedValue("Respuesta por teclado");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta por teclado"));
     render(<AssistantChat />);
 
     fireEvent.change(getInput(), { target: { value: "Pregunta por teclado" } });
     fireEvent.keyDown(getInput(), { key: "Enter", code: "Enter" });
 
-    expect(mockedAsk).toHaveBeenCalledWith("Pregunta por teclado", []);
+    expect(mockedAsk).toHaveBeenCalledWith("Pregunta por teclado", [], "desktop");
     expect(await screen.findByText("Respuesta por teclado")).toBeInTheDocument();
   });
 
@@ -299,7 +316,7 @@ describe("AssistantChat", () => {
 
   // Seccion #310: historial como log accesible con burbujas diferenciadas por rol
   it("muestra el historial en un log con burbujas marcadas por rol", async () => {
-    mockedAsk.mockResolvedValue("Respuesta del asistente");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta del asistente"));
     render(<AssistantChat />);
 
     ask("Pregunta del usuario");
@@ -515,10 +532,10 @@ describe("AssistantChat: reintento y borrador (#622)", () => {
   // Issue #622: Reintentar reenvia la pregunta con el historial de intercambios completos
   it("Reintentar reenvia la pregunta fallida; tras el exito aparece una vez, no se duplica y el campo queda vacio", async () => {
     mockedAsk
-      .mockResolvedValueOnce("Respuesta previa")
+      .mockResolvedValueOnce(respuesta("Respuesta previa"))
       .mockRejectedValueOnce(httpError(504))
-      .mockResolvedValueOnce("Respuesta OK")
-      .mockResolvedValueOnce("Respuesta siguiente");
+      .mockResolvedValueOnce(respuesta("Respuesta OK"))
+      .mockResolvedValueOnce(respuesta("Respuesta siguiente"));
     render(<AssistantChat />);
 
     ask("Pregunta previa");
@@ -532,7 +549,7 @@ describe("AssistantChat: reintento y borrador (#622)", () => {
     expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta que falla", [
       { role: "user", content: "Pregunta previa" },
       { role: "assistant", content: "Respuesta previa" },
-    ]);
+    ], "desktop");
     expect(turnosDeUsuario("Pregunta que falla")).toHaveLength(1);
     expect(getInput()).toHaveValue("");
 
@@ -543,12 +560,12 @@ describe("AssistantChat: reintento y borrador (#622)", () => {
       { role: "assistant", content: "Respuesta previa" },
       { role: "user", content: "Pregunta que falla" },
       { role: "assistant", content: "Respuesta OK" },
-    ]);
+    ], "desktop");
   });
 
   // Issue #622: un ejemplo que falla tambien se puede reintentar
   it("con un ejemplo que falla, Reintentar vuelve a enviarlo", async () => {
-    mockedAsk.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce("Respuesta del ejemplo");
+    mockedAsk.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce(respuesta("Respuesta del ejemplo"));
     render(<AssistantChat />);
 
     fireEvent.click(screen.getByRole("button", { name: EJEMPLO }));
@@ -556,7 +573,7 @@ describe("AssistantChat: reintento y borrador (#622)", () => {
     fireEvent.click(getRetry());
 
     expect(await screen.findByText("Respuesta del ejemplo")).toBeInTheDocument();
-    expect(mockedAsk).toHaveBeenLastCalledWith(EJEMPLO, []);
+    expect(mockedAsk).toHaveBeenLastCalledWith(EJEMPLO, [], "desktop");
     expect(turnosDeUsuario(EJEMPLO)).toHaveLength(1);
   });
 });
@@ -565,7 +582,7 @@ describe("AssistantChat: reintento y borrador (#622)", () => {
 describe("AssistantChat: nueva conversacion (#622)", () => {
   // Issue #622: al abrir el chat no hay boton Nueva conversacion
   it("no muestra 'Nueva conversacion' al abrir y sí cuando hay mensajes", async () => {
-    mockedAsk.mockResolvedValue("Respuesta");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta"));
     render(<AssistantChat />);
 
     expect(screen.queryByRole("button", { name: "Nueva conversación" })).not.toBeInTheDocument();
@@ -577,7 +594,7 @@ describe("AssistantChat: nueva conversacion (#622)", () => {
 
   // Issue #559 y #622: el boton Nueva conversacion cumple el area tactil minima
   it("el boton 'Nueva conversacion' tiene min-h-11", async () => {
-    mockedAsk.mockResolvedValue("Respuesta");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta"));
     render(<AssistantChat />);
 
     ask("Pregunta");
@@ -587,7 +604,7 @@ describe("AssistantChat: nueva conversacion (#622)", () => {
 
   // Issue #622: vacia historial y campo; tras vaciar, el historial enviado es vacio
   it("vacia el historial y el campo, y la siguiente pregunta se envia sin historial", async () => {
-    mockedAsk.mockResolvedValueOnce("Respuesta uno").mockResolvedValueOnce("Respuesta dos");
+    mockedAsk.mockResolvedValueOnce(respuesta("Respuesta uno")).mockResolvedValueOnce(respuesta("Respuesta dos"));
     render(<AssistantChat />);
 
     ask("Pregunta uno");
@@ -603,14 +620,14 @@ describe("AssistantChat: nueva conversacion (#622)", () => {
 
     ask("Pregunta dos");
     await screen.findByText("Respuesta dos");
-    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta dos", []);
+    expect(mockedAsk).toHaveBeenLastCalledWith("Pregunta dos", [], "desktop");
   });
 
   // Issue #622: una respuesta que llega tras vaciar la conversacion no reaparece
   it("una respuesta tardia no reaparece tras 'Nueva conversacion'", async () => {
-    let resolverRespuesta: (value: string) => void = () => undefined;
+    let resolverRespuesta: (value: AskReply) => void = () => undefined;
     mockedAsk.mockReturnValueOnce(
-      new Promise<string>((resolve) => {
+      new Promise<AskReply>((resolve) => {
         resolverRespuesta = resolve;
       }),
     );
@@ -621,7 +638,7 @@ describe("AssistantChat: nueva conversacion (#622)", () => {
     fireEvent.click(getNewConversation());
 
     await act(async () => {
-      resolverRespuesta("Respuesta tardia tras reinicio");
+      resolverRespuesta(respuesta("Respuesta tardia tras reinicio"));
     });
 
     expect(screen.queryByText("Respuesta tardia tras reinicio")).not.toBeInTheDocument();
@@ -642,7 +659,7 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
 
   // Issue #622: historial y borrador se restauran al desmontar y volver a montar
   it("restaura historial y borrador al desmontar y volver a montar", async () => {
-    mockedAsk.mockResolvedValue("Respuesta guardada");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta guardada"));
     const { unmount } = render(<AssistantChat />);
     ask("Pregunta guardada");
     await screen.findByText("Respuesta guardada");
@@ -661,14 +678,14 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
   it("guarda como maximo ASSISTANT_MAX_HISTORY mensajes y restaura solo esos", async () => {
     const { unmount } = render(<AssistantChat />);
     for (let indice = 1; indice <= 6; indice++) {
-      mockedAsk.mockResolvedValueOnce(`Respuesta ${indice}`);
+      mockedAsk.mockResolvedValueOnce(respuesta(`Respuesta ${indice}`));
       ask(`Pregunta ${indice}`);
       await screen.findByText(`Respuesta ${indice}`);
     }
     unmount();
 
     render(<AssistantChat />);
-    mockedAsk.mockResolvedValueOnce("Respuesta nueva");
+    mockedAsk.mockResolvedValueOnce(respuesta("Respuesta nueva"));
     ask("Nueva");
     await screen.findByText("Respuesta nueva");
 
@@ -676,13 +693,13 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
       { role: "user", content: `Pregunta ${n}` },
       { role: "assistant", content: `Respuesta ${n}` },
     ]);
-    expect(mockedAsk).toHaveBeenLastCalledWith("Nueva", ultimos);
+    expect(mockedAsk).toHaveBeenLastCalledWith("Nueva", ultimos, "desktop");
   });
 
   // Issue #622: sin usuario autenticado no se guarda ni se restaura nada
   it("no guarda ni restaura la conversacion sin usuario autenticado", async () => {
     authState.user = null;
-    mockedAsk.mockResolvedValue("Respuesta sin sesion");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta sin sesion"));
     const { unmount } = render(<AssistantChat />);
     ask("Pregunta sin sesion");
     await screen.findByText("Respuesta sin sesion");
@@ -700,7 +717,7 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
     ["otra empresa", { activeCompanyId: "c2" }],
     ["otro rol", { activeRole: "manager" }],
   ])("no restaura la conversacion si cambia %s", async (_nombre, cambio) => {
-    mockedAsk.mockResolvedValue("Respuesta de otro usuario");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta de otro usuario"));
     const { unmount } = render(<AssistantChat />);
     ask("Pregunta de otro usuario");
     await screen.findByText("Respuesta de otro usuario");
@@ -715,7 +732,7 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
 
   // Issue #622: si se desmonta con una peticion en curso, la pregunta vuelve al campo
   it("al desmontar con una peticion en curso devuelve la pregunta al campo", () => {
-    mockedAsk.mockReturnValue(new Promise<string>(() => undefined));
+    mockedAsk.mockReturnValue(new Promise<AskReply>(() => undefined));
     const { unmount } = render(<AssistantChat />);
     ask("Pregunta en vuelo");
     unmount();
@@ -726,7 +743,7 @@ describe("AssistantChat: persistencia en sessionStorage (#622)", () => {
 
   // Issue #622: Nueva conversacion tambien borra lo guardado
   it("'Nueva conversacion' borra la conversacion guardada", async () => {
-    mockedAsk.mockResolvedValue("Respuesta a borrar");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta a borrar"));
     const { unmount } = render(<AssistantChat />);
     ask("Pregunta a borrar");
     await screen.findByText("Respuesta a borrar");
@@ -783,7 +800,7 @@ describe("AssistantChat: scroll a la respuesta (#622)", () => {
 
   // Issue #622: respuesta mas alta que el log -> top = scrollTop + top(respuesta) - top(log) = 1000 + 450 - 100
   it("con respuesta mas alta que el log desplaza al inicio de esa respuesta", async () => {
-    mockedAsk.mockResolvedValue("Respuesta larga");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta larga"));
     render(<AssistantChat />);
     const scrollTo = prepararMedidas(500);
 
@@ -795,7 +812,7 @@ describe("AssistantChat: scroll a la respuesta (#622)", () => {
 
   // Issue #622: respuesta que cabe en el log -> top = scrollHeight
   it("con respuesta que cabe en el log desplaza al final del log", async () => {
-    mockedAsk.mockResolvedValue("Respuesta corta");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta corta"));
     render(<AssistantChat />);
     const scrollTo = prepararMedidas(200);
 
@@ -856,7 +873,7 @@ describe("AssistantChat: contador de caracteres (#622)", () => {
 
   // Issue #622: exactamente 2000 caracteres se pueden enviar
   it("acepta exactamente 2000 caracteres y los envia", async () => {
-    mockedAsk.mockResolvedValue("Respuesta larga permitida");
+    mockedAsk.mockResolvedValue(respuesta("Respuesta larga permitida"));
     render(<AssistantChat />);
     const pregunta = "a".repeat(2000);
 
@@ -865,7 +882,7 @@ describe("AssistantChat: contador de caracteres (#622)", () => {
     fireEvent.click(getSend());
 
     expect(await screen.findByText("Respuesta larga permitida")).toBeInTheDocument();
-    expect(mockedAsk).toHaveBeenCalledWith(pregunta, []);
+    expect(mockedAsk).toHaveBeenCalledWith(pregunta, [], "desktop");
   });
 
   // Issue #622: sin maxlength, por encima de 2000 se muestra el exceso y se bloquea el envio
@@ -881,5 +898,99 @@ describe("AssistantChat: contador de caracteres (#622)", () => {
 
     fireEvent.keyDown(getInput(), { key: "Enter", code: "Enter" });
     expect(mockedAsk).not.toHaveBeenCalled();
+  });
+});
+
+// Issue #621: enlace "Escribir por WhatsApp" bajo las respuestas que necesitan una persona, y dispositivo al API.
+describe("AssistantChat: respuestas claras y WhatsApp (#621)", () => {
+  const NOMBRE_ENLACE = "Escribir por WhatsApp";
+
+  beforeEach(() => {
+    hooks.mobile = false;
+  });
+
+  // Comprueba que el enlace aparece despues del texto dado en el orden del documento ("debajo").
+  function estaDebajo(texto: HTMLElement, enlace: HTMLElement): boolean {
+    return (texto.compareDocumentPosition(enlace) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  }
+
+  it("no muestra el enlace de WhatsApp cuando needsHuman es false", async () => {
+    mockedAsk.mockResolvedValue(respuesta("Pulsa Nuevo parte en el calendario", false));
+    render(<AssistantChat />);
+
+    ask("Como creo un parte?");
+
+    await screen.findByText("Pulsa Nuevo parte en el calendario");
+    expect(screen.queryByRole("link", { name: NOMBRE_ENLACE })).not.toBeInTheDocument();
+  });
+
+  it("muestra 'Escribir por WhatsApp' debajo de la respuesta cuando needsHuman es true", async () => {
+    mockedAsk.mockResolvedValue(respuesta("Esto necesita una persona", true));
+    render(<AssistantChat />);
+
+    ask("Pregunta especifica");
+
+    const texto = await screen.findByText("Esto necesita una persona");
+    const enlace = screen.getByRole("link", { name: NOMBRE_ENLACE });
+    expect(estaDebajo(texto, enlace)).toBe(true);
+  });
+
+  it("el enlace usa el href del hook de soporte, target _blank, rel seguro, ph-no-capture y min-h-11", async () => {
+    mockedAsk.mockResolvedValue(respuesta("Esto necesita una persona", true));
+    render(<AssistantChat />);
+
+    ask("Pregunta especifica");
+
+    const enlace = await screen.findByRole("link", { name: NOMBRE_ENLACE });
+    expect(enlace).toHaveAttribute("href", hooks.whatsappUrl);
+    expect(enlace).toHaveAttribute("target", "_blank");
+    expect(enlace).toHaveAttribute("rel", "noopener noreferrer");
+    expect(enlace).toHaveClass("ph-no-capture");
+    expect(enlace).toHaveClass("min-h-11");
+  });
+
+  it("solo la respuesta con needsHuman true lleva enlace aunque haya varias respuestas", async () => {
+    mockedAsk
+      .mockResolvedValueOnce(respuesta("Respuesta con persona", true))
+      .mockResolvedValueOnce(respuesta("Respuesta sin persona", false));
+    render(<AssistantChat />);
+
+    ask("Primera pregunta");
+    await screen.findByText("Respuesta con persona");
+    ask("Segunda pregunta");
+    await screen.findByText("Respuesta sin persona");
+
+    const enlaces = screen.getAllByRole("link", { name: NOMBRE_ENLACE });
+    expect(enlaces).toHaveLength(1);
+    expect(estaDebajo(screen.getByText("Respuesta con persona"), enlaces[0])).toBe(true);
+  });
+
+  it("no muestra el enlace en el saludo inicial ni en la pregunta del usuario", () => {
+    render(<AssistantChat />);
+
+    expect(screen.queryByRole("link", { name: NOMBRE_ENLACE })).not.toBeInTheDocument();
+  });
+
+  // Issue #621: el dispositivo lo decide useMobileLayout; el backend lo usa para el prompt
+  it("envia device 'mobile' cuando el diseno es movil", async () => {
+    hooks.mobile = true;
+    mockedAsk.mockResolvedValue(respuesta("Respuesta movil"));
+    render(<AssistantChat />);
+
+    ask("Pregunta desde el movil");
+
+    await screen.findByText("Respuesta movil");
+    expect(mockedAsk).toHaveBeenCalledWith("Pregunta desde el movil", [], "mobile");
+  });
+
+  it("envia device 'desktop' cuando el diseno no es movil", async () => {
+    hooks.mobile = false;
+    mockedAsk.mockResolvedValue(respuesta("Respuesta escritorio"));
+    render(<AssistantChat />);
+
+    ask("Pregunta desde el escritorio");
+
+    await screen.findByText("Respuesta escritorio");
+    expect(mockedAsk).toHaveBeenCalledWith("Pregunta desde el escritorio", [], "desktop");
   });
 });

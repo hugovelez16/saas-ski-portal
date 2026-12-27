@@ -21,7 +21,7 @@ class _AsistenteEspia(AssistantPort):
     def __init__(self):
         self.context_docs: list[str] = []
 
-    async def ask(self, question, role, history, context_docs):
+    async def ask(self, question, role, history, context_docs, company_mode=None, device=None):
         self.context_docs = context_docs
         return "ok"
 

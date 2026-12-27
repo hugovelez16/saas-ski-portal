@@ -396,3 +396,24 @@ async def test_cancelar_la_llamada_mata_el_proceso_y_libera_el_hueco(tmp_path, t
 
     crear_cli_falso(tmp_path, salida="tras cancelar")
     assert await adaptador.ask("pregunta", AssistantRole.WORKER, [], []) == "tras cancelar"
+
+
+# #621 (adaptador): el prompt de sistema recibe el modo de empresa y el dispositivo de la llamada
+async def test_prompt_de_sistema_recibe_modo_de_empresa_y_dispositivo(tmp_path, token):
+    from src.assistant.domain.assistant import CompanyMode, Device
+
+    ejecutable, registro = crear_cli_falso(tmp_path)
+
+    await _adaptador(ejecutable, token).ask(
+        "pregunta",
+        AssistantRole.WORKER,
+        HISTORIAL,
+        DOCS,
+        company_mode=CompanyMode.MANAGED,
+        device=Device.MOBILE,
+    )
+
+    argv = _leer_registro(registro)["argv"]
+    esperado = build_system_prompt(AssistantRole.WORKER, CompanyMode.MANAGED, Device.MOBILE)
+    assert argv == ARGV_ESPERADO + [esperado]
+    assert esperado != build_system_prompt(AssistantRole.WORKER)
