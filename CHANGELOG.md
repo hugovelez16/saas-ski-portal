@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Panel del gestor: el botón "Añadir Registro" de la tarjeta de hoy abre el diálogo de alta de registro, igual que el de la cabecera (#516)
 - Calendario del gestor: en "ver como" (modo solo lectura) ya no se muestra el botón "Añadir Registro" (#518)
 - Nombre de empresa: el alta y el renombrado rechazan con 422 los caracteres de control (NUL, saltos de línea, tabulador y resto de la categoría Unicode `Cc`) (#534)
 - Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
