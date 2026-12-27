@@ -95,3 +95,29 @@ describe('useModules con cambio de contrasena obligatorio (#535)', () => {
         expect(mockedGetMyModules).toHaveBeenCalledWith('c1');
     });
 });
+
+// #588: el operador suplantado con mustChangePassword no esta obligado a cambiar la contrasena; los modulos se piden.
+describe('useModules con suplantacion y cambio de contrasena (#588)', () => {
+    beforeEach(() => {
+        mockedGetMyModules.mockReset();
+        mockedGetMyModules.mockResolvedValue([]);
+    });
+
+    // #588: con mustChangePassword true e isImpersonated true SI se llama a getMyModules con la empresa activa
+    it('con mustChangePassword true e isImpersonated true llama a getMyModules con la empresa activa', async () => {
+        authState.user = {
+            id: 'u-worker',
+            email: 'ana@test.com',
+            role: 'user',
+            isPlatformAdmin: false,
+            activeRole: 'worker',
+            activeCompanyId: 'c1',
+            mustChangePassword: true,
+            isImpersonated: true,
+        };
+        const { result } = renderHook(() => useModules(), { wrapper: makeWrapper() });
+
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(mockedGetMyModules).toHaveBeenCalledWith('c1');
+    });
+});

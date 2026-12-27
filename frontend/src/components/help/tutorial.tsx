@@ -27,6 +27,7 @@ import {
 import { detectPushEnvironment } from "@/lib/push-platform"
 import { Button } from "@/components/ui/button"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
+import { isPasswordChangePending } from "@/lib/password-change-pending"
 
 interface TutorialContextValue {
     start: () => void
@@ -133,7 +134,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
     const previousFocus = useRef<HTMLElement | null>(null)
 
     const userId = user?.id ?? null
-    const blocked = !!user?.mustChangePassword
+    const blocked = isPasswordChangePending(user)
     const soloLectura = !!user?.isReadOnlyView
     const installVariant = useSyncExternalStore(
         subscribeNoop,

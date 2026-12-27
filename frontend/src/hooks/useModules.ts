@@ -5,6 +5,7 @@ import { getMyModules } from "@/lib/api/v2/modules";
 import { useAuth } from "@/context/AuthContext";
 import { isActingPlatformAdmin } from "@/lib/acting-platform-admin";
 import { AppModule } from "@/lib/types";
+import { isPasswordChangePending } from "@/lib/password-change-pending";
 
 /**
  * Hook para acceder a los módulos activos del usuario actual.
@@ -18,7 +19,7 @@ export function useModules(companyId?: string) {
     const { data: modules = [], isLoading } = useQuery<AppModule[]>({
         queryKey: ["myModules", user?.id, activeCompanyId],
         queryFn: () => getMyModules(activeCompanyId),
-        enabled: !!user && !user.mustChangePassword,
+        enabled: !!user && !isPasswordChangePending(user),
         staleTime: 5 * 60 * 1000, // 5 minutos — los módulos cambian poco
     });
 

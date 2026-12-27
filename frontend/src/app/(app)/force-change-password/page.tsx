@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Loader2, KeyRound } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
-import { changePassword } from "@/lib/api/users"
+import { changePassword, requestPasswordSetupEmail } from "@/lib/api/users"
 import { useToast } from "@/hooks/use-toast"
 
 const formSchema = z.object({
@@ -28,6 +28,26 @@ export default function ForceChangePasswordPage() {
   const router = useRouter()
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
+  const [isSendingSetup, setIsSendingSetup] = useState(false)
+  const [setupSent, setSetupSent] = useState(false)
+
+  const hasPassword = user?.hasPassword !== false
+
+  const handleSendSetupLink = async () => {
+    setIsSendingSetup(true)
+    try {
+      await requestPasswordSetupEmail()
+      setSetupSent(true)
+    } catch (err: any) {
+      toast({
+        title: "No se pudo enviar el enlace",
+        description: err.response?.data?.detail || "Inténtalo de nuevo más tarde.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSendingSetup(false)
+    }
+  }
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -81,57 +101,79 @@ export default function ForceChangePasswordPage() {
         </div>
         <CardTitle className="text-2xl font-bold">Cambio de Contraseña Obligatorio</CardTitle>
         <CardDescription>
-          Por razones de seguridad, debes actualizar la contraseña temporal antes de continuar usando la plataforma.
+          {hasPassword
+            ? "Por razones de seguridad, debes actualizar la contraseña temporal antes de continuar usando la plataforma."
+            : "Por razones de seguridad, debes crear tu contraseña mediante el enlace que se enviará a tu correo antes de continuar usando la plataforma."}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="current_password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Contraseña Temporal / Actual</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="******" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="new_password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Nueva Contraseña</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="******" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="confirm_password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirmar Nueva Contraseña</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="******" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Actualizar y Continuar
-            </Button>
-          </form>
-        </Form>
+        {!hasPassword ? (
+          <div className="space-y-4">
+            {setupSent ? (
+              <p className="text-center text-sm text-muted-foreground">
+                Revisa tu correo para crear tu primera contraseña.
+              </p>
+            ) : (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={isSendingSetup}
+                onClick={handleSendSetupLink}
+              >
+                {isSendingSetup && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Enviar enlace para crear contraseña
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="current_password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contraseña Temporal / Actual</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="******" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="new_password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nueva Contraseña</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="******" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirm_password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirmar Nueva Contraseña</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="******" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Actualizar y Continuar
+              </Button>
+            </form>
+          </Form>
+        )}
       </CardContent>
       <CardFooter className="flex justify-center">
         <Button variant="ghost" size="sm" onClick={() => logout()} className="text-xs text-muted-foreground">
