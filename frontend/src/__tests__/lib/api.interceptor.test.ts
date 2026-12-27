@@ -349,3 +349,139 @@ describe("formatErrorDetail", () => {
     ).toBe("page: x");
   });
 });
+
+// #582: los 422 de Pydantic se traducen a espanol; los mensajes propios del backend se conservan.
+describe("formatErrorDetail traduce errores 422 de validacion", () => {
+  it("quita el prefijo 'Value error, ' y conserva el mensaje propio en espanol", () => {
+    expect(
+      formatErrorDetail([
+        {
+          type: "value_error",
+          loc: ["body", "email"],
+          msg: "Value error, No se admite este correo. Usa otra direccion de correo.",
+        },
+      ]),
+    ).toBe("email: No se admite este correo. Usa otra direccion de correo.");
+  });
+
+  it("quita el prefijo 'Assertion failed, ' y conserva el mensaje propio en espanol", () => {
+    expect(
+      formatErrorDetail([
+        {
+          type: "assertion_error",
+          loc: ["body", "password"],
+          msg: "Assertion failed, La contrasena no cumple la politica",
+        },
+      ]),
+    ).toBe("password: La contrasena no cumple la politica");
+  });
+
+  // Payload real de Pydantic para un correo mal formado.
+  it("traduce 'value is not a valid email address' a Correo electronico no valido", () => {
+    expect(
+      formatErrorDetail([
+        {
+          type: "value_error",
+          loc: ["body", "email"],
+          msg: "value is not a valid email address: An email address must have an @-sign.",
+          ctx: { reason: "An email address must have an @-sign." },
+        },
+      ]),
+    ).toBe("email: Correo electrónico no válido");
+  });
+
+  it("traduce type 'missing' a Campo obligatorio", () => {
+    expect(
+      formatErrorDetail([{ type: "missing", loc: ["body", "name"], msg: "Field required" }]),
+    ).toBe("name: Campo obligatorio");
+  });
+
+  it("traduce string_too_short con min_length de ctx", () => {
+    expect(
+      formatErrorDetail([
+        {
+          type: "string_too_short",
+          loc: ["body", "password"],
+          msg: "String should have at least 8 characters",
+          ctx: { min_length: 8 },
+        },
+      ]),
+    ).toBe("password: Debe tener al menos 8 caracteres");
+  });
+
+  it("traduce string_too_long con max_length de ctx", () => {
+    expect(
+      formatErrorDetail([
+        {
+          type: "string_too_long",
+          loc: ["body", "name"],
+          msg: "String should have at most 100 characters",
+          ctx: { max_length: 100 },
+        },
+      ]),
+    ).toBe("name: Debe tener como máximo 100 caracteres");
+  });
+
+  it("type desconocido cae en Valor no valido sin exponer el msg en ingles", () => {
+    const result = formatErrorDetail([
+      { type: "something_new", loc: ["body", "rate"], msg: "Input should be weird" },
+    ]);
+    expect(result).toBe("rate: Valor no válido");
+    expect(result).not.toContain("Input should be");
+  });
+
+  it("un item sin type conserva el msg (comportamiento actual)", () => {
+    expect(
+      formatErrorDetail([{ msg: "Input should be a valid number", loc: ["body", "rate"] }]),
+    ).toBe("rate: Input should be a valid number");
+  });
+
+  it("combina varios items traducidos con '; '", () => {
+    expect(
+      formatErrorDetail([
+        { type: "missing", loc: ["body", "name"], msg: "Field required" },
+        {
+          type: "value_error",
+          loc: ["body", "email"],
+          msg: "value is not a valid email address: An email address must have an @-sign.",
+          ctx: { reason: "An email address must have an @-sign." },
+        },
+      ]),
+    ).toBe("name: Campo obligatorio; email: Correo electrónico no válido");
+  });
+});
+
+// #582: el interceptor muestra el 422 traducido en el toast.
+describe("api response interceptor traduce el 422 de registro", () => {
+  const notifier = vi.fn();
+
+  beforeEach(() => {
+    notifier.mockReset();
+    setErrorNotifier(notifier);
+  });
+
+  afterEach(() => {
+    setErrorNotifier(null);
+  });
+
+  it("muestra 'Correo electrónico no válido' y no el texto en ingles de Pydantic", async () => {
+    failWith(422, {
+      detail: [
+        {
+          type: "value_error",
+          loc: ["body", "email"],
+          msg: "value is not a valid email address: An email address must have an @-sign.",
+          ctx: { reason: "An email address must have an @-sign." },
+        },
+      ],
+    });
+
+    await expect(api.post("/v2/auth/register", {})).rejects.toBeTruthy();
+
+    expect(notifier).toHaveBeenCalledTimes(1);
+    const arg = notifier.mock.calls[0][0];
+    expect(arg.title).toBe("Datos no validos");
+    expect(arg.description).toBe("email: Correo electrónico no válido");
+    expect(arg.description).not.toContain("value is not");
+  });
+});

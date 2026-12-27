@@ -115,9 +115,61 @@ function notifySessionExpired(config: { meta?: { skipSessionExpired?: boolean } 
 
 const FALLBACK_DESCRIPTION = 'Ha ocurrido un error inesperado. Intentalo de nuevo.';
 
+type ErrorContext = Record<string, unknown> | null | undefined;
+
+/** Texto por `type` de Pydantic; una funcion cuando necesita un valor de `ctx`. */
+const TEXT_BY_TYPE: Record<string, string | ((ctx: ErrorContext) => string | undefined)> = {
+  missing: 'Campo obligatorio',
+  string_too_short: withValue('min_length', (v) => `Debe tener al menos ${v} caracteres`),
+  string_too_long: withValue('max_length', (v) => `Debe tener como máximo ${v} caracteres`),
+  greater_than: withValue('gt', (v) => `Debe ser mayor que ${v}`),
+  greater_than_equal: withValue('ge', (v) => `Debe ser como mínimo ${v}`),
+  less_than: withValue('lt', (v) => `Debe ser menor que ${v}`),
+  less_than_equal: withValue('le', (v) => `Debe ser como máximo ${v}`),
+  int_parsing: 'Debe ser un número válido',
+  int_type: 'Debe ser un número válido',
+  float_parsing: 'Debe ser un número válido',
+  float_type: 'Debe ser un número válido',
+  decimal_parsing: 'Debe ser un número válido',
+  decimal_type: 'Debe ser un número válido',
+  finite_number: 'Debe ser un número válido',
+  date_parsing: 'Fecha no válida',
+  date_type: 'Fecha no válida',
+  date_from_datetime_parsing: 'Fecha no válida',
+  datetime_parsing: 'Fecha no válida',
+  datetime_type: 'Fecha no válida',
+  datetime_from_date_parsing: 'Fecha no válida',
+  time_parsing: 'Hora no válida',
+  time_type: 'Hora no válida',
+};
+
+function withValue(key: string, buildText: (value: string) => string) {
+  return (ctx: ErrorContext) => {
+    const value = ctx?.[key];
+    return typeof value === 'number' || typeof value === 'string' ? buildText(String(value)) : undefined;
+  };
+}
+
+/** Traduce un error 422 de Pydantic al español; si no hay traducción, "Valor no válido". */
+function translateMessage(error: { type?: unknown; msg: string; ctx?: unknown }): string {
+  const { type, msg } = error;
+  if (typeof type !== 'string') return msg;
+
+  const ownMessage = /^(?:Value error|Assertion failed), ([\s\S]*)$/.exec(msg);
+  if (ownMessage) return ownMessage[1];
+  if (msg.startsWith('value is not a valid email address')) return 'Correo electrónico no válido';
+
+  if (Object.prototype.hasOwnProperty.call(TEXT_BY_TYPE, type)) {
+    const entry = TEXT_BY_TYPE[type];
+    const text = typeof entry === 'string' ? entry : entry(error.ctx as ErrorContext);
+    if (text) return text;
+  }
+  return 'Valor no válido';
+}
+
 /**
  * Convierte el `detail` de FastAPI en texto legible. Acepta una cadena o la
- * lista de errores de validacion 422 (`[{ msg, loc }]`); lo demas da cadena vacia.
+ * lista de errores 422 (`[{ type, msg, loc, ctx }]`), traducidos al espanol; lo demas da cadena vacia.
  */
 export function formatErrorDetail(detail: unknown): string {
   if (typeof detail === 'string') return detail;
@@ -126,12 +178,13 @@ export function formatErrorDetail(detail: unknown): string {
   return detail
     .map((item) => {
       if (!item || typeof item !== 'object') return '';
-      const { msg, loc } = item as { msg?: unknown; loc?: unknown };
+      const { msg, loc, type, ctx } = item as { msg?: unknown; loc?: unknown; type?: unknown; ctx?: unknown };
       if (typeof msg !== 'string' || !msg) return '';
+      const text = translateMessage({ type, msg, ctx });
       const field = Array.isArray(loc)
         ? loc.filter((part) => part !== 'body' && part !== 'query').join('.')
         : '';
-      return field ? `${field}: ${msg}` : msg;
+      return field ? `${field}: ${text}` : text;
     })
     .filter(Boolean)
     .join('; ');
