@@ -152,7 +152,7 @@ export default function AdminModulesPage() {
                     setNewModule({ codeName: "", name: "", description: "" });
                 }
             }}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-800">Nuevo Módulo</DialogTitle>
                     </DialogHeader>
@@ -206,7 +206,7 @@ export default function AdminModulesPage() {
                     setNewSub({ companyId: "", status: "active", expiresAt: "", notes: "" });
                 }
             }}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-800">Añadir Suscripción</DialogTitle>
                         <p className="text-xs text-slate-900 font-semibold">{showAddSubscription?.name}</p>
@@ -285,7 +285,7 @@ export default function AdminModulesPage() {
                     setEditSubForm({ status: "active", expiresAt: "", notes: "" });
                 }
             }}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-800">Editar Suscripción</DialogTitle>
                     </DialogHeader>

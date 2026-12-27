@@ -77,7 +77,7 @@ export function MemberSettingsDialog({ companyId, userId, memberName, initialSet
                     <Settings2 className="h-4 w-4" />
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>Settings for {memberName}</DialogTitle>
                     <DialogDescription>

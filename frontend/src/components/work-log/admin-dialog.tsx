@@ -146,7 +146,7 @@ export function AdminCreateWorkLogDialog({ users, allUserSettings, onLogUpdate, 
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Crear Nuevo Registro de Jornada (Admin)</DialogTitle>
                     <DialogDescription>

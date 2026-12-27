@@ -82,7 +82,7 @@ export function ExportLogsDialog({ workLogs, companies = [] }: ExportLogsDialogP
                     Exportar CSV
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>Exportar turnos</DialogTitle>
                     <DialogDescription>

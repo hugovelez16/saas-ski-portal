@@ -159,7 +159,11 @@ export function UserRatesEditDialog({ userId, company, member, userName, open: e
                     </Button>
                 </DialogTrigger>
             )}
-            <DialogContent className="max-w-2xl overflow-x-hidden overflow-y-auto border-slate-200 dark:border-slate-800 shadow-2xl p-0 bg-white dark:bg-slate-950">
+            <DialogContent
+                dismissOutside="if-untouched"
+                bodyClassName="gap-0 p-0 pb-[env(safe-area-inset-bottom)]"
+                className="max-w-2xl overflow-x-hidden overflow-y-auto border-slate-200 dark:border-slate-800 shadow-2xl p-0 bg-white dark:bg-slate-950 max-sm:[&>button]:text-white"
+            >
                 <div className="bg-slate-900 p-6 text-white border-b border-indigo-500/20">
                     <DialogHeader>
                         <div className="flex items-center gap-3 mb-2">

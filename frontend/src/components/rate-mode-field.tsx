@@ -43,6 +43,7 @@ export function RateModeField({
             </p>
             <Button
                 type="button"
+                data-dirty-control
                 variant="outline"
                 size="sm"
                 disabled={disabled}
