@@ -87,6 +87,10 @@ describe("WorklogDefinitionsCard (#466)", () => {
         openAccordion();
         await screen.findByRole("button", { name: /guardar tipos de turno/i });
 
+        // Issue #547: Guardar exige un cambio previo (aqui, un plus nuevo)
+        const input = screen.getByPlaceholderText("Ej: Nocturnidad");
+        fireEvent.change(input, { target: { value: "Festivo" } });
+        fireEvent.keyDown(input, { key: "Enter" });
         fireEvent.click(screen.getByRole("button", { name: /guardar tipos de turno/i }));
 
         await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Tipos de turno guardados" }));
@@ -105,6 +109,10 @@ describe("WorklogDefinitionsCard (#466)", () => {
         openAccordion();
         await screen.findByRole("button", { name: /guardar tipos de turno/i });
 
+        // Issue #547: Guardar exige un cambio previo (aqui, un plus nuevo)
+        const input = screen.getByPlaceholderText("Ej: Nocturnidad");
+        fireEvent.change(input, { target: { value: "Festivo" } });
+        fireEvent.keyDown(input, { key: "Enter" });
         fireEvent.click(screen.getByRole("button", { name: /guardar tipos de turno/i }));
 
         await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));

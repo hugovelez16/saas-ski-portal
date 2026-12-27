@@ -165,7 +165,16 @@ describe("CompanyConfigurationTab", () => {
         permissions.isPlatformAdmin = true;
         permissions.role = "admin";
         vi.mocked(updateCompany).mockReturnValue(new Promise(() => {}));
-        renderTab();
+        // Issue #547: Guardar Ajustes de Plataforma exige un cambio; el plan personalizado tiene limites editables
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        render(
+            <QueryClientProvider client={client}>
+                <CompanyConfigurationTab
+                    company={{ ...company, platformSettings: { plan: "personalizado", limits: { max_monitors: 15, max_managers: 3 }, modules: {} } }}
+                />
+            </QueryClientProvider>
+        );
+        fireEvent.change(screen.getByLabelText("Límite de monitores"), { target: { value: "20" } });
 
         fireEvent.click(screen.getByRole("button", { name: /Guardar Ajustes de Plataforma/i }));
 

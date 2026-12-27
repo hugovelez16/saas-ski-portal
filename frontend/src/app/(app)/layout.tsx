@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { useModules } from "@/hooks/useModules";
 import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
+import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
 import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
@@ -516,6 +517,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
         <Suspense fallback={<AppSplash />}>
             <SwRegister />
+            <UnsavedChangesGuard />
             <AppLayoutContent>{children}</AppLayoutContent>
         </Suspense>
     );

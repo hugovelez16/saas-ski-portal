@@ -67,7 +67,7 @@ export default function ManagerSettingsPage() {
                 </p>
             </div>
 
-            <CompanyConfigurationTab company={company} />
+            <CompanyConfigurationTab key={company.id} company={company} />
 
             {puedeVerNotificaciones && <NotificationSettings companyId={company.id} />}
         </div>

@@ -36,6 +36,8 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { useToast } from "@/hooks/use-toast";
+import { guardedNavigate } from "@/components/unsaved-changes-guard";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { getCompany } from "@/lib/api/companies";
 import { updateMe, changePassword, requestPasswordSetupEmail } from "@/lib/api/users";
@@ -93,6 +95,11 @@ export default function ProfilePage() {
     }
   });
 
+  // Issue #547: leer isDirty en el render suscribe el formState de react-hook-form.
+  const userDirty = userForm.formState.isDirty;
+  const passwordDirty = passwordForm.formState.isDirty;
+  useUnsavedChanges(userDirty || passwordDirty);
+
   // Sync user form
   useEffect(() => {
     if (user) {
@@ -107,7 +114,8 @@ export default function ProfilePage() {
   // Mutations
   const userMutation = useMutation({
     mutationFn: (values: { firstName: string; lastName: string }) => updateMe(values),
-    onSuccess: async () => {
+    onSuccess: async (_data, values) => {
+      userForm.reset(values, { keepValues: true });
       await checkAuth();
       toast({ title: "Perfil actualizado" });
     },
@@ -159,7 +167,7 @@ export default function ProfilePage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="min-w-0 font-semibold text-lg md:text-2xl">Perfil</h1>
         {!isMobileLayout && (
-          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => router.push("/login")}>
+          <Button variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => guardedNavigate(router, "/login")}>
             Cerrar sesión
           </Button>
         )}
@@ -230,7 +238,7 @@ export default function ProfilePage() {
                 />
 
                 <div className="md:col-span-2">
-                  <Button type="submit" className="min-h-11" disabled={userMutation.isPending}>
+                  <Button type="submit" className="min-h-11" disabled={!userDirty || userMutation.isPending}>
                     {userMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Guardar datos
                   </Button>
@@ -297,7 +305,7 @@ export default function ProfilePage() {
                   />
 
                   <div className="md:col-span-2">
-                    <Button type="submit" className="min-h-11" disabled={passwordMutation.isPending} variant="outline">
+                    <Button type="submit" className="min-h-11" disabled={!passwordDirty || passwordMutation.isPending} variant="outline">
                       {passwordMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Actualizar contraseña
                     </Button>
