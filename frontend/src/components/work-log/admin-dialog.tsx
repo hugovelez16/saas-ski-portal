@@ -20,6 +20,7 @@ import { APP_ID } from "@/lib/config";
 import type { UserProfile, UserSettings, WorkLog, WorkLogCreate } from "@/lib/types";
 import { createWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
+import { extractDetailMessage } from "./save-error";
 
 interface AdminCreateWorkLogDialogProps {
     users: UserProfile[];
@@ -104,16 +105,10 @@ export function AdminCreateWorkLogDialog({ users, allUserSettings, onLogUpdate, 
         } catch (error: any) {
             console.error("Error creating work log:", error);
             let msg = "No se pudo crear el registro.";
-            
-            if (error.response?.data?.detail) {
-                const detail = error.response.data.detail;
-                if (typeof detail === 'string') {
-                    msg = detail;
-                } else if (Array.isArray(detail)) {
-                    msg = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
-                } else if (typeof detail === 'object') {
-                    msg = detail.message || JSON.stringify(detail);
-                }
+            const detailMsg = extractDetailMessage(error.response?.data?.detail);
+
+            if (detailMsg) {
+                msg = detailMsg;
             } else if (error.message) {
                 msg = error.message;
             }
