@@ -6,8 +6,16 @@ from uuid import UUID
 
 from contracts import validate_allowed_email_domain
 from pydantic import EmailStr, field_validator
+from src.shared.domain.control_chars import has_control_chars
 
 from routers.v2.base_schemas import V2Model
+
+
+def _reject_control_chars_in_name(value: str | None) -> str | None:
+    """Rechaza nombre o apellido con caracteres de control (#585). None se admite."""
+    if value is not None and has_control_chars(value):
+        raise ValueError("El campo no admite caracteres de control")
+    return value
 
 
 class UserOut(V2Model):
@@ -44,6 +52,11 @@ class UserCreateIn(V2Model):
     def _validate_email_domain(cls, value: EmailStr) -> str:
         return validate_allowed_email_domain(str(value))
 
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def _validate_names(cls, value: str | None) -> str | None:
+        return _reject_control_chars_in_name(value)
+
 
 class UserUpdateIn(V2Model):
     first_name: str | None = None
@@ -52,6 +65,11 @@ class UserUpdateIn(V2Model):
     # R-ACC-65: ningun endpoint concede el rol admin; solo se admite degradar a user.
     role: Literal["user"] | None = None
     is_active: bool | None = None
+
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def _validate_names(cls, value: str | None) -> str | None:
+        return _reject_control_chars_in_name(value)
 
     @field_validator("email")
     @classmethod
@@ -64,6 +82,11 @@ class UserUpdateIn(V2Model):
 class MyProfileUpdateIn(V2Model):
     first_name: str | None = None
     last_name: str | None = None
+
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def _validate_names(cls, value: str | None) -> str | None:
+        return _reject_control_chars_in_name(value)
 
 
 class PasswordChangeIn(V2Model):

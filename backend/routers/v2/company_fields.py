@@ -4,10 +4,10 @@ Se extraen de los antiguos schemas.py de v1 sin cambios de comportamiento.
 """
 
 import json
-import unicodedata
 from typing import Any
 
 from contracts import MEMBER_SETTINGS_ALLOWED_KEYS, CompanySettings, PlatformSettings
+from src.shared.domain.control_chars import has_control_chars
 
 COMPANY_NAME_MAX = 120
 
@@ -24,7 +24,7 @@ def normalize_company_name(v: str | None) -> str:
     name = v.strip()
     if not 1 <= len(name) <= COMPANY_NAME_MAX:
         raise ValueError(f"El nombre debe tener entre 1 y {COMPANY_NAME_MAX} caracteres")
-    if any(unicodedata.category(c) == "Cc" for c in name):
+    if has_control_chars(name):
         raise ValueError("El nombre no admite caracteres de control")
     return name
 
