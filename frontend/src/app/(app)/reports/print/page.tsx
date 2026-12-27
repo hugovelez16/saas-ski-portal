@@ -1,7 +1,8 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { useQuery } from "@tanstack/react-query";
 import { parse } from "date-fns";
 import { useAuth } from "@/context/AuthContext";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 
 export default function PrintReportPage() {
     const searchParams = useSearchParams();
-    const router = useRouter();
+    const router = useNavRouter();
     const { user, loading: authLoading } = useAuth();
 
     const startStr = searchParams.get('start');
