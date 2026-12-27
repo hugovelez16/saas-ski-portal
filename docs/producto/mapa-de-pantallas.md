@@ -24,11 +24,11 @@ Como llegar: en movil, toda pantalla que no este en la barra inferior tiene una 
 
 ### Inicio del trabajador (ruta /dashboard)
 
-Como llegar: menu "Inicio", en escritorio y en la barra inferior del movil. Pantalla "Mi panel": resumen mensual de la actividad y de lo ganado en la empresa activa. Muestra ingresos, dias de actividad, actividad por tipo de turno y los ultimos turnos en "Actividad Reciente". Al pulsar un turno se abre su detalle con el desglose de pago. Se cambia de mes con las flechas.
+Como llegar: menu "Inicio", en escritorio y en la barra inferior del movil. Pantalla "Mi panel": resumen mensual de la actividad y de lo ganado en la empresa activa. Muestra ingresos, dias de actividad, actividad por tipo de turno y los ultimos turnos en "Actividad Reciente". Al pulsar un turno se abre su detalle con el desglose de pago. Se cambia de mes con las flechas. En movil y empresa gestionada no muestra importes ni desglose.
 
 ### Turnos del trabajador (ruta /list)
 
-Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Pantalla "Mis partes de trabajo": lista de todos los turnos propios, cada uno con fecha, tipo, descripcion, duracion e importe. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, se ordena por importe y se exporta con "Exportar CSV". Pulsar un turno abre su detalle con el desglose de pago. Editar o eliminar un turno solo es posible en empresa autonoma.
+Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Lista de todos los turnos propios. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, y pulsar un turno abre su detalle. En escritorio (pantalla "Mis partes de trabajo") cada turno lleva su importe, se ordena por importe y se exporta con "Exportar CSV". En movil (pantalla "Turnos") no se ordena ni se exporta, y en empresa gestionada no hay importes: estan en "Informes Personales" (`/reports`). Editar o eliminar un turno solo es posible en empresa autonoma.
 
 ### Calendario del trabajador (ruta /calendar)
 
@@ -128,4 +128,4 @@ Como llegar: menu "Informe de uso" en escritorio; en movil, "Más" y "Informe de
 
 ### Diferencias entre empresa gestionada y autonoma
 
-En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos y sus importes en "Turnos" (`/list`); en movil, "Inicio" (`/dashboard`) no muestra importes en empresa gestionada. El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Mis tarifas".
+En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos en "Turnos" (`/list`), con importes solo en escritorio. En movil, ni "Turnos" ni "Inicio" (`/dashboard`) muestran importes: estan en "Informes Personales" (`/reports`). El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Mis tarifas".

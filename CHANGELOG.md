@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- El mapa de pantallas que usa el asistente de ayuda distingue móvil y escritorio en los importes de empresa gestionada y en "Exportar CSV" de "Turnos" (#637)
 - Un surrogate suelto en un campo que no pasa la validación responde 422 en lugar de 500 (#639)
 - Al editar un turno por horas, el campo Fecha muestra la fecha del turno en lugar de "Elige una fecha", y se puede guardar sin volver a elegirla (#651)
 - El nombre y el apellido de usuario rechazan caracteres de control en el registro, el alta y edición de usuarios y el perfil propio; el alta con Google los elimina antes de guardar nombre, apellido y nombre de empresa (#585)
