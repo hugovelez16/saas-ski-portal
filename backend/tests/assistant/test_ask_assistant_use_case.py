@@ -37,7 +37,7 @@ class FakeKnowledge(KnowledgeSourcePort):
         self.documentos = documentos or []
         self.llamadas: list[tuple[str, AssistantRole]] = []
 
-    def find_relevant(self, question, role):
+    def find_relevant(self, question, role, previous_questions=()):
         self.llamadas.append((question, role))
         return self.documentos
 
