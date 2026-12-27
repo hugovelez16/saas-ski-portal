@@ -164,10 +164,15 @@ describe("Control de tarifa neta/bruta sin interruptor en las 4 vistas (#355)", 
         expect(await screen.findByText("Tarifa neta (sin deducción)")).toBeInTheDocument();
         expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
+        // El texto de tarifa neta aparece con los valores por defecto, antes de que lleguen la
+        // empresa y las tarifas. Hasta entonces el boton esta deshabilitado y el formulario se
+        // reinicia al llegar los datos, asi que se espera a que el formulario este cargado.
+        expect(await screen.findByDisplayValue("30")).toBeInTheDocument();
         const switchBtn = screen.getByRole("button", { name: "Cambiar a tarifa bruta" });
+        await waitFor(() => expect(switchBtn).toBeEnabled());
         fireEvent.click(switchBtn);
 
-        expect(screen.getByText("Tarifa bruta (se descuentan los impuestos)")).toBeInTheDocument();
+        expect(await screen.findByText("Tarifa bruta (se descuentan los impuestos)")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cambiar a tarifa neta" })).toBeInTheDocument();
         expect(screen.getByLabelText(/IRPF/)).toBeInTheDocument();
         expect(mocks.updateUserRates).not.toHaveBeenCalled();
