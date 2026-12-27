@@ -6,6 +6,10 @@ Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llega
 
 El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno (si el usuario puede registrar turnos) y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Ayuda (abre el tutorial guiado), Soporte y Cerrar sesión. En movil, "Cambiar contexto" (elegir otra empresa u otro rol) esta en el Perfil, y la información legal al final del Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"): flotante en escritorio y en la cabecera en movil, donde ademas un icono abre el asistente en un toque.
 
+### Volver atras en movil
+
+Como llegar: en movil, toda pantalla que no este en la barra inferior tiene una flecha "Volver" a la izquierda de la cabecera. Lleva a la pantalla anterior; si la pantalla se abrio directamente (un enlace o un aviso), lleva a la lista de la que depende o a la primera entrada de la barra. Los textos legales tienen la misma flecha. En el acceso, "Volver a la página de inicio" lleva a la portada y, en el paso del codigo de verificacion, "Volver a iniciar sesión" permite cambiar de cuenta. Las hojas que suben desde abajo ("Más", la ayuda y el detalle de un turno) se cierran deslizando hacia abajo, con la X o pulsando fuera.
+
 ## Trabajador
 
 ### Inicio del trabajador (ruta /dashboard)
