@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -53,7 +54,7 @@ const MOBILE_VIEWS_WITHOUT_HOURS: WorkLogCalendarView[] = [
 ];
 
 export default function CalendarPage() {
-  const router = useRouter();
+  const router = useNavRouter();
   const { user } = useAuth();
   const isMobile = useMobileLayout();
   const { confirm, confirmDialog } = useConfirm();
