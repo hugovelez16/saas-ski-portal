@@ -16,6 +16,7 @@ import { clearSessionHint } from "@/lib/session-hint";
 import { setRecordingSession } from "@/lib/posthog";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
+import { allowUnload, confirmNavigation, hasUnsavedChanges } from "@/hooks/use-unsaved-changes";
 
 interface AuthContextType {
     user: UserProfile | null;
@@ -147,6 +148,19 @@ async function darDeBajaSuscripcionPush() {
 function rememberActiveCompany(u: UserProfile | null | undefined) {
   if (!u || isPlatformAdminUser(u) || u.isImpersonated || !u.activeCompanyId) return;
   setLastCompanyId(LAST_COMPANY_KEY, u.activeCompanyId);
+}
+
+// Issue #547: las acciones del usuario que abandonan la pantalla piden confirmacion ANTES de llamar al
+// backend. Las llamadas internas (sesion caducada, fallback) usan la accion sin envolver.
+function guardUnsaved<A extends unknown[]>(action: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
+    return (...args: A) => {
+        if (!hasUnsavedChanges()) return action(...args);
+        confirmNavigation(() => {
+            allowUnload(true);
+            void action(...args);
+        });
+        return Promise.resolve();
+    };
 }
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -341,6 +355,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             window.location.href = '/admin/users';
         } catch (error) {
             console.error("Failed to stop impersonation:", error);
+            allowUnload(false);
             logout(); // Fallback to logout on error
         }
     };
@@ -362,11 +377,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             }
         } catch (error) {
             console.error("Failed to switch scope:", error);
+            allowUnload(false);
         }
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, devLogin, verify2FA, logout, stopImpersonation, switchScope, checkAuth }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                loading,
+                login,
+                devLogin,
+                verify2FA,
+                logout: guardUnsaved(logout),
+                stopImpersonation: guardUnsaved(stopImpersonation),
+                switchScope: guardUnsaved(switchScope),
+                checkAuth,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

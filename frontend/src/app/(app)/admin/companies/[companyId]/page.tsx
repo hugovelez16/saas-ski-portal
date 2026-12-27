@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Check, X, Shield, Loader2, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { guardedNavigate } from "@/components/unsaved-changes-guard";
 import { AddMemberDialog } from "@/components/admin/add-member-dialog";
 import { CompanyConfigurationTab } from "@/components/admin/company-configuration-tab";
 import { CompanyInvitationsSection } from "@/components/company/company-invitations-section";
@@ -174,7 +175,7 @@ export default function CompanyDetailsPage() {
             <Breadcrumb>
                 <BreadcrumbList>
                     <BreadcrumbItem>
-                        <BreadcrumbLink onClick={() => router.push('/admin/companies')} className="cursor-pointer text-indigo-600">Empresas</BreadcrumbLink>
+                        <BreadcrumbLink onClick={() => guardedNavigate(router, '/admin/companies')} className="cursor-pointer text-indigo-600">Empresas</BreadcrumbLink>
                     </BreadcrumbItem>
                     <BreadcrumbSeparator />
                     <BreadcrumbItem>
@@ -221,7 +222,7 @@ export default function CompanyDetailsPage() {
                                 searchPlaceholder="Buscar trabajador..." 
                                 onRowClick={(row) => {
                                     const path = user?.role === 'admin' ? `/admin/users/${row.userId}` : `/manager/users/${row.userId}`;
-                                    router.push(path);
+                                    guardedNavigate(router, path);
                                 }}
                             />
                         </CardContent>
@@ -243,7 +244,7 @@ export default function CompanyDetailsPage() {
                                 searchPlaceholder="Buscar manager..." 
                                 onRowClick={(row) => {
                                     const path = user?.role === 'admin' ? `/admin/users/${row.userId}` : `/manager/users/${row.userId}`;
-                                    router.push(path);
+                                    guardedNavigate(router, path);
                                 }}
                             />
                         </CardContent>

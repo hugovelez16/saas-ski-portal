@@ -7,6 +7,11 @@ function modeGroup(plusName: string) {
     return within(screen.getByRole('group', { name: `Modo de cálculo de ${plusName}` }));
 }
 
+// Issue #547: Guardar exige un cambio del usuario. Anadir un tipo ensucia el formulario sin alterar lo que cada test comprueba.
+function ensuciarAnadiendoTipo() {
+    fireEvent.click(screen.getByRole('button', { name: /añadir tipo de turno/i }));
+}
+
 describe('WorklogDefinitionBuilder', () => {
     it('emite solo unit, options e is_active y nunca is_range ni fields al guardar', () => {
         const onSave = vi.fn();
@@ -15,6 +20,7 @@ describe('WorklogDefinitionBuilder', () => {
         };
 
         render(<WorklogDefinitionBuilder initialValue={initialValue} onSave={onSave} />);
+        ensuciarAnadiendoTipo();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -36,6 +42,7 @@ describe('WorklogDefinitionBuilder', () => {
         };
 
         render(<WorklogDefinitionBuilder initialValue={initialValue} onSave={onSave} />);
+        ensuciarAnadiendoTipo();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         const payload = onSave.mock.calls[0][0];
@@ -194,6 +201,7 @@ describe('WorklogDefinitionBuilder', () => {
         );
 
         expect(modeGroup('Festivo').getByRole('button', { name: 'Fijo por turno' })).toHaveAttribute('aria-pressed', 'true');
+        ensuciarAnadiendoTipo();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Festivo', per_unit: false }]);
@@ -268,6 +276,7 @@ describe('WorklogDefinitionBuilder', () => {
 
         fireEvent.click(modeGroup('Nocturnidad').getByRole('button', { name: 'Por hora' }));
         expect(modeGroup('Nocturnidad').getByRole('button', { name: 'Por hora' })).toHaveAttribute('aria-pressed', 'true');
+        ensuciarAnadiendoTipo();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Nocturnidad', per_unit: true }]);
@@ -435,6 +444,7 @@ describe('WorklogDefinitionBuilder', () => {
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(screen.getAllByRole('button', { name: 'Quitar opción Festivo' })).toHaveLength(1);
         expect(modeGroup('Festivo').getByRole('button', { name: 'Por hora' })).toHaveAttribute('aria-pressed', 'true');
+        ensuciarAnadiendoTipo();
         fireEvent.click(screen.getByRole('button', { name: /guardar tipos de turno/i }));
 
         expect(onSave.mock.calls[0][0].particular.options).toEqual([{ name: 'Festivo', per_unit: true }]);

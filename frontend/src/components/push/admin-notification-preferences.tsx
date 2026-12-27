@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { describeLoadError } from "@/lib/api";
 import {
   getAdminNotificationPreferences,
@@ -134,6 +135,14 @@ export function AdminNotificationPreferences() {
       activo = false;
     };
   }, [pideDatos, user?.id]);
+
+  const guardado = prefs ? borradorDesde(prefs) : null;
+  const dirty =
+    pideDatos &&
+    borrador !== null &&
+    guardado !== null &&
+    (Object.keys(guardado) as (keyof Borrador)[]).some((campo) => borrador[campo] !== guardado[campo]);
+  useUnsavedChanges(dirty);
 
   if (!esAdmin) return null;
 
@@ -328,7 +337,7 @@ export function AdminNotificationPreferences() {
           </fieldset>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={guardando}>
+            <Button type="submit" disabled={!dirty || guardando}>
               {guardando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Guardar preferencias
             </Button>

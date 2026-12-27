@@ -25,6 +25,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import type { WorklogDefinitionUsage } from "@/lib/api/v2/types";
 import { normalizeWorklogOptions, perUnitLabel, type WorklogOption } from "@/lib/worklog-definitions";
 
@@ -43,6 +44,16 @@ interface WorklogDefinitionBuilderProps {
     initialValue: Record<string, any>;
     usage?: Record<string, WorklogDefinitionUsage>;
     onSave: (value: Record<string, any>) => void;
+    saving?: boolean;
+}
+
+/** JSON con las claves ordenadas: el backend puede devolver los tipos en otro orden. */
+function stableStringify(value: unknown): string {
+    return JSON.stringify(value, (_key, current) =>
+        current && typeof current === "object" && !Array.isArray(current)
+            ? Object.fromEntries(Object.entries(current).sort(([a], [b]) => a.localeCompare(b)))
+            : current,
+    );
 }
 
 function toItems(initialValue: Record<string, any>): WorklogDefinitionItem[] {
@@ -76,13 +87,23 @@ function serializeItems(items: WorklogDefinitionItem[]): Record<string, any> {
     return out;
 }
 
-export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: WorklogDefinitionBuilderProps) {
+export function WorklogDefinitionBuilder({
+    initialValue,
+    usage = {},
+    onSave,
+    saving = false,
+}: WorklogDefinitionBuilderProps) {
     const [types, setTypes] = useState<WorklogDefinitionItem[]>(() => toItems(initialValue));
+    // Referencia guardada: cambia a la vez que el borrador para no marcar cambios al recargar.
+    const [baseline, setBaseline] = useState<WorklogDefinitionItem[]>(() => toItems(initialValue));
+    const dirty = stableStringify(serializeItems(types)) !== stableStringify(serializeItems(baseline));
+    useUnsavedChanges(dirty);
     const [pendingDelete, setPendingDelete] = useState<{ index: number; key: string; label: string; memberRatesCount: number } | null>(null);
 
     const initialValueString = JSON.stringify(initialValue || {});
     React.useEffect(() => {
         setTypes(toItems(initialValue));
+        setBaseline(toItems(initialValue));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialValueString]);
 
@@ -396,7 +417,7 @@ export function WorklogDefinitionBuilder({ initialValue, usage = {}, onSave }: W
                 <Button type="button" onClick={handleAddType} variant="outline" className="w-full border-dashed">
                     <Plus className="mr-2 h-4 w-4" /> Añadir Tipo de Turno
                 </Button>
-                <Button type="button" onClick={handleSaveClick} className="w-full sm:w-auto sm:min-w-[180px]">
+                <Button type="button" onClick={handleSaveClick} disabled={!dirty || saving} className="w-full sm:w-auto sm:min-w-[180px]">
                     <Save className="mr-2 h-4 w-4" /> Guardar Tipos de Turno
                 </Button>
             </div>

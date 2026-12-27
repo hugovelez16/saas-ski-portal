@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { describeLoadError } from "@/lib/api";
 import {
   getPushPreferences,
@@ -157,6 +158,13 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
     };
   }, [companyId, userId]);
 
+  const guardado = prefs ? borradorDesde(prefs) : null;
+  const dirty =
+    borrador !== null &&
+    guardado !== null &&
+    (Object.keys(guardado) as (keyof Borrador)[]).some((campo) => borrador[campo] !== guardado[campo]);
+  useUnsavedChanges(dirty);
+
   const cambiar = <K extends keyof Borrador>(campo: K, valor: Borrador[K]) => {
     setBorrador((previo) => (previo ? { ...previo, [campo]: valor } : previo));
   };
@@ -301,7 +309,7 @@ export function PushPreferences({ companyId, userId }: PushPreferencesProps) {
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={guardando}>
+        <Button type="submit" disabled={!dirty || guardando}>
           {guardando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Guardar preferencias
         </Button>

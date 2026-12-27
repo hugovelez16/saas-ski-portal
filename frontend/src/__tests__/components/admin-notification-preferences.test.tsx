@@ -264,7 +264,9 @@ describe("admin-notification-preferences: AdminNotificationPreferences", () => {
 
     render(<AdminNotificationPreferences />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Guardar preferencias" }));
+    // Issue #547: Guardar exige un cambio previo del usuario
+    fireEvent.click(await screen.findByRole("switch", { name: "Registros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar preferencias" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudieron guardar tus preferencias.");
     expect(screen.queryByRole("status")).toBeNull();
