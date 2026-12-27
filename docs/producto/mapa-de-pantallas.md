@@ -4,11 +4,11 @@ Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llega
 
 ## Menus y navegacion
 
-El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Tutorial", "Novedades", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar contexto" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
+El menu depende del rol y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar de empresa", el nombre del usuario (perfil), "Asistente", "Tutorial", "Novedades", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar de empresa" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
 
-### Cambiar contexto y trabajos propios
+### Cambiar de empresa y empresas propias
 
-Como llegar: "Cambiar contexto" en el menu lateral en escritorio; en el Perfil en movil. Ademas de elegir empresa o rol, permite crear un trabajo propio (una empresa autonoma en la que solo estas tu) con el boton "Nuevo trabajo": se escribe el nombre, se pulsa "Crear" y la sesion pasa a ese trabajo. Si la empresa activa es un trabajo propio, "Cambiar nombre" lo renombra. Cada usuario puede tener como maximo 5 trabajos propios activos (R-EMP-52). El administrador de la plataforma no ve "Nuevo trabajo".
+Como llegar: "Cambiar de empresa" en el menu lateral en escritorio; en el Perfil en movil. Abre "Tus empresas": ademas de elegir empresa o rol, permite crear una empresa propia (autonoma, en la que solo estas tu) con el boton "Nueva empresa": se escribe el nombre, se pulsa "Crear" y la sesion pasa a esa empresa. Si la empresa activa es propia, "Cambiar nombre" la renombra. Cada usuario puede tener como maximo 5 empresas propias activas (R-EMP-52). El administrador de la plataforma no ve "Nueva empresa".
 
 ### Volver atras en movil
 
@@ -84,7 +84,7 @@ Como llegar: entrada "Ajustes" en el menu lateral del gestor; en movil, boton "M
 
 ## Administrador de plataforma
 
-Con el contexto neutro (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador cambia de contexto a gestor o trabajador, ve las pantallas de ese rol. Cada pantalla de administrador tiene su seccion abajo.
+Sin empresa activa (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador pasa a ver como gestor o trabajador, ve las pantallas de ese rol. Cada pantalla de administrador tiene su seccion abajo.
 
 ### Gestion de empresas (ruta /admin/companies)
 
