@@ -11,11 +11,25 @@ from pathlib import Path
 import pytest
 from src.assistant.application.ask_assistant import AskAssistantUseCase
 from src.assistant.domain.assistant import AssistantPort, ConversationTurn
+from src.assistant.infrastructure import markdown_knowledge
 from src.assistant.infrastructure.markdown_knowledge import ARCHIVOS_RAIZ, MarkdownKnowledgeSource
 
 DOCS_REALES = Path(__file__).resolve().parents[3] / "docs"
 TOP = 4
 W, M, PA = "worker", "manager", "platform_admin"
+# #619 (puntos 2 a 4): marcas que no deben llegar al asistente: ids de regla, codigos HTTP, endpoints,
+# atributos tecnicos y secciones de plantilla de la documentacion
+PROHIBIDOS_EN_CONTEXTO = (
+    "R-",
+    "409",
+    "per_unit",
+    "/api/",
+    "/v2/",
+    "GET /",
+    "POST /",
+    "Plantilla de fichero",
+    "Formato de las reglas",
+)
 
 INVITACION = ("Como invito a un trabajador?",)
 
@@ -66,13 +80,11 @@ CASOS = [
 # (rol, pregunta) que aun no traen su frase clave: pendientes de #619 y #620. El resto debe acertar.
 # Si un pendiente empieza a acertar, el test falla (xfail estricto) y hay que sacarlo de esta lista.
 PENDIENTES = {
-    (M, "donde cambio los tipos de turno"),
     (M, "la tarifa de un trabajador es neta o bruta"),
     (M, "puedo borrar la empresa"),
     (M, "y se pierden sus turnos?"),
     (PA, "como borro una empresa"),
     (PA, "como suplanto a un usuario"),
-    (PA, "donde gestiono los modulos de una empresa"),
     (PA, "como paso una empresa de gestionada a autonoma"),
 }
 
@@ -135,7 +147,7 @@ async def _recuperar(fuente, rol: str, previas: tuple[str, ...], pregunta: str) 
 
 # #618 (criterio 4): la tabla tiene tamano suficiente, cubre los tres roles y usa frases reales de docs/
 def test_tabla_de_evaluacion_es_valida():
-    rutas = [*(DOCS_REALES / "dominio").glob("*.md"), *(DOCS_REALES / nombre for nombre in ARCHIVOS_RAIZ)]
+    rutas = [DOCS_REALES / nombre for nombre in (*markdown_knowledge.ARCHIVOS_DOMINIO, *ARCHIVOS_RAIZ)]
     documentacion = _normalizar("\n".join(ruta.read_text(encoding="utf-8") for ruta in rutas))
 
     assert len(CASOS) >= 30
@@ -159,3 +171,41 @@ async def test_pregunta_sin_documento_no_recibe_fragmentos(fuente, rol, pregunta
     docs = await _recuperar(fuente, rol, (), pregunta)
 
     assert len(docs) <= MAXIMO_SIN_DOCUMENTO.get(pregunta, 0), f"inesperados: {[doc[:60] for doc in docs]}"
+
+
+def _todas_las_preguntas():
+    for rol, previas, pregunta, _ in CASOS:
+        yield pytest.param(rol, previas, pregunta, id=f"caso-{rol}-{pregunta}")
+    for rol, pregunta in PREGUNTAS_SIN_DOCUMENTO:
+        yield pytest.param(rol, (), pregunta, id=f"sin-documento-{rol}-{pregunta}")
+
+
+# #619 (puntos 2 a 4): ningun documento enviado al asistente lleva ids de regla, codigos HTTP, endpoints,
+# atributos tecnicos ni secciones de plantilla, para ninguna pregunta de la evaluacion
+@pytest.mark.parametrize(("rol", "previas", "pregunta"), _todas_las_preguntas())
+async def test_contexto_no_lleva_marcas_internas(fuente, rol, previas, pregunta):
+    docs = await _recuperar(fuente, rol, previas, pregunta)
+
+    for doc in docs:
+        encontradas = [marca for marca in PROHIBIDOS_EN_CONTEXTO if marca in doc]
+        assert not encontradas, f"{encontradas} en: {doc[:120]}"
+
+
+# #619 (puntos 2, 3 y 4): la frase clave de cada pregunta de contenido aparece en el contexto que recibe el asistente
+CONTENIDO_EN_CONTEXTO = [
+    (W, "mi tarifa es neta o bruta", "is_gross"),
+    (M, "que es un plus por unidad", "por unidad"),
+    (PA, "que es el contexto neutro", "contexto neutro"),
+    (M, "puedo borrar la empresa", "no se borra"),
+]
+
+
+@pytest.mark.parametrize(
+    ("rol", "pregunta", "clave"),
+    CONTENIDO_EN_CONTEXTO,
+    ids=[f"{rol}-{pregunta}" for rol, pregunta, _ in CONTENIDO_EN_CONTEXTO],
+)
+async def test_contexto_incluye_la_frase_clave_de_la_pregunta(fuente, rol, pregunta, clave):
+    docs = await _recuperar(fuente, rol, (), pregunta)
+
+    assert any(_normalizar(clave) in _normalizar(doc) for doc in docs), [doc[:60] for doc in docs]
