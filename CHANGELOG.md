@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
+
 ## [1.4.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer

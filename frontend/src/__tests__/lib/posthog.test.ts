@@ -1,8 +1,13 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
   SENSITIVE_ATTR,
+  announceImpersonationStarted,
+  isImpersonationSeen,
   isRecordingExcluded,
   maskSensitiveAttribute,
+  onImpersonationStartedElsewhere,
+  resetRecordingSession,
+  setRecordingSession,
   stripRequestUrl,
 } from "@/lib/posthog";
 
@@ -223,5 +228,133 @@ describe("maskSensitiveAttribute", () => {
   it("devuelve *** aunque el valor sea cadena vacia dentro de un marcado", () => {
     const { child } = buildTree();
     expect(maskSensitiveAttribute("title", "", child)).toBe("***");
+  });
+});
+
+// #509: la suplantacion vista en esta carga de pagina bloquea el envio de eventos a PostHog.
+describe("isImpersonationSeen (#509)", () => {
+  beforeEach(() => {
+    resetRecordingSession();
+  });
+
+  afterEach(() => {
+    resetRecordingSession();
+  });
+
+  // Sin sesion resuelta todavia no se ha visto ninguna suplantacion.
+  it("devuelve false sin sesion resuelta (#509)", () => {
+    expect(isImpersonationSeen()).toBe(false);
+  });
+
+  // Sesion no suplantada: los eventos se envian.
+  it("devuelve false para una sesion no suplantada (#509)", () => {
+    setRecordingSession(false);
+    expect(isImpersonationSeen()).toBe(false);
+  });
+
+  // Sesion aun sin resolver (null): no cuenta como suplantacion.
+  it("devuelve false cuando la sesion vuelve a null (#509)", () => {
+    setRecordingSession(null);
+    expect(isImpersonationSeen()).toBe(false);
+  });
+
+  // Sesion suplantada: se marca de inmediato.
+  it("devuelve true tras una sesion suplantada (#509)", () => {
+    setRecordingSession(true);
+    expect(isImpersonationSeen()).toBe(true);
+  });
+
+  // Latch: una vez vista la suplantacion, llegar una sesion no suplantada no la borra.
+  it("sigue true tras una sesion no suplantada posterior (#509)", () => {
+    setRecordingSession(true);
+    setRecordingSession(false);
+    expect(isImpersonationSeen()).toBe(true);
+  });
+
+  // Solo resetRecordingSession (usado en tests) quita la marca.
+  it("vuelve a false tras resetRecordingSession (#509)", () => {
+    setRecordingSession(true);
+    resetRecordingSession();
+    expect(isImpersonationSeen()).toBe(false);
+  });
+});
+
+// Canal falso: entrega el mensaje de forma sincrona a los demas canales abiertos con el mismo nombre.
+const canalesAbiertos = new Set<BroadcastChannelFalso>();
+
+class BroadcastChannelFalso {
+  readonly name: string;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+
+  constructor(name: string) {
+    this.name = name;
+    canalesAbiertos.add(this);
+  }
+
+  postMessage(data: unknown) {
+    canalesAbiertos.forEach((canal) => {
+      if (canal !== this && canal.name === this.name) {
+        canal.onmessage?.({ data });
+      }
+    });
+  }
+
+  close() {
+    canalesAbiertos.delete(this);
+  }
+}
+
+// #509: el aviso entre pestanas usa BroadcastChannel (las cookies de sesion son compartidas).
+describe("aviso de suplantacion entre pestanas (#509)", () => {
+  beforeEach(() => {
+    canalesAbiertos.clear();
+    vi.stubGlobal("BroadcastChannel", BroadcastChannelFalso);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    canalesAbiertos.clear();
+  });
+
+  // Otra pestana anuncia la suplantacion: el listener de esta pestana se ejecuta.
+  it("llama al listener cuando otra pestana anuncia la suplantacion (#509)", () => {
+    const listener = vi.fn();
+    const cancelar = onImpersonationStartedElsewhere(listener);
+
+    announceImpersonationStarted();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    cancelar();
+  });
+
+  // El canal del anuncio se cierra tras enviarlo: no queda ningun canal abierto.
+  it("cierra el canal del anuncio tras enviarlo (#509)", () => {
+    announceImpersonationStarted();
+
+    expect(canalesAbiertos.size).toBe(0);
+  });
+
+  // La funcion devuelta cierra el canal de escucha: ya no llegan avisos.
+  it("la funcion devuelta cierra el canal y deja de avisar (#509)", () => {
+    const listener = vi.fn();
+    const cancelar = onImpersonationStartedElsewhere(listener);
+
+    cancelar();
+    announceImpersonationStarted();
+
+    expect(canalesAbiertos.size).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  // Sin BroadcastChannel (navegador antiguo o entorno sin API) no se lanza error.
+  it("no lanza sin BroadcastChannel y devuelve una cancelacion valida (#509)", () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const listener = vi.fn();
+
+    expect(() => announceImpersonationStarted()).not.toThrow();
+    const cancelar = onImpersonationStartedElsewhere(listener);
+    expect(typeof cancelar).toBe("function");
+    expect(() => cancelar()).not.toThrow();
+    expect(listener).not.toHaveBeenCalled();
   });
 });
