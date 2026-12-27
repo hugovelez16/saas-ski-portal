@@ -57,9 +57,11 @@ describe('useMobileLayout (#301)', () => {
         vi.restoreAllMocks();
     });
 
-    it('MOBILE_LAYOUT_QUERY exige orientacion vertical y ancho maximo de 1023 px', () => {
-        // #301: consulta exacta del contrato del shell movil
-        expect(MOBILE_LAYOUT_QUERY).toBe('(orientation: portrait) and (max-width: 1023px)');
+    it('MOBILE_LAYOUT_QUERY exige vertical estrecho o telefono horizontal tactil', () => {
+        // #301, #562: consulta exacta del contrato del shell movil (vertical, o horizontal de telefono con puntero tactil)
+        expect(MOBILE_LAYOUT_QUERY).toBe(
+            '(orientation: portrait) and (max-width: 1023px), (orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)',
+        );
     });
 
     it('devuelve true cuando la media query coincide', () => {
@@ -89,7 +91,9 @@ describe('useMobileLayout (#301)', () => {
 
         renderHook(() => useMobileLayout());
 
-        expect(matchMediaMock).toHaveBeenCalledWith('(orientation: portrait) and (max-width: 1023px)');
+        expect(matchMediaMock).toHaveBeenCalledWith(
+            '(orientation: portrait) and (max-width: 1023px), (orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)',
+        );
     });
 
     it('pasa a true cuando el listener change recibe matches=true', () => {

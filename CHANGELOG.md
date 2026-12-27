@@ -48,6 +48,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Móvil: la ayuda pasa del botón flotante, que tapaba contenido, a la cabecera, con acceso al asistente en un toque; los ejemplos, el campo de texto y el botón Enviar del chat miden al menos 44 px (#559)
 - Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
 - Avisos huérfanos (sin `deliver_after`): el bucle los reintenta tras 10 min, los descarta a las 24 h sin enviar y una excepción en un aviso ya no detiene el lote (#531)
+- Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y botón de crear turno en lugar del diseño de escritorio (#562)
 
 ### Seguridad
 
