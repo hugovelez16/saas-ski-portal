@@ -95,52 +95,117 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
     apiGet.mockResolvedValue({ data: { items: [], total: 0 } });
   });
 
-  describe("crear trabajo propio", () => {
-    // R-EMP-06: cualquier usuario no PA puede crear su propio trabajo
-    it("muestra Nuevo trabajo a un usuario no PA", async () => {
+  // Issue #642: textos visibles del selector tras renombrar "Cambiar contexto" a "Cambiar de empresa".
+  describe("textos del selector de empresas (#642)", () => {
+    it("el titulo del dialogo es Tus empresas", async () => {
+      renderDialog();
+
+      expect(await screen.findByRole("dialog", { name: "Tus empresas" })).toBeTruthy();
+    });
+
+    it("la descripcion de un usuario no admin invita a elegir la empresa", async () => {
       renderDialog();
 
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      expect(screen.getByRole("button", { name: "Nuevo trabajo" })).toBeTruthy();
+      expect(screen.getByText("Elige la empresa con la que quieres operar.")).toBeTruthy();
     });
 
-    it("muestra Nuevo trabajo aunque la lista de empresas este vacia", async () => {
-      getMyCompanies.mockResolvedValue([]);
-      authState.user = workerUser({ activeCompanyId: null, activeRole: null });
-
-      renderDialog();
-
-      await waitFor(() => expect(screen.getByText("No hay empresas disponibles.")).toBeTruthy());
-      expect(screen.getByRole("button", { name: "Nuevo trabajo" })).toBeTruthy();
-    });
-
-    // R-EMP-06: el PA no crea trabajos propios desde este selector
-    it("no muestra Nuevo trabajo al PA", async () => {
+    it("la descripcion del admin explica gestionar, ver en solo lectura o volver a administrador", async () => {
       authState.user = adminUser();
 
       renderDialog();
 
       await waitFor(() => expect(apiGet).toHaveBeenCalled());
       await flush();
-      expect(screen.queryByRole("button", { name: "Nuevo trabajo" })).toBeNull();
+      expect(
+        screen.getByText(
+          "Como Administrador, puedes elegir cualquier empresa para gestionarla, verla en modo solo lectura como gestor o trabajador, o volver a la vista de administrador."
+        )
+      ).toBeTruthy();
     });
 
-    it("no muestra Nuevo trabajo en vista de solo lectura", async () => {
+    it("el boton de crear se llama Nueva empresa y su campo tiene el placeholder Nombre de la empresa", async () => {
+      renderDialog();
+
+      await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
+
+      expect(screen.getByPlaceholderText("Nombre de la empresa")).toBeTruthy();
+    });
+
+    it("bajo el boton de crear aparece la nota de empresa autonoma a un usuario no admin", async () => {
+      renderDialog();
+
+      await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
+      expect(screen.getByText("Una empresa creada por ti es solo tuya (empresa autónoma).")).toBeTruthy();
+    });
+
+    it("la nota de empresa autonoma no aparece en vista de solo lectura", async () => {
       authState.user = workerUser({ isReadOnlyView: true });
 
       renderDialog();
 
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      expect(screen.queryByRole("button", { name: "Nuevo trabajo" })).toBeNull();
+      expect(screen.queryByText("Una empresa creada por ti es solo tuya (empresa autónoma).")).toBeNull();
     });
 
-    it("al pulsar Nuevo trabajo muestra el formulario con etiqueta, maxLength 120 y botones", async () => {
+    it("la nota de empresa autonoma no aparece al admin", async () => {
+      authState.user = adminUser();
+
+      renderDialog();
+
+      await waitFor(() => expect(apiGet).toHaveBeenCalled());
+      await flush();
+      expect(screen.queryByText("Una empresa creada por ti es solo tuya (empresa autónoma).")).toBeNull();
+    });
+  });
+
+  describe("crear trabajo propio", () => {
+    // R-EMP-06: cualquier usuario no PA puede crear su propio trabajo
+    it("muestra Nueva empresa a un usuario no PA", async () => {
+      renderDialog();
+
+      await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
+      expect(screen.getByRole("button", { name: "Nueva empresa" })).toBeTruthy();
+    });
+
+    it("muestra Nueva empresa aunque la lista de empresas este vacia", async () => {
+      getMyCompanies.mockResolvedValue([]);
+      authState.user = workerUser({ activeCompanyId: null, activeRole: null });
+
+      renderDialog();
+
+      await waitFor(() => expect(screen.getByText("No hay empresas disponibles.")).toBeTruthy());
+      expect(screen.getByRole("button", { name: "Nueva empresa" })).toBeTruthy();
+    });
+
+    // R-EMP-06: el PA no crea trabajos propios desde este selector
+    it("no muestra Nueva empresa al PA", async () => {
+      authState.user = adminUser();
+
+      renderDialog();
+
+      await waitFor(() => expect(apiGet).toHaveBeenCalled());
+      await flush();
+      expect(screen.queryByRole("button", { name: "Nueva empresa" })).toBeNull();
+    });
+
+    it("no muestra Nueva empresa en vista de solo lectura", async () => {
+      authState.user = workerUser({ isReadOnlyView: true });
+
+      renderDialog();
+
+      await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
+      expect(screen.queryByRole("button", { name: "Nueva empresa" })).toBeNull();
+    });
+
+    it("al pulsar Nueva empresa muestra el formulario con etiqueta, maxLength 120 y botones", async () => {
       renderDialog();
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
 
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
 
-      const input = screen.getByLabelText("Nombre del trabajo");
+      const input = screen.getByLabelText("Nombre de la empresa");
       expect(input).toHaveAttribute("maxLength", "120");
       expect(screen.getByRole("button", { name: "Crear" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Cancelar" })).toBeTruthy();
@@ -149,15 +214,15 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
     it("Crear esta deshabilitado con nombre vacio o solo espacios", async () => {
       renderDialog();
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
 
       const crear = screen.getByRole("button", { name: "Crear" });
       expect(crear).toBeDisabled();
 
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "   " } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "   " } });
       expect(screen.getByRole("button", { name: "Crear" })).toBeDisabled();
 
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Clases" } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Clases" } });
       expect(screen.getByRole("button", { name: "Crear" })).not.toBeDisabled();
     });
 
@@ -165,12 +230,12 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       const onOpenChange = vi.fn();
       renderDialog(onOpenChange);
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Clases de Ana" } });
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Clases de Ana" } });
 
       fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-      expect(screen.queryByLabelText("Nombre del trabajo")).toBeNull();
+      expect(screen.queryByLabelText("Nombre de la empresa")).toBeNull();
       expect(createOwnCompany).not.toHaveBeenCalled();
       expect(switchScope).not.toHaveBeenCalled();
       expect(onOpenChange).not.toHaveBeenCalled();
@@ -181,8 +246,8 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       const onOpenChange = vi.fn();
       renderDialog(onOpenChange);
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "  Clases de Ana  " } });
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "  Clases de Ana  " } });
 
       fireEvent.click(screen.getByRole("button", { name: "Crear" }));
 
@@ -199,8 +264,8 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       createOwnCompany.mockReturnValue(new Promise(() => {}));
       renderDialog();
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Clases de Ana" } });
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Clases de Ana" } });
 
       fireEvent.click(screen.getByRole("button", { name: "Crear" }));
       await waitFor(() => expect(createOwnCompany).toHaveBeenCalledTimes(1));
@@ -219,8 +284,8 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       createOwnCompany.mockRejectedValueOnce(conflicto);
       renderDialog(onOpenChange);
       await waitFor(() => expect(screen.getByText("Autonoma SL")).toBeTruthy());
-      fireEvent.click(screen.getByRole("button", { name: "Nuevo trabajo" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Clases de Ana" } });
+      fireEvent.click(screen.getByRole("button", { name: "Nueva empresa" }));
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Clases de Ana" } });
 
       fireEvent.click(screen.getByRole("button", { name: "Crear" }));
       await waitFor(() => expect(createOwnCompany).toHaveBeenCalledTimes(1));
@@ -228,7 +293,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
 
       expect(switchScope).not.toHaveBeenCalled();
       expect(onOpenChange).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("Nombre del trabajo")).toHaveValue("Clases de Ana");
+      expect(screen.getByLabelText("Nombre de la empresa")).toHaveValue("Clases de Ana");
       expect(screen.getByRole("button", { name: "Crear" })).not.toBeDisabled();
 
       // Reintento: la segunda llamada tiene exito
@@ -308,7 +373,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Cambiar nombre" }));
 
-      expect(screen.getByLabelText("Nombre del trabajo")).toHaveValue("Autonoma SL");
+      expect(screen.getByLabelText("Nombre de la empresa")).toHaveValue("Autonoma SL");
       expect(screen.getByRole("button", { name: "Guardar" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Cancelar" })).toBeTruthy();
     });
@@ -321,13 +386,13 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       // Sin cambios
       expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
 
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "" } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "" } });
       expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
 
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "   " } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "   " } });
       expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
 
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Clases con Ana" } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Clases con Ana" } });
       expect(screen.getByRole("button", { name: "Guardar" })).not.toBeDisabled();
     });
 
@@ -336,7 +401,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       renderDialog(onOpenChange);
       await waitFor(() => expect(screen.getByRole("button", { name: "Cambiar nombre" })).toBeTruthy());
       fireEvent.click(screen.getByRole("button", { name: "Cambiar nombre" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "Otro" } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Otro" } });
 
       fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
@@ -352,7 +417,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       renderDialog(onOpenChange);
       await waitFor(() => expect(screen.getByRole("button", { name: "Cambiar nombre" })).toBeTruthy());
       fireEvent.click(screen.getByRole("button", { name: "Cambiar nombre" }));
-      fireEvent.change(screen.getByLabelText("Nombre del trabajo"), { target: { value: "  Clases con Ana  " } });
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "  Clases con Ana  " } });
       const llamadasAntes = getMyCompanies.mock.calls.length;
 
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));

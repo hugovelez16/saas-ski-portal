@@ -64,7 +64,7 @@ export default function ProfilePage() {
   const { toast } = useToast();
   // Issue #327: en el shell movil el cierre de sesion vive en la hoja "Más".
   const isMobileLayout = useMobileLayout();
-  // Issue #557: "Cambiar contexto" sale de la hoja "Más" y vive aqui en el movil.
+  // Issue #557: "Cambiar de empresa" sale de la hoja "Más" y vive aqui en el movil.
   const [isScopeDialogOpen, setIsScopeDialogOpen] = useState(false);
   const hasPassword = user?.hasPassword !== false;
   const [passwordSetupSent, setPasswordSetupSent] = useState(false);
@@ -172,9 +172,15 @@ export default function ProfilePage() {
           </Button>
         )}
         {isMobileLayout && (
-          <Button variant="outline" className="min-h-11 w-full" onClick={() => setIsScopeDialogOpen(true)}>
+          <Button
+            variant="outline"
+            className="min-h-11 w-full"
+            title="Cambiar de empresa"
+            aria-label="Cambiar de empresa"
+            onClick={() => setIsScopeDialogOpen(true)}
+          >
             <Building2 className="mr-2 h-4 w-4" aria-hidden="true" />
-            Cambiar contexto
+            Cambiar de empresa
           </Button>
         )}
       </div>
