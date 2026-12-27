@@ -49,6 +49,13 @@ class CreateOwnCompanyUseCase:
         return count
 
     async def execute(self, *, user_id: str, name: str) -> CompanyView:
+        try:
+            return await self._execute(user_id=user_id, name=name)
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.user_repo.release_locks()
+
+    async def _execute(self, *, user_id: str, name: str) -> CompanyView:
         # Bloquea la fila del usuario hasta el commit: dos altas simultaneas se serializan y no superan el maximo.
         if await self.user_repo.get_by_id(user_id, for_update=True) is None:
             raise EntityNotFoundException(MSG_USER_NOT_FOUND)

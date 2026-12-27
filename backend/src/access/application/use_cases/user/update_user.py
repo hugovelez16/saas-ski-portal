@@ -20,6 +20,13 @@ class UpdateUserUseCase:
 
     async def execute(self, *, actor_id: str, user_id: str, changes: dict) -> User:
         """`changes` solo lleva los campos enviados. role, is_active y email a None se ignoran (como v1)."""
+        try:
+            return await self._execute(actor_id=actor_id, user_id=user_id, changes=changes)
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.user_repo.release_locks()
+
+    async def _execute(self, *, actor_id: str, user_id: str, changes: dict) -> User:
         raw_role = changes.get("role")
         new_role = str(getattr(raw_role, "value", raw_role)) if raw_role is not None else None
         if new_role is not None and new_role not in ASSIGNABLE_ROLES:

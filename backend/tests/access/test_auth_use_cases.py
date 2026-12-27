@@ -53,6 +53,9 @@ SAMPLE_TOTP_SECRET = secrets.token_urlsafe(12)
 
 
 class _InMemoryUserRepo(UserRepositoryPort):
+    async def release_locks(self) -> None:
+        """Sin transaccion real que cerrar: no hace nada."""
+
     def __init__(self):
         self.users: dict[str, User] = {}
         self.hashes: dict[str, str] = {}
