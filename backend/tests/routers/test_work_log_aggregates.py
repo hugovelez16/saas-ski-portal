@@ -415,7 +415,7 @@ def test_without_company_or_user_returns_own_logs_of_active_companies(client, db
         {"end_date": RANGE_END},
         {"start_date": "2026-03-30", "end_date": "2026-03-01"},
         {"start_date": "1999-12-31", "end_date": RANGE_END},
-        {"start_date": RANGE_START, "end_date": (date.today() + timedelta(days=731)).isoformat()},
+        {"start_date": RANGE_START, "end_date": 731},
     ],
     ids=[
         "sin_fechas",
@@ -428,8 +428,12 @@ def test_without_company_or_user_returns_own_logs_of_active_companies(client, db
 )
 def test_summary_rejects_invalid_dates(client, db, small, dates):
     as_user(client, small.manager, small.company, claims=MANAGER_CLAIMS)
+    # end_date en dias desde hoy se calcula en ejecucion para no fallar al cruzar medianoche
+    params = dict(dates)
+    if isinstance(params.get("end_date"), int):
+        params["end_date"] = (date.today() + timedelta(days=params["end_date"])).isoformat()
 
-    resp = client.get("/v2/work-logs/summary", params={"company_id": str(small.company.id), **dates})
+    resp = client.get("/v2/work-logs/summary", params={"company_id": str(small.company.id), **params})
 
     assert resp.status_code == 422, resp.text
 
