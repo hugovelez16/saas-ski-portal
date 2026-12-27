@@ -36,6 +36,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Al editar un turno por horas, el campo Fecha muestra la fecha del turno en lugar de "Elige una fecha", y se puede guardar sin volver a elegirla (#651)
 - El nombre y el apellido de usuario rechazan caracteres de control en el registro, el alta y edición de usuarios y el perfil propio; el alta con Google los elimina antes de guardar nombre, apellido y nombre de empresa (#585)
 - El servidor ya no se queda colgado cuando dos peticiones simultáneas de alta de trabajo propio, aceptación de invitación, baja de miembro o cambio de usuario terminan sin guardar: los bloqueos de base de datos se liberan en todas las salidas (#590)
 - El asistente de ayuda deja de recibir documentacion interna: lista cerrada de ficheros, del dominio solo las reglas y sin identificadores, endpoints ni codigos HTTP; las tablas se envian por fila con su encabezado y un fragmento llega a 1200 caracteres (#619)
