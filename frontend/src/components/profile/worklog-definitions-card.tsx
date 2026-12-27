@@ -32,14 +32,17 @@ export function WorklogDefinitionsCard({ companyId, worklogDefinitions }: Worklo
     const saveMutation = useMutation({
         mutationFn: (value: Record<string, any>) => updateWorklogDefinitions(companyId, value),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["company", companyId] });
-            queryClient.invalidateQueries({ queryKey: ["worklogUsage", companyId] });
-            // Manager y PA tambien editan los tipos en la configuracion de la empresa: no debe quedar con datos antiguos.
-            queryClient.invalidateQueries({ queryKey: ["companyManagerSettings", companyId] });
-            queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
-            // Borrar un tipo limpia sus tarifas en el servidor: sin esto, el perfil reenviaria la clave borrada.
-            queryClient.invalidateQueries({ queryKey: ["rates", companyId] });
             toast({ title: "Tipos de turno guardados" });
+            // Se devuelve la promesa para que isPending dure hasta refrescar los datos.
+            return Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["company", companyId] }),
+                queryClient.invalidateQueries({ queryKey: ["worklogUsage", companyId] }),
+                // Manager y PA tambien editan los tipos en la configuracion de la empresa: no debe quedar con datos antiguos.
+                queryClient.invalidateQueries({ queryKey: ["companyManagerSettings", companyId] }),
+                queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] }),
+                // Borrar un tipo limpia sus tarifas en el servidor: sin esto, el perfil reenviaria la clave borrada.
+                queryClient.invalidateQueries({ queryKey: ["rates", companyId] }),
+            ]);
         },
     });
 
@@ -60,6 +63,7 @@ export function WorklogDefinitionsCard({ companyId, worklogDefinitions }: Worklo
                             <WorklogDefinitionBuilder
                                 initialValue={worklogDefinitions}
                                 usage={usage}
+                                saving={saveMutation.isPending}
                                 onSave={(value) => saveMutation.mutate(value)}
                             />
                             {saveMutation.isPending && (

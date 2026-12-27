@@ -23,6 +23,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useToast } from "@/hooks/use-toast";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import {
     getCompanyManagerSettings,
     getWorklogDefinitionsUsage,
@@ -49,17 +50,39 @@ const PLAN_OPTIONS = [
     { value: "personalizado", label: "Personalizado" },
 ];
 
+function platformFormValues(value?: Partial<PlatformSettings> | null) {
+    const limit = (n: number | null | undefined) => (n !== null && n !== undefined ? String(n) : "");
+    return {
+        plan: value?.plan || "__none__",
+        maxMonitors: limit(value?.limits?.max_monitors),
+        maxManagers: limit(value?.limits?.max_managers),
+    };
+}
+
+/** "05" y 5 son el mismo limite; lo que no es un numero se compara tal cual. */
+function normalizeLimit(raw: string): string {
+    const clean = raw.trim();
+    return clean !== "" && Number.isFinite(Number(clean)) ? String(Number(clean)) : clean;
+}
+
 function CompanySettingsBuilder({
     initialValue,
     onSave,
+    saving,
 }: {
     initialValue: { default_is_gross?: boolean };
     onSave: (val: { default_is_gross: boolean }) => void;
+    saving: boolean;
 }) {
     const [defaultIsGross, setDefaultIsGross] = React.useState(Boolean(initialValue?.default_is_gross));
+    // Referencia guardada: cambia a la vez que el borrador para no marcar cambios al recargar.
+    const [baseline, setBaseline] = React.useState(Boolean(initialValue?.default_is_gross));
+    const dirty = defaultIsGross !== baseline;
+    useUnsavedChanges(dirty);
 
     React.useEffect(() => {
         setDefaultIsGross(Boolean(initialValue?.default_is_gross));
+        setBaseline(Boolean(initialValue?.default_is_gross));
     }, [initialValue?.default_is_gross]);
 
     return (
@@ -80,7 +103,11 @@ function CompanySettingsBuilder({
                 />
             </div>
             <div className="flex justify-end">
-                <Button type="button" onClick={() => onSave({ default_is_gross: defaultIsGross })}>
+                <Button
+                    type="button"
+                    disabled={!dirty || saving}
+                    onClick={() => onSave({ default_is_gross: defaultIsGross })}
+                >
                     <Save className="mr-2 h-4 w-4" />
                     Guardar Ajustes
                 </Button>
@@ -92,35 +119,29 @@ function CompanySettingsBuilder({
 function PlatformSettingsBuilder({
     initialValue,
     onSave,
+    saving,
 }: {
     initialValue?: Partial<PlatformSettings> | null;
     onSave: (val: PlatformSettings) => void;
+    saving: boolean;
 }) {
-    const [plan, setPlan] = React.useState<string>(initialValue?.plan || "__none__");
-    const [maxMonitors, setMaxMonitors] = React.useState<string>(
-        initialValue?.limits?.max_monitors !== null && initialValue?.limits?.max_monitors !== undefined
-            ? String(initialValue.limits.max_monitors)
-            : "",
-    );
-    const [maxManagers, setMaxManagers] = React.useState<string>(
-        initialValue?.limits?.max_managers !== null && initialValue?.limits?.max_managers !== undefined
-            ? String(initialValue.limits.max_managers)
-            : "",
-    );
+    const [plan, setPlan] = React.useState<string>(() => platformFormValues(initialValue).plan);
+    const [maxMonitors, setMaxMonitors] = React.useState<string>(() => platformFormValues(initialValue).maxMonitors);
+    const [maxManagers, setMaxManagers] = React.useState<string>(() => platformFormValues(initialValue).maxManagers);
+    const [baseline, setBaseline] = React.useState(() => platformFormValues(initialValue));
+    const dirty =
+        plan !== baseline.plan ||
+        normalizeLimit(maxMonitors) !== normalizeLimit(baseline.maxMonitors) ||
+        normalizeLimit(maxManagers) !== normalizeLimit(baseline.maxManagers);
+    useUnsavedChanges(dirty);
 
     const serialized = JSON.stringify(initialValue || {});
     React.useEffect(() => {
-        setPlan(initialValue?.plan || "__none__");
-        setMaxMonitors(
-            initialValue?.limits?.max_monitors !== null && initialValue?.limits?.max_monitors !== undefined
-                ? String(initialValue.limits.max_monitors)
-                : "",
-        );
-        setMaxManagers(
-            initialValue?.limits?.max_managers !== null && initialValue?.limits?.max_managers !== undefined
-                ? String(initialValue.limits.max_managers)
-                : "",
-        );
+        const values = platformFormValues(initialValue);
+        setPlan(values.plan);
+        setMaxMonitors(values.maxMonitors);
+        setMaxManagers(values.maxManagers);
+        setBaseline(values);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [serialized]);
 
@@ -221,7 +242,7 @@ function PlatformSettingsBuilder({
                 </p>
             )}
             <div className="flex justify-end">
-                <Button type="button" onClick={handleSave}>
+                <Button type="button" onClick={handleSave} disabled={!dirty || saving}>
                     <Save className="mr-2 h-4 w-4" />
                     Guardar Ajustes de Plataforma
                 </Button>
@@ -271,11 +292,14 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
             });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] });
-            queryClient.invalidateQueries({ queryKey: ["company", company.id] });
-            queryClient.invalidateQueries({ queryKey: ["companyManagerSettings", company.id] });
-            queryClient.invalidateQueries({ queryKey: ["worklogUsage", company.id] });
             toast({ title: "Configuración guardada correctamente" });
+            // Se devuelve la promesa para que isPending dure hasta refrescar los datos.
+            return Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["companiesDetailed"] }),
+                queryClient.invalidateQueries({ queryKey: ["company", company.id] }),
+                queryClient.invalidateQueries({ queryKey: ["companyManagerSettings", company.id] }),
+                queryClient.invalidateQueries({ queryKey: ["worklogUsage", company.id] }),
+            ]);
         },
     });
 
@@ -327,6 +351,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                         <CardContent className="pt-6">
                             <CompanySettingsBuilder
                                 initialValue={effectiveSettings}
+                                saving={mutation.isPending}
                                 onSave={(val) => mutation.mutate({ settings: val })}
                             />
                         </CardContent>
@@ -354,6 +379,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                                 <WorklogDefinitionBuilder
                                     initialValue={effectiveWorklogDefs}
                                     usage={worklogUsage}
+                                    saving={mutation.isPending}
                                     onSave={(val) => mutation.mutate({ worklogDefinitions: val })}
                                 />
                             </div>
@@ -367,6 +393,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                                 </div>
                                 <TaxConfigBuilder
                                     initialValue={effectiveTaxConfig}
+                                    saving={mutation.isPending}
                                     onSave={(val) => mutation.mutate({ taxConfig: val })}
                                 />
                             </div>
@@ -390,6 +417,7 @@ export function CompanyConfigurationTab({ company }: CompanyConfigurationTabProp
                     <CardContent className="pt-6">
                         <PlatformSettingsBuilder
                             initialValue={company.platformSettings}
+                            saving={mutation.isPending}
                             onSave={(val) => mutation.mutate({ platformSettings: val })}
                         />
                         <div className="mt-8 space-y-4">
