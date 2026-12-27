@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 import { WorklogDefinitionBuilder } from "@/components/admin/worklog-definition-builder";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -50,12 +51,27 @@ export function WorklogDefinitionsCard({ companyId, worklogDefinitions }: Worklo
     // (empresa recien creada), porque es el primer paso y no debe quedar escondido (#556).
     const hasDefinitions = Object.keys(worklogDefinitions).length > 0;
 
+    // #597: el acordeon es controlado y el contenido, tras abrirse una vez, se queda montado y oculto al plegar;
+    // asi un plus anadido y sin guardar no se pierde al plegar o cambiar de seccion.
+    const [openItem, setOpenItem] = useState(hasDefinitions ? "" : "worklog-definitions");
+    const [visited, setVisited] = useState(!hasDefinitions);
+    const isOpen = openItem === "worklog-definitions";
+
+    const handleOpenChange = (value: string) => {
+        setOpenItem(value);
+        if (value === "worklog-definitions") setVisited(true);
+    };
+
     return (
         <Card>
-            <Accordion type="single" collapsible defaultValue={hasDefinitions ? undefined : "worklog-definitions"}>
+            <Accordion type="single" collapsible value={openItem} onValueChange={handleOpenChange}>
                 <AccordionItem value="worklog-definitions" className="border-b-0">
                     <AccordionTrigger className="px-6 text-base">Tipos de turno y pluses</AccordionTrigger>
-                    <AccordionContent className="pb-0">
+                    <AccordionContent
+                        className="pb-0"
+                        forceMount={visited ? true : undefined}
+                        hidden={!isOpen}
+                    >
                         <CardDescription className="px-6 pb-4">
                             Crea o adapta los tipos de turno de tu empresa y sus pluses. El importe de cada plus se fija en Tarifas de la empresa, mas arriba; si falta, se avisa alli.
                         </CardDescription>
