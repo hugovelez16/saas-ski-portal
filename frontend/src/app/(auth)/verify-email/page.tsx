@@ -12,6 +12,16 @@ import { LegalFooter } from "@/components/legal-footer"
 
 type VerifyState = "verifying" | "verified" | "failed" | "missing-token"
 
+function BackToLogin() {
+  return (
+    <div className="text-center">
+      <Link href="/login" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        Volver a iniciar sesión
+      </Link>
+    </div>
+  )
+}
+
 function VerifyEmailContent() {
   const searchParams = useSearchParams()
   const token = searchParams.get("token")
@@ -51,6 +61,7 @@ function VerifyEmailContent() {
       <div className="flex flex-col items-center justify-center py-8 gap-3 text-sm text-muted-foreground">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
         <span>Verificando tu correo...</span>
+        <BackToLogin />
       </div>
     )
   }
@@ -112,6 +123,7 @@ function VerifyEmailContent() {
           </Button>
         </form>
       )}
+      <BackToLogin />
     </div>
   )
 }

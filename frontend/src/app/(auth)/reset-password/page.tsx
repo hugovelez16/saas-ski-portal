@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, Suspense } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AuthShell } from "@/components/auth/auth-shell"
@@ -134,6 +135,9 @@ export default function ResetPasswordPage() {
       description="Introduce tu nueva contraseña de acceso."
       footer={
         <>
+          <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+            Volver a iniciar sesión
+          </Link>
           <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>

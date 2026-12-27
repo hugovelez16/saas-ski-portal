@@ -196,6 +196,11 @@ function AcceptInvitationContent() {
                         {accepting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {accepting ? "Aceptando..." : "Aceptar invitacion"}
                     </Button>
+                    <div className="text-center">
+                        <Link href="/home" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                            Ir al inicio
+                        </Link>
+                    </div>
                 </div>
             )}
         </div>

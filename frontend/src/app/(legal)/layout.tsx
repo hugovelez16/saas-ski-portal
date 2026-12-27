@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LegalFooter } from "@/components/legal-footer";
+import { BackButton } from "@/components/mobile/back-button";
 import { LEGAL_LAST_UPDATED, SERVICE_NAME } from "@/lib/legal-config";
 
 /**
@@ -11,12 +12,15 @@ import { LEGAL_LAST_UPDATED, SERVICE_NAME } from "@/lib/legal-config";
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-            <header className="border-b border-slate-200 bg-white">
+            <header className="border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
                 <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                    <Link href="/" className="flex items-center gap-3">
-                        <Image src="/logo.webp" alt="Vesotel" width={36} height={33} className="h-auto w-9" />
-                        <span className="font-bold">{SERVICE_NAME}</span>
-                    </Link>
+                    <div className="flex items-center gap-1">
+                        <BackButton fallbackHref="/" className="-ml-2 shrink-0 hover:bg-slate-100" />
+                        <Link href="/" className="flex items-center gap-3">
+                            <Image src="/logo.webp" alt="Vesotel" width={36} height={33} className="h-auto w-9" />
+                            <span className="font-bold">{SERVICE_NAME}</span>
+                        </Link>
+                    </div>
                     <Link
                         href="/login"
                         className="inline-flex min-h-11 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50"

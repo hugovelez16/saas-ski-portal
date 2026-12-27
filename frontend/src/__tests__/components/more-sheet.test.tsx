@@ -5,7 +5,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, within, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Home } from "lucide-react";
 import { MoreSheet, type MoreSheetItem } from "@/components/mobile/more-sheet";
@@ -255,5 +255,47 @@ describe("MoreSheet: boton Instalar en iPhone (#363)", () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await waitFor(() => expect(mocks.startTutorialAtStep).toHaveBeenCalledWith(INSTALL_IPHONE_STEP_ID));
         expect(mocks.startTutorial).not.toHaveBeenCalled();
+    });
+});
+
+// Issue #532: la hoja Mas se cierra deslizando hacia abajo sobre su contenido.
+// Mismo criterio que la hoja inferior de Sheet: 100 px lentos o 40 px rapidos cierran.
+describe("MoreSheet: deslizar para cerrar (#532)", () => {
+    type Punto = { clientX: number; clientY: number };
+
+    function disparar(objetivo: Element, tipo: "touchstart" | "touchmove" | "touchend", touches: Punto[], timeStamp: number, cambiados: Punto[] = touches) {
+        const evento = new Event(tipo, { bubbles: true, cancelable: true });
+        Object.defineProperty(evento, "touches", { value: touches });
+        Object.defineProperty(evento, "changedTouches", { value: cambiados });
+        Object.defineProperty(evento, "timeStamp", { value: timeStamp });
+        act(() => {
+            objetivo.dispatchEvent(evento);
+        });
+    }
+
+    // Gesto de un dedo vertical desde y=300 hasta endY en `duracion` ms.
+    function deslizar(objetivo: Element, endY: number, duracion: number) {
+        const t0 = 1000;
+        disparar(objetivo, "touchstart", [{ clientX: 100, clientY: 300 }], t0);
+        disparar(objetivo, "touchmove", [{ clientX: 100, clientY: endY }], t0 + duracion / 2);
+        disparar(objetivo, "touchend", [], t0 + duracion, [{ clientX: 100, clientY: endY }]);
+    }
+
+    // Issue #532: arrastre lento de 120 px hacia abajo cierra la hoja Mas.
+    it("deslizar 120 px hacia abajo de forma lenta llama a onOpenChange(false)", () => {
+        const { onOpenChange } = renderSheet();
+
+        deslizar(screen.getByRole("dialog"), 420, 500);
+
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    // Issue #532: un gesto corto y lento (30 px) no cierra la hoja Mas.
+    it("un gesto de 30 px lento no cierra la hoja Mas", () => {
+        const { onOpenChange } = renderSheet();
+
+        deslizar(screen.getByRole("dialog"), 330, 400);
+
+        expect(onOpenChange).not.toHaveBeenCalled();
     });
 });
