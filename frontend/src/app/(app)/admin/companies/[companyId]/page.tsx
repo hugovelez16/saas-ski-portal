@@ -253,7 +253,7 @@ export default function CompanyDetailsPage() {
 
                 {/* INVITATIONS TAB */}
                 {canInviteMembers && (
-                    <TabsContent value="invitations" className="pt-4">
+                    <TabsContent value="invitations" className="pt-4" keepMounted>
                         <CompanyInvitationsSection
                             companyId={companyId as string}
                             asAdmin
@@ -276,7 +276,7 @@ export default function CompanyDetailsPage() {
                 </TabsContent>
 
                 {/* CONFIGURATION TAB */}
-                <TabsContent value="settings" className="pt-4 space-y-6">
+                <TabsContent value="settings" className="pt-4 space-y-6" keepMounted>
                     <CompanyConfigurationTab key={company.id} company={company} />
                     {!isReadOnlyView && <CompanyNotificationSettingsSection companyId={company.id} />}
                 </TabsContent>

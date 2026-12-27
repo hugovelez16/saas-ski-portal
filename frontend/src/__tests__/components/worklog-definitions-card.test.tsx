@@ -161,4 +161,34 @@ describe("WorklogDefinitionsCard (#466)", () => {
         expect(screen.getByRole("button", { name: "Tipos de turno y pluses" })).toHaveAttribute("aria-expanded", "true");
         expect(await screen.findByRole("button", { name: /guardar tipos de turno/i })).toBeInTheDocument();
     });
+
+    // Issue #597: plegar el acordeon no descarta un plus anadido y sin guardar
+    it("conserva un plus anadido sin guardar al plegar y volver a desplegar el acordeon", async () => {
+        renderCard();
+        openAccordion();
+        await screen.findByRole("button", { name: /guardar tipos de turno/i });
+
+        const input = screen.getByPlaceholderText("Ej: Nocturnidad");
+        fireEvent.change(input, { target: { value: "Nocturnidad" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+        expect(screen.getByText("Nocturnidad")).toBeInTheDocument();
+
+        openAccordion(); // plegar
+        openAccordion(); // desplegar
+
+        expect(screen.getByRole("button", { name: "Tipos de turno y pluses" })).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByText("Nocturnidad")).toBeInTheDocument();
+    });
+
+    // Issue #597: con el acordeon plegado el contenido sigue montado pero no es visible
+    it("con el acordeon plegado el contenido queda montado y oculto", async () => {
+        renderCard();
+        openAccordion();
+        await screen.findByRole("button", { name: /guardar tipos de turno/i });
+
+        openAccordion(); // plegar
+
+        expect(screen.getByRole("button", { name: "Tipos de turno y pluses" })).toHaveAttribute("aria-expanded", "false");
+        expect(screen.getByPlaceholderText("Ej: Nocturnidad")).not.toBeVisible();
+    });
 });

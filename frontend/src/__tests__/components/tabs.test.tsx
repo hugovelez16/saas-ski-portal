@@ -72,3 +72,63 @@ describe("Tabs, TabsList y TabsTrigger (#405)", () => {
         expect(list).toHaveClass("max-w-full", "overflow-x-auto", "justify-start", "bg-slate-100");
     });
 });
+
+// Issue #597: cambiar de pestana no debe descartar el estado de un formulario sin guardar
+describe("TabsContent keepMounted (#597)", () => {
+    afterEach(() => {
+        cleanup();
+    });
+
+    const renderSettingsTabs = (keepMounted?: boolean) =>
+        render(
+            <Tabs defaultValue="workers">
+                <TabsList>
+                    <TabsTrigger value="workers">Trabajadores</TabsTrigger>
+                    <TabsTrigger value="settings">Configuración</TabsTrigger>
+                </TabsList>
+                <TabsContent value="workers">Contenido trabajadores</TabsContent>
+                <TabsContent value="settings" keepMounted={keepMounted}>
+                    <label htmlFor="ajuste-prueba">Ajuste de prueba</label>
+                    <input id="ajuste-prueba" />
+                </TabsContent>
+            </Tabs>,
+        );
+
+    // Issue #597, contrato 1: con keepMounted el contenido no se monta hasta la primera activacion
+    it("con keepMounted no monta el contenido antes de activar la pestana", () => {
+        renderSettingsTabs(true);
+
+        expect(screen.queryByLabelText("Ajuste de prueba")).not.toBeInTheDocument();
+        expect(screen.getByText("Contenido trabajadores")).toBeVisible();
+    });
+
+    // Issue #597, contrato 1: tras activar, el valor no controlado sobrevive al cambio de pestana y el panel queda oculto
+    it("con keepMounted conserva el valor del input al cambiar de pestana y oculta el panel", () => {
+        renderSettingsTabs(true);
+
+        fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+        fireEvent.change(screen.getByLabelText("Ajuste de prueba"), { target: { value: "valor escrito" } });
+
+        fireEvent.click(screen.getByRole("button", { name: "Trabajadores" }));
+        expect(screen.getByLabelText("Ajuste de prueba")).not.toBeVisible();
+        expect(screen.getByText("Contenido trabajadores")).toBeVisible();
+
+        fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+        expect(screen.getByLabelText("Ajuste de prueba")).toHaveValue("valor escrito");
+        expect(screen.getByLabelText("Ajuste de prueba")).toBeVisible();
+    });
+
+    // Issue #597, contrato 1: sin keepMounted el comportamiento actual se mantiene: al cambiar se desmonta y pierde el valor
+    it("sin keepMounted se desmonta al cambiar de pestana y pierde el valor del input", () => {
+        renderSettingsTabs();
+
+        fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+        fireEvent.change(screen.getByLabelText("Ajuste de prueba"), { target: { value: "valor escrito" } });
+
+        fireEvent.click(screen.getByRole("button", { name: "Trabajadores" }));
+        expect(screen.queryByLabelText("Ajuste de prueba")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+        expect(screen.getByLabelText("Ajuste de prueba")).toHaveValue("");
+    });
+});
