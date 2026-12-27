@@ -19,7 +19,16 @@ const mocks = vi.hoisted(() => ({
     startTutorial: vi.fn(),
     startTutorialAtStep: vi.fn(),
     abrirNovedades: vi.fn(),
+    hayNovedadesNuevas: false,
 }));
+
+// #643: version fijada para que la etiqueta de la fila sea estable (v1.5.0).
+vi.mock("@/lib/config", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/config")>()),
+    APP_VERSION: "1.5.0",
+}));
+
+const ETIQUETA_NOVEDADES = "Novedades, versión v1.5.0";
 
 let mockPushEnv: {
     platform: "ios-safari" | "ios-other-browser" | "android" | "desktop";
@@ -55,7 +64,7 @@ vi.mock("@/components/support/support-report-context", () => ({
 
 // Issue #614: la fila Novedades llama a abrirNovedades del contexto.
 vi.mock("@/context/NovedadesContext", () => ({
-    useNovedades: () => ({ abrirNovedades: mocks.abrirNovedades, hayNovedadesNuevas: false }),
+    useNovedades: () => ({ abrirNovedades: mocks.abrirNovedades, hayNovedadesNuevas: mocks.hayNovedadesNuevas }),
 }));
 
 vi.mock("@/components/help/tutorial", () => ({
@@ -111,19 +120,53 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
     });
 
     // Issue #614: la fila Novedades va en el grupo Ayuda y novedades, entre Tutorial y Soporte.
+    // #643: el texto de la fila incluye la version, asi que se localiza por su inicio.
     it("el grupo Ayuda y novedades contiene Novedades entre Tutorial y Soporte", () => {
         renderSheet();
 
-        const nombres = within(group("Ayuda y novedades"))
+        const textos = within(group("Ayuda y novedades"))
             .getAllByRole("button")
-            .map((el) => el.textContent?.trim());
-        const posTutorial = nombres.indexOf("Tutorial");
-        const posNovedades = nombres.indexOf("Novedades");
-        const posSoporte = nombres.indexOf("Soporte");
+            .map((el) => el.textContent?.trim() ?? "");
+        const posTutorial = textos.findIndex((t) => t.startsWith("Tutorial"));
+        const posNovedades = textos.findIndex((t) => t.startsWith("Novedades"));
+        const posSoporte = textos.findIndex((t) => t.startsWith("Soporte"));
 
         expect(posNovedades).toBeGreaterThanOrEqual(0);
         expect(posTutorial).toBeLessThan(posNovedades);
         expect(posNovedades).toBeLessThan(posSoporte);
+    });
+
+    // #643: la fila Novedades muestra la version a la derecha, con el punto de novedades.
+    it("la fila Novedades muestra la version a la derecha", () => {
+        renderSheet();
+
+        const fila = within(group("Ayuda y novedades")).getByRole("button", { name: ETIQUETA_NOVEDADES });
+        expect(within(fila).getByTestId("app-version")).toHaveTextContent(/^v1\.5\.0$/);
+        expect(within(fila).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    // #643: sin novedades nuevas la fila no pinta el punto y su nombre no lo anuncia.
+    it("sin novedades nuevas la fila no muestra el punto y su nombre no anuncia novedades", () => {
+        mocks.hayNovedadesNuevas = false;
+        renderSheet();
+
+        const fila = within(group("Ayuda y novedades")).getByRole("button", { name: ETIQUETA_NOVEDADES });
+        expect(within(fila).queryByTestId("novedades-punto")).not.toBeInTheDocument();
+    });
+
+    // #643: con novedades sin ver el nombre accesible anade el aviso y se pinta el punto.
+    it("con novedades nuevas la fila anuncia 'hay novedades nuevas' y muestra el punto", () => {
+        mocks.hayNovedadesNuevas = true;
+        try {
+            renderSheet();
+
+            const fila = within(group("Ayuda y novedades")).getByRole("button", {
+                name: `${ETIQUETA_NOVEDADES}, hay novedades nuevas`,
+            });
+            expect(within(fila).getByTestId("novedades-punto")).toBeInTheDocument();
+        } finally {
+            mocks.hayNovedadesNuevas = false;
+        }
     });
 
     // Issue #625: no queda ninguna fila llamada Ayuda; el grupo ya no se titula solo Ayuda.
@@ -214,7 +257,7 @@ describe("MoreSheet: acciones (#327)", () => {
         try {
             const { onOpenChange } = renderSheet();
 
-            fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: "Novedades" }));
+            fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: ETIQUETA_NOVEDADES }));
 
             expect(onOpenChange).toHaveBeenCalledWith(false);
             act(() => {

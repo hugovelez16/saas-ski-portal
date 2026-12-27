@@ -102,6 +102,7 @@ vi.mock('@/components/view-as-banner', () => ({
 
 vi.mock('@/components/app-version', () => ({
     AppVersion: () => null,
+    VERSION_LABEL: 'v1.5.0',
 }));
 
 describe('Shell movil', () => {
@@ -536,7 +537,8 @@ describe('Shell movil con teclado virtual (#337)', () => {
         const dashboardRoot = dashboardMain?.parentElement;
         expect(dashboardRoot).toHaveClass('min-h-screen');
         expect(dashboardRoot).not.toHaveClass('h-dvh', 'overflow-hidden');
-        expect(document.querySelector('footer')).toHaveClass('shrink-0');
+        // #643: el escritorio ya no tiene pie (footer); la version va en el sidebar.
+        expect(document.querySelector('footer')).toBeNull();
 
         unmount();
 
@@ -746,7 +748,8 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
         expect(shell.style.height).toBe('');
         expect(shell.style.top).toBe('');
         expect(document.querySelector('nav[aria-label="Navegación principal"]')).not.toHaveClass('hidden');
-        expect(document.querySelector('footer')).toHaveClass('shrink-0');
+        // #643: el shell movil ya no tiene pie (footer) tras cerrar el teclado.
+        expect(document.querySelector('footer')).toBeNull();
         expect(main).toHaveClass('pb-[calc(5rem+env(safe-area-inset-bottom))]');
     });
 
