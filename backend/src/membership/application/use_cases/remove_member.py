@@ -30,6 +30,20 @@ class RemoveMemberUseCase:
         self, *, actor_id: str, company_id: str, user_id: str, actor_is_platform_admin: bool = True
     ) -> RemoveMemberResult:
         """Sin turnos borra la membresia; con turnos la desactiva y conserva los turnos."""
+        try:
+            return await self._execute(
+                actor_id=actor_id,
+                company_id=company_id,
+                user_id=user_id,
+                actor_is_platform_admin=actor_is_platform_admin,
+            )
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.member_repo.release_locks()
+
+    async def _execute(
+        self, *, actor_id: str, company_id: str, user_id: str, actor_is_platform_admin: bool = True
+    ) -> RemoveMemberResult:
         # Bloquea la fila antes de contar turnos (la carrera con la creacion de
         # turnos sigue anotada en el plan: work_logs no tiene FK a company_members).
         member = await self.member_repo.get_membership(user_id, company_id, for_update=True)

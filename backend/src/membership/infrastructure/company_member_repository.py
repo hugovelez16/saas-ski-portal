@@ -166,6 +166,9 @@ class SqlAlchemyCompanyMemberRepository(CompanyMemberRepositoryPort):
         commit_or_rollback(self.db)
         # No invalida caches: el orden no cambia permisos y la cache de tarifas no depende de `sort_order`.
 
+    async def release_locks(self) -> None:
+        self.db.rollback()
+
     async def count_work_logs(self, user_id: str, company_id: str) -> int:
         return (
             self.db.query(models.WorkLog)

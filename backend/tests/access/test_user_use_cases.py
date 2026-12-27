@@ -43,6 +43,9 @@ class _Journal:
 
 
 class _InMemoryUserRepo(UserRepositoryPort):
+    async def release_locks(self) -> None:
+        """Sin transaccion real que cerrar: no hace nada."""
+
     def __init__(self, journal: _Journal | None = None, active_admins: int = 2):
         self.users: dict[str, User] = {}
         self.hashes: dict[str, str] = {}
