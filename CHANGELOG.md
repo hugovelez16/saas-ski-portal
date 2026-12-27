@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
+### Tipo de Cambio SemVer
+
+MINOR: flujo de agentes con issues, worktrees y release, novedades obligatorias por release, transiciones entre pantallas y respuesta inmediata al tocar en movil, esqueletos de carga y restauracion del scroll en listas, y correccion de pruebas intermitentes del frontend; sin cambios incompatibles.
+
 ### Anadido
 
 - Scripts y documentacion para lanzar y vigilar issues con agentes en Orca: `scripts/orquestacion/` y `docs/flujo/orquestacion.md` (#696)
