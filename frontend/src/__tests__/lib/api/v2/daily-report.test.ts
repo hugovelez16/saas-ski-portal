@@ -50,7 +50,7 @@ describe('getDailyReport (v2)', () => {
                 date: '2026-10-25',
                 members: [{ user_id: 'u-1', first_name: 'Ana', last_name: 'Lopez', role: 'worker', is_active: true, sort_order: 0 }],
                 work_types: {
-                    particular_hours: { label: 'Particular', unit: 'hours', is_active: true, options: ['a'] },
+                    particular_hours: { label: 'Particular', unit: 'hours', is_active: true, options: [{ name: 'a', per_unit: false }] },
                 },
                 logs: [
                     {
@@ -87,6 +87,6 @@ describe('getDailyReport (v2)', () => {
             description: null,
         });
         expect(Object.keys(result.workTypes)).toEqual(['particular_hours']);
-        expect(result.workTypes.particular_hours).toEqual({ label: 'Particular', unit: 'hours', is_active: true, options: ['a'] });
+        expect(result.workTypes.particular_hours).toEqual({ label: 'Particular', unit: 'hours', is_active: true, options: [{ name: 'a', per_unit: false }] });
     });
 });

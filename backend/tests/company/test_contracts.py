@@ -227,12 +227,12 @@ def _options_json(definition):
 
 
 def test_worklog_definition_accepts_options_and_is_active_false():
-    # R-TAR-17: options son objetos {name, per_unit}; una cadena se lee como per_unit False (compatibilidad)
+    # R-TAR-17: options son objetos {name, per_unit}
     definition = _definition(
         {
             "unit": "hours",
             "label": "x" * LABEL_MAX,
-            "options": ["coordinacion", {"name": "extra", "per_unit": True}],
+            "options": [{"name": "coordinacion", "per_unit": False}, {"name": "extra", "per_unit": True}],
             "is_active": False,
         }
     )
@@ -246,8 +246,8 @@ def test_worklog_definition_accepts_options_and_is_active_false():
 
 
 def test_worklog_definition_options_serialize_as_objects_in_json_dump():
-    # R-TAR-17: el contrato de salida siempre devuelve objetos, tambien si entraron cadenas
-    definition = _definition({"unit": "days", "label": "Dias", "options": ["dieta"]})
+    # R-TAR-17: el contrato de salida devuelve objetos {name, per_unit}
+    definition = _definition({"unit": "days", "label": "Dias", "options": [{"name": "dieta", "per_unit": False}]})
 
     assert _options_json(definition) == [{"name": "dieta", "per_unit": False}]
 
@@ -262,7 +262,11 @@ def test_worklog_definition_option_per_unit_defaults_to_false():
 def test_worklog_definition_option_name_is_trimmed():
     # R-TAR-17: name se recorta antes de validar la longitud
     definition = _definition(
-        {"unit": "hours", "label": "Turno", "options": ["  nocturno  ", {"name": " dieta ", "per_unit": True}]}
+        {
+            "unit": "hours",
+            "label": "Turno",
+            "options": [{"name": "  nocturno  ", "per_unit": False}, {"name": " dieta ", "per_unit": True}],
+        }
     )
 
     assert _options_json(definition) == [
@@ -286,9 +290,6 @@ def test_worklog_definition_option_name_accepts_1_to_50_characters(name):
 @pytest.mark.parametrize(
     "option",
     [
-        pytest.param("", id="cadena_vacia"),
-        pytest.param("   ", id="solo_espacios_tras_recortar"),
-        pytest.param("n" * (KEY_MAX + 1), id="cadena_51_caracteres"),
         pytest.param({"name": "", "per_unit": True}, id="objeto_name_vacio"),
         pytest.param({"name": "   ", "per_unit": False}, id="objeto_name_solo_espacios"),
         pytest.param({"name": "n" * (KEY_MAX + 1), "per_unit": False}, id="objeto_name_51_caracteres"),
@@ -300,6 +301,23 @@ def test_worklog_definition_rejects_option_name_outside_1_to_50(option):
     # R-TAR-17: name fuera de 1..50 tras recortar
     with pytest.raises(ValidationError):
         _definition({"unit": "hours", "label": "Turno", "options": [option]})
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        pytest.param(["nocturno"], id="cadena_sola"),
+        pytest.param(["nocturno", {"name": "extra", "per_unit": True}], id="cadena_mezclada_con_objeto"),
+        pytest.param([{"name": "extra", "per_unit": True}, "dieta"], id="objeto_seguido_de_cadena"),
+        pytest.param([""], id="cadena_vacia"),
+        pytest.param(["   "], id="cadena_solo_espacios"),
+        pytest.param(["n" * (KEY_MAX + 1)], id="cadena_51_caracteres"),
+    ],
+)
+def test_worklog_definition_rejects_string_options(options):
+    # R-TAR-17: options solo admite objetos {name, per_unit}; una cadena se rechaza, sola o mezclada
+    with pytest.raises(ValidationError):
+        _definition({"unit": "hours", "label": "Turno", "options": options})
 
 
 @pytest.mark.parametrize(
@@ -323,8 +341,8 @@ def test_worklog_definition_rejects_non_strict_bool_per_unit(per_unit):
         pytest.param({"nombre": "nocturno"}, id="objeto_sin_name"),
     ],
 )
-def test_worklog_definition_rejects_options_that_are_not_string_or_object(option):
-    # R-TAR-17: un elemento de options debe ser cadena u objeto {name, per_unit}
+def test_worklog_definition_rejects_options_that_are_not_object(option):
+    # R-TAR-17: un elemento de options debe ser objeto {name, per_unit}
     with pytest.raises(ValidationError):
         _definition({"unit": "hours", "label": "Turno", "options": [option]})
 
@@ -341,7 +359,13 @@ def test_worklog_definition_merges_identical_duplicate_options_keeping_order():
         {
             "unit": "hours",
             "label": "Turno",
-            "options": ["a", {"name": "b", "per_unit": True}, "a", {"name": "b", "per_unit": True}, {"name": "c"}],
+            "options": [
+                {"name": "a", "per_unit": False},
+                {"name": "b", "per_unit": True},
+                {"name": "a", "per_unit": False},
+                {"name": "b", "per_unit": True},
+                {"name": "c"},
+            ],
         }
     )
 
@@ -355,9 +379,11 @@ def test_worklog_definition_merges_identical_duplicate_options_keeping_order():
 @pytest.mark.parametrize(
     "options",
     [
-        pytest.param(["a", {"name": "a", "per_unit": True}], id="cadena_y_objeto_true"),
         pytest.param([{"name": "a", "per_unit": True}, {"name": "a", "per_unit": False}], id="objetos_opuestos"),
-        pytest.param(["a", "b", {"name": "a", "per_unit": True}], id="tercer_elemento_contradice"),
+        pytest.param(
+            [{"name": "a", "per_unit": False}, {"name": "b", "per_unit": True}, {"name": "a", "per_unit": True}],
+            id="tercer_elemento_contradice",
+        ),
     ],
 )
 def test_worklog_definition_rejects_same_option_name_with_different_per_unit(options):
