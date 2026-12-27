@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Tipo de Cambio SemVer
+
+MINOR: acceso a Novedades y version junto a Novedades en los menus, dialogos como hojas inferiores en movil, "Cambiar de empresa", inicio de sesion mas limpio, asistente de ayuda mas claro (respuestas sencillas, boton de WhatsApp, 504 al agotar su tiempo), errores de validacion en espanol, correcciones del scroll en movil, de la fecha al editar un turno y de pruebas intermitentes; cambio incompatible: las opciones de los tipos de turno solo admiten objetos (#484, ya migrados los datos).
+
 ### Anadido
 
 - Script idempotente `backend/scripts/seed_managed_company.py` que crea la empresa gestionada de prueba `Escuela Gestionada de Prueba` (un gestor, tres monitores y turnos del mes en las tres unidades), con `--dry-run`, contraseñas generadas al ejecutar, bloqueo en produccion y guia en `docs/operaciones/datos-de-prueba.md` (#494)
