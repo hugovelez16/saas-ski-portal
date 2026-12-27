@@ -22,6 +22,7 @@ from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.audit.domain.ports.audit_port import AuditLogPort
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
+from src.shared.domain.control_chars import strip_control_chars
 from src.shared.domain.domain_exceptions import ConflictException, UnauthorizedDomainActionException
 
 REASON_EMAIL_UNVERIFIED = "google_email_unverified"
@@ -114,8 +115,8 @@ class GoogleSignInUseCase:
                 member_repo=self.member_repo,
                 audit_log=self.audit_log,
                 email=email,
-                first_name=identity.first_name.strip(),
-                last_name=identity.last_name.strip(),
+                first_name=strip_control_chars(identity.first_name).strip(),
+                last_name=strip_control_chars(identity.last_name).strip(),
                 hashed_password=self.hasher.hash(secrets.token_urlsafe(32)),
                 has_password=False,
                 verified=True,

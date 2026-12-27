@@ -27,6 +27,7 @@ from src.company.domain.entities.company import Company
 from src.company.domain.ports.company_repository_port import CompanyRepositoryPort
 from src.membership.domain.entities.company_member import CompanyRole
 from src.membership.domain.ports.company_member_repository_port import CompanyMemberRepositoryPort
+from src.shared.domain.control_chars import strip_control_chars
 from src.shared.domain.domain_exceptions import ConflictException
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ COMPANY_NAME_MAX = 120
 
 def build_autonomous_company_name(first_name: str, last_name: str) -> str:
     """Construye el nombre 'Empresa de <Nombre> <Apellido>' limitado a 120 caracteres (R-ACC-75)."""
-    display = " ".join(part.strip() for part in (first_name, last_name) if part and part.strip())
+    parts = (strip_control_chars(first_name), strip_control_chars(last_name))
+    display = " ".join(part.strip() for part in parts if part and part.strip())
     name = f"Empresa de {display}".strip() if display else "Empresa propia"
     return name[:COMPANY_NAME_MAX].rstrip()
 
