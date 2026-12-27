@@ -19,7 +19,9 @@ from src.assistant.domain.assistant import (
     AssistantPort,
     AssistantRole,
     AssistantUnavailableException,
+    CompanyMode,
     ConversationTurn,
+    Device,
 )
 from src.assistant.domain.prompt import build_system_prompt, build_user_prompt
 
@@ -55,6 +57,8 @@ class ClaudeCliAssistant(AssistantPort):
         role: AssistantRole,
         history: list[ConversationTurn],
         context_docs: list[str],
+        company_mode: CompanyMode | None = None,
+        device: Device | None = None,
     ) -> str:
         if self._cupo.locked():
             logger.warning("[WARNING] Tope de procesos del asistente alcanzado")
@@ -80,7 +84,7 @@ class ClaudeCliAssistant(AssistantPort):
                     "--setting-sources",
                     "",
                     "--system-prompt",
-                    build_system_prompt(role),
+                    build_system_prompt(role, company_mode, device),
                 ]
                 try:
                     proceso = await asyncio.create_subprocess_exec(

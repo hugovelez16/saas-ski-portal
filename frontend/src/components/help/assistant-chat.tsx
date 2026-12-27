@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Send } from "lucide-react";
+import { MessageCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/AuthContext";
+import { useMobileLayout } from "@/hooks/use-mobile-layout";
+import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { askAssistant, ASSISTANT_MAX_QUESTION } from "@/lib/api/v2/assistant";
 import type { AssistantMessage } from "@/lib/api/v2/types";
@@ -73,6 +75,9 @@ export function AssistantChat() {
     const { user } = useAuth();
     const owner = user ? JSON.stringify([user.id, user.activeCompanyId ?? null, user.activeRole ?? null]) : null;
     const { height: viewportHeight, keyboardOpen } = useVisualViewport();
+    // Dispositivo que se envia al backend para elegir el prompt (#621).
+    const isMobileLayout = useMobileLayout();
+    const whatsAppUrl = useSupportWhatsAppUrl();
 
     // Guardado. Va antes de la restauracion: en el montaje aun no hay nada cargado y no escribe.
     useEffect(() => {
@@ -128,12 +133,12 @@ export function AssistantChat() {
         setError(null);
         setLoading(true);
         try {
-            const answer = await askAssistant(question, history);
+            const reply = await askAssistant(question, history, isMobileLayout ? "mobile" : "desktop");
             if (generacion !== generacionRef.current) return;
             setHistory((prev) => [
                 ...prev,
                 { role: "user", content: question },
-                { role: "assistant", content: answer },
+                { role: "assistant", content: reply.answer, ...(reply.needsHuman ? { needsHuman: true } : {}) },
             ]);
             setPending(null);
         } catch (err) {
@@ -248,6 +253,21 @@ export function AssistantChat() {
                         }
                     >
                         <p className="whitespace-pre-wrap text-sm" data-sensitive>{turn.content}</p>
+                        {turn.role === "assistant" && turn.needsHuman === true && (
+                            <div className="mt-2">
+                                <Button asChild variant="outline" size="sm" className="min-h-11">
+                                    <a
+                                        href={whatsAppUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="ph-no-capture"
+                                    >
+                                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                                        Escribir por WhatsApp
+                                    </a>
+                                </Button>
+                            </div>
+                        )}
                     </div>
                 ))}
                 {pending !== null && (

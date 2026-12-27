@@ -17,7 +17,8 @@ Anthropic con API key. El backend no debe quedar acoplado a ninguno de los dos.
 ## Decision
 
 - **Contexto propio** `backend/src/assistant/` (ADR-0006). El dominio define
-  `AssistantPort.ask(question, role, history, context_docs) -> str`, los roles
+  `AssistantPort.ask(question, role, history, context_docs, company_mode, device)
+  -> str`, los roles
   `worker`, `manager` y `platform_admin`, el prompt de sistema y el formato de
   la pregunta. No importa FastAPI ni `subprocess`.
 - **Adaptador `ClaudeCliAssistant`**: ejecuta `claude -p` sin shell, con la
@@ -47,9 +48,21 @@ Anthropic con API key. El backend no debe quedar acoplado a ninguno de los dos.
   del usuario autenticado (`is_platform_admin` y `active_role` que fija
   `auth._attach_context`); el cuerpo de la peticion no puede forzarlo. Sin
   rol de empresa se trata como `worker` (menor privilegio).
-- **Minimo de datos**: al modelo solo llegan la pregunta, el rol, el historial
-  acotado que envia el frontend y fragmentos de documentacion. Ni ids, ni
-  nombres, ni correos, ni datos de la empresa. Sin persistencia ni tabla.
+- **Minimo de datos** (#621): al modelo llegan la pregunta, el historial
+  acotado que envia el frontend, fragmentos de documentacion y una linea de
+  contexto con tres datos no personales: rol, tipo de empresa (gestionada o
+  autonoma) y dispositivo (movil u ordenador). Nunca ids, nombres, correos, el
+  nombre de la empresa ni otros datos suyos. Ese es el limite: ampliar el
+  contexto exige actualizar este ADR. Sin persistencia ni tabla.
+- **Origen del contexto**: rol y tipo de empresa salen de la sesion y de BD;
+  solo se envia el tipo de empresa si la sesion tiene rol activo en ella. El
+  cliente solo aporta `device` (`mobile` o `desktop`, opcional).
+- **Mapa de pantallas por rol** (#621): el trabajador no recibe las secciones
+  de gestor ni de administrador, y el gestor no recibe las de administrador.
+- **Derivacion a una persona** (#621): cuando no sabe, el modelo termina con la
+  marca `[[PERSONA]]`; el backend la quita y responde `needs_human: true`,
+  tambien si la busqueda no da ningun fragmento. El chat ofrece entonces el
+  WhatsApp de soporte.
 - **Endpoint** `POST /api/v2/assistant/ask` con sesion obligatoria; pregunta
   de hasta 2000 caracteres e historial de hasta 10 turnos.
 
