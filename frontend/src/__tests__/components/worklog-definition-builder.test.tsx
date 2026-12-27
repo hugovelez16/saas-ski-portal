@@ -190,12 +190,12 @@ describe('WorklogDefinitionBuilder', () => {
         expect(screen.queryByRole('switch', { name: 'Nocturnidad por unidad' })).not.toBeInTheDocument();
     });
 
-    // R-TAR-17: las cadenas iniciales (formato antiguo) se muestran y guardan como per_unit false
-    it('convierte las cadenas iniciales a per_unit false al guardar', () => {
+    // R-TAR-17: las options iniciales con per_unit false se muestran y guardan como fijo por turno
+    it('conserva per_unit false de las options iniciales al guardar', () => {
         const onSave = vi.fn();
         render(
             <WorklogDefinitionBuilder
-                initialValue={{ particular: { label: 'Particular', unit: 'hours', options: ['Festivo'], is_active: true } }}
+                initialValue={{ particular: { label: 'Particular', unit: 'hours', options: [{ name: 'Festivo', per_unit: false }], is_active: true } }}
                 onSave={onSave}
             />
         );

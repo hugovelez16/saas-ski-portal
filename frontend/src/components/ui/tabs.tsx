@@ -81,16 +81,24 @@ TabsTrigger.displayName = "TabsTrigger"
 
 const TabsContent = React.forwardRef<
     HTMLDivElement,
-    React.HTMLAttributes<HTMLDivElement> & { value: string }
->(({ className, value, ...props }, ref) => {
+    React.HTMLAttributes<HTMLDivElement> & { value: string; keepMounted?: boolean }
+>(({ className, value, keepMounted, ...props }, ref) => {
     const context = React.useContext(TabsContext)
+    const isActive = context?.value === value
+    // #597: con keepMounted el contenido se monta en la primera activacion y luego se oculta sin desmontarse.
+    const [visited, setVisited] = React.useState(isActive)
+    React.useEffect(() => {
+        if (isActive) setVisited(true)
+    }, [isActive])
+
     if (!context) throw new Error("TabsContent must be used within Tabs")
 
-    if (context.value !== value) return null
+    if (!isActive && !(keepMounted && visited)) return null
 
     return (
         <div
             ref={ref}
+            hidden={!isActive}
             className={cn(
                 "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 className

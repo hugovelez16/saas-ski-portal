@@ -72,6 +72,7 @@ vi.mock('@/components/view-as-banner', () => ({
 
 vi.mock('@/components/app-version', () => ({
     AppVersion: () => null,
+    VERSION_LABEL: 'v1.5.0',
 }));
 
 vi.mock('framer-motion', () => ({

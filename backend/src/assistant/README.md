@@ -21,15 +21,24 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 
 ## Puertos
 
-- Expone: `AssistantPort` (`ask(question, role, history, context_docs)`) y `KnowledgeSourcePort`
-  (`find_relevant(question, role)`).
+- Expone: `AssistantPort` (`ask(question, role, history, context_docs, company_mode=None, device=None)`),
+  `KnowledgeSourcePort` (`find_relevant(question, role)`) y el resultado `AssistantReply` (`answer`,
+  `needs_human`). `CompanyMode` (`managed`/`autonomous`) y `Device` (`mobile`/`desktop`) son enums del dominio (#621).
+- Al modelo llegan solo el rol, el tipo de empresa y el dispositivo, nunca ids, nombres ni correos. El
+  caso de uso quita la marca de persona del texto y pone `needs_human` a True si la marca aparece o si no hay
+  documentacion (#621).
+- En el mapa de pantallas, la seccion `## Gestor (manager)` no llega a `worker` y la de
+  `## Administrador de plataforma` no llega a `worker` ni a `manager` (`RESTRICCIONES_MAPA`, #621). Solo afecta al mapa.
 - `KnowledgeSourcePort` lo implementa `MarkdownKnowledgeSource` (#252) sobre la lista cerrada de
-  `knowledge/` (`dominio/*.md` directos, `glosario.md`, `planes-y-precios.md` y
+  `knowledge/` (siete ficheros de `dominio/` en `ARCHIVOS_DOMINIO`, `glosario.md`, `planes-y-precios.md` y
   `producto/mapa-de-pantallas.md`, #328: rutas y menus reales por rol; el prompt base obliga a citar solo
-  lo que la documentacion incluya). Cada seccion del mapa debe caber en 800 caracteres. Si el directorio no
-  existe devuelve `[]`. Parsea una vez por proceso; `get_knowledge_source` esta cacheado.
-- Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, ambas heredan de
-  `ServiceUnavailableException` y responden 503.
+  lo que la documentacion incluya). De `dominio/` solo salen las filas de regla y todo texto se sanea en
+  `markdown_sanitizer.py` (sin ids de regla, codigos HTTP, endpoints ni `per_unit`, #619). Cada fragmento
+  se recorta a 1200 caracteres. Si el directorio no existe devuelve `[]`. Parsea una vez por proceso;
+  `get_knowledge_source` esta cacheado.
+- Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, que heredan de
+  `ServiceUnavailableException` y responden 503. `AssistantTimeoutException` hereda de
+  `GatewayTimeoutException` y responde 504 solo cuando el proveedor agota `ASSISTANT_TIMEOUT_SECONDS`.
 - `AssistantRateLimiterPort` (`check(user_id)`): puerto del limite por usuario (#253). Lanza
   `RateLimitExceededException` con `retry_after` o `ServiceUnavailableException`.
 - Adaptador `AssistantRateLimiter` (`infrastructure/rate_limiter.py`): usa el puerto generico
@@ -41,10 +50,12 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 
 - `POST /api/v2/assistant/ask` (`backend/routers/v2/assistant.py`). Cuerpo: `question` (1 a 2000
   caracteres tras recortar) e `history` (maximo 10 turnos de `user` o `assistant`, de 1 a 4000
-  caracteres). Respuesta: `{"answer": "..."}`.
+  caracteres), y `device` opcional (`mobile` o `desktop`). Respuesta: `{"answer": "...", "needs_human": false}`.
+  El modo de empresa sale de la empresa activa de la sesion, nunca del cuerpo.
 - Codigos: 200, 401 sin sesion, 422 por validacion, 429 si el usuario supera el limite por minuto o por
   dia (cabecera `Retry-After` con los segundos hasta reintentar; el asistente no se llama), 503 si el
-  proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91).
+  proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91), y 504 si
+  el proveedor agota el tiempo (`ASSISTANT_TIMEOUT_SECONDS`).
 - Esquemas en `backend/routers/v2/assistant_schemas.py`. Dependencias en `backend/routers/v2/deps.py`
   (`get_assistant`, `get_knowledge_source`, `get_ask_assistant_use_case`, `get_assistant_rate_limiter`).
 
@@ -53,7 +64,7 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 - `ASSISTANT_PROVIDER`: vacio o ausente deja el asistente no configurado. Valor valido: `claude_cli`.
 - `CLAUDE_CODE_OAUTH_TOKEN`: obligatorio con `claude_cli`. Nunca se registra.
 - `CLAUDE_CLI_PATH`: ejecutable del CLI (defecto `claude`).
-- `ASSISTANT_TIMEOUT_SECONDS`: tiempo maximo de la llamada (defecto 60).
+- `ASSISTANT_TIMEOUT_SECONDS`: tiempo maximo de la llamada (defecto 45; menor que el timeout de 50 s del cliente y los 60 s del gateway).
 - `ASSISTANT_MAX_OUTPUT_CHARS`: maximo de caracteres de la respuesta (defecto 8000).
 - `ASSISTANT_MAX_CONCURRENCY`: tope de procesos `claude` simultaneos (defecto 4). Al agotarse, la peticion
   responde 503 sin esperar. El tope es por proceso uvicorn: el Dockerfile arranca uvicorn sin `--workers`;

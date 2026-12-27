@@ -24,15 +24,21 @@ import {
     Scale,
     LifeBuoy,
     MessageCircle,
-    Sparkles
+    Newspaper,
+    Sparkles,
+    GraduationCap
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useNovedades } from "@/context/NovedadesContext";
+import { NovedadesPunto } from "@/components/novedades-punto";
+import { AppVersion, VERSION_LABEL } from "@/components/app-version";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
+import { useTutorial } from "@/components/help/tutorial";
 
 
 // Sidebar Context for global state if needed
@@ -68,6 +74,8 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const { user, logout, stopImpersonation } = useAuth();
     const whatsAppUrl = useSupportWhatsAppUrl();
     const { openSupportReport } = useSupportReport();
+    const { abrirNovedades, hayNovedadesNuevas } = useNovedades();
+    const { start } = useTutorial();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -221,18 +229,41 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     </button>
                                 )}
 
-                                <button 
+                                <button
                                     onClick={() => { setIsScopeDialogOpen(true); setMobileOpen(false); }}
+                                    title="Cambiar de empresa"
+                                    aria-label="Cambiar de empresa"
                                     className="flex items-center space-x-3 text-indigo-400 w-full px-3 py-2 hover:bg-white/5 rounded-md transition-colors mb-2"
                                 >
                                     <Building2 size={20} />
                                     <div className="flex flex-col items-start translate-y-[1px] min-w-0 flex-1">
-                                        <span className="text-sm font-medium">Cambiar contexto</span>
+                                        <span className="text-sm font-medium">Cambiar de empresa</span>
                                         <span className="text-[10px] opacity-70 uppercase tracking-tighter truncate w-full text-left">
                                             {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                             {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
                                         </span>
                                     </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => { setMobileOpen(false); setTimeout(start, 0); }}
+                                    className="flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <GraduationCap size={18} className="flex-shrink-0" />
+                                    <span>Tutorial</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => { abrirNovedades(); setMobileOpen(false); }}
+                                    aria-label={`Novedades, versión ${VERSION_LABEL}${hayNovedadesNuevas ? ", hay novedades nuevas" : ""}`}
+                                    className="flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <Newspaper size={18} className="flex-shrink-0" />
+                                    <span>Novedades</span>
+                                    <AppVersion className="ml-auto text-slate-400" />
+                                    <NovedadesPunto />
                                 </button>
 
                                 <button
@@ -357,12 +388,13 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             "flex items-center space-x-3 px-3 py-2 text-indigo-400 hover:text-indigo-300 w-full transition-colors mb-2 hover:bg-white/5 rounded-md group",
                             !expanded && "justify-center px-0 mx-auto w-[40px]"
                         )}
-                        title="Cambiar contexto"
+                        title="Cambiar de empresa"
+                        aria-label="Cambiar de empresa"
                     >
                         <Building2 size={20} className="flex-shrink-0" />
                         {expanded && (
                             <div className="flex flex-col items-start min-w-0 flex-1">
-                                <span className="text-sm font-medium">Cambiar contexto</span>
+                                <span className="text-sm font-medium">Cambiar de empresa</span>
                                 <span className="text-[10px] opacity-50 uppercase font-bold tracking-tighter truncate w-full text-left">
                                     {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                     {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
@@ -415,6 +447,36 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         <Sparkles size={18} className="flex-shrink-0" />
                         {expanded && <span>Asistente</span>}
                     </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => start()}
+                        aria-label="Tutorial"
+                        title="Tutorial"
+                        className={cn(
+                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <GraduationCap size={18} className="flex-shrink-0" />
+                        {expanded && <span>Tutorial</span>}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => abrirNovedades()}
+                        aria-label={`Novedades, versión ${VERSION_LABEL}${hayNovedadesNuevas ? ", hay novedades nuevas" : ""}`}
+                        title={`Novedades, versión ${VERSION_LABEL}`}
+                        className={cn(
+                            "relative flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <Newspaper size={18} className="flex-shrink-0" />
+                        {expanded && <span>Novedades</span>}
+                        {expanded && <AppVersion className="ml-auto text-slate-400" />}
+                        <NovedadesPunto className={expanded ? undefined : "absolute right-1 top-1"} />
+                    </button>
 
                     <button
                         type="button"

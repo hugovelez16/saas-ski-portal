@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NovedadesDialog } from "@/components/novedades-dialog";
-import { AppVersion } from "@/components/app-version";
+import { NovedadesProvider, useNovedades } from "@/context/NovedadesContext";
 import { compararVersiones, NOVEDADES, ordenarNovedades, type Novedad } from "@/content/novedades";
 
 const DESORDENADAS: Novedad[] = [
@@ -102,31 +102,49 @@ describe("NovedadesDialog", () => {
     });
 });
 
-describe("AppVersion con novedades", () => {
-    it("no muestra las novedades hasta pulsar la version", () => {
-        render(<AppVersion />);
+// #643: la version ya no abre las novedades; el disparador de prueba es un boton del consumidor.
+function DisparadorNovedades() {
+    const { abrirNovedades } = useNovedades();
+    return (
+        <button type="button" onClick={abrirNovedades}>
+            Abrir novedades
+        </button>
+    );
+}
 
-        expect(screen.getByTestId("app-version").tagName).toBe("BUTTON");
+describe("NovedadesProvider con disparador", () => {
+    it("no muestra las novedades hasta pulsar el disparador", () => {
+        render(
+            <NovedadesProvider>
+                <DisparadorNovedades />
+            </NovedadesProvider>,
+        );
+
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("abre las novedades al pulsar y las cierra con la X", () => {
-        render(<AppVersion />);
+        render(
+            <NovedadesProvider>
+                <DisparadorNovedades />
+            </NovedadesProvider>,
+        );
 
-        fireEvent.click(screen.getByTestId("app-version"));
+        fireEvent.click(screen.getByRole("button", { name: "Abrir novedades" }));
         expect(screen.getByRole("dialog", { name: "Novedades" })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("es un boton enfocable que se cierra con Escape", () => {
-        render(<AppVersion />);
+    it("se cierra con Escape", () => {
+        render(
+            <NovedadesProvider>
+                <DisparadorNovedades />
+            </NovedadesProvider>,
+        );
 
-        const boton = screen.getByTestId("app-version");
-        boton.focus();
-        expect(boton).toHaveFocus();
-        fireEvent.click(boton);
+        fireEvent.click(screen.getByRole("button", { name: "Abrir novedades" }));
         expect(screen.getByRole("dialog")).toBeInTheDocument();
 
         fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });

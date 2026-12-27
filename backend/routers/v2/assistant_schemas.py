@@ -17,16 +17,19 @@ class AssistantTurnIn(BaseModel):
 
 
 class AssistantAskIn(BaseModel):
-    """Pregunta al asistente. Los campos extra del cuerpo se ignoran: el rol nunca viene del cliente."""
+    """Pregunta al asistente. Los campos extra del cuerpo se ignoran: el rol y el modo de empresa nunca vienen
+    del cliente. `device` solo ajusta el recorrido de pantallas que se explica (#621)."""
 
     question: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_LENGTH),
     ]
     history: list[AssistantTurnIn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS)
+    device: Literal["mobile", "desktop"] | None = None
 
 
 class AssistantAskOut(BaseModel):
-    """Respuesta del asistente."""
+    """Respuesta del asistente. `needs_human` indica que el caso se deriva a una persona (#621)."""
 
     answer: str
+    needs_human: bool

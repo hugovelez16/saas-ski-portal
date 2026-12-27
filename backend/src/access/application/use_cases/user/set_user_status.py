@@ -13,6 +13,13 @@ class SetUserStatusUseCase:
         self.audit_log = audit_log
 
     async def execute(self, *, actor_id: str, user_id: str, is_active: bool) -> User:
+        try:
+            return await self._execute(actor_id=actor_id, user_id=user_id, is_active=is_active)
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.user_repo.release_locks()
+
+    async def _execute(self, *, actor_id: str, user_id: str, is_active: bool) -> User:
         target = await load_user(self.user_repo, user_id)
         target = await ensure_platform_admin_invariants(
             self.user_repo, actor_id=actor_id, target=target, new_role=None, new_is_active=is_active

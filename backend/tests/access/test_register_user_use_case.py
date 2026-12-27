@@ -37,6 +37,9 @@ def _pw() -> str:
 
 
 class _InMemoryUserRepo(UserRepositoryPort):
+    async def release_locks(self) -> None:
+        """Sin transaccion real que cerrar: no hace nada."""
+
     def __init__(self):
         self.users: dict[str, User] = {}
         self.hashes: dict[str, str] = {}
@@ -182,6 +185,9 @@ class _InMemoryCompanyRepo(CompanyRepositoryPort):
 
 
 class _InMemoryMemberRepo(CompanyMemberRepositoryPort):
+    async def release_locks(self) -> None:
+        """Sin transaccion real que cerrar: no hace nada."""
+
     def __init__(self):
         self.members: list[CompanyMember] = []
 

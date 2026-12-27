@@ -8,6 +8,7 @@ import { isForbiddenError } from "@/lib/api";
 import { getDailyReport } from "@/lib/api/v2/daily-report";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
@@ -41,6 +42,7 @@ function toCalendarLog(log: DailyReportLog): CalendarLog {
 export default function DailyReportPageClient() {
     const queryClient = useQueryClient();
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
     const [dateKey, setDateKey] = useState<string>(format(new Date(), "yyyy-MM-dd"));
     const [selectedLog, setSelectedLog] = useState<WorkLog | null>(null);
     const [createLogState, setCreateLogState] = useState<CreateLogState>({ open: false });
@@ -123,7 +125,11 @@ export default function DailyReportPageClient() {
     );
 
     const handleDelete = async (log: WorkLog) => {
-        if (!confirm("¿Seguro que quieres eliminar este registro de trabajo?")) return;
+        const confirmed = await confirm({
+            title: "Eliminar registro",
+            description: "¿Seguro que quieres eliminar este registro de trabajo?",
+        });
+        if (!confirmed) return;
         try {
             await deleteWorkLog(log.id);
             toast({ title: "Éxito", description: "Registro eliminado correctamente." });
@@ -220,6 +226,7 @@ export default function DailyReportPageClient() {
             >
                 <span className="hidden" />
             </ManagerAddWorkLogDialog>
+            {confirmDialog}
         </div>
     );
 }

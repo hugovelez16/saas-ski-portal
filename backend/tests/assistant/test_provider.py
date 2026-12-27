@@ -12,6 +12,7 @@ import pytest
 from src.assistant.domain.assistant import (
     AssistantNotConfiguredException,
     AssistantRole,
+    AssistantTimeoutException,
     AssistantUnavailableException,
     ConversationTurn,
 )
@@ -136,13 +137,14 @@ async def test_claude_cli_por_defecto_busca_claude_en_el_path(tmp_path, token, m
 
 
 # Spec #251 (provider): ASSISTANT_TIMEOUT_SECONDS se aplica al lanzar el proceso
+# Spec #629 (provider): agotar ASSISTANT_TIMEOUT_SECONDS lanza AssistantTimeoutException (504)
 async def test_timeout_configurado_se_aplica(tmp_path, token):
     ejecutable, _ = crear_cli_falso(tmp_path, duerme=5)
     assistant = build_assistant(
         _env_claude_cli(token, CLAUDE_CLI_PATH=str(ejecutable), ASSISTANT_TIMEOUT_SECONDS="0.5")
     )
 
-    with pytest.raises(AssistantUnavailableException):
+    with pytest.raises(AssistantTimeoutException):
         await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
 
 
@@ -195,3 +197,18 @@ async def test_max_concurrency_por_defecto_es_cuatro(tmp_path, token):
         await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
 
     assert await asyncio.gather(*tareas) == ["ok"] * 4
+
+
+# Issue #622 (timeout): sin ASSISTANT_TIMEOUT_SECONDS el proveedor usa 45 s, por debajo del timeout del cliente (50 s)
+def test_timeout_por_defecto_es_45(token):
+    assistant = build_assistant(_env_claude_cli(token))
+
+    assert isinstance(assistant, ClaudeCliAssistant)
+    assert assistant._timeout_seconds == 45
+
+
+# Issue #622 (timeout): el adaptador de CLI usa 45 s por defecto si no se le pasa timeout
+def test_claude_cli_assistant_timeout_por_defecto_es_45(token):
+    assistant = ClaudeCliAssistant(cli_path="claude", oauth_token=token)
+
+    assert assistant._timeout_seconds == 45

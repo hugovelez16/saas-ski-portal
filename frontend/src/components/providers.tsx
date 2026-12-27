@@ -10,6 +10,7 @@ import { PostHogProvider } from "posthog-js/react";
 import { Toaster } from "@/components/ui/toaster";
 import { ToastAction } from "@/components/ui/toast";
 import { SupportReportProvider, useSupportReport } from "@/components/support/support-report-context";
+import { NovedadesProvider } from "@/context/NovedadesContext";
 import { useToast } from "@/hooks/use-toast";
 import { setErrorNotifier, type ErrorNotification } from "@/lib/api";
 import {
@@ -38,6 +39,15 @@ export function stripUrl(value: unknown): unknown {
   } catch {
     return value;
   }
+}
+
+// #509: sin sesion resuelta o con sesion suplantada no se envian eventos (decision del usuario en la issue;
+// lo conservador es descartar tambien el $pageview inicial anterior a /v2/me). El resto se sanea.
+export function beforeSendEvent(event: CaptureResult | null): CaptureResult | null {
+  if (getRecordingBlocked()) {
+    return null;
+  }
+  return sanitizeEvent(event);
 }
 
 export function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
@@ -178,7 +188,7 @@ function PostHogInit({ children }: { children: React.ReactNode }) {
         },
         enable_recording_console_log: false,
         disable_session_recording: excluded,
-        before_send: (event) => sanitizeEvent(event),
+        before_send: (event) => beforeSendEvent(event),
       });
     }
 
@@ -240,10 +250,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <PostHogInit>
       <QueryClientProvider client={queryClient}>
         <SupportReportProvider>
-          {children}
-          <ApiErrorNotifier />
-          <Toaster />
-          <SonnerToaster />
+          <NovedadesProvider>
+            {children}
+            <ApiErrorNotifier />
+            <Toaster />
+            <SonnerToaster />
+          </NovedadesProvider>
         </SupportReportProvider>
       </QueryClientProvider>
     </PostHogInit>

@@ -22,6 +22,7 @@ import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
 import { createWorkLog, createWorkLogBulk, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
+import { extractDetailMessage } from "./save-error";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
@@ -116,7 +117,7 @@ export function ManagerAddWorkLogDialog({
                     ...initialData,
                     startTime: initialData.startTime || undefined,
                     endTime: initialData.endTime || undefined,
-                    date: initialData.date || undefined,
+                    date: initialData.date ?? initialData.startDate,
                 } : {}),
                 // Issue #561: en alta la fecha por defecto es hoy (local), salvo initialData.date
                 ...(isAlta ? {
@@ -333,16 +334,10 @@ export function ManagerAddWorkLogDialog({
     const showSaveError = (error: any) => {
         console.error("Error saving work log:", error);
         let msg = "No se pudo guardar el registro.";
+        const detailMsg = extractDetailMessage(error.response?.data?.detail);
 
-        if (error.response?.data?.detail) {
-            const detail = error.response.data.detail;
-            if (typeof detail === 'string') {
-                msg = detail;
-            } else if (Array.isArray(detail)) {
-                msg = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
-            } else if (typeof detail === 'object') {
-                msg = detail.message || JSON.stringify(detail);
-            }
+        if (detailMsg) {
+            msg = detailMsg;
         } else if (error.message) {
             msg = error.message;
         }
@@ -389,7 +384,7 @@ export function ManagerAddWorkLogDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950" onOpenAutoFocus={(e) => e.preventDefault()}>
+            <DialogContent dismissOutside="if-untouched" animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-950" onOpenAutoFocus={(e) => e.preventDefault()}>
                 <DialogHeader>
                     <DialogTitle>Añadir Registro - <span data-sensitive>{companyName}</span></DialogTitle>
                     <DialogDescription>
@@ -409,6 +404,7 @@ export function ManagerAddWorkLogDialog({
                                         <Badge key={userId} variant="secondary" className="flex items-center gap-1 py-1">
                                             <span data-sensitive>{name}</span>
                                             <X
+                                                data-dirty-control
                                                 className="h-3 w-3 cursor-pointer hover:text-destructive"
                                                 onClick={() => toggleUser(userId)}
                                             />

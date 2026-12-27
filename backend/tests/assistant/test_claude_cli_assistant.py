@@ -16,7 +16,12 @@ import time
 from pathlib import Path
 
 import pytest
-from src.assistant.domain.assistant import AssistantRole, AssistantUnavailableException, ConversationTurn
+from src.assistant.domain.assistant import (
+    AssistantRole,
+    AssistantTimeoutException,
+    AssistantUnavailableException,
+    ConversationTurn,
+)
 from src.assistant.domain.prompt import build_system_prompt, build_user_prompt
 from src.assistant.infrastructure.claude_cli_assistant import ClaudeCliAssistant
 
@@ -295,12 +300,12 @@ async def test_salida_vacia_lanza_no_disponible(tmp_path, token):
         await _adaptador(ejecutable, token).ask("pregunta", AssistantRole.WORKER, [], [])
 
 
-# Spec #251 (adaptador): timeout -> se mata el proceso y se lanza AssistantUnavailableException
-async def test_timeout_lanza_no_disponible(tmp_path, token):
+# Spec #629 (adaptador): timeout -> se mata el proceso y se lanza AssistantTimeoutException (504), no AssistantUnavailableException
+async def test_timeout_lanza_asistente_timeout(tmp_path, token):
     ejecutable, _ = crear_cli_falso(tmp_path, duerme=5)
     inicio = time.monotonic()
 
-    with pytest.raises(AssistantUnavailableException) as excinfo:
+    with pytest.raises(AssistantTimeoutException) as excinfo:
         await _adaptador(ejecutable, token, timeout_seconds=0.5).ask(
             "pregunta", AssistantRole.WORKER, [], []
         )
@@ -358,18 +363,21 @@ async def test_segunda_llamada_con_tope_alcanzado_no_lanza_proceso(tmp_path, tok
 async def test_hueco_se_libera_tras_un_fallo(tmp_path, token, fallo):
     ejecutable = tmp_path / "fake_claude"
     kwargs: dict = {}
+    # Spec #629: el timeout lanza AssistantTimeoutException; el resto de fallos, AssistantUnavailableException
+    esperada = AssistantUnavailableException
     if fallo == "codigo_distinto_de_cero":
         crear_cli_falso(tmp_path, codigo=1, salida="fallo")
     elif fallo == "timeout":
         crear_cli_falso(tmp_path, duerme=5)
         kwargs["timeout_seconds"] = 0.5
+        esperada = AssistantTimeoutException
     elif fallo == "salida_excesiva":
         crear_cli_falso(tmp_path, salida="a" * 1000)
         kwargs["max_output_chars"] = 10
     # ejecutable_inexistente: el fichero todavia no existe
 
     adaptador = _adaptador(ejecutable, token, max_concurrency=1, **kwargs)
-    with pytest.raises(AssistantUnavailableException):
+    with pytest.raises(esperada):
         await adaptador.ask("pregunta", AssistantRole.WORKER, [], [])
 
     crear_cli_falso(tmp_path, salida="ok")
@@ -396,3 +404,24 @@ async def test_cancelar_la_llamada_mata_el_proceso_y_libera_el_hueco(tmp_path, t
 
     crear_cli_falso(tmp_path, salida="tras cancelar")
     assert await adaptador.ask("pregunta", AssistantRole.WORKER, [], []) == "tras cancelar"
+
+
+# #621 (adaptador): el prompt de sistema recibe el modo de empresa y el dispositivo de la llamada
+async def test_prompt_de_sistema_recibe_modo_de_empresa_y_dispositivo(tmp_path, token):
+    from src.assistant.domain.assistant import CompanyMode, Device
+
+    ejecutable, registro = crear_cli_falso(tmp_path)
+
+    await _adaptador(ejecutable, token).ask(
+        "pregunta",
+        AssistantRole.WORKER,
+        HISTORIAL,
+        DOCS,
+        company_mode=CompanyMode.MANAGED,
+        device=Device.MOBILE,
+    )
+
+    argv = _leer_registro(registro)["argv"]
+    esperado = build_system_prompt(AssistantRole.WORKER, CompanyMode.MANAGED, Device.MOBILE)
+    assert argv == ARGV_ESPERADO + [esperado]
+    assert esperado != build_system_prompt(AssistantRole.WORKER)

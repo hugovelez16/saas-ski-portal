@@ -18,8 +18,11 @@ from asyncio.subprocess import DEVNULL, PIPE
 from src.assistant.domain.assistant import (
     AssistantPort,
     AssistantRole,
+    AssistantTimeoutException,
     AssistantUnavailableException,
+    CompanyMode,
     ConversationTurn,
+    Device,
 )
 from src.assistant.domain.prompt import build_system_prompt, build_user_prompt
 
@@ -39,7 +42,7 @@ class ClaudeCliAssistant(AssistantPort):
         *,
         cli_path: str,
         oauth_token: str,
-        timeout_seconds: float = 60.0,
+        timeout_seconds: float = 45.0,
         max_output_chars: int = 8000,
         max_concurrency: int = 4,
     ):
@@ -55,6 +58,8 @@ class ClaudeCliAssistant(AssistantPort):
         role: AssistantRole,
         history: list[ConversationTurn],
         context_docs: list[str],
+        company_mode: CompanyMode | None = None,
+        device: Device | None = None,
     ) -> str:
         if self._cupo.locked():
             logger.warning("[WARNING] Tope de procesos del asistente alcanzado")
@@ -80,7 +85,7 @@ class ClaudeCliAssistant(AssistantPort):
                     "--setting-sources",
                     "",
                     "--system-prompt",
-                    build_system_prompt(role),
+                    build_system_prompt(role, company_mode, device),
                 ]
                 try:
                     proceso = await asyncio.create_subprocess_exec(
@@ -101,7 +106,7 @@ class ClaudeCliAssistant(AssistantPort):
                 except TimeoutError:
                     await self._terminar(proceso)
                     logger.warning("[ERROR] Timeout del CLI del asistente")
-                    raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
+                    raise AssistantTimeoutException(MENSAJE_NO_DISPONIBLE) from None
                 finally:
                     # Si la peticion se cancela, el proceso no puede quedar vivo.
                     await self._terminar(proceso)

@@ -15,7 +15,6 @@ import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
-import { AppVersion } from "@/components/app-version";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
@@ -28,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 import { AppSplash } from "@/components/app-splash";
+import { isPasswordChangePending } from "@/lib/password-change-pending";
 
 interface SidebarNavItem {
     href: string;
@@ -61,6 +61,34 @@ const MODULE_SIDEBAR_REGISTRY: Record<string, {
     }
 };
 
+/**
+ * Issue #649: bloquea el scroll del documento mientras el shell movil esta montado,
+ * restaurando los valores previos al desmontar.
+ */
+function LockDocumentScroll(): null {
+    useEffect(() => {
+        const html = document.documentElement;
+        const body = document.body;
+        const prev = {
+            htmlOverflow: html.style.overflow,
+            htmlOverscroll: html.style.overscrollBehavior,
+            bodyOverflow: body.style.overflow,
+            bodyOverscroll: body.style.overscrollBehavior,
+        };
+        html.style.overflow = "hidden";
+        html.style.overscrollBehavior = "none";
+        body.style.overflow = "hidden";
+        body.style.overscrollBehavior = "none";
+        return () => {
+            html.style.overflow = prev.htmlOverflow;
+            html.style.overscrollBehavior = prev.htmlOverscroll;
+            body.style.overflow = prev.bodyOverflow;
+            body.style.overscrollBehavior = prev.bodyOverscroll;
+        };
+    }, []);
+    return null;
+}
+
 function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { user, loading, logout } = useAuth();
     const router = useRouter();
@@ -77,24 +105,12 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         const wasOpen = wasKeyboardOpenRef.current;
         wasKeyboardOpenRef.current = keyboardOpen;
         if (!isMobileLayout || typeof window.scrollTo !== "function") return;
-        if ((keyboardOpen || wasOpen) && (offsetTop > 0 || window.scrollY > 0)) {
+        // Issue #649: offsetTop del hook es 0 con teclado cerrado; se lee tambien el valor bruto.
+        const rawOffsetTop = window.visualViewport?.offsetTop ?? 0;
+        if ((keyboardOpen || wasOpen) && (offsetTop > 0 || rawOffsetTop > 0 || window.scrollY > 0)) {
             window.scrollTo(0, 0);
         }
     }, [isMobileLayout, keyboardOpen, offsetTop]);
-
-    useEffect(() => {
-        if (!isMobileLayout || !isHelpPage) return;
-        const html = document.documentElement;
-        const body = document.body;
-        const prevHtmlOverflow = html.style.overflow;
-        const prevBodyOverflow = body.style.overflow;
-        html.style.overflow = "hidden";
-        body.style.overflow = "hidden";
-        return () => {
-            html.style.overflow = prevHtmlOverflow;
-            body.style.overflow = prevBodyOverflow;
-        };
-    }, [isMobileLayout, isHelpPage]);
 
     useEffect(() => {
         if (isMobileLayout && !isHelpPage && keyboardOpen) {
@@ -138,7 +154,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { data: myCompanies = [], isLoading: loadingCompanies } = useQuery<MyCompany[]>({
         queryFn: getMyCompanies,
         queryKey: ['myCompanies'],
-        enabled: !!user && !user.mustChangePassword
+        enabled: !!user && !isPasswordChangePending(user)
     });
 
     // ... (managedCompanies removed as legacy switcher is gone)
@@ -340,7 +356,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         if (!loading) {
             if (!user) {
                 router.push('/login');
-            } else if (user.mustChangePassword && pathname !== '/force-change-password') {
+            } else if (isPasswordChangePending(user) && pathname !== '/force-change-password') {
                 router.push('/force-change-password');
             }
         }
@@ -353,7 +369,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     if (!user) return null;
 
     // Issue #535 (R-ACC-107): con el cambio pendiente la API responde 403 al resto de rutas; va antes del aviso "sin empresa".
-    if (user.mustChangePassword) {
+    if (isPasswordChangePending(user)) {
         if (pathname !== '/force-change-password') return <AppSplash />;
         return (
             <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
@@ -411,15 +427,17 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     <div
                         data-mobile-shell="true"
                         className={cn(
-                            "fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-slate-50 landscape:pl-[env(safe-area-inset-left)] landscape:pr-[env(safe-area-inset-right)]",
+                            "fixed inset-0 flex h-dvh flex-col overflow-hidden bg-slate-50 landscape:pl-[env(safe-area-inset-left)] landscape:pr-[env(safe-area-inset-right)]",
                             isHelpPage && "overscroll-none",
                         )}
                         style={
-                            viewportHeight !== null && (!isHelpPage || keyboardOpen)
+                            keyboardOpen && viewportHeight !== null
                                 ? { height: `${viewportHeight}px`, top: `${offsetTop}px` }
                                 : undefined
                         }
                     >
+                        {/* Issue #649: bloqueo del scroll del documento solo con el shell movil montado. */}
+                        <LockDocumentScroll />
                         <MobileHeader title={mobileTitle} backHref={mobileBackHref} />
                         <main
                             ref={mobileMainRef}
@@ -434,7 +452,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             <div
                                 data-tutorial="content"
                                 className={cn(
-                                    "flex-1 p-4",
+                                    "flex-1 p-4 has-[[data-fill-viewport]]:flex has-[[data-fill-viewport]]:flex-col",
                                     isHelpPage && "flex min-h-0 flex-col",
                                     isHelpPage && keyboardOpen && "pb-2",
                                 )}
@@ -444,11 +462,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 )}
                                 {children}
                             </div>
-                            {!keyboardOpen && (
-                                <footer className="shrink-0 px-4 py-1.5 text-center">
-                                    <AppVersion />
-                                </footer>
-                            )}
                         </main>
                         <BottomNav
                             items={mobileBarItems}
@@ -502,9 +515,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             )}
                             {children}
                         </div>
-                        <footer className="shrink-0 px-4 py-1.5 text-center md:px-8">
-                            <AppVersion />
-                        </footer>
                     </main>
                     <HelpButton />
                 </div>

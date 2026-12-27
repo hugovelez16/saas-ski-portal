@@ -6,6 +6,7 @@ from uuid import UUID
 
 from contracts import validate_allowed_email_domain
 from pydantic import EmailStr, Field, field_validator
+from src.shared.domain.control_chars import has_control_chars
 
 from routers.v2.base_schemas import V2Model
 
@@ -32,6 +33,8 @@ class RegisterIn(V2Model):
     @field_validator("first_name", "last_name")
     @classmethod
     def _validate_non_empty_name(cls, value: str) -> str:
+        if has_control_chars(value):
+            raise ValueError("El campo no admite caracteres de control")
         clean = value.strip()
         if not clean:
             raise ValueError("El campo no puede estar vacio")

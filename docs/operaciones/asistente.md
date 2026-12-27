@@ -11,7 +11,7 @@ Referencia para dejar operativo el asistente (`POST /api/v2/assistant/ask`, ADR-
 
 ### Documentos que lee el asistente (#252)
 
-- Produccion solo lee `.md` empaquetados: `docs/dominio/*.md`, `docs/glosario.md` y `docs/planes-y-precios.md`. Ni codigo fuente ni datos de empresa. La lista es cerrada en `backend/src/assistant/infrastructure/markdown_knowledge.py`.
+- Produccion solo lee `.md` empaquetados: `docs/dominio/*.md`, `docs/glosario.md`, `docs/planes-y-precios.md`, `docs/producto/mapa-de-pantallas.md` y `docs/producto/preguntas-frecuentes.md`. Ni codigo fuente ni datos de empresa. La lista es cerrada en `backend/src/assistant/infrastructure/markdown_knowledge.py`.
 - Build: los workflows `deploy-dev.yml` y `deploy-prod.yml` ejecutan `scripts/empaquetar_conocimiento.sh`, que copia esos ficheros a `backend/knowledge/` (ignorado por git) antes de construir la imagen, porque el contexto de build es `backend/`.
 - Dev: `docker-compose.dev.yml` monta `./docs` como solo lectura en `/app/knowledge`.
 - Configuracion: `ASSISTANT_DOCS_DIR` cambia el directorio (defecto `/app/knowledge`). Si no existe, el asistente responde sin documentacion adicional.
@@ -34,7 +34,7 @@ La credencial solo entra por variable de entorno del despliegue; los compose de 
 | `ASSISTANT_PROVIDER` | `claude_cli` | Vacio o ausente: 503. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | token de `claude setup-token` | Secreto. Definirlo como secreto de Komodo. `.env.example` lo lista sin valor. |
 | `CLAUDE_CLI_PATH` | `claude` (defecto) | Solo cambiarlo si el binario esta en otra ruta. |
-| `ASSISTANT_TIMEOUT_SECONDS` | `60` (defecto) | Tiempo maximo por pregunta. |
+| `ASSISTANT_TIMEOUT_SECONDS` | `45` (defecto) | Tiempo maximo por pregunta. |
 | `ASSISTANT_MAX_OUTPUT_CHARS` | `8000` (defecto) | Recorte de la respuesta. |
 
 Pasos: en Komodo, abre el stack del entorno (dev o produccion), anade las variables y redespliega `backend`. Para dev local, ponlas en el `.env` del worktree (no versionado).

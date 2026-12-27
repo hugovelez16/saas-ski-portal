@@ -18,6 +18,7 @@ import {
 import { DayTimeline, type DayTimelineSlotClick } from "@/components/work-log-calendar/day-timeline";
 import { MemberLegend } from "./member-legend";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
@@ -42,6 +43,7 @@ export default function ManagerCalendarPage() {
     const queryClient = useQueryClient();
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -227,22 +229,44 @@ export default function ManagerCalendarPage() {
         );
     }
 
+    // Issue #643: en movil la vista de dia ocupa el alto disponible sin desplazar la pagina.
+    const isDayView = activeView === "day";
+
     return (
-        <div className="flex flex-1 min-w-0 flex-col gap-4 p-4 md:gap-8 md:p-8 h-full bg-slate-50/30 dark:bg-slate-950/20">
+        <div
+            data-fill-viewport={isDayView ? true : undefined}
+            className={cn(
+                "flex flex-1 min-w-0 flex-col h-full bg-slate-50/30 dark:bg-slate-950/20 md:gap-8 md:p-8",
+                isDayView ? "gap-3 p-0" : "gap-4 p-4",
+            )}
+        >
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between", isDayView ? "gap-3 md:gap-4" : "gap-4")}>
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                        <CalendarIcon className="h-7 w-7 text-indigo-600" />
+                    <h1
+                        className={cn(
+                            "font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2",
+                            isDayView ? "text-xl md:text-3xl" : "text-3xl",
+                        )}
+                    >
+                        <CalendarIcon className={cn("text-indigo-600", isDayView ? "h-5 w-5 md:h-7 md:w-7" : "h-7 w-7")} />
                         Calendario de Equipo
                     </h1>
-                    <p className="text-muted-foreground text-sm">Parte diario y calendario del equipo</p>
+                    <p className={cn("text-muted-foreground text-sm", isDayView && "hidden md:block")}>Parte diario y calendario del equipo</p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-4">
+                <div className={cn("flex sm:flex-row sm:items-center gap-2 sm:gap-4", isDayView ? "flex-row items-center" : "flex-col items-stretch")}>
                     {/* User Filter Dropdown */}
-                    <div className="flex items-center gap-2 min-w-[200px]">
-                        <Label htmlFor="user-filter" className="text-xs font-bold text-muted-foreground uppercase whitespace-nowrap">Miembro:</Label>
+                    <div className={cn("flex items-center gap-2", isDayView ? "min-w-0 flex-1 md:flex-initial md:min-w-[200px]" : "min-w-[200px]")}>
+                        <Label
+                            htmlFor="user-filter"
+                            className={cn(
+                                "text-xs font-bold text-muted-foreground uppercase whitespace-nowrap",
+                                isDayView && "sr-only md:not-sr-only md:whitespace-nowrap",
+                            )}
+                        >
+                            Miembro:
+                        </Label>
                         <Select value={selectedUserIdFilter} onValueChange={setSelectedUserIdFilter}>
                             <SelectTrigger id="user-filter" className="h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                                 <SelectValue placeholder="Filtrar por miembro" />
@@ -267,7 +291,14 @@ export default function ManagerCalendarPage() {
             </div>
 
             {/* Calendar Grid */}
-            <div className="flex flex-col min-w-0 overflow-hidden h-[calc(100dvh-18rem)] min-h-[32rem] md:h-[calc(100dvh-17rem)] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+            <div
+                className={cn(
+                    "flex flex-col min-w-0 overflow-hidden bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm",
+                    isDayView
+                        ? "flex-1 min-h-[21rem] p-2 md:flex-none md:h-[calc(100dvh-17rem)] md:min-h-[32rem] md:p-4"
+                        : "h-[calc(100dvh-18rem)] min-h-[32rem] p-4 md:h-[calc(100dvh-17rem)]",
+                )}
+            >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <MemberLegend members={legendMembers} selectedId={selectedUserIdFilter} onSelect={setSelectedUserIdFilter} />
                     <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Vistas del calendario">
@@ -298,7 +329,8 @@ export default function ManagerCalendarPage() {
                         ))}
                     </div>
                 </div>
-                <div className="flex-1 min-h-0 min-w-0">
+                {/* contain:size: en movil, muchas filas desplazan la rejilla y no la pagina (#643) */}
+                <div className={cn("flex-1 min-h-0 min-w-0", isDayView && "max-md:[contain:size]")}>
                     {activeView === "day" ? (
                         <DayTimeline
                             date={selectedDay}
@@ -348,7 +380,11 @@ export default function ManagerCalendarPage() {
                     setIsCreateOpen(true);
                 }}
                 onDelete={async (log) => {
-                    if (confirm("¿Estás seguro de que deseas eliminar este registro de trabajo?")) {
+                    const confirmed = await confirm({
+                        title: "Eliminar registro",
+                        description: "¿Estás seguro de que deseas eliminar este registro de trabajo?",
+                    });
+                    if (confirmed) {
                         try {
                             await deleteWorkLog(log.id);
                             toast({ title: "Éxito", description: "Registro eliminado correctamente." });
@@ -389,6 +425,7 @@ export default function ManagerCalendarPage() {
             >
                 <span className="hidden" />
             </ManagerAddWorkLogDialog>
+            {confirmDialog}
         </div>
     );
 }

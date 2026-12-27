@@ -92,7 +92,7 @@ export function PlanLimitWarning({ limit, message, isSubmitting = false, onConfi
 
     return (
         <Dialog open={true} onOpenChange={(isOpen) => !isOpen && !isSubmitting && onClose()}>
-            <DialogContent className="sm:max-w-[480px]">
+            <DialogContent variant="alert" className="sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription data-sensitive>{message}</DialogDescription>

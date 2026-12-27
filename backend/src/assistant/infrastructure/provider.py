@@ -28,7 +28,7 @@ def _build_claude_cli(valores: Mapping[str, str]) -> AssistantPort:
     token = valores.get("CLAUDE_CODE_OAUTH_TOKEN", "")
     if not token.strip():
         raise AssistantNotConfiguredException(MENSAJE_NO_CONFIGURADO)
-    timeout_seconds = _leer_numero(valores, "ASSISTANT_TIMEOUT_SECONDS", "60", float)
+    timeout_seconds = _leer_numero(valores, "ASSISTANT_TIMEOUT_SECONDS", "45", float)
     max_output_chars = _leer_numero(valores, "ASSISTANT_MAX_OUTPUT_CHARS", "8000", int)
     max_concurrency = _leer_numero(valores, "ASSISTANT_MAX_CONCURRENCY", "4", int)
     return ClaudeCliAssistant(

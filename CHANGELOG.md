@@ -22,6 +22,55 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Tipo de Cambio SemVer
+
+MINOR: acceso a Novedades y version junto a Novedades en los menus, dialogos como hojas inferiores en movil, "Cambiar de empresa", inicio de sesion mas limpio, asistente de ayuda mas claro (respuestas sencillas, boton de WhatsApp, 504 al agotar su tiempo), errores de validacion en espanol, correcciones del scroll en movil, de la fecha al editar un turno y de pruebas intermitentes; cambio incompatible: las opciones de los tipos de turno solo admiten objetos (#484, ya migrados los datos).
+
+### Anadido
+
+- Script idempotente `backend/scripts/seed_managed_company.py` que crea la empresa gestionada de prueba `Escuela Gestionada de Prueba` (un gestor, tres monitores y turnos del mes en las tres unidades), con `--dry-run`, contraseñas generadas al ejecutar, bloqueo en produccion y guia en `docs/operaciones/datos-de-prueba.md` (#494)
+- Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
+- Preguntas frecuentes en vocabulario de usuario como conocimiento del asistente de ayuda, y pregunta de ejemplo alineada; la imagen del backend incluye ahora también el mapa de pantallas, que no llegaba a los despliegues (#620)
+
+### Cambiado
+
+- "Cambiar contexto" pasa a llamarse "Cambiar de empresa", el diálogo se titula "Tus empresas" y "Nuevo trabajo" pasa a "Nueva empresa"; el tutorial, el mapa de pantallas y los mensajes hablan de empresa y empresa propia (#642)
+- En móvil (menos de 640 px) los diálogos se muestran como hojas inferiores que se cierran deslizando hacia abajo; los formularios ya rellenados no se cierran al tocar fuera ni al deslizar. Las confirmaciones siguen centradas y las eliminaciones de turnos usan un diálogo propio en lugar del aviso del navegador (#644)
+- El asistente de ayuda responde en lenguaje sencillo, indicando donde pulsar según el rol, el tipo de empresa y el dispositivo; el trabajador no recibe pantallas de gestor ni de administrador y, cuando no sabe, el chat ofrece escribir por WhatsApp a soporte. `POST /api/v2/assistant/ask` admite `device` y devuelve `needs_human` (#621).
+- Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).
+- La fila de la hoja "Más" (móvil) que arranca el recorrido guiado pasa de "Ayuda" a "Tutorial", y el menú lateral (escritorio y cajón móvil) añade la entrada "Tutorial" (#625).
+- La versión de la aplicación aparece junto a "Novedades" en la hoja "Más" y en el menú lateral; se quita el pie de página, que provocaba desplazamiento en pantallas que cabían justas (#643).
+- Inicio de sesión más limpio: se quita "Solicitar acceso" y la frase legal duplicada, el pie queda con el enlace a la portada y una sola fila legal, y "Continuar con Google" pasa arriba como en "Crear cuenta" (#650).
+
+### Corregido
+
+- Los diálogos de turnos muestran los errores de validación al guardar en español, sin el texto en inglés ni el prefijo "Value error, " (#671)
+- La prueba de paginación del listado de usuarios del administrador solo compara los usuarios que crea, por lo que ya no falla cuando otras pruebas confirman usuarios a la vez (#667)
+- Las pruebas del scroll del chat del asistente desmontan el chat antes de restaurar las medidas simuladas y comprueban el efecto final, por lo que ya no fallan de forma intermitente (#680)
+- Las pruebas del aviso de pluses sin importe de "Mis tarifas" esperan las tarifas cargadas antes de leer o editar el formulario (#578)
+- El mapa de pantallas que usa el asistente de ayuda distingue móvil y escritorio en los importes de empresa gestionada y en "Exportar CSV" de "Turnos" (#637)
+- Un surrogate suelto en un campo que no pasa la validación responde 422 en lugar de 500 (#639)
+- Al editar un turno por horas, el campo Fecha muestra la fecha del turno en lugar de "Elige una fecha", y se puede guardar sin volver a elegirla (#651)
+- El nombre y el apellido de usuario rechazan caracteres de control en el registro, el alta y edición de usuarios y el perfil propio; el alta con Google los elimina antes de guardar nombre, apellido y nombre de empresa (#585)
+- El servidor ya no se queda colgado cuando dos peticiones simultáneas de alta de trabajo propio, aceptación de invitación, baja de miembro o cambio de usuario terminan sin guardar: los bloqueos de base de datos se liberan en todas las salidas (#590)
+- El asistente de ayuda deja de recibir documentacion interna: lista cerrada de ficheros, del dominio solo las reglas y sin identificadores, endpoints ni codigos HTTP; las tablas se envian por fila con su encabezado y un fragmento llega a 1200 caracteres (#619)
+- La suplantacion de un usuario con cambio de contrasena pendiente ya no redirige al formulario obligatorio, y los usuarios sin contrasena propia reciben en esa pantalla el enlace para crearla (#588)
+- El asistente de ayuda tiene en cuenta las dos preguntas anteriores del usuario al buscar documentación, envía como máximo 4 fragmentos relevantes (ninguno si nada casa) y avisa al modelo cuando no hay documentación (#618)
+- Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
+- Campos de fecha y hora en Safari de iPhone: una regla comun en `globals.css` alinea el valor de los campos `date`, `time`, `datetime-local` y `month` (centrado vertical y a la izquierda, sin hueco inferior), con lo que el filtro movil de turnos ("Desde" y "Hasta") deja de verse roto (#615).
+- Los errores de validación del servidor (422) se muestran en español; por ejemplo, un correo mal formado en el registro ya no enseña el texto en inglés (#582)
+- Chat del asistente de ayuda: tras un error se conserva el texto y se puede reintentar; la conversacion se mantiene al navegar o recargar (se borra al cerrar sesion) y hay boton "Nueva conversación"; las respuestas largas se muestran desde su inicio; aviso de espera agotada a los 50 s (el backend corta a los 45 s por defecto) y contador de caracteres (#622)
+- Pantallas de acceso en iPhone: con el teclado abierto la tarjeta se desplaza dentro de su propio contenedor (ajustado al viewport visual) y el documento queda fijo, de modo que se llega al checkbox de terminos y al boton principal sin temblores (#631).
+- El test e2e del dashboard móvil del trabajador espera las etiquetas actuales de las métricas del mes y ya no busca "Cobrado" ni "Pendiente" (#595)
+- El asistente responde 504 cuando agota su tiempo, de modo que la aplicación muestra "La respuesta tarda demasiado, inténtalo de nuevo." en lugar de "no disponible" (#629)
+- Scroll en móvil: el contenedor de la aplicación ya no se recoloca siguiendo el viewport visual sin teclado (en "Turnos" el contenido saltaba o se movía al revés), y el documento queda fijo de modo que solo se desplaza el contenido (#649)
+- Editar un turno ya no puede pisar los importes que acaba de dejar el recálculo de pluses sin importe, y la edición de grupo y el recálculo bloquean los turnos en el mismo orden para no interbloquearse (#591)
+- La prueba de idempotencia del sembrado de datos de demostración mira solo la empresa Demo y deja de fallar en CI cuando otra prueba escribe en la base compartida (#676)
+- Cambiar de pestaña en la ficha de empresa ("Configuración" e "Invitaciones") o plegar "Tipos de turno y pluses" en "Mis tarifas" ya no descarta los cambios sin guardar (#597)
+- La pantalla de recuperación de contraseña muestra en español los errores 422 de validación en lugar de romperse (#670)
+
 ## [1.4.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer

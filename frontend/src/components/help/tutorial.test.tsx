@@ -90,6 +90,14 @@ describe("TutorialProvider", () => {
     expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
   });
 
+  // R-ACC-107: en suplantacion el flag no rige; el tutorial se comporta como sin el flag.
+  it("con mustChangePassword e isImpersonated se autoarranca como si no hubiera flag", () => {
+    mockUser = { ...mockUser, mustChangePassword: true, isImpersonated: true };
+    renderProvider();
+    expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
+    expect(screen.getByText("Paso 1 de 6")).toBeInTheDocument();
+  });
+
   it("solo se autoarranca una vez por usuario", () => {
     renderProvider();
     fireEvent.click(screen.getByRole("button", { name: "Saltar tutorial" }));
@@ -348,8 +356,8 @@ describe("contenido del tutorial sobre trabajos propios (#543)", () => {
   for (const role of ["worker", "manager"] as const) {
     it(`escritorio (${role}): el paso context documenta el cambio de contexto y el renombrado de trabajos propios`, () => {
       const description = findStep(role, false, "context");
-      expect(description).toContain("Cambiar contexto");
-      expect(description).toContain("trabajo propio");
+      expect(description).toContain("Cambiar de empresa");
+      expect(description).toContain("empresa propia");
       expect(description).toMatch(/renombr/i);
     });
   }
@@ -358,8 +366,8 @@ describe("contenido del tutorial sobre trabajos propios (#543)", () => {
   for (const role of ["worker", "manager"] as const) {
     it(`movil (${role}): el paso more documenta el cambio de contexto y el renombrado, sin hablar de panel lateral`, () => {
       const description = findStep(role, true, "more");
-      expect(description).toContain("Cambiar contexto");
-      expect(description).toContain("trabajo propio");
+      expect(description).toContain("Cambiar de empresa");
+      expect(description).toContain("empresa propia");
       expect(description).toMatch(/renombr/i);
       expect(description).not.toMatch(/lateral|sidebar|panel/i);
     });
@@ -369,7 +377,7 @@ describe("contenido del tutorial sobre trabajos propios (#543)", () => {
   it.each([false, true])("admin (movil=%s): ningun paso menciona trabajos propios", (mobile) => {
     const steps = getTutorialSteps("admin", mobile);
     for (const step of steps) {
-      expect(step.description, `paso ${step.id}`).not.toContain("trabajo propio");
+      expect(step.description, `paso ${step.id}`).not.toContain("empresa propia");
     }
   });
 });

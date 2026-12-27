@@ -1,7 +1,7 @@
 // Issue #339, R-TUR-25: la pagina pide al servidor el resumen del mes en lugar de sumar filas en cliente.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
 import DashboardPage from '@/app/(app)/dashboard/page';
@@ -208,24 +208,28 @@ describe('Dashboard: resumen del servidor del mes (#339)', () => {
     });
 
     // Issue #339: el borrado de un turno invalida ["workLogSummary"].
+    // #644: la confirmacion de borrado usa el dialogo propio (useConfirm), no window.confirm.
     it('borrar un turno invalida la clave ["workLogSummary"]', async () => {
-        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-        try {
-            const { invalidateSpy } = renderPage();
+        const { invalidateSpy } = renderPage();
 
-            await waitFor(() => expect(mockedDetailSheet).toHaveBeenCalled());
-            const withDelete = mockedDetailSheet.mock.calls.find(([props]) => typeof props.onDelete === 'function');
-            expect(withDelete).toBeDefined();
-            const log = makeLog();
-            await withDelete![0].onDelete?.(log);
+        await waitFor(() => expect(mockedDetailSheet).toHaveBeenCalled());
+        const withDelete = mockedDetailSheet.mock.calls.find(([props]) => typeof props.onDelete === 'function');
+        expect(withDelete).toBeDefined();
+        const log = makeLog();
+        let pendingDelete: Promise<void> | undefined;
+        act(() => {
+            // La prop se declara como void, pero el manejador del panel es asincrono.
+            pendingDelete = withDelete![0].onDelete?.(log) as unknown as Promise<void>;
+        });
 
-            expect(mockedDeleteWorkLog).toHaveBeenCalledWith(log.id);
-            await waitFor(() =>
-                expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['workLogSummary'] })),
-            );
-        } finally {
-            confirmSpy.mockRestore();
-        }
+        const confirmDialog = await screen.findByRole('dialog', { name: 'Eliminar turno' });
+        fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Eliminar' }));
+        await pendingDelete;
+
+        expect(mockedDeleteWorkLog).toHaveBeenCalledWith(log.id);
+        await waitFor(() =>
+            expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['workLogSummary'] })),
+        );
     });
 
     // Issue #339: la edicion de un turno invalida ["workLogSummary"].

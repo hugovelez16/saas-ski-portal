@@ -154,3 +154,135 @@ def test_pregunta_donde_hago_x_recupera_la_seccion_correcta(rol, pregunta, prefi
         f"pregunta: {pregunta!r}; esperado prefijo {prefijo!r} en los 2 primeros resultados; "
         f"resultados (60 caracteres): {resumen}"
     )
+
+
+# ---------------------------------------------------------------------------
+# #621 (respuestas claras): el mapa filtra por rol. Las secciones de gestor y de administrador de
+# plataforma (incluido su texto propio) no llegan a un trabajador; las de administrador no llegan a un gestor.
+# El mapa real se copia a tmp_path para que los fragmentos de otros ficheros de docs/ no entren en la cuenta.
+# ---------------------------------------------------------------------------
+
+PREGUNTAS_SOLO_GESTOR_O_PA = [
+    "donde veo los usuarios de la empresa",
+    "como invito a un trabajador por correo",
+    "donde veo la facturacion del mes",
+    "donde consulto los informes de la empresa",
+    "donde veo el calendario del gestor",
+    "donde envio un aviso al equipo",
+    "donde cambio los ajustes de la empresa",
+    "donde veo el dashboard del gestor",
+    "donde veo la auditoria de la plataforma",
+    "donde suspendo una empresa",
+    "donde veo los modulos y suscripciones",
+    "donde veo los reportes de soporte",
+    "donde veo las notificaciones del administrador",
+    "donde veo el informe de uso mensual",
+    "donde veo los usuarios de la plataforma",
+    "donde veo el parte diario de la empresa",
+]
+
+
+def _mapa_real_en(tmp_path: Path) -> Path:
+    docs = tmp_path / "docs"
+    _escribir(docs / RUTA_MAPA, MAPA_REAL.read_text(encoding="utf-8"))
+    return docs
+
+
+# #621 (roles): ningun fragmento del mapa para un trabajador contiene rutas de gestor ni de administrador
+@pytest.mark.parametrize("pregunta", PREGUNTAS_SOLO_GESTOR_O_PA, ids=PREGUNTAS_SOLO_GESTOR_O_PA)
+def test_trabajador_no_recibe_rutas_de_gestor_ni_de_administrador(tmp_path, pregunta):
+    fuente = MarkdownKnowledgeSource(_mapa_real_en(tmp_path))
+
+    resultados = fuente.find_relevant(pregunta, AssistantRole.WORKER)
+
+    for texto in resultados:
+        assert "/manager/" not in texto, texto[:120]
+        assert "/admin/" not in texto, texto[:120]
+
+
+# #621 (roles): ningun fragmento del mapa para un gestor contiene rutas de administrador de plataforma
+@pytest.mark.parametrize("pregunta", PREGUNTAS_SOLO_GESTOR_O_PA, ids=PREGUNTAS_SOLO_GESTOR_O_PA)
+def test_gestor_no_recibe_rutas_de_administrador(tmp_path, pregunta):
+    fuente = MarkdownKnowledgeSource(_mapa_real_en(tmp_path))
+
+    resultados = fuente.find_relevant(pregunta, AssistantRole.MANAGER)
+
+    for texto in resultados:
+        assert "/admin/" not in texto, texto[:120]
+
+
+# #621 (roles): comprobacion de que las preguntas del trabajador sí tocan secciones de gestor o admin
+# para un rol que si puede verlas; sin esto, el filtro podria pasar en vacio.
+@pytest.mark.parametrize(
+    ("rol", "pregunta", "ruta"),
+    [
+        (AssistantRole.MANAGER, "donde veo los usuarios de la empresa", "/manager/users"),
+        (AssistantRole.PLATFORM_ADMIN, "donde suspendo una empresa", "/admin/companies"),
+    ],
+)
+def test_rol_con_acceso_recibe_la_ruta_de_su_seccion(tmp_path, rol, pregunta, ruta):
+    fuente = MarkdownKnowledgeSource(_mapa_real_en(tmp_path))
+
+    resultados = fuente.find_relevant(pregunta, rol)
+
+    assert any(ruta in texto for texto in resultados), [texto[:60] for texto in resultados]
+
+
+def _mapa_con_marcas(tmp_path: Path) -> Path:
+    docs = tmp_path / "docs"
+    _escribir(
+        docs / RUTA_MAPA,
+        "## Trabajador\n\n"
+        "### Turnos del trabajador (ruta /list)\n\n"
+        "Turnos propios del trabajador con su importe.\n\n"
+        "## Gestor (manager)\n\n"
+        "Texto propio del gestor con la marca GESTOR_PROPIO para invitar miembros a la empresa.\n\n"
+        "### Usuarios de la empresa (ruta /manager/users)\n\n"
+        "Invitar miembros de la empresa por correo.\n\n"
+        "## Administrador de plataforma\n\n"
+        "Texto propio del administrador con la marca ADMIN_PROPIO para suspender empresas.\n\n"
+        "### Gestion de empresas (ruta /admin/companies)\n\n"
+        "Suspender empresas de la plataforma.\n",
+    )
+    return docs
+
+
+# #621 (roles): el texto propio del encabezado de gestor no llega a un trabajador
+def test_texto_propio_de_gestor_no_llega_a_trabajador(tmp_path):
+    fuente = MarkdownKnowledgeSource(_mapa_con_marcas(tmp_path))
+    pregunta = "invitar miembros a la empresa"
+
+    assert any("GESTOR_PROPIO" in t for t in fuente.find_relevant(pregunta, AssistantRole.MANAGER))
+
+    resultados = fuente.find_relevant(pregunta, AssistantRole.WORKER)
+    assert not any("GESTOR_PROPIO" in t or "Invitar miembros" in t for t in resultados)
+
+
+# #621 (roles): el texto propio del encabezado de administrador no llega a un gestor
+def test_texto_propio_de_administrador_no_llega_a_gestor(tmp_path):
+    fuente = MarkdownKnowledgeSource(_mapa_con_marcas(tmp_path))
+    pregunta = "suspender empresas de la plataforma"
+
+    assert any("ADMIN_PROPIO" in t for t in fuente.find_relevant(pregunta, AssistantRole.PLATFORM_ADMIN))
+
+    resultados = fuente.find_relevant(pregunta, AssistantRole.MANAGER)
+    assert not any("ADMIN_PROPIO" in t or "/admin/" in t or "Suspender empresas" in t for t in resultados)
+
+
+# #621 (roles): el administrador de plataforma ve todas las secciones, incluidas las de gestor y admin
+def test_administrador_de_plataforma_ve_secciones_de_gestor_y_de_admin(tmp_path):
+    fuente = MarkdownKnowledgeSource(_mapa_con_marcas(tmp_path))
+
+    resultados = fuente.find_relevant("invitar miembros suspender empresas plataforma", AssistantRole.PLATFORM_ADMIN)
+
+    assert any("GESTOR_PROPIO" in t for t in resultados)
+    assert any("ADMIN_PROPIO" in t for t in resultados)
+
+
+# #621 (roles): el trabajador sigue recibiendo sus propias secciones (el filtro no lo deja sin nada)
+def test_trabajador_sigue_recibiendo_sus_secciones(tmp_path):
+    fuente = MarkdownKnowledgeSource(_mapa_con_marcas(tmp_path))
+
+    resultados = fuente.find_relevant("turnos propios del trabajador con importe", AssistantRole.WORKER)
+
+    assert any(t.startswith("Turnos del trabajador (ruta /list)") for t in resultados)

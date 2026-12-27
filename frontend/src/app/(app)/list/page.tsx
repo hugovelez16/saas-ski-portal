@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { format, parseISO } from 'date-fns';
 import { es } from "date-fns/locale";
 import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
@@ -41,6 +42,7 @@ import { useSearchParams } from "next/navigation";
 
 export default function ListPage() {
   const { user, loading } = useAuth();
+  const { confirm, confirmDialog } = useConfirm();
   const isMobile = useMobileLayout();
   const searchParams = useSearchParams();
   const targetUserId = searchParams.get('userId');
@@ -365,13 +367,18 @@ export default function ListPage() {
   };
 
   const handleDeleteLog = async (logId: string) => {
-    if (confirm("¿Seguro que quieres eliminar este registro de trabajo?")) {
-      try {
-        await deleteWorkLog(logId);
-        fetchLogs();
-      } catch (error) {
-        console.error("Error deleting log", error);
-      }
+    const confirmed = await confirm({
+      title: "Eliminar registro",
+      description: "¿Seguro que quieres eliminar este registro de trabajo?",
+    });
+    if (!confirmed) return;
+    // El detalle se cierra solo al confirmar; cancelar lo deja abierto.
+    setSelectedLog(null);
+    try {
+      await deleteWorkLog(logId);
+      fetchLogs();
+    } catch (error) {
+      console.error("Error deleting log", error);
     }
   };
 
@@ -455,7 +462,7 @@ export default function ListPage() {
                 aria-label="Desde"
                 value={mobileDateFrom}
                 onChange={(e) => updateMobileDate(e.target.value, mobileDateTo)}
-                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-700">
@@ -465,7 +472,7 @@ export default function ListPage() {
                 aria-label="Hasta"
                 value={mobileDateTo}
                 onChange={(e) => updateMobileDate(mobileDateFrom, e.target.value)}
-                className="block min-h-11 w-full min-w-0 max-w-full appearance-none rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="min-h-11 w-full min-w-0 max-w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
               />
             </label>
           </div>
@@ -521,9 +528,9 @@ export default function ListPage() {
           }}
           onDelete={(log) => {
             handleDeleteLog(log.id);
-            setSelectedLog(null);
           }}
         />
+        {confirmDialog}
       </div>
     );
   }
@@ -871,9 +878,9 @@ export default function ListPage() {
         }}
         onDelete={(log) => {
           handleDeleteLog(log.id);
-          setSelectedLog(null);
         }}
       />
+      {confirmDialog}
     </div>
   );
 }

@@ -2,13 +2,19 @@
 
 Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llegar (menu y boton) y el rol que la ve. Lo usa el asistente de ayuda (#328, #429) para citar pantallas reales. Fuentes: `frontend/src/app/(app)/` (rutas), `frontend/src/app/(app)/layout.tsx` (menus de escritorio y movil), `frontend/src/components/mobile/more-sheet.tsx` (hoja "Más") y `frontend/src/lib/help/content.ts` (textos de cada pagina). Si una pantalla no esta aqui, no existe: no se debe inventar su nombre ni su ruta. Cada seccion cabe en 800 caracteres (limite de recuperacion del asistente): al anadir texto, comprueba `backend/tests/assistant/test_mapa_pantallas.py`.
 
+## Acceso
+
+### Iniciar sesion (ruta /login)
+
+Como llegar: "Acceder" en la portada. Arriba, "Continuar con Google"; debajo, correo, contraseña (con "¿Olvidaste tu contraseña?") y el boton "Iniciar sesión". Quien no tiene cuenta usa "Crear cuenta" o entra con la invitacion de una empresa.
+
 ## Menus y navegacion
 
-El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno (si el usuario puede registrar turnos) y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Ayuda (abre el tutorial guiado), Soporte y Cerrar sesión. En movil, "Cambiar contexto" (elegir otra empresa u otro rol) esta en el Perfil, y la información legal al final del Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"): flotante en escritorio y en la cabecera en movil, donde ademas un icono abre el asistente en un toque. Pulsar la version al pie abre "Novedades" con lo nuevo de cada version.
+El menu depende del rol y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar de empresa", el nombre del usuario (perfil), "Asistente", "Tutorial", "Novedades", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar de empresa" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
 
-### Cambiar contexto y trabajos propios
+### Cambiar de empresa y empresas propias
 
-Como llegar: "Cambiar contexto" en el menu lateral en escritorio; en el Perfil en movil. Ademas de elegir empresa o rol, permite crear un trabajo propio (una empresa autonoma en la que solo estas tu) con el boton "Nuevo trabajo": se escribe el nombre, se pulsa "Crear" y la sesion pasa a ese trabajo. Si la empresa activa es un trabajo propio, "Cambiar nombre" lo renombra. Cada usuario puede tener como maximo 5 trabajos propios activos (R-EMP-52). El administrador de la plataforma no ve "Nuevo trabajo".
+Como llegar: "Cambiar de empresa" en el menu lateral en escritorio; en el Perfil en movil. Abre "Tus empresas": ademas de elegir empresa o rol, permite crear una empresa propia (autonoma, en la que solo estas tu) con el boton "Nueva empresa": se escribe el nombre, se pulsa "Crear" y la sesion pasa a esa empresa. Si la empresa activa es propia, "Cambiar nombre" la renombra. Cada usuario puede tener como maximo 5 empresas propias activas (R-EMP-52). El administrador de la plataforma no ve "Nueva empresa".
 
 ### Volver atras en movil
 
@@ -18,11 +24,11 @@ Como llegar: en movil, toda pantalla que no este en la barra inferior tiene una 
 
 ### Inicio del trabajador (ruta /dashboard)
 
-Como llegar: menu "Inicio", en escritorio y en la barra inferior del movil. Pantalla "Mi panel": resumen mensual de la actividad y de lo ganado en la empresa activa. Muestra ingresos, dias de actividad, actividad por tipo de turno y los ultimos turnos en "Actividad Reciente". Al pulsar un turno se abre su detalle con el desglose de pago. Se cambia de mes con las flechas.
+Como llegar: menu "Inicio", en escritorio y en la barra inferior del movil. Pantalla "Mi panel": resumen mensual de la actividad y de lo ganado en la empresa activa. Muestra ingresos, dias de actividad, actividad por tipo de turno y los ultimos turnos en "Actividad Reciente". Al pulsar un turno se abre su detalle con el desglose de pago. Se cambia de mes con las flechas. En movil y empresa gestionada no muestra importes ni desglose.
 
 ### Turnos del trabajador (ruta /list)
 
-Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Pantalla "Mis partes de trabajo": lista de todos los turnos propios, cada uno con fecha, tipo, descripcion, duracion e importe. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, se ordena por importe y se exporta con "Exportar CSV". Pulsar un turno abre su detalle con el desglose de pago. Editar o eliminar un turno solo es posible en empresa autonoma.
+Como llegar: menu "Turnos", en escritorio y en la barra inferior del movil. Lista de todos los turnos propios. Para ver los turnos y lo que se gana por cada uno es la pantalla indicada: se filtra por tipo y rango de fechas, y pulsar un turno abre su detalle. En escritorio (pantalla "Mis partes de trabajo") cada turno lleva su importe, se ordena por importe y se exporta con "Exportar CSV". En movil (pantalla "Turnos") no se ordena ni se exporta, y en empresa gestionada no hay importes: estan en "Informes Personales" (`/reports`). Editar o eliminar un turno solo es posible en empresa autonoma.
 
 ### Calendario del trabajador (ruta /calendar)
 
@@ -34,7 +40,7 @@ Como llegar: menu "Parte Diario" en escritorio; en movil, "Más" y "Parte Diario
 
 ### Informes del trabajador (ruta /reports)
 
-Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Es gratis: no necesita el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes en la empresa activa para un mes, una temporada o un rango, y se descarga en PDF o CSV. No incluye datos de otros usuarios. Los informes de empresa y de empleado son otra pantalla (`/manager/reports`).
+Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Es gratis: no necesita el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes en la empresa activa para un mes, una temporada o un rango, y se descarga en PDF o CSV. No incluye datos de otros usuarios. Los informes de empresa y de empleado son otra pantalla, la de informes del gestor.
 
 ### Perfil y contrasena (ruta /profile)
 
@@ -84,7 +90,7 @@ Como llegar: entrada "Ajustes" en el menu lateral del gestor; en movil, boton "M
 
 ## Administrador de plataforma
 
-Con el contexto neutro (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador cambia de contexto a gestor o trabajador, ve las pantallas de ese rol. Cada pantalla de administrador tiene su seccion abajo.
+Sin empresa activa (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador pasa a ver como gestor o trabajador, ve las pantallas de ese rol. Cada pantalla de administrador tiene su seccion abajo.
 
 ### Gestion de empresas (ruta /admin/companies)
 
@@ -122,4 +128,4 @@ Como llegar: menu "Informe de uso" en escritorio; en movil, "Más" y "Informe de
 
 ### Diferencias entre empresa gestionada y autonoma
 
-En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos y sus importes en "Turnos" (`/list`); en movil, "Inicio" (`/dashboard`) no muestra importes en empresa gestionada. El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Mis tarifas".
+En una empresa gestionada los turnos los registra el equipo gestor: el trabajador ve sus turnos en "Turnos" (`/list`), con importes solo en escritorio. En movil, ni "Turnos" ni "Inicio" (`/dashboard`) muestran importes: estan en "Informes Personales" (`/reports`). El trabajador no crea ni edita turnos ni cambia sus tarifas. En una empresa autonoma el trabajador registra y edita sus propios turnos y edita sus tarifas en "Mis tarifas".

@@ -1619,7 +1619,12 @@ def test_manager_can_read_and_update_own_company_settings(client, db, world):
             "settings": {"default_is_gross": True},
             "tax_config": {"social_security": 0.08},
             "worklog_definitions": {
-                "particular": {"unit": "hours", "label": "Particular", "options": ["extra"], "is_active": True}
+                "particular": {
+                    "unit": "hours",
+                    "label": "Particular",
+                    "options": [{"name": "extra", "per_unit": False}],
+                    "is_active": True,
+                }
             },
         },
     )
@@ -1627,9 +1632,33 @@ def test_manager_can_read_and_update_own_company_settings(client, db, world):
     body = updated.json()
     assert body["settings"] == {"default_is_gross": True}
     assert body["tax_config"] == {"social_security": 0.08}
-    # R-TAR-17: una cadena se guarda y devuelve como objeto con per_unit False
+    # R-TAR-17: la opcion se guarda y devuelve como objeto {name, per_unit}
     assert body["worklog_definitions"]["particular"]["options"] == [{"name": "extra", "per_unit": False}]
     assert _audit_count(db) == before_audit + 3
+
+
+def test_worklog_options_as_strings_are_rejected_with_422_and_nothing_changes(client, db, world):
+    # R-TAR-17: options solo admite objetos; una cadena responde 422 y no altera la configuracion
+    cid = world.company.id
+    as_user(client, world.manager, world.company)
+    before = client.get(f"{BASE}/{cid}/settings")
+    assert before.status_code == 200, before.text
+    before_audit = _audit_count(db)
+
+    resp = client.put(
+        f"{BASE}/{cid}/settings",
+        json={
+            "worklog_definitions": {
+                "particular": {"unit": "hours", "label": "Particular", "options": ["extra"], "is_active": True}
+            }
+        },
+    )
+
+    assert resp.status_code == 422, resp.text
+    after = client.get(f"{BASE}/{cid}/settings")
+    assert after.status_code == 200, after.text
+    assert after.json() == before.json()
+    assert _audit_count(db) == before_audit
 
 
 def test_worklog_option_per_unit_true_is_saved_and_returned_as_sent(client, db, world):
@@ -1655,25 +1684,29 @@ def test_worklog_option_per_unit_true_is_saved_and_returned_as_sent(client, db, 
 
 
 def test_resending_equivalent_options_does_not_audit_but_changing_per_unit_does(client, db, world):
-    # R-EMP-16 y R-TAR-17: cadenas equivalentes a lo guardado no son cambio; cambiar per_unit si lo es
+    # R-EMP-16 y R-TAR-17: objetos equivalentes a lo guardado no son cambio; cambiar per_unit si lo es
     cid = world.company.id
     as_user(client, world.manager, world.company)
 
     def _definitions(options):
         return {"particular": {"unit": "hours", "label": "Particular", "options": options, "is_active": True}}
 
-    first = client.put(f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions(["extra"])})
+    first = client.put(
+        f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions([{"name": "extra", "per_unit": False}])}
+    )
     assert first.status_code == 200, first.text
     assert first.json()["worklog_definitions"]["particular"]["options"] == [{"name": "extra", "per_unit": False}]
     audit_after_first = _audit_count(db)
 
-    same_as_string = client.put(f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions(["extra"])})
+    same_with_default_per_unit = client.put(
+        f"{BASE}/{cid}/settings", json={"worklog_definitions": _definitions([{"name": "extra"}])}
+    )
     same_as_object = client.put(
         f"{BASE}/{cid}/settings",
         json={"worklog_definitions": _definitions([{"name": "extra", "per_unit": False}])},
     )
 
-    assert same_as_string.status_code == 200, same_as_string.text
+    assert same_with_default_per_unit.status_code == 200, same_with_default_per_unit.text
     assert same_as_object.status_code == 200, same_as_object.text
     assert _audit_count(db) == audit_after_first
 

@@ -43,35 +43,48 @@ class UpdateWorkLogUseCase:
     ) -> WorkLogWriteResult:
         """`changes` es `model_dump(exclude_unset=True)`. Solo toca turnos de `company_id`."""
         scope = str(company_id) if company_id is not None else None
-        log = await self.work_log_repo.get_in_company(str(work_log_id), scope)
-        if log is None:
-            raise EntityNotFoundException(MSG_WORK_LOG_NOT_FOUND)
+        # Los bloqueos (#591) se liberan en cualquier salida; tras el commit de update_many no tienen efecto
+        try:
+            # Lectura sin bloqueo solo para conocer el grupo; los importes se calculan sobre lo leido con bloqueo
+            actual = await self.work_log_repo.get_in_company(str(work_log_id), scope)
+            if actual is None:
+                raise EntityNotFoundException(MSG_WORK_LOG_NOT_FOUND)
 
-        if apply_to_group and log.group_id:
-            # Turnos del mismo grupo Y de la misma empresa; ninguno se confirma hasta que todos se han calculado
-            logs = await self.work_log_repo.list_group(log.company_id, log.group_id)
-            computed = await compute_group_values(
-                logs=logs,
-                changes=changes,
-                company_repo=self.company_repo,
-                member_repo=self.member_repo,
-                user_repo=self.user_repo,
-                recalculate_with_current_rates=recalculate_with_current_rates,
-            )
-            for item, new_data, calc in computed:
-                apply_update(item, new_data, calc)
-            saved = await self.work_log_repo.update_many(logs)
-            primary = next((s for s in saved if str(s.id) == str(work_log_id)), None) or (saved[0] if saved else None)
-        else:
-            new_data, calc = await compute_updated_values(
-                log=log,
-                changes=changes,
-                company_repo=self.company_repo,
-                member_repo=self.member_repo,
-                recalculate_with_current_rates=recalculate_with_current_rates,
-            )
-            apply_update(log, new_data, calc)
-            primary = await self.work_log_repo.update(log)
+            if apply_to_group and actual.group_id:
+                # Turnos del mismo grupo Y de la misma empresa, bloqueados en orden de id
+                logs = await self.work_log_repo.list_group(actual.company_id, actual.group_id, for_update=True)
+                if not any(str(item.id) == str(work_log_id) for item in logs):
+                    raise EntityNotFoundException(MSG_WORK_LOG_NOT_FOUND)
+                # Ninguno se confirma hasta que todos se han calculado
+                computed = await compute_group_values(
+                    logs=logs,
+                    changes=changes,
+                    company_repo=self.company_repo,
+                    member_repo=self.member_repo,
+                    user_repo=self.user_repo,
+                    recalculate_with_current_rates=recalculate_with_current_rates,
+                )
+                for item, new_data, calc in computed:
+                    apply_update(item, new_data, calc)
+                saved = await self.work_log_repo.update_many(logs)
+                primary = next((s for s in saved if str(s.id) == str(work_log_id)), None) or (
+                    saved[0] if saved else None
+                )
+            else:
+                log = await self.work_log_repo.get_in_company(str(work_log_id), scope, for_update=True)
+                if log is None:
+                    raise EntityNotFoundException(MSG_WORK_LOG_NOT_FOUND)
+                new_data, calc = await compute_updated_values(
+                    log=log,
+                    changes=changes,
+                    company_repo=self.company_repo,
+                    member_repo=self.member_repo,
+                    recalculate_with_current_rates=recalculate_with_current_rates,
+                )
+                apply_update(log, new_data, calc)
+                primary = await self.work_log_repo.update(log)
+        finally:
+            await self.work_log_repo.release_locks()
 
         if scope:
             self.cache.invalidate_company(scope)

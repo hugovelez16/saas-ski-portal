@@ -27,24 +27,7 @@ import { validateWorkLogForm, type WorkLogFormErrors } from "@/lib/work-log-form
 import { useWorkLogDefaults } from "@/hooks/use-work-log-defaults";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
 import { useAuth } from "@/context/AuthContext";
-
-/**
- * Convierte `detail` de una respuesta de error de FastAPI (string, lista de `{ msg }` o objeto)
- * en un texto para el usuario. Devuelve null si no hay nada que mostrar.
- */
-function extractDetailMessage(detail: unknown): string | null {
-    if (typeof detail === 'string') return detail;
-    if (Array.isArray(detail)) {
-        return detail
-            .map((d: any) => (typeof d === 'string' ? d : d?.msg ?? JSON.stringify(d)))
-            .join(", ");
-    }
-    if (detail && typeof detail === 'object') {
-        const message = (detail as { message?: unknown }).message;
-        return typeof message === 'string' ? message : JSON.stringify(detail);
-    }
-    return null;
-}
+import { extractDetailMessage } from "./save-error";
 
 interface UserCreateWorkLogDialogProps {
     user: { id: string; firstName?: string | null; lastName?: string | null; activeCompanyId?: string | null };
@@ -209,7 +192,7 @@ export function UserCreateWorkLogDialog({
                 setLogType(logToEdit.type as 'particular' | 'tutorial');
                 setFormData({
                     companyId: logToEdit.companyId,
-                    date: logToEdit.date,
+                    date: logToEdit.date ?? logToEdit.startDate,
                     startTime: logToEdit.startTime,
                     endTime: logToEdit.endTime,
                     startDate: logToEdit.startDate,
@@ -398,7 +381,7 @@ export function UserCreateWorkLogDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+            <DialogContent dismissOutside="if-untouched" animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{logToEdit ? "Editar registro" : "Añadir registro"}</DialogTitle>
                     <DialogDescription>

@@ -116,7 +116,7 @@ export function AddMemberDialog({ companyId, companyName, existingMembers = [] }
                     Add Member
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>Add Member to {companyName}</DialogTitle>
                     <DialogDescription>

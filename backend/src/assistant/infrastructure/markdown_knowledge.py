@@ -1,50 +1,57 @@
 """Fuente de conocimiento del asistente a partir de los markdown de `knowledge/` (#252).
 
-Lista cerrada: `dominio/*.md` (solo hijos directos), `glosario.md`, `planes-y-precios.md` y
-`producto/mapa-de-pantallas.md` (#328), relativos a `docs_dir`. Nada mas se lee. Las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` se devuelven como
-`[ID] texto`, con sufijos que marcan la regla como objetivo o como accion de gestor/PA para el rol del
-asistente. El resto del contenido se devuelve por seccion de encabezado (## o ###).
+Lista cerrada (`ARCHIVOS_DOMINIO` y `ARCHIVOS_RAIZ`, relativos a `docs_dir`): nada mas se lee. De
+`dominio/` salen solo las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` (Codigo puede faltar),
+sin el identificador y con sufijos de objetivo o de rol. Del resto, un fragmento por fila de tabla y otro por el texto de cada
+seccion (## o ###); lo anterior al primer encabezado solo se carga en `planes-y-precios.md`.
+El saneado esta en `markdown_sanitizer.py`; la puntuacion y el umbral, en `markdown_ranking.py`.
 """
 
-import math
 import os
 import re
-import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from src.assistant.domain.assistant import AssistantRole, KnowledgeSourcePort
+from src.assistant.infrastructure.markdown_ranking import normalizar, ordenar
+from src.assistant.infrastructure.markdown_sanitizer import sanear
 
 SUFIJO_OBJETIVO = " (regla objetivo, aun no implementada)"
 SUFIJO_ROL = " (accion exclusiva de gestor o administrador; no disponible para tu rol)"
 
-ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
+ARCHIVOS_DOMINIO = (
+    "dominio/acceso.md",
+    "dominio/auditoria.md",
+    "dominio/empresa.md",
+    "dominio/membresia.md",
+    "dominio/modulo.md",
+    "dominio/tarifa.md",
+    "dominio/turno.md",
+)
+ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md", "producto/preguntas-frecuentes.md")
+ARCHIVO_CON_PREAMBULO = "planes-y-precios.md"
+ARCHIVO_MAPA = "mapa-de-pantallas.md"
+ARCHIVO_FAQ = "preguntas-frecuentes.md"
+# Ficheros cuyas secciones ## llevan restriccion por rol (RESTRICCIONES_MAPA).
+ARCHIVOS_CON_RESTRICCION = (ARCHIVO_MAPA, ARCHIVO_FAQ)
+# Secciones ## (titulo exacto del encabezado) que no llegan a ciertos roles (#621), en el mapa y en la FAQ. Sus ###
+# y su texto propio heredan la restriccion. El administrador de plataforma ve todo.
+RESTRICCIONES_MAPA: Mapping[str, frozenset[AssistantRole]] = {
+    "Gestor (manager)": frozenset({AssistantRole.WORKER}),
+    "Administrador de plataforma": frozenset({AssistantRole.WORKER, AssistantRole.MANAGER}),
+}
+# Columnas de tabla que describen el codigo, no el producto (encabezados normalizados).
+COLUMNAS_OMITIDAS = frozenset({"nombre en codigo", "donde vive"})
 ESTADO_RETIRADA = "retirada"
 ESTADO_ABIERTO = "abierto"
-MIN_LETRAS_PALABRA = 4
 MIN_ESPACIO_TRUNCADO = 8
-RAIZ_LETRAS = 4
-TOPE_APARICIONES = 2
-PUNTOS_TITULO = 2
-STOPWORDS = frozenset(
-    "para como pero esta este estos estas esto eso esa ese sobre entre desde hasta cuando donde "
-    "porque tambien todo toda todos todas otro otra otros otras tiene tengo puede pueden hacer algo "
-    "quien cual cuales estan hay fue ser son las los del una unos unas que con por muy mas sus".split()
-)
 
 # Fila de regla: la primera celda es un identificador R-XXX-nn (la cabecera no lo cumple).
 RE_ID_REGLA = re.compile(r"^R-[A-Z]+-\d+$")
 RE_ENCABEZADO = re.compile(r"^(#{2,3})\s+(.*\S)\s*$")
 RE_SEPARADOR = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?$")
 RE_PA = re.compile(r"\bPA\b")
-RE_PALABRA = re.compile(r"[a-z]+")
-
-
-def _normalizar(texto: str) -> str:
-    """Minusculas, sin tildes, para comparar y puntuar."""
-    descompuesto = unicodedata.normalize("NFKD", texto.casefold())
-    return "".join(c for c in descompuesto if not unicodedata.combining(c))
 
 
 def _truncar(texto: str, limite: int) -> str:
@@ -78,6 +85,8 @@ class _Fragmento:
     menciona_manager: bool = False
     menciona_pa: bool = False
     menciona_worker: bool = False
+    # Roles a los que no se devuelve el fragmento (secciones restringidas del mapa y de la FAQ, #621, #620).
+    excluidos: frozenset[AssistantRole] = frozenset()
 
 
 class MarkdownKnowledgeSource(KnowledgeSourcePort):
@@ -86,8 +95,8 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
     def __init__(
         self,
         docs_dir: Path,
-        max_fragments: int = 5,
-        max_fragment_chars: int = 800,
+        max_fragments: int = 4,
+        max_fragment_chars: int = 1200,
         max_total_chars: int = 3000,
     ) -> None:
         self.docs_dir = docs_dir
@@ -96,19 +105,14 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
         self._max_total_chars = max_total_chars
         self._fragmentos: list[_Fragmento] | None = None
 
-    def find_relevant(self, question: str, role: AssistantRole) -> list[str]:
-        palabras = _palabras_utiles(question)
-        if not palabras:
-            return []
-        fragmentos = self._cargar()
-        pesos = _pesos(palabras, fragmentos)
-        puntuados = []
-        for orden, fragmento in enumerate(fragmentos):
-            puntuacion = _puntuar(fragmento, palabras, pesos)
-            if puntuacion > 0:
-                puntuados.append((-puntuacion, orden, fragmento))
-        puntuados.sort(key=lambda item: (item[0], item[1]))
-        textos = [_mostrar(fragmento, role, self._max_fragment_chars) for _, _, fragmento in puntuados]
+    def find_relevant(
+        self, question: str, role: AssistantRole, previous_questions: Sequence[str] = ()
+    ) -> list[str]:
+        visibles = [fragmento for fragmento in self._cargar() if role not in fragmento.excluidos]
+        textos = [
+            _mostrar(fragmento, role, self._max_fragment_chars)
+            for fragmento in ordenar(visibles, question, previous_questions)
+        ]
         return self._limitar(textos)
 
     def _limitar(self, textos: list[str]) -> list[str]:
@@ -141,62 +145,26 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
                     contenido = ruta.read_text(encoding="utf-8")
                 except (OSError, UnicodeDecodeError):
                     continue
-                fragmentos.extend(_parsear(contenido))
+                if ruta.parent.name == "dominio":
+                    fragmentos.extend(_parsear_reglas(contenido))
+                else:
+                    restricciones = RESTRICCIONES_MAPA if ruta.name in ARCHIVOS_CON_RESTRICCION else {}
+                    fragmentos.extend(_parsear_secciones(contenido, ruta.name == ARCHIVO_CON_PREAMBULO, restricciones))
             self._fragmentos = fragmentos
         return self._fragmentos
 
     def _rutas_permitidas(self) -> list[Path]:
         """Lista cerrada de ficheros. Un symlink se acepta solo si apunta a uno de los ficheros regulares
         de la lista, de modo que nunca se lee nada fuera de ella, ni siquiera dentro de docs_dir."""
-        candidatos = []
-        dominio = self.docs_dir / "dominio"
-        if dominio.is_dir() and not dominio.is_symlink():
-            candidatos.extend(sorted(p for p in dominio.glob("*.md") if p.is_file()))
-        candidatos.extend(self.docs_dir / nombre for nombre in ARCHIVOS_RAIZ)
-        candidatos = [ruta for ruta in candidatos if ruta.is_file()]
+        candidatos = [self.docs_dir / nombre for nombre in (*ARCHIVOS_DOMINIO, *ARCHIVOS_RAIZ)]
+        # Las subcarpetas (dominio/, producto/) no pueden ser symlinks; docs_dir si.
+        candidatos = [
+            ruta
+            for ruta in candidatos
+            if ruta.is_file() and (ruta.parent == self.docs_dir or not ruta.parent.is_symlink())
+        ]
         reales_regulares = {ruta.resolve() for ruta in candidatos if not ruta.is_symlink()}
         return [ruta for ruta in candidatos if not ruta.is_symlink() or ruta.resolve() in reales_regulares]
-
-
-def _raiz(palabra: str) -> str:
-    """Raiz aproximada para que "invito" encuentre "invitaciones" y "suspendo" encuentre "suspension"."""
-    return palabra[:RAIZ_LETRAS] if len(palabra) > RAIZ_LETRAS else palabra
-
-
-def _puntuar(fragmento: _Fragmento, palabras: list[str], pesos: dict[str, float]) -> float:
-    """Apariciones de cada palabra (con tope) por su peso, y un extra si esta en el titulo de la seccion.
-
-    Sin tope ni peso, las tablas largas del glosario y los casos limite ganaban a las secciones cortas del
-    mapa (#429). El peso baja para las palabras que aparecen en muchos fragmentos ("turno", "empresa").
-    """
-    puntos = 0.0
-    for palabra in palabras:
-        raiz = _raiz(palabra)
-        apariciones = fragmento.busqueda.count(raiz)
-        if apariciones:
-            extra = PUNTOS_TITULO if raiz in fragmento.titulo else 0
-            puntos += (min(apariciones, TOPE_APARICIONES) + extra) * pesos[palabra]
-    return puntos
-
-
-def _pesos(palabras: list[str], fragmentos: list[_Fragmento]) -> dict[str, float]:
-    """Peso tipo IDF: log(1 + total / fragmentos que contienen la palabra)."""
-    total = len(fragmentos)
-    pesos = {}
-    for palabra in palabras:
-        raiz = _raiz(palabra)
-        con_palabra = sum(1 for fragmento in fragmentos if raiz in fragmento.busqueda)
-        pesos[palabra] = math.log(1 + total / con_palabra) if con_palabra else 0.0
-    return pesos
-
-
-def _palabras_utiles(pregunta: str) -> list[str]:
-    """Palabras de al menos 4 letras, sin tildes ni stopwords, sin repetir."""
-    vistas: list[str] = []
-    for palabra in RE_PALABRA.findall(_normalizar(pregunta)):
-        if len(palabra) >= MIN_LETRAS_PALABRA and palabra not in STOPWORDS and palabra not in vistas:
-            vistas.append(palabra)
-    return vistas
 
 
 def _mostrar(fragmento: _Fragmento, role: AssistantRole, limite: int) -> str:
@@ -218,51 +186,96 @@ def _sufijo_rol(fragmento: _Fragmento, role: AssistantRole) -> str:
     return ""
 
 
-def _parsear(contenido: str) -> list[_Fragmento]:
-    """Convierte un markdown en fragmentos: filas de regla y un fragmento por seccion con texto."""
+def _celdas(linea: str) -> list[str]:
+    return [celda.strip() for celda in linea.strip("|").split("|")]
+
+
+def _parsear_reglas(contenido: str) -> list[_Fragmento]:
+    """Fragmentos de un fichero de dominio: solo sus filas de regla no retiradas."""
+    fragmentos: list[_Fragmento] = []
+    for linea in contenido.splitlines():
+        limpia = linea.strip()
+        if not limpia.startswith("|"):
+            continue
+        celdas = _celdas(limpia)
+        if len(celdas) < 4 or not RE_ID_REGLA.match(celdas[0]):
+            continue
+        if celdas[2].casefold() == ESTADO_RETIRADA:
+            continue
+        texto = sanear(celdas[1])
+        if texto:
+            fragmentos.append(_fragmento_regla(celdas, texto))
+    return fragmentos
+
+
+def _parsear_secciones(contenido: str, con_preambulo: bool, restricciones: Mapping) -> list[_Fragmento]:
+    """Un fragmento por fila de tabla y otro con el texto de cada seccion (## o ###).
+
+    `restricciones` indica, por titulo de seccion ##, los roles excluidos; un ### hereda el de su ## padre.
+    """
     fragmentos: list[_Fragmento] = []
     titulo = ""
     texto_seccion: list[str] = []
+    cabecera: list[str] = []
+    cargar = con_preambulo
+    excluidos: frozenset[AssistantRole] = frozenset()
 
-    def cerrar_seccion() -> None:
-        cuerpo = " ".join(texto_seccion)
+    def anadir(cuerpo: str) -> None:
         if cuerpo:
             base = f"{titulo}: {cuerpo}" if titulo else cuerpo
-            fragmentos.append(_fragmento_texto(base, titulo))
+            fragmentos.append(_fragmento_texto(base, titulo, excluidos))
+
+    def cerrar_seccion() -> None:
+        anadir(sanear(" ".join(texto_seccion)))
         texto_seccion.clear()
 
     for linea in contenido.splitlines():
+        limpia = linea.strip()
         encabezado = RE_ENCABEZADO.match(linea)
         if encabezado:
             cerrar_seccion()
-            titulo = encabezado.group(2).strip()
+            titulo = sanear(encabezado.group(2))
+            if len(encabezado.group(1)) == 2:
+                excluidos = restricciones.get(encabezado.group(2), frozenset())
+            cabecera = []
+            cargar = True
+        elif not cargar or not limpia:
             continue
-        limpia = linea.strip()
-        if not limpia:
-            continue
-        if limpia.startswith("|"):
-            celdas = [celda.strip() for celda in limpia.strip("|").split("|")]
-            if len(celdas) >= 5 and RE_ID_REGLA.match(celdas[0]):
-                if celdas[2].casefold() == ESTADO_RETIRADA:
-                    continue
-                fragmentos.append(_fragmento_regla(celdas))
-                continue
-            if RE_SEPARADOR.match(limpia) or (celdas[:2] == ["ID", "Regla"]):
-                continue
-            texto_seccion.append(" | ".join(celda for celda in celdas if celda))
-            continue
-        texto_seccion.append(limpia)
+        elif not limpia.startswith("|"):
+            cabecera = []
+            texto_seccion.append(limpia)
+        elif not cabecera:
+            cabecera = _celdas(limpia)
+        elif not RE_SEPARADOR.match(limpia):
+            anadir(_texto_fila(cabecera, _celdas(limpia)))
     cerrar_seccion()
     return fragmentos
 
 
-def _fragmento_regla(celdas: list[str]) -> _Fragmento:
-    id_regla, regla, estado, _origen, codigo = celdas[0], celdas[1], celdas[2], celdas[3], celdas[4]
-    texto = f"[{id_regla}] {regla}"
-    normal = _normalizar(regla)
+def _texto_fila(cabecera: list[str], celdas: list[str]) -> str:
+    """"h0: c0; h1: c1" sin las columnas tecnicas. Vacio si la primera celda no sobrevive al saneado."""
+    partes: list[str] = []
+    for indice, (columna, celda) in enumerate(zip(cabecera, celdas, strict=False)):
+        if normalizar(columna) in COLUMNAS_OMITIDAS:
+            continue
+        valor = sanear(celda)
+        if not valor:
+            if indice == 0:
+                return ""
+            continue
+        nombre = sanear(columna)
+        partes.append(f"{nombre}: {valor}" if nombre else valor)
+    return "; ".join(partes)
+
+
+def _fragmento_regla(celdas: list[str], texto: str) -> _Fragmento:
+    """`texto` es la regla saneada; las marcas de rol y objetivo salen del texto original."""
+    regla, estado = celdas[1], celdas[2]
+    codigo = celdas[4] if len(celdas) > 4 else ""
+    normal = normalizar(regla)
     return _Fragmento(
         texto=texto,
-        busqueda=_normalizar(texto),
+        busqueda=normalizar(texto),
         es_regla=True,
         objetivo="objetivo" in codigo.casefold() or estado.casefold() == ESTADO_ABIERTO,
         menciona_manager="manager" in normal,
@@ -271,8 +284,8 @@ def _fragmento_regla(celdas: list[str]) -> _Fragmento:
     )
 
 
-def _fragmento_texto(texto: str, titulo: str = "") -> _Fragmento:
-    return _Fragmento(texto=texto, busqueda=_normalizar(texto), titulo=_normalizar(titulo))
+def _fragmento_texto(texto: str, titulo: str = "", excluidos: frozenset[AssistantRole] = frozenset()) -> _Fragmento:
+    return _Fragmento(texto=texto, busqueda=normalizar(texto), titulo=normalizar(titulo), excluidos=excluidos)
 
 
 def build_knowledge_source(env: Mapping[str, str] | None = None) -> KnowledgeSourcePort:

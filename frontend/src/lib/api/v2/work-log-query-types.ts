@@ -108,7 +108,7 @@ export interface DailyReportLogV2 {
 export interface DailyReportWorkTypeV2 {
     label: string;
     unit: string;
-    options?: Array<string | WorklogOption>;
+    options?: WorklogOption[];
     is_active?: boolean;
     [key: string]: unknown;
 }

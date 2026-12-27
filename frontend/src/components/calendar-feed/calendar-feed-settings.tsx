@@ -229,7 +229,7 @@ export function CalendarFeedSettings({ companyName }: { companyName?: string | n
               if (!abierto) setConfirmacion(null);
             }}
           >
-            <DialogContent>
+            <DialogContent variant="alert">
               <DialogHeader>
                 <DialogTitle>
                   {confirmacion === "revocar" ? "Revocar enlace" : "Regenerar enlace"}

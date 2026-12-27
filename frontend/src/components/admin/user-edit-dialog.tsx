@@ -121,7 +121,7 @@ export function UserEditDialog({ user, trigger }: UserEditDialogProps) {
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>Edit User</DialogTitle>
                     <DialogDescription>

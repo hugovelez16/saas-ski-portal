@@ -53,3 +53,7 @@ class CompanyMemberRepositoryPort(ABC):
     @abstractmethod
     async def count_work_logs(self, user_id: str, company_id: str) -> int:
         pass
+
+    @abstractmethod
+    async def release_locks(self) -> None:
+        """Cierra la transaccion abierta sin confirmar nada y libera los bloqueos de `get_membership(for_update=True)`."""

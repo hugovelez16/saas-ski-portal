@@ -17,7 +17,7 @@ from src.membership.domain.ports.company_member_repository_port import CompanyMe
 from src.shared.domain.domain_exceptions import ConflictException, EntityNotFoundException
 
 MAX_OWN_COMPANIES = 5
-MSG_MAX_OWN_COMPANIES = f"Has alcanzado el maximo de {MAX_OWN_COMPANIES} trabajos propios activos"
+MSG_MAX_OWN_COMPANIES = f"Has alcanzado el máximo de {MAX_OWN_COMPANIES} empresas propias activas"
 MSG_USER_NOT_FOUND = "Usuario no encontrado"
 SOURCE_SELF_SERVICE = "self_service_company"
 
@@ -49,6 +49,13 @@ class CreateOwnCompanyUseCase:
         return count
 
     async def execute(self, *, user_id: str, name: str) -> CompanyView:
+        try:
+            return await self._execute(user_id=user_id, name=name)
+        finally:
+            # Sin commit, el bloqueo duraria hasta cerrar la sesion y otra peticion detendria el event loop.
+            await self.user_repo.release_locks()
+
+    async def _execute(self, *, user_id: str, name: str) -> CompanyView:
         # Bloquea la fila del usuario hasta el commit: dos altas simultaneas se serializan y no superan el maximo.
         if await self.user_repo.get_by_id(user_id, for_update=True) is None:
             raise EntityNotFoundException(MSG_USER_NOT_FOUND)

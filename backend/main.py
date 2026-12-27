@@ -8,6 +8,7 @@ It serves as the entry point for the backend service.
 import asyncio
 import math
 import os
+import re
 from contextlib import asynccontextmanager
 
 from access_policy import PolicyError
@@ -38,6 +39,7 @@ from src.shared.domain.domain_exceptions import (
     DomainException,
     EmailDeliveryException,
     EntityNotFoundException,
+    GatewayTimeoutException,
     InactiveMembershipException,
     InvalidRateConfigurationException,
     ModuleAccessDeniedException,
@@ -195,6 +197,7 @@ DOMAIN_EXCEPTION_STATUS = (
     (AuthenticationException, 401),
     (RateLimitExceededException, 429),
     (ServiceUnavailableException, 503),
+    (GatewayTimeoutException, 504),
     (BadRequestException, 400),
     (EmailDeliveryException, 500),
 )
@@ -230,21 +233,27 @@ async def missing_worklog_dates_error_handler(request: Request, exc: MissingWork
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
-def _replace_non_finite(value):
-    """Sustituye NaN e infinitos por texto: JSONResponse no admite floats no finitos."""
+def _make_json_safe(value):
+    """
+    Prepara el contenido para JSONResponse: sustituye NaN e infinitos por texto (JSONResponse no admite
+    floats no finitos) y cada surrogate suelto (U+D800-U+DFFF) por U+FFFD, tanto en cadenas como en claves de dict.
+    """
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
+    if isinstance(value, str):
+        return re.sub(r"[\ud800-\udfff]", "\ufffd", value)
     if isinstance(value, dict):
-        return {key: _replace_non_finite(item) for key, item in value.items()}
+        return {_make_json_safe(key): _make_json_safe(item) for key, item in value.items()}
     if isinstance(value, list):
-        return [_replace_non_finite(item) for item in value]
+        return [_make_json_safe(item) for item in value]
     return value
 
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
-    # Cada error incluye el valor de entrada (`input`), que puede ser NaN: se sanea para poder serializar el 422.
-    content = _replace_non_finite(jsonable_encoder(exc.errors()))
+    # Cada error incluye el valor de entrada (`input`), que puede ser NaN o contener surrogates sueltos
+    # (p. ej. un \ud83d sin par): se sanea para poder serializar el 422 sin UnicodeEncodeError.
+    content = _make_json_safe(jsonable_encoder(exc.errors()))
     return JSONResponse(status_code=422, content={"detail": content})
 
 

@@ -81,6 +81,13 @@ function renderWith(ui: React.ReactElement) {
     return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
 
+// #515: los inputs se pintan antes de que el efecto haga reset con las tarifas;
+// no leer ni editar el formulario hasta ver el valor cargado.
+async function waitForLoadedValue(label: string | RegExp, value: string) {
+    await waitFor(() => { expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(value); });
+    return screen.getByLabelText(label) as HTMLInputElement;
+}
+
 function setUser(overrides: Record<string, unknown> = {}) {
     state.user = {
         id: "user-1",
@@ -139,7 +146,7 @@ describe("MyRatesPage: aviso de pluses sin importe (#563)", () => {
         renderWith(<MyRatesPage />);
 
         // Espera a que el formulario cargue antes de comprobar el aviso
-        expect(await screen.findByLabelText(RATES_LABEL)).toBeInTheDocument();
+        await waitForLoadedValue(RATES_LABEL, "12");
 
         const warning = await screen.findByTestId(WARNING_TESTID);
         expect(warning).toHaveAttribute("role", "alert");
@@ -157,7 +164,7 @@ describe("MyRatesPage: aviso de pluses sin importe (#563)", () => {
 
         renderWith(<MyRatesPage />);
 
-        expect(await screen.findByLabelText(RATES_LABEL)).toBeInTheDocument();
+        await waitForLoadedValue(RATES_LABEL, "12");
         expect(screen.queryByTestId(WARNING_TESTID)).not.toBeInTheDocument();
     });
 
@@ -167,6 +174,7 @@ describe("MyRatesPage: aviso de pluses sin importe (#563)", () => {
 
         renderWith(<MyRatesPage />);
 
+        await waitForLoadedValue(RATES_LABEL, "12");
         expect(await screen.findByTestId(WARNING_TESTID)).toBeInTheDocument();
 
         const extraInput = document.getElementById(EXTRA_INPUT_ID) as HTMLInputElement | null;
@@ -184,7 +192,7 @@ describe("MyRatesPage: aviso de pluses sin importe (#563)", () => {
 
         renderWith(<MyRatesPage />);
 
-        const rateInput = await screen.findByLabelText(RATES_LABEL);
+        const rateInput = await waitForLoadedValue(RATES_LABEL, "12");
         // Cambio en la tarifa base para que el formulario quede sucio y el boton este activo
         fireEvent.change(rateInput, { target: { value: "15" } });
 

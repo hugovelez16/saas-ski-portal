@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserCreateWorkLogDialog } from '@/components/work-log/user-dialog';
 import { ManagerAddWorkLogDialog } from '@/components/work-log/manager-add-log-dialog';
-import { createWorkLog, createWorkLogBulk, updateWorkLog } from '@/lib/api/v2/work-logs';
+import { createWorkLog, createWorkLogBulk, previewWorkLogRecalculation, updateWorkLog } from '@/lib/api/v2/work-logs';
 import { getWorkLogs } from '@/lib/api/v2/work-log-queries';
 import { useWorkLogDefaults } from '@/hooks/use-work-log-defaults';
 import type { WorkLogCreate } from '@/lib/types';
@@ -60,6 +60,7 @@ const mockedCreateWorkLog = vi.mocked(createWorkLog);
 const mockedCreateWorkLogBulk = vi.mocked(createWorkLogBulk);
 const mockedUpdateWorkLog = vi.mocked(updateWorkLog);
 const mockedGetWorkLogs = vi.mocked(getWorkLogs);
+const mockedPreviewWorkLogRecalculation = vi.mocked(previewWorkLogRecalculation);
 
 // Hora local fija: el alta usa la fecha local de hoy. 10:30 evita cambios de dia por zona horaria.
 const NOW = new Date(2026, 11, 26, 10, 30, 0);
@@ -449,7 +450,6 @@ describe('Formulario de turno (#561): fecha y horas por defecto', () => {
                 companyId: COMPANY_ID,
                 userId: 'u-1',
                 type: 'particular',
-                date: '2026-12-20',
                 startDate: '2026-12-20',
                 endDate: '2026-12-20',
                 startTime: '13:00',
@@ -526,6 +526,113 @@ describe('Formulario de turno (#561): fecha y horas por defecto', () => {
     });
 });
 
+// #651: la API v2 devuelve el turno sin campo `date` (solo startDate/endDate). Al editar, la fecha
+// debe mostrarse igualmente y no quedar como "Elige una fecha".
+describe('Formulario de turno (#651): edicion de turno sin campo date', () => {
+    const DAYS_DEFS = {
+        vacaciones: { label: 'Vacaciones', unit: 'days', options: [], is_active: true },
+    };
+
+    // Turno tal como lo devuelve la API v2: sin `date`.
+    const logWithoutDate = (overrides: Record<string, unknown> = {}) => ({
+        id: 'wl-1',
+        companyId: COMPANY_ID,
+        userId: 'u-1',
+        type: 'particular',
+        startDate: '2026-12-20',
+        endDate: '2026-12-20',
+        startTime: '13:00',
+        endTime: '14:00',
+        description: '',
+        extraData: { datos: {}, opciones: {} },
+        ...overrides,
+    });
+
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
+        vi.setSystemTime(NOW);
+        vi.clearAllMocks();
+        mockedGetWorkLogs.mockResolvedValue([]);
+        mockedUpdateWorkLog.mockResolvedValue({ id: 'wl-1' } as any);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    // #651: el campo Fecha del alta de usuario muestra la fecha del turno en edicion
+    it('UserCreateWorkLogDialog en edicion muestra la fecha del turno sin date', async () => {
+        renderUserDialog({ logToEdit: logWithoutDate() });
+
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(screen.queryByText('Elige una fecha')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /20 de diciembre de 2026/ })).toBeInTheDocument();
+    });
+
+    // #651: "Actualizar" sin tocar nada envia las fechas del turno y no recalcula
+    it('UserCreateWorkLogDialog en edicion sin date: Actualizar envia startDate y endDate del turno', async () => {
+        renderUserDialog({ logToEdit: logWithoutDate() });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+        await waitFor(() => expect(mockedUpdateWorkLog).toHaveBeenCalledTimes(1));
+        expect(mockedUpdateWorkLog.mock.calls[0][1]).toMatchObject({
+            startDate: '2026-12-20',
+            endDate: '2026-12-20',
+        });
+        expect(mockedPreviewWorkLogRecalculation).not.toHaveBeenCalled();
+    });
+
+    // #651: el campo Fecha del manager en edicion muestra la fecha del turno sin date
+    it('ManagerAddWorkLogDialog en edicion muestra la fecha del turno sin date', async () => {
+        renderManagerDialog({
+            initialData: {
+                id: 'wl-1',
+                companyId: COMPANY_ID,
+                userId: 'u-1',
+                type: 'clase',
+                startDate: '2026-12-20',
+                endDate: '2026-12-20',
+                startTime: '09:00',
+                endTime: '10:00',
+            },
+        });
+
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(screen.queryByText('Elige una fecha')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /20 de diciembre de 2026/ })).toBeInTheDocument();
+    });
+
+    // #651: turno por dias en edicion sin date: se muestran inicio y fin, y Actualizar envia ambos
+    it('turno por dias en edicion sin date conserva inicio y fin y los envia al actualizar', async () => {
+        renderUserDialog({
+            defs: DAYS_DEFS,
+            logToEdit: logWithoutDate({
+                type: 'vacaciones',
+                startDate: '2026-12-20',
+                endDate: '2026-12-23',
+                startTime: undefined,
+                endTime: undefined,
+            }),
+        });
+
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(screen.getByRole('button', { name: /20 de diciembre de 2026.*23 de diciembre de 2026/ })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+        await waitFor(() => expect(mockedUpdateWorkLog).toHaveBeenCalledTimes(1));
+        expect(mockedUpdateWorkLog.mock.calls[0][1]).toMatchObject({
+            startDate: '2026-12-20',
+            endDate: '2026-12-23',
+        });
+    });
+});
+
 describe('Formulario de turno (#561): etiqueta de pluses', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -536,7 +643,7 @@ describe('Formulario de turno (#561): etiqueta de pluses', () => {
     it('la seccion de pluses se etiqueta "Pluses" y no "Opciones"', () => {
         renderUserDialog({
             defs: {
-                clase: { label: 'Clase', unit: 'hours', options: ['Nocturno'], is_active: true },
+                clase: { label: 'Clase', unit: 'hours', options: [{ name: 'Nocturno', per_unit: false }], is_active: true },
             },
         });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { announceImpersonationStarted } from "@/lib/posthog";
 import { getUsers, updateUserStatus, impersonateUser } from "@/lib/api/users";
 import { User } from "@/lib/types";
 import { DataTable } from "@/components/ui/data-table";
@@ -35,6 +36,8 @@ export default function AdminUsersPage() {
         mutationFn: impersonateUser,
         onSuccess: (data) => {
             setAuthToken(data.accessToken);
+            // #509: avisa a las demas pestanas (cookies compartidas) para que dejen de grabar.
+            announceImpersonationStarted();
             window.location.href = "/dashboard";
             toast({ title: "Simulación iniciada", description: "Ahora actúas como el usuario seleccionado." });
         },    });

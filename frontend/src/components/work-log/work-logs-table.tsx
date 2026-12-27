@@ -7,6 +7,7 @@ import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
@@ -47,6 +48,7 @@ export function WorkLogsTable({
     onCompanyChange,
 }: WorkLogsTableProps) {
     const { toast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
     const isControlled = companyId !== undefined && onCompanyChange !== undefined;
     const [internalCompanyId, setInternalCompanyId] = useState<string>(
         fixedCompanyId || (companies.length > 0 ? companies[0].id : "all")
@@ -132,7 +134,7 @@ export function WorkLogsTable({
 
     // 4. Handle log deletion
     const handleDeleteClick = async (logId: string) => {
-        if (!confirm("¿Eliminar este parte de trabajo?")) return;
+        if (!(await confirm({ title: "Eliminar parte", description: "¿Eliminar este parte de trabajo?" }))) return;
         try {
             await deleteWorkLog(logId);
             toast({ title: "Parte eliminado" });
@@ -353,6 +355,7 @@ export function WorkLogsTable({
                     }}
                 />
             )}
+            {confirmDialog}
         </div>
     );
 }
