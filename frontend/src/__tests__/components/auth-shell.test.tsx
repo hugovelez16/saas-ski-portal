@@ -158,4 +158,15 @@ describe('paginas de (auth) usan AuthShell', () => {
             expect(source).not.toContain('min-h-screen');
         });
     }
+
+    // Issue #573: la pagina de aceptacion de invitaciones usa el mismo AuthShell que (auth).
+    it('invitations/accept/page.tsx importa AuthShell y no contiene min-h-screen', () => {
+        const source = fs.readFileSync(
+            path.resolve(process.cwd(), 'src/app/invitations/accept/page.tsx'),
+            'utf-8',
+        );
+
+        expect(source).toMatch(/AuthShell/);
+        expect(source).not.toContain('min-h-screen');
+    });
 });

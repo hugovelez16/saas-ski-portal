@@ -26,6 +26,11 @@ RETRY_BASE_SECONDS = 2.0
 RETENTION_DAYS = 90
 CLEANUP_BATCH_SIZE = 500
 
+# Avisos huerfanos (#531): pendientes sin deliver_after. El bucle solo los reintenta tras este margen para no
+# pisar el despacho inmediato del alta, y los descarta si llevan mas de ORPHAN_MAX_AGE_HOURS sin enviarse.
+ORPHAN_GRACE_MINUTES = 10
+ORPHAN_MAX_AGE_HOURS = 24
+
 # Solo estos kinds tienen email de respaldo cuando el usuario no tiene suscripcion activa.
 EMAIL_FALLBACK_KINDS = (KIND_WORK_LOG_ASSIGNED, KIND_WORK_LOG_CANCELLED)
 

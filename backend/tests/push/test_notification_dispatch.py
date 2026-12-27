@@ -60,6 +60,9 @@ class FakeEventRepository:
     async def get_by_id(self, event_id: str) -> NotificationEvent | None:
         return self.rows.get(str(event_id))
 
+    async def rollback(self) -> None:
+        """Doble sin transaccion real: no hay nada que revertir."""
+
     async def mark_status(self, event_id: str, status: str, at: datetime | None = None) -> None:
         row = self.rows[str(event_id)]
         changes = {"status": status}

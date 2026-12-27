@@ -40,13 +40,15 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
 - Tests del frontend: las pruebas de Mis tarifas esperan a que las tarifas estén cargadas en el formulario antes de leerlo o editarlo, y dejan de fallar de forma intermitente con la máquina cargada (#515)
 - Pantallas de autenticación en móvil: con el teclado virtual abierto el formulario queda alineado arriba y se puede desplazar, el campo activo permanece visible, el logo se reduce y el fondo es fijo sin desenfoque (#565)
+- Aceptación de invitaciones en móvil: usa el mismo contenedor que las pantallas de autenticación y se adapta al teclado virtual (#573)
 - Los CSV de turnos llevan duracion, importe bruto y neto, y el de la lista muestra el nombre de la empresa (#512)
 - **Ficha de usuario del administrador**: guardar la configuracion de una empresa ya no borra los pluses del miembro, la tarjeta muestra y permite editar su importe, y el boton y los titulos usan los colores de la aplicacion (#566)
 - Turnos: avisa cuando se marca un plus que no tiene importe en la tarifa del miembro, en la respuesta, en el formulario y en el detalle del turno, en lugar de ignorarlo en silencio (#554)
 - Los avisos de error y confirmacion se ven por encima de dialogos y hojas y se pueden cerrar con ellos abiertos (#555)
 - Móvil: la ayuda pasa del botón flotante, que tapaba contenido, a la cabecera, con acceso al asistente en un toque; los ejemplos, el campo de texto y el botón Enviar del chat miden al menos 44 px (#559)
 - Login, registro y recuperación de contraseña sin textos en inglés y con la marca Vesotel Jornadas, igual que la portada (#560)
-- Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y boton de crear turno en lugar del diseno de escritorio (#562)
+- Avisos huérfanos (sin `deliver_after`): el bucle los reintenta tras 10 min, los descarta a las 24 h sin enviar y una excepción en un aviso ya no detiene el lote (#531)
+- Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y botón de crear turno en lugar del diseño de escritorio (#562)
 
 ### Seguridad
 

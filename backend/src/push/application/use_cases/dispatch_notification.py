@@ -4,7 +4,9 @@ Por aviso de empresa: envia a cada suscripcion activa del destinatario. Un 404/4
 reintento; otro fallo reintenta hasta MAX_ATTEMPTS y acaba `fallido`. Si no queda ninguna suscripcion que
 responda, y el ajuste de respaldo esta activo para el kind, envia email; si no, el aviso queda `descartado`.
 Los avisos sin company_id son de plataforma para el PA (#467) y se despachan en AdminNotificationDispatcher.
-Al final borra, como mucho CLEANUP_BATCH_SIZE, los avisos de mas de RETENTION_DAYS dias.
+Huerfanos (sin deliver_after, #531): los de mas de ORPHAN_MAX_AGE_HOURS pasan a descartado sin envio.
+Cada aviso se despacha aislado: una excepcion hace rollback(), deja el aviso fallido si llego a cargarse como
+pendiente y el lote sigue. Al final borra, como mucho CLEANUP_BATCH_SIZE, los avisos de mas de RETENTION_DAYS dias.
 """
 
 import logging
@@ -25,6 +27,7 @@ from src.push.domain.entities.push_preferences import PushPreferences
 from src.push.domain.notification_policy import (
     CLEANUP_BATCH_SIZE,
     EMAIL_FALLBACK_KINDS,
+    ORPHAN_MAX_AGE_HOURS,
     RETENTION_DAYS,
     kind_preference_field,
     quiet_window_end,
@@ -47,6 +50,25 @@ def _push_allowed(prefs: PushPreferences | None, kind: str) -> bool:
     if prefs is None or not prefs.push_enabled:
         return False
     return bool(getattr(prefs, kind_preference_field(kind)))
+
+
+async def _recover_after_error(events: NotificationEventRepositoryPort, event_id: str, loaded: bool) -> None:
+    """Revierte la sesion y, si el aviso ya era pendiente al fallar, lo marca fallido. Nunca propaga (#531)."""
+    try:
+        await events.rollback()
+    except Exception:
+        logger.exception("Fallo el rollback tras el error del aviso %s", event_id)
+    if not loaded:
+        return
+    try:
+        await events.mark_status(event_id, STATUS_FAILED)
+    except Exception:
+        logger.exception("No se pudo marcar fallido el aviso %s", event_id)
+        try:
+            # El UPDATE fallido deja abortada la transaccion en PostgreSQL y afectaria al siguiente aviso.
+            await events.rollback()
+        except Exception:
+            logger.exception("Fallo el rollback tras el error del aviso %s", event_id)
 
 
 class DispatchNotificationUseCase:
@@ -83,17 +105,31 @@ class DispatchNotificationUseCase:
 
     async def execute(self, event_ids: list[str]) -> None:
         for event_id in event_ids:
-            event = await self._events.get_by_id(str(event_id))
-            if event is None or event.status != STATUS_PENDING:
-                continue
-            await self._dispatch(event)
+            await self._dispatch_isolated(str(event_id))
         cutoff = self._now() - timedelta(days=RETENTION_DAYS)
         await self._events.delete_older_than(cutoff, CLEANUP_BATCH_SIZE)
+
+    async def _dispatch_isolated(self, event_id: str) -> None:
+        """Despacha un aviso sin dejar que su excepcion detenga el lote (#531). CancelledError se propaga."""
+        loaded = False
+        try:
+            event = await self._events.get_by_id(event_id)
+            if event is None or event.status != STATUS_PENDING:
+                return
+            loaded = True
+            await self._dispatch(event)
+        except Exception:
+            logger.exception("Fallo el despacho del aviso %s", event_id)
+            await _recover_after_error(self._events, event_id, loaded)
 
     async def _dispatch(self, event: NotificationEvent) -> None:
         now = self._now()
         if event.expires_at is not None and event.expires_at <= now:
             # Turno ya empezado: el aviso ya no tiene sentido (#99).
+            await self._events.mark_status(event.id, STATUS_DISCARDED)
+            return
+        if event.deliver_after is None and event.created_at <= now - timedelta(hours=ORPHAN_MAX_AGE_HOURS):
+            # Huerfano demasiado antiguo: nadie lo espera ya, no se envia (#531).
             await self._events.mark_status(event.id, STATUS_DISCARDED)
             return
         if event.deliver_after is not None and event.deliver_after > now:
