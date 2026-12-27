@@ -25,7 +25,8 @@ import {
     LifeBuoy,
     MessageCircle,
     Newspaper,
-    Sparkles
+    Sparkles,
+    GraduationCap
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useNovedades } from "@/context/NovedadesContext";
@@ -36,6 +37,7 @@ import { getMyCompanies } from "@/lib/api/companies";
 import { ScopeSelectionDialog } from "@/components/auth/scope-selection-dialog";
 import { useSupportReport } from "@/components/support/support-report-context";
 import { useSupportWhatsAppUrl } from "@/hooks/use-support-whatsapp-url";
+import { useTutorial } from "@/components/help/tutorial";
 
 
 // Sidebar Context for global state if needed
@@ -72,6 +74,7 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
     const whatsAppUrl = useSupportWhatsAppUrl();
     const { openSupportReport } = useSupportReport();
     const { abrirNovedades } = useNovedades();
+    const { start } = useTutorial();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -237,6 +240,15 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                             {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
                                         </span>
                                     </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => { setMobileOpen(false); setTimeout(start, 0); }}
+                                    className="flex items-center space-x-3 text-xs text-slate-400 hover:text-slate-200 w-full px-3 py-2 hover:bg-slate-800/50 rounded-md transition-colors mb-1"
+                                >
+                                    <GraduationCap size={18} className="flex-shrink-0" />
+                                    <span>Tutorial</span>
                                 </button>
 
                                 <button
@@ -429,6 +441,20 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         <Sparkles size={18} className="flex-shrink-0" />
                         {expanded && <span>Asistente</span>}
                     </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => start()}
+                        aria-label="Tutorial"
+                        title="Tutorial"
+                        className={cn(
+                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
+                            !expanded && "justify-center px-0"
+                        )}
+                    >
+                        <GraduationCap size={18} className="flex-shrink-0" />
+                        {expanded && <span>Tutorial</span>}
+                    </button>
 
                     <button
                         type="button"

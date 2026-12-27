@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Ghost, HelpCircle, LifeBuoy, LogOut, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
+import { GraduationCap, Ghost, LifeBuoy, LogOut, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
 import { useNovedades } from "@/context/NovedadesContext";
@@ -14,10 +14,11 @@ import { detectPushEnvironment } from "@/lib/push-platform";
 import { cn } from "@/lib/utils";
 
 // Issue #301: hoja "Más" del shell movil con las entradas que no caben en la barra.
-// Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y Sesión.
+// Issue #327: las entradas se agrupan en Secciones, Cuenta, Ayuda y novedades y Sesión.
 // Issue #557: sin titulos de grupo y sin las filas Cambiar contexto, Asistente, WhatsApp e Informacion
 // legal (viven en el perfil y en la ayuda de la cabecera, #559) para que la hoja quepa sin scroll.
-// Issue #614: fila Novedades en el grupo Ayuda, con el punto de novedades sin ver.
+// Issue #614: fila Novedades en el grupo Ayuda y novedades, con el punto de novedades sin ver.
+// Issue #625: la fila que lanza el tutorial se llama Tutorial.
 export interface MoreSheetItem {
     href: string;
     label: string;
@@ -101,7 +102,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                             )}
                         </div>
 
-                        <div role="group" aria-label="Ayuda" className={separatedGroupClass}>
+                        <div role="group" aria-label="Ayuda y novedades" className={separatedGroupClass}>
                             <button
                                 type="button"
                                 className={rowClass}
@@ -111,8 +112,8 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                     setTimeout(start, 0);
                                 }}
                             >
-                                <HelpCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                                <span>Ayuda</span>
+                                <GraduationCap className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                <span>Tutorial</span>
                             </button>
 
                             {showInstallButton && (

@@ -29,6 +29,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Cambiado
 
 - Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).
+- La fila de la hoja "Más" (móvil) que arranca el recorrido guiado pasa de "Ayuda" a "Tutorial", y el menú lateral (escritorio y cajón móvil) añade la entrada "Tutorial" (#625).
 
 ### Corregido
 

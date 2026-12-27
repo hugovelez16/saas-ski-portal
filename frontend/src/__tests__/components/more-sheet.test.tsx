@@ -101,29 +101,37 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
         expect(within(group("Cuenta")).getByRole("link", { name: "Perfil" })).toHaveAttribute("href", "/profile");
     });
 
-    // Issue #557: el grupo Ayuda solo conserva Ayuda y Soporte.
-    it("el grupo Ayuda contiene Ayuda y Soporte", () => {
+    // Issue #625: el grupo se llama "Ayuda y novedades" y su primera fila es Tutorial (antes Ayuda).
+    it("el grupo Ayuda y novedades contiene Tutorial y Soporte", () => {
         renderSheet();
 
-        const ayuda = group("Ayuda");
-        expect(within(ayuda).getByRole("button", { name: "Ayuda" })).toBeInTheDocument();
+        const ayuda = group("Ayuda y novedades");
+        expect(within(ayuda).getByRole("button", { name: "Tutorial" })).toBeInTheDocument();
         expect(within(ayuda).getByRole("button", { name: "Soporte" })).toBeInTheDocument();
     });
 
-    // Issue #614: la fila Novedades va en el grupo Ayuda, entre Ayuda y Soporte.
-    it("el grupo Ayuda contiene Novedades entre Ayuda y Soporte", () => {
+    // Issue #614: la fila Novedades va en el grupo Ayuda y novedades, entre Tutorial y Soporte.
+    it("el grupo Ayuda y novedades contiene Novedades entre Tutorial y Soporte", () => {
         renderSheet();
 
-        const nombres = within(group("Ayuda"))
+        const nombres = within(group("Ayuda y novedades"))
             .getAllByRole("button")
             .map((el) => el.textContent?.trim());
-        const posAyuda = nombres.indexOf("Ayuda");
+        const posTutorial = nombres.indexOf("Tutorial");
         const posNovedades = nombres.indexOf("Novedades");
         const posSoporte = nombres.indexOf("Soporte");
 
         expect(posNovedades).toBeGreaterThanOrEqual(0);
-        expect(posAyuda).toBeLessThan(posNovedades);
+        expect(posTutorial).toBeLessThan(posNovedades);
         expect(posNovedades).toBeLessThan(posSoporte);
+    });
+
+    // Issue #625: no queda ninguna fila llamada Ayuda; el grupo ya no se titula solo Ayuda.
+    it("no muestra ningun boton llamado Ayuda", () => {
+        renderSheet();
+
+        expect(screen.queryByRole("button", { name: "Ayuda" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("group", { name: "Ayuda" })).not.toBeInTheDocument();
     });
 
     // Issue #557: filas movidas al perfil y al boton flotante de ayuda.
@@ -181,11 +189,11 @@ describe("MoreSheet: acciones (#327)", () => {
         mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
     });
 
-    // Issue #327: Ayuda es un boton que lanza el tutorial, no un enlace.
-    it("pulsar Ayuda cierra la hoja y lanza el tutorial", async () => {
+    // Issue #625: la fila Tutorial (antes Ayuda) cierra la hoja y llama a start del tutorial.
+    it("pulsar Tutorial cierra la hoja y llama a start del tutorial", async () => {
         const { onOpenChange } = renderSheet();
 
-        fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Ayuda" }));
+        fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: "Tutorial" }));
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await waitFor(() => expect(mocks.startTutorial).toHaveBeenCalledTimes(1));
@@ -195,7 +203,7 @@ describe("MoreSheet: acciones (#327)", () => {
     it("pulsar Soporte llama a openSupportReport", () => {
         renderSheet();
 
-        fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Soporte" }));
+        fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: "Soporte" }));
 
         expect(mocks.openSupportReport).toHaveBeenCalledTimes(1);
     });
@@ -206,7 +214,7 @@ describe("MoreSheet: acciones (#327)", () => {
         try {
             const { onOpenChange } = renderSheet();
 
-            fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Novedades" }));
+            fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: "Novedades" }));
 
             expect(onOpenChange).toHaveBeenCalledWith(false);
             act(() => {
@@ -241,7 +249,7 @@ describe("MoreSheet: objetivos tactiles (#327)", () => {
     it("cada enlace y boton de los grupos tiene la clase min-h-11", () => {
         renderSheet();
 
-        const entries = ["Cuenta", "Ayuda", "Sesión"].flatMap((name) => {
+        const entries = ["Cuenta", "Ayuda y novedades", "Sesión"].flatMap((name) => {
             const scope = group(name);
             return [...within(scope).queryAllByRole("link"), ...within(scope).queryAllByRole("button")];
         });
@@ -259,20 +267,20 @@ describe("MoreSheet: boton Instalar en iPhone (#363)", () => {
         mockPushEnv = { platform: "desktop", installed: false, permission: "unsupported" };
     });
 
-    it("muestra el boton en el grupo Ayuda cuando es ios-safari sin instalar y cumple min-h-11", () => {
+    it("muestra el boton en el grupo Ayuda y novedades cuando es ios-safari sin instalar y cumple min-h-11", () => {
         mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
         renderSheet();
 
-        const btn = within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" });
+        const btn = within(group("Ayuda y novedades")).getByRole("button", { name: "Instalar en iPhone" });
         expect(btn).toBeInTheDocument();
         expect(btn.className).toContain("min-h-11");
     });
 
-    it("muestra el boton en el grupo Ayuda cuando es ios-other-browser sin instalar", () => {
+    it("muestra el boton en el grupo Ayuda y novedades cuando es ios-other-browser sin instalar", () => {
         mockPushEnv = { platform: "ios-other-browser", installed: false, permission: "unsupported" };
         renderSheet();
 
-        expect(within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" })).toBeInTheDocument();
+        expect(within(group("Ayuda y novedades")).getByRole("button", { name: "Instalar en iPhone" })).toBeInTheDocument();
     });
 
     it.each([
@@ -284,14 +292,14 @@ describe("MoreSheet: boton Instalar en iPhone (#363)", () => {
         mockPushEnv = { ...env, permission: "unsupported" };
         renderSheet();
 
-        expect(within(group("Ayuda")).queryByRole("button", { name: "Instalar en iPhone" })).not.toBeInTheDocument();
+        expect(within(group("Ayuda y novedades")).queryByRole("button", { name: "Instalar en iPhone" })).not.toBeInTheDocument();
     });
 
     it("pulsar Instalar en iPhone cierra la hoja y abre el tutorial en el paso de instalacion", async () => {
         mockPushEnv = { platform: "ios-safari", installed: false, permission: "default" };
         const { onOpenChange } = renderSheet();
 
-        fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Instalar en iPhone" }));
+        fireEvent.click(within(group("Ayuda y novedades")).getByRole("button", { name: "Instalar en iPhone" }));
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await waitFor(() => expect(mocks.startTutorialAtStep).toHaveBeenCalledWith(INSTALL_IPHONE_STEP_ID));
