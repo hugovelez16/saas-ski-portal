@@ -29,6 +29,8 @@ import { sanitizeCsvText, toDecimalComma } from "@/lib/csv";
 
 // Modular Dashboard Components
 import { DashboardHeaderActions } from "./dashboard/dashboard-header-actions";
+import { ManagerAddWorkLogDialog } from "@/components/work-log/manager-add-log-dialog";
+import { useAuth } from "@/context/AuthContext";
 import { DashboardTodayCard } from "./dashboard/dashboard-today-card";
 import { DashboardKpis, DashboardPeriod, KpiSummaryData } from "./dashboard/dashboard-kpis";
 import {
@@ -48,6 +50,9 @@ interface CompanyDashboardProps {
 
 export function CompanyDashboard({ companyId, companyName }: CompanyDashboardProps) {
     const queryClient = useQueryClient();
+    const { user } = useAuth();
+    const soloLectura = Boolean(user?.isReadOnlyView);
+    const [todayAddOpen, setTodayAddOpen] = useState(false);
     const [period, setPeriod] = useState<DashboardPeriod>(() => getDashboardPeriod(companyId)?.period ?? "month");
     const [customRange, setCustomRange] = useState<DateRange | undefined>(() => {
         const saved = getDashboardPeriod(companyId);
@@ -281,6 +286,8 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
         download(csvConfig)(csv);
     };
 
+    const handleTodayCardAddClick = () => setTodayAddOpen(true);
+
     const handleShiftCreated = () => {
         queryClient.invalidateQueries({ queryKey: ["workLogs"] });
         queryClient.invalidateQueries({ queryKey: ["workLogsToday"] });
@@ -329,8 +336,26 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
                 members={members}
                 worklogDefinitions={worklogDefs}
                 isLoading={isLoading}
-                onAddShiftClick={handleShiftCreated}
+                onAddShiftClick={handleTodayCardAddClick}
             />
+
+            {/* Dialogo de la tarjeta de hoy (controlado, sin disparador visible). En solo lectura no hay escrituras. */}
+            {!soloLectura && (
+                <ManagerAddWorkLogDialog
+                    companyId={companyId}
+                    companyName={companyName}
+                    users={usersForDialog}
+                    worklogDefinitions={worklogDefs}
+                    open={todayAddOpen}
+                    onOpenChange={setTodayAddOpen}
+                    onSuccess={() => {
+                        setTodayAddOpen(false);
+                        handleShiftCreated();
+                    }}
+                >
+                    <span className="hidden" aria-hidden="true" />
+                </ManagerAddWorkLogDialog>
+            )}
 
             {/* Bloque B: KPIs y Selector de Período */}
             <DashboardKpis
