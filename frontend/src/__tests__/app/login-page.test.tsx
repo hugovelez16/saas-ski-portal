@@ -41,6 +41,7 @@ vi.mock("next/image", () => ({
 }));
 
 import LoginPage from "@/app/(auth)/login/page";
+import { LEGAL_LINKS } from "@/lib/legal-config";
 
 // R-ACC-80: inicio de sesion con cuenta verificada, sin verificar o con Google
 describe("LoginPage", () => {
@@ -231,20 +232,76 @@ describe("LoginPage", () => {
 
       expect(screen.getByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
       expect(screen.getByText("Vesotel Jornadas")).toBeInTheDocument();
-      expect(screen.getByText("Vesotel Jornadas © 2026")).toBeInTheDocument();
     });
+  });
 
-    it("el boton Solicitar acceso abre el dialogo con titulo, descripcion y correo de contacto", async () => {
+  // #650: el paso de credenciales no muestra acceso por solicitud, pie de texto duplicado ni enlaces legales repetidos.
+  describe("paso de credenciales (#650)", () => {
+    it("no muestra el texto ni el boton Solicitar acceso", () => {
       render(<LoginPage />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Solicitar acceso" }));
+      expect(screen.queryByText("Solicitar acceso")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Solicitar acceso" })).not.toBeInTheDocument();
+    });
 
-      const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByText("Solicitar acceso")).toBeInTheDocument();
-      expect(
-        within(dialog).getByText(/Contacta con el administrador para solicitar acceso a la plataforma\./)
-      ).toBeInTheDocument();
-      expect(within(dialog).getByText(/Correo: contacto@vesotel\.com/)).toBeInTheDocument();
+    it('no muestra el texto "Consulta los"', () => {
+      render(<LoginPage />);
+
+      expect(screen.queryByText(/Consulta los/)).not.toBeInTheDocument();
+    });
+
+    it('no muestra "Vesotel Jornadas © 2026" y sigue mostrando el titulo "Vesotel Jornadas"', () => {
+      render(<LoginPage />);
+
+      expect(screen.queryByText("Vesotel Jornadas © 2026")).not.toBeInTheDocument();
+      expect(screen.getByText("Vesotel Jornadas")).toBeInTheDocument();
+    });
+
+    it('muestra el enlace "Crear cuenta" exactamente una vez', () => {
+      render(<LoginPage />);
+
+      expect(screen.getAllByRole("link", { name: "Crear cuenta" })).toHaveLength(1);
+    });
+
+    // Etiquetas y destinos reales tomados de LEGAL_LINKS (frontend/src/lib/legal-config.ts)
+    it.each([...LEGAL_LINKS])('el enlace legal "$label" aparece una vez y apunta a $href', ({ label, href }) => {
+      render(<LoginPage />);
+
+      const enlaces = screen.getAllByRole("link", { name: label });
+      expect(enlaces).toHaveLength(1);
+      expect(enlaces[0]).toHaveAttribute("href", href);
+    });
+
+    it("no hay enlaces extra a /terminos ni a /privacidad", () => {
+      render(<LoginPage />);
+
+      for (const destino of ["/terminos", "/privacidad"]) {
+        const enlaces = screen.getAllByRole("link").filter((enlace) => enlace.getAttribute("href") === destino);
+        expect(enlaces).toHaveLength(1);
+      }
+    });
+
+    it('el boton "Continuar con Google" va antes en el DOM que el campo de correo', () => {
+      render(<LoginPage />);
+
+      const google = screen.getByRole("button", { name: "Continuar con Google" });
+      const correo = screen.getByLabelText("Correo electrónico");
+      expect(google.compareDocumentPosition(correo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('muestra el texto "o con tu correo"', () => {
+      render(<LoginPage />);
+
+      expect(screen.getByText("o con tu correo")).toBeInTheDocument();
+    });
+
+    it('"Crear cuenta" va despues en el DOM del boton de enviar (type submit)', () => {
+      render(<LoginPage />);
+
+      const enviar = screen.getByRole("button", { name: "Iniciar sesión" });
+      const crear = screen.getByRole("link", { name: "Crear cuenta" });
+      expect(enviar).toHaveAttribute("type", "submit");
+      expect(enviar.compareDocumentPosition(crear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
 

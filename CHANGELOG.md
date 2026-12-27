@@ -36,9 +36,11 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).
 - La fila de la hoja "Más" (móvil) que arranca el recorrido guiado pasa de "Ayuda" a "Tutorial", y el menú lateral (escritorio y cajón móvil) añade la entrada "Tutorial" (#625).
 - La versión de la aplicación aparece junto a "Novedades" en la hoja "Más" y en el menú lateral; se quita el pie de página, que provocaba desplazamiento en pantallas que cabían justas (#643).
+- Inicio de sesión más limpio: se quita "Solicitar acceso" y la frase legal duplicada, el pie queda con el enlace a la portada y una sola fila legal, y "Continuar con Google" pasa arriba como en "Crear cuenta" (#650).
 
 ### Corregido
 
+- El mapa de pantallas que usa el asistente de ayuda distingue móvil y escritorio en los importes de empresa gestionada y en "Exportar CSV" de "Turnos" (#637)
 - Un surrogate suelto en un campo que no pasa la validación responde 422 en lugar de 500 (#639)
 - Al editar un turno por horas, el campo Fecha muestra la fecha del turno en lugar de "Elige una fecha", y se puede guardar sin volver a elegirla (#651)
 - El nombre y el apellido de usuario rechazan caracteres de control en el registro, el alta y edición de usuarios y el perfil propio; el alta con Google los elimina antes de guardar nombre, apellido y nombre de empresa (#585)
