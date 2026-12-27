@@ -20,7 +20,7 @@ after(() => {
 // Escribe un novedades.ts minimo con las versiones indicadas y devuelve su ruta.
 function fichero(nombre, versiones) {
   const ruta = join(dir, nombre);
-  const entradas = versiones.map((v) => `  { version: "${v}", titulo: "Novedades", puntos: [] },`).join('\n');
+  const entradas = versiones.map((v) => `  { version: "${v}", fecha: "2026-12-27", puntos: [] },`).join('\n');
   writeFileSync(ruta, `export const NOVEDADES = [\n${entradas}\n];\n`, 'utf8');
   return ruta;
 }
@@ -29,7 +29,7 @@ function ejecutar(args) {
   return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 }
 
-// R-RELEASE-NOVEDADES (#694): cada release debe tener entrada en novedades.ts
+// ADR-0001, issue #694: cada release debe tener entrada en novedades.ts
 test('exit 0 cuando la version tiene entrada', () => {
   const novedades = fichero('con-entrada.ts', ['1.5.0', '1.6.0']);
   const r = ejecutar(['--version', '1.6.0', '--fichero', novedades]);
@@ -37,7 +37,7 @@ test('exit 0 cuando la version tiene entrada', () => {
   assert.match(r.stdout, /^OK novedades/m);
 });
 
-// R-RELEASE-NOVEDADES (#694): sin entrada, falla con mensaje en espanol
+// ADR-0001, issue #694: sin entrada, falla con mensaje en espanol
 test('exit 1 y mensaje en stderr cuando falta la entrada', () => {
   const novedades = fichero('sin-entrada.ts', ['1.5.0']);
   const r = ejecutar(['--version', '1.6.0', '--fichero', novedades]);
@@ -47,7 +47,7 @@ test('exit 1 y mensaje en stderr cuando falta la entrada', () => {
   assert.match(r.stderr, /chore\(release\)/);
 });
 
-// R-RELEASE-NOVEDADES (#694): la comparacion exige comilla de cierre (sin prefijos)
+// ADR-0001, issue #694: la comparacion exige comilla de cierre (sin prefijos)
 test('1.5.1 no casa con una entrada 1.5.10', () => {
   const novedades = fichero('prefijo-largo.ts', ['1.5.10']);
   const r = ejecutar(['--version', '1.5.1', '--fichero', novedades]);
@@ -55,7 +55,7 @@ test('1.5.1 no casa con una entrada 1.5.10', () => {
   assert.match(r.stderr, /Falta la entrada/);
 });
 
-// R-RELEASE-NOVEDADES (#694): 1.5.10 no debe casar con una entrada 1.5.1
+// ADR-0001, issue #694: 1.5.10 no debe casar con una entrada 1.5.1
 test('1.5.10 no casa con una entrada 1.5.1', () => {
   const novedades = fichero('prefijo-corto.ts', ['1.5.1']);
   const r = ejecutar(['--version', '1.5.10', '--fichero', novedades]);
@@ -63,7 +63,7 @@ test('1.5.10 no casa con una entrada 1.5.1', () => {
   assert.match(r.stderr, /Falta la entrada/);
 });
 
-// R-RELEASE-NOVEDADES (#694): una preversion no cuenta como la version final
+// ADR-0001, issue #694: una preversion no cuenta como la version final
 test('1.5.1 no casa con una entrada 1.5.1-dev', () => {
   const novedades = fichero('preversion.ts', ['1.5.1-dev']);
   const r = ejecutar(['--version', '1.5.1', '--fichero', novedades]);
@@ -71,14 +71,14 @@ test('1.5.1 no casa con una entrada 1.5.1-dev', () => {
   assert.match(r.stderr, /Falta la entrada/);
 });
 
-// R-RELEASE-NOVEDADES (#694): fichero inexistente es un error, no un OK
+// ADR-0001, issue #694: fichero inexistente es un error, no un OK
 test('exit 1 con [ERROR] cuando el fichero de novedades no existe', () => {
   const r = ejecutar(['--version', '1.6.0', '--fichero', join(dir, 'no-existe.ts')]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /\[ERROR\]/);
 });
 
-// R-RELEASE-NOVEDADES (#694): sin version no se puede comprobar nada
+// ADR-0001, issue #694: sin version no se puede comprobar nada
 test('exit 1 con [ERROR] cuando --version no tiene valor', () => {
   const novedades = fichero('sin-version.ts', ['1.6.0']);
   const r = ejecutar(['--version', '--fichero', novedades]);
