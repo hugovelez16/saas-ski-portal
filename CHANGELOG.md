@@ -51,6 +51,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - El test e2e del dashboard móvil del trabajador espera las etiquetas actuales de las métricas del mes y ya no busca "Cobrado" ni "Pendiente" (#595)
 - El asistente responde 504 cuando agota su tiempo, de modo que la aplicación muestra "La respuesta tarda demasiado, inténtalo de nuevo." en lugar de "no disponible" (#629)
 - Scroll en móvil: el contenedor de la aplicación ya no se recoloca siguiendo el viewport visual sin teclado (en "Turnos" el contenido saltaba o se movía al revés), y el documento queda fijo de modo que solo se desplaza el contenido (#649)
+- Editar un turno ya no puede pisar los importes que acaba de dejar el recálculo de pluses sin importe, y la edición de grupo y el recálculo bloquean los turnos en el mismo orden para no interbloquearse (#591)
 
 ## [1.4.0] - 2026-12-27
 
