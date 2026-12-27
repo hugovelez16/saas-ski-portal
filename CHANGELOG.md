@@ -61,6 +61,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Editar un turno ya no puede pisar los importes que acaba de dejar el recálculo de pluses sin importe, y la edición de grupo y el recálculo bloquean los turnos en el mismo orden para no interbloquearse (#591)
 - La prueba de idempotencia del sembrado de datos de demostración mira solo la empresa Demo y deja de fallar en CI cuando otra prueba escribe en la base compartida (#676)
 - Cambiar de pestaña en la ficha de empresa ("Configuración" e "Invitaciones") o plegar "Tipos de turno y pluses" en "Mis tarifas" ya no descarta los cambios sin guardar (#597)
+- La pantalla de recuperación de contraseña muestra en español los errores 422 de validación en lugar de romperse (#670)
 
 ## [1.4.0] - 2026-12-27
 
