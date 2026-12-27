@@ -13,6 +13,7 @@ import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
 import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { clearSessionHint } from "@/lib/session-hint";
+import { clearAssistantConversation } from "@/lib/assistant-conversation";
 import { onImpersonationStartedElsewhere, setRecordingSession } from "@/lib/posthog";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
@@ -208,6 +209,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 } else {
                     setAuthToken(null);
                     setUser(null);
+                    // Issue #622: la conversacion del asistente no sobrevive a la sesion caducada.
+                    clearAssistantConversation();
                     // Issue #480: invalida una identificacion pendiente de la sesion anterior (sin posthog.reset).
                     secuenciaAnalytics++;
                 }
@@ -344,6 +347,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setAuthToken(null);
             setUser(null);
             clearSessionHint();
+            // Issue #622: el cierre de sesion borra la conversacion del asistente.
+            clearAssistantConversation();
             resetAnalytics();
             localStorage.removeItem('token');
             sessionStorage.removeItem('token');
@@ -365,6 +370,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
                 setAuthToken(null);
                 setUser(null);
+                // Issue #622: la conversacion del asistente no sobrevive a la sesion caducada.
+                clearAssistantConversation();
                 // Issue #480: invalida una identificacion pendiente de la sesion anterior (sin posthog.reset).
                 secuenciaAnalytics++;
             }

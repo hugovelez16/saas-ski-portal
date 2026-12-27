@@ -39,7 +39,7 @@ class ClaudeCliAssistant(AssistantPort):
         *,
         cli_path: str,
         oauth_token: str,
-        timeout_seconds: float = 60.0,
+        timeout_seconds: float = 45.0,
         max_output_chars: int = 8000,
         max_concurrency: int = 4,
     ):
