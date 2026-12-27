@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from src.shared.domain.domain_exceptions import ServiceUnavailableException
+from src.shared.domain.domain_exceptions import GatewayTimeoutException, ServiceUnavailableException
 
 
 class AssistantRole(StrEnum):
@@ -100,4 +100,8 @@ class AssistantNotConfiguredException(ServiceUnavailableException):
 
 
 class AssistantUnavailableException(ServiceUnavailableException):
-    """El proveedor del asistente fallo: timeout, codigo de salida distinto de cero o salida vacia (503)."""
+    """El proveedor del asistente fallo: codigo de salida distinto de cero, salida vacia o tope de salida superado (503)."""
+
+
+class AssistantTimeoutException(GatewayTimeoutException):
+    """El proveedor del asistente agoto su tiempo maximo (504)."""

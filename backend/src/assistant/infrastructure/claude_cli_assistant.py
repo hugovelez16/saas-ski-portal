@@ -18,6 +18,7 @@ from asyncio.subprocess import DEVNULL, PIPE
 from src.assistant.domain.assistant import (
     AssistantPort,
     AssistantRole,
+    AssistantTimeoutException,
     AssistantUnavailableException,
     CompanyMode,
     ConversationTurn,
@@ -105,7 +106,7 @@ class ClaudeCliAssistant(AssistantPort):
                 except TimeoutError:
                     await self._terminar(proceso)
                     logger.warning("[ERROR] Timeout del CLI del asistente")
-                    raise AssistantUnavailableException(MENSAJE_NO_DISPONIBLE) from None
+                    raise AssistantTimeoutException(MENSAJE_NO_DISPONIBLE) from None
                 finally:
                     # Si la peticion se cancela, el proceso no puede quedar vivo.
                     await self._terminar(proceso)

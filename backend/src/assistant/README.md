@@ -36,8 +36,9 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
   `markdown_sanitizer.py` (sin ids de regla, codigos HTTP, endpoints ni `per_unit`, #619). Cada fragmento
   se recorta a 1200 caracteres. Si el directorio no existe devuelve `[]`. Parsea una vez por proceso;
   `get_knowledge_source` esta cacheado.
-- Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, ambas heredan de
-  `ServiceUnavailableException` y responden 503.
+- Excepciones: `AssistantNotConfiguredException` y `AssistantUnavailableException`, que heredan de
+  `ServiceUnavailableException` y responden 503. `AssistantTimeoutException` hereda de
+  `GatewayTimeoutException` y responde 504 solo cuando el proveedor agota `ASSISTANT_TIMEOUT_SECONDS`.
 - `AssistantRateLimiterPort` (`check(user_id)`): puerto del limite por usuario (#253). Lanza
   `RateLimitExceededException` con `retry_after` o `ServiceUnavailableException`.
 - Adaptador `AssistantRateLimiter` (`infrastructure/rate_limiter.py`): usa el puerto generico
@@ -53,7 +54,8 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
   El modo de empresa sale de la empresa activa de la sesion, nunca del cuerpo.
 - Codigos: 200, 401 sin sesion, 422 por validacion, 429 si el usuario supera el limite por minuto o por
   dia (cabecera `Retry-After` con los segundos hasta reintentar; el asistente no se llama), 503 si el
-  proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91).
+  proveedor no esta configurado, falla, o si Redis no responde al contar el limite (R-ACC-91), y 504 si
+  el proveedor agota el tiempo (`ASSISTANT_TIMEOUT_SECONDS`).
 - Esquemas en `backend/routers/v2/assistant_schemas.py`. Dependencias en `backend/routers/v2/deps.py`
   (`get_assistant`, `get_knowledge_source`, `get_ask_assistant_use_case`, `get_assistant_rate_limiter`).
 

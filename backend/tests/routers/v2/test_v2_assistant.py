@@ -14,6 +14,8 @@ from routers.v2 import deps as v2_deps
 from src.assistant.domain.assistant import (
     AssistantPort,
     AssistantRole,
+    AssistantTimeoutException,
+    AssistantUnavailableException,
     ConversationTurn,
     KnowledgeSourcePort,
 )
@@ -22,13 +24,15 @@ from tests.factories import as_user, make_company, make_member, make_user
 
 URL = "/v2/assistant/ask"
 MENSAJE_NO_CONFIGURADO = "El asistente de ayuda no esta configurado"
+MENSAJE_NO_DISPONIBLE = "El asistente no esta disponible en este momento"
 
 
 class FakeAssistant(AssistantPort):
-    """Doble del puerto: registra cada llamada y responde con un texto fijo."""
+    """Doble del puerto: registra cada llamada y responde con un texto fijo o lanza el error indicado."""
 
     def __init__(self, respuesta: str = "respuesta de prueba"):
         self.respuesta = respuesta
+        self.error: Exception | None = None
         self.llamadas: list[dict] = []
 
     async def ask(self, question, role, history, context_docs, company_mode=None, device=None):
@@ -41,6 +45,8 @@ class FakeAssistant(AssistantPort):
                 "device": device,
             }
         )
+        if self.error is not None:
+            raise self.error
         return self.respuesta
 
 
@@ -188,6 +194,28 @@ def test_sin_proveedor_configurado_responde_503(client, db, monkeypatch):
 
     assert resp.status_code == 503, resp.text
     assert resp.json()["detail"] == MENSAJE_NO_CONFIGURADO
+
+
+# Spec #629 (endpoint): si el CLI agota su tiempo el endpoint responde 504 con el mensaje del dominio
+def test_timeout_del_asistente_responde_504(client, db, asistente_falso):
+    asistente_falso.error = AssistantTimeoutException(MENSAJE_NO_DISPONIBLE)
+    _trabajador(db, client)
+
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 504, resp.text
+    assert resp.json()["detail"] == MENSAJE_NO_DISPONIBLE
+
+
+# Spec #629 (endpoint): cualquier otro fallo del asistente sigue en 503 con el mensaje del dominio
+def test_no_disponible_del_asistente_responde_503(client, db, asistente_falso):
+    asistente_falso.error = AssistantUnavailableException(MENSAJE_NO_DISPONIBLE)
+    _trabajador(db, client)
+
+    resp = client.post(URL, json=_pregunta())
+
+    assert resp.status_code == 503, resp.text
+    assert resp.json()["detail"] == MENSAJE_NO_DISPONIBLE
 
 
 # Spec #251 (endpoint): una pregunta vacia o solo con espacios responde 422 sin llamar al asistente

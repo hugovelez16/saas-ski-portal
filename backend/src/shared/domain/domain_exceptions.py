@@ -114,3 +114,9 @@ class ServiceUnavailableException(DomainException):
     """Lanzada cuando un servicio critico de seguridad no esta disponible (HTTP 503)."""
 
     pass
+
+
+class GatewayTimeoutException(DomainException):
+    """Lanzada cuando un proveedor externo no responde dentro del tiempo maximo (HTTP 504)."""
+
+    pass
