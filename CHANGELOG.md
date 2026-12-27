@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Las Novedades de cada release son obligatorias: `scripts/check-novedades.mjs` comprueba que `novedades.ts` tenga la entrada de la version, un job de CI lo exige en los PR `chore(release): prepara` y en los PR a `main`, y se anaden las entradas de 1.4.0 y 1.5.0 que faltaban (#694)
+
 ## [1.5.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer

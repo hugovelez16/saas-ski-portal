@@ -8,6 +8,11 @@
  * - El detalle tecnico vive en CHANGELOG.md y en las releases de GitHub.
  *
  * Este fichero lo prepara la release (ADR-0001): los PR de cada issue no lo tocan.
+ * El PR `chore(release): prepara vX.Y.Z` anade aqui la entrada de la version, y la
+ * comprobacion de CI (`scripts/check-novedades.mjs`) la exige en ese PR y en el PR
+ * de `develop` a `main`. Sin entrada, no se publica la version.
+ * Toda version lleva al menos una frase, aunque sea generica ("Mejoras internas y
+ * de seguridad."): nunca se publica una version sin entrada.
  * El orden del array no importa: `ordenarNovedades` los ordena por version.
  */
 export type Novedad = {
@@ -20,6 +25,27 @@ export type Novedad = {
 };
 
 export const NOVEDADES: Novedad[] = [
+    {
+        version: "1.5.0",
+        fecha: "2026-12-27",
+        puntos: [
+            "Novedades y la versión de la aplicación están ahora en el menú.",
+            "En el móvil, los formularios y las listas se abren como hojas desde abajo y se cierran deslizando.",
+            "\"Cambiar de empresa\" sustituye a \"Cambiar contexto\".",
+            "El inicio de sesión es más limpio y el asistente de ayuda responde de forma más clara.",
+            "Los errores se muestran en español y el desplazamiento en el móvil va mejor.",
+        ],
+    },
+    {
+        version: "1.4.0",
+        fecha: "2026-12-27",
+        puntos: [
+            "Puedes ver las novedades de cada versión desde la aplicación.",
+            "Cada plus por unidad admite su propia cantidad en los turnos.",
+            "Mis tarifas avisa de los pluses sin importe y permite recalcular esos turnos.",
+            "El móvil funciona mejor en horizontal, al volver atrás y con el teclado abierto.",
+        ],
+    },
     {
         version: "1.3.1",
         fecha: "2026-12-26",
