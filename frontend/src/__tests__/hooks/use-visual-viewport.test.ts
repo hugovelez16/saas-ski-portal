@@ -115,12 +115,19 @@ describe('useVisualViewport (#326)', () => {
         expect(vv.addEventListener).toHaveBeenCalledWith('resize', expect.any(Function));
     });
 
-    it('al dispararse scroll actualiza offsetTop', () => {
-        // #326: al desplazarse el visualViewport cambia su offsetTop
+    it('con teclado abierto, al dispararse scroll actualiza offsetTop', () => {
+        // #326 / #649: el offsetTop solo se publica con el teclado abierto
         installVisualViewport(vv);
 
         const { result } = renderHook(() => useVisualViewport());
-        expect(result.current.offsetTop).toBe(0);
+
+        act(() => {
+            vv.height = 450;
+            vv.offsetTop = 40;
+            vv.emit('resize');
+        });
+        expect(result.current.keyboardOpen).toBe(true);
+        expect(result.current.offsetTop).toBe(40);
 
         act(() => {
             vv.offsetTop = 64;
@@ -129,6 +136,42 @@ describe('useVisualViewport (#326)', () => {
 
         expect(result.current.offsetTop).toBe(64);
         expect(vv.addEventListener).toHaveBeenCalledWith('scroll', expect.any(Function));
+    });
+
+    it('con teclado cerrado offsetTop se mantiene en 0 aunque visualViewport.offsetTop cambie', () => {
+        // #649: sin teclado el desplazamiento del viewport visual no se publica
+        installVisualViewport(vv);
+
+        const { result } = renderHook(() => useVisualViewport());
+
+        act(() => {
+            vv.offsetTop = 64;
+            vv.emit('scroll');
+        });
+
+        expect(result.current.keyboardOpen).toBe(false);
+        expect(result.current.offsetTop).toBe(0);
+    });
+
+    it('con teclado cerrado un scroll que solo cambia offsetTop no provoca re-render', () => {
+        // #649: los scroll del viewport visual sin teclado no deben re-renderizar el shell
+        installVisualViewport(vv);
+
+        let renders = 0;
+        renderHook(() => {
+            renders += 1;
+            return useVisualViewport();
+        });
+        const rendersAfterMount = renders;
+
+        act(() => {
+            vv.offsetTop = 64;
+            vv.emit('scroll');
+            vv.offsetTop = 96;
+            vv.emit('scroll');
+        });
+
+        expect(renders).toBe(rendersAfterMount);
     });
 
     it('una diferencia exacta igual al umbral no abre el teclado', () => {

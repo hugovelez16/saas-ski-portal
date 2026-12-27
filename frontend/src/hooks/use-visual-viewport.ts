@@ -8,7 +8,7 @@ export const KEYBOARD_THRESHOLD_PX = 120;
 export interface VisualViewportState {
     /** Altura del viewport visual en px; null hasta que el cliente la conoce. */
     height: number | null;
-    /** Desplazamiento superior del viewport visual en px. */
+    /** Desplazamiento superior del viewport visual en px; 0 con el teclado cerrado (#649). */
     offsetTop: number;
     /** true cuando el teclado virtual parece estar abierto. */
     keyboardOpen: boolean;
@@ -37,6 +37,7 @@ export function useVisualViewport(): VisualViewportState {
 
         let baselineHeight = Math.max(window.innerHeight, vv.height);
         let lastWidth = getViewportWidth(vv);
+        let published: VisualViewportState | null = null;
 
         const update = () => {
             const currentWidth = getViewportWidth(vv);
@@ -50,20 +51,21 @@ export function useVisualViewport(): VisualViewportState {
             }
 
             const nextHeight = vv.height;
-            const nextOffsetTop = vv.offsetTop;
             const nextKeyboardOpen = baselineHeight - nextHeight > KEYBOARD_THRESHOLD_PX;
+            // Issue #649: sin teclado no se publica offsetTop, para que el scroll/rebote no re-renderice.
+            const nextOffsetTop = nextKeyboardOpen ? vv.offsetTop : 0;
 
-            setState((prev) =>
-                prev.height === nextHeight &&
-                prev.offsetTop === nextOffsetTop &&
-                prev.keyboardOpen === nextKeyboardOpen
-                    ? prev
-                    : {
-                          height: nextHeight,
-                          offsetTop: nextOffsetTop,
-                          keyboardOpen: nextKeyboardOpen,
-                      },
-            );
+            // Issue #649: sin cambios no se llama a setState, para evitar renders extra.
+            if (
+                published !== null &&
+                published.height === nextHeight &&
+                published.offsetTop === nextOffsetTop &&
+                published.keyboardOpen === nextKeyboardOpen
+            ) {
+                return;
+            }
+            published = { height: nextHeight, offsetTop: nextOffsetTop, keyboardOpen: nextKeyboardOpen };
+            setState(published);
         };
 
         update();
