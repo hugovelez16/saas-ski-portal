@@ -25,7 +25,7 @@ const UNAVAILABLE = "El asistente no está disponible en este momento. Inténtal
 const TIMEOUT = "La respuesta tarda demasiado, inténtalo de nuevo.";
 const WELCOME = "¿En qué puedo ayudarte?";
 const EXAMPLE_QUESTIONS = [
-    "¿Cómo registro una jornada?",
+    "¿Cómo creo un turno?",
     "¿Cómo cambio de empresa?",
     "¿Dónde veo mis turnos?",
 ] as const;
