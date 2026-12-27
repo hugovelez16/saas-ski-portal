@@ -26,6 +26,16 @@ export type Novedad = {
 
 export const NOVEDADES: Novedad[] = [
     {
+        version: "1.6.0",
+        fecha: "2026-12-27",
+        puntos: [
+            "La aplicación móvil se siente más fluida: hay transiciones entre pantallas y los botones responden al tocarlos.",
+            "Las listas recuerdan dónde estabas al volver desde un detalle y muestran un esqueleto mientras cargan.",
+            "Se respeta la opción de movimiento reducido de tu dispositivo.",
+            "Mejoras internas de funcionamiento.",
+        ],
+    },
+    {
         version: "1.5.0",
         fecha: "2026-12-27",
         puntos: [
@@ -70,6 +80,36 @@ export const NOVEDADES: Novedad[] = [
             "Puedes editar el importe de tus pluses desde la aplicación.",
             "Las horas de tus turnos se ven bien al importar el calendario.",
             "Mejoras de seguridad.",
+        ],
+    },
+    {
+        version: "1.1.1",
+        fecha: "2026-12-13",
+        puntos: [
+            "Los avisos push ya no abren una página de error.",
+            "En el parte diario por monitor vuelve a verse el nombre del monitor en escritorio y el círculo con la inicial se ve más pequeño en el móvil.",
+        ],
+    },
+    {
+        version: "1.1.0",
+        fecha: "2026-12-13",
+        puntos: [
+            "Nuevo selector de fecha en español, empezando en lunes, y selector de rango horario en los calendarios.",
+            "El parte diario se ve más compacto en el móvil.",
+            "Puedes elegir la cuenta de Google con la que entras, y los usuarios de Google pueden crear una contraseña.",
+            "Puedes crear tu cuenta directamente desde la página principal.",
+            "Mejoras en el asistente de ayuda y en el alta de turnos desde el móvil.",
+        ],
+    },
+    {
+        version: "1.0.0",
+        fecha: "2026-12-10",
+        puntos: [
+            "Primera versión estable de la aplicación.",
+            "Avisos push en el móvil.",
+            "Inicio de sesión con Google y botón para mostrar u ocultar la contraseña.",
+            "Asistente de ayuda dentro de la aplicación y guía para instalarla en el iPhone.",
+            "Mensajes de error más claros y en español.",
         ],
     },
 ];
