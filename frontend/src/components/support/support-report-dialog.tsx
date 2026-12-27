@@ -59,7 +59,7 @@ export function SupportReportDialog({
 }: SupportReportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent dismissOutside="if-untouched">
         <SupportReportForm
           errorDetail={errorDetail}
           errorTitle={errorTitle}

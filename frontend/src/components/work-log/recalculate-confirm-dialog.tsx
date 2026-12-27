@@ -46,7 +46,7 @@ export function RecalculateConfirmDialog({
 
     return (
         <Dialog open={open} onOpenChange={(isOpen) => !isOpen && !isSubmitting && onCancel()}>
-            <DialogContent className="sm:max-w-[460px]">
+            <DialogContent variant="alert" className="sm:max-w-[460px]">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>

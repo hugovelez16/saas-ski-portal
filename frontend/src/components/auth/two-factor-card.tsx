@@ -121,7 +121,7 @@ export function TwoFactorCard() {
             </CardContent>
 
             <Dialog open={mode !== null} onOpenChange={(open) => !open && close()}>
-                <DialogContent>
+                <DialogContent dismissOutside="if-untouched">
                     <DialogHeader>
                         <DialogTitle>
                             {mode === "activate" ? "Activar verificación en dos pasos" : "Desactivar verificación en dos pasos"}

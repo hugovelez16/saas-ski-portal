@@ -435,7 +435,7 @@ export default function AuditLogsPage() {
                     if (!open) resetPurgeState();
                 }}
             >
-                <DialogContent>
+                <DialogContent variant="alert">
                     <DialogHeader>
                         <DialogTitle>Purgar registros de auditoría</DialogTitle>
                         <DialogDescription>

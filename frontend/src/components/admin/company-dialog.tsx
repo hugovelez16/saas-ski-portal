@@ -106,7 +106,7 @@ export function CompanyDialog() {
                     Nueva Empresa
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
+            <DialogContent dismissOutside="if-untouched" className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Nueva Empresa</DialogTitle>
                     <DialogDescription>

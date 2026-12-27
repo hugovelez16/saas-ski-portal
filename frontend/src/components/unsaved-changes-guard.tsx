@@ -137,7 +137,7 @@ export function UnsavedChangesGuard() {
 
   return (
     <Dialog open={pending} onOpenChange={(open) => !open && cancelPendingNavigation()}>
-      <DialogContent>
+      <DialogContent variant="alert">
         <DialogHeader>
           <DialogTitle>Cambios sin guardar</DialogTitle>
           <DialogDescription>Si sales ahora, se perderán los cambios que no hayas guardado.</DialogDescription>

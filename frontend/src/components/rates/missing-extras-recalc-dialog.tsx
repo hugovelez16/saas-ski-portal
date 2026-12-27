@@ -159,7 +159,7 @@ export function MissingExtrasRecalcDialog({
                     Recalcular turnos con pluses pendientes
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-[560px]">
+            <DialogContent dismissOutside="if-untouched" className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-[560px]">
                 <DialogHeader>
                     <DialogTitle>Recalcular turnos con pluses pendientes</DialogTitle>
                     <DialogDescription>

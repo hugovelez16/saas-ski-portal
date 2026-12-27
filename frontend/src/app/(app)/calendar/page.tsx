@@ -16,6 +16,7 @@ import {
   workLogToEvent,
 } from "@/components/work-log-calendar";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { WorkLogCard } from "@/components/work-log/work-log-card";
 import { WorkLogDetailSheet } from "@/components/work-log/work-log-detail-sheet";
@@ -55,6 +56,7 @@ export default function CalendarPage() {
   const router = useRouter();
   const { user } = useAuth();
   const isMobile = useMobileLayout();
+  const { confirm, confirmDialog } = useConfirm();
   const { canCreateWorkLog, role, isManaged } = usePermissions();
   const [selectedLogs, setSelectedLogs] = useState<any[]>([]);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -155,7 +157,7 @@ export default function CalendarPage() {
   };
 
   const handleDeleteLog = async (log: WorkLog) => {
-    if (!window.confirm("¿Seguro que quieres eliminar este turno?")) return;
+    if (!(await confirm({ title: "Eliminar turno", description: "¿Seguro que quieres eliminar este turno?" }))) return;
     try {
       await deleteWorkLog(log.id);
       refetchWorkLogs();
@@ -277,6 +279,7 @@ export default function CalendarPage() {
             <span className="hidden" />
           </UserCreateWorkLogDialog>
         )}
+        {confirmDialog}
       </div>
     );
   }

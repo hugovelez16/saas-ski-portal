@@ -374,7 +374,7 @@ export default function LoginPage() {
                   Solicitar acceso
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent dismissOutside="if-untouched">
                 <DialogHeader>
                   <DialogTitle>Solicitar acceso</DialogTitle>
                   <DialogDescription>

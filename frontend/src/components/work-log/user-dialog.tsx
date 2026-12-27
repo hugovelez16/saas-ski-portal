@@ -398,7 +398,7 @@ export function UserCreateWorkLogDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+            <DialogContent dismissOutside="if-untouched" animation="centered" className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{logToEdit ? "Editar registro" : "Añadir registro"}</DialogTitle>
                     <DialogDescription>

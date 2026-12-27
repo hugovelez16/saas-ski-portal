@@ -423,7 +423,7 @@ export function WorklogDefinitionBuilder({
             </div>
 
             <Dialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
-                <DialogContent>
+                <DialogContent variant="alert">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="h-5 w-5 text-amber-500" />
