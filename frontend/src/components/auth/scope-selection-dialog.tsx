@@ -48,11 +48,11 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[500px]">
                 <DialogHeader>
-                    <DialogTitle>Cambiar contexto de trabajo</DialogTitle>
+                    <DialogTitle>Tus empresas</DialogTitle>
                     <DialogDescription>
                         {isPlatformAdmin
-                            ? "Como Administrador, puedes gestionar cualquier empresa, verla en modo solo lectura como gestor o trabajador, o volver al modo principal."
-                            : "Selecciona la empresa con la que deseas operar ahora."}
+                            ? "Como Administrador, puedes elegir cualquier empresa para gestionarla, verla en modo solo lectura como gestor o trabajador, o volver a la vista de administrador."
+                            : "Elige la empresa con la que quieres operar."}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -198,6 +198,7 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                 {!isPlatformAdmin && !user?.isReadOnlyView && (
                     <div className="border-t border-slate-100 pt-3">
                         <NewOwnCompany onCreada={() => onOpenChange(false)} />
+                        <p className="mt-2 text-xs text-muted-foreground">Una empresa creada por ti es solo tuya (empresa autónoma).</p>
                     </div>
                 )}
             </DialogContent>

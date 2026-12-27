@@ -110,24 +110,36 @@ describe("ProfilePage: boton Logout segun el shell (#327)", () => {
         expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
     });
 
-    // Issue #557: "Cambiar contexto" sale de la hoja "Más" y vive en el perfil movil.
-    it("con useMobileLayout=true muestra Cambiar contexto y abre el selector", async () => {
+    // Issue #557: "Cambiar de empresa" (antes "Cambiar contexto", #642) sale de la hoja "Más" y vive en el perfil movil.
+    it("con useMobileLayout=true muestra Cambiar de empresa y abre el selector", async () => {
         layoutState.mobile = true;
 
         renderProfile();
 
-        const button = await screen.findByRole("button", { name: "Cambiar contexto" });
+        const button = await screen.findByRole("button", { name: "Cambiar de empresa" });
         expect(button.className).toContain("min-h-11");
         fireEvent.click(button);
         expect(await screen.findByRole("dialog", { name: "Selector de contexto" })).toBeInTheDocument();
     });
 
-    it("con useMobileLayout=false no muestra Cambiar contexto (esta en el menu lateral)", async () => {
+    // Issue #642: el boton movil del perfil expone "Cambiar de empresa" como texto, title y aria-label.
+    it("con useMobileLayout=true el boton Cambiar de empresa tiene title y aria-label con ese texto", async () => {
+        layoutState.mobile = true;
+
+        renderProfile();
+
+        const button = await screen.findByRole("button", { name: "Cambiar de empresa" });
+        expect(button).toHaveTextContent("Cambiar de empresa");
+        expect(button).toHaveAttribute("title", "Cambiar de empresa");
+        expect(button).toHaveAttribute("aria-label", "Cambiar de empresa");
+    });
+
+    it("con useMobileLayout=false no muestra Cambiar de empresa (esta en el menu lateral)", async () => {
         layoutState.mobile = false;
 
         renderProfile();
 
         expect(await screen.findByText("Datos personales")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Cambiar contexto" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Cambiar de empresa" })).toBeNull();
     });
 });

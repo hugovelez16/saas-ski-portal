@@ -30,6 +30,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- "Cambiar contexto" pasa a llamarse "Cambiar de empresa", el diálogo se titula "Tus empresas" y "Nuevo trabajo" pasa a "Nueva empresa"; el tutorial, el mapa de pantallas y los mensajes hablan de empresa y empresa propia (#642)
 - En móvil (menos de 640 px) los diálogos se muestran como hojas inferiores que se cierran deslizando hacia abajo; los formularios ya rellenados no se cierran al tocar fuera ni al deslizar. Las confirmaciones siguen centradas y las eliminaciones de turnos usan un diálogo propio en lugar del aviso del navegador (#644)
 - El asistente de ayuda responde en lenguaje sencillo, indicando donde pulsar según el rol, el tipo de empresa y el dispositivo; el trabajador no recibe pantallas de gestor ni de administrador y, cuando no sabe, el chat ofrece escribir por WhatsApp a soporte. `POST /api/v2/assistant/ask` admite `device` y devuelve `needs_human` (#621).
 - Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).

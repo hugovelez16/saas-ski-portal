@@ -19,7 +19,7 @@ interface NombreTrabajoFormProps {
     onCancelar: () => void;
 }
 
-/** Formulario comun de nombre de trabajo: crear (vacio) o renombrar (precargado). */
+/** Formulario comun de nombre de empresa: crear (vacio) o renombrar (precargado). */
 function NombreTrabajoForm({ valorInicial, textoEnvio, pendiente, onEnviar, onCancelar }: NombreTrabajoFormProps) {
     const inputId = useId();
     const [nombre, setNombre] = useState(valorInicial);
@@ -35,10 +35,11 @@ function NombreTrabajoForm({ valorInicial, textoEnvio, pendiente, onEnviar, onCa
     return (
         <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1.5">
-                <Label htmlFor={inputId}>Nombre del trabajo</Label>
+                <Label htmlFor={inputId}>Nombre de la empresa</Label>
                 <Input
                     id={inputId}
                     data-sensitive
+                    placeholder="Nombre de la empresa"
                     value={nombre}
                     maxLength={NOMBRE_MAX_LENGTH}
                     autoComplete="off"
@@ -62,7 +63,7 @@ interface NewOwnCompanyProps {
     onCreada: () => void;
 }
 
-/** Crea un trabajo propio (#495) y cambia a el. Visible para usuarios no PA fuera de vista de solo lectura. */
+/** Crea una empresa propia (#495) y cambia a ella. Visible para usuarios no PA fuera de vista de solo lectura. */
 export function NewOwnCompany({ onCreada }: NewOwnCompanyProps) {
     const { switchScope } = useAuth();
     const queryClient = useQueryClient();
@@ -83,7 +84,7 @@ export function NewOwnCompany({ onCreada }: NewOwnCompanyProps) {
     if (!abierto) {
         return (
             <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setAbierto(true)}>
-                Nuevo trabajo
+                Nueva empresa
             </Button>
         );
     }

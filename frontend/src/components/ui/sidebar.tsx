@@ -229,13 +229,15 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                                     </button>
                                 )}
 
-                                <button 
+                                <button
                                     onClick={() => { setIsScopeDialogOpen(true); setMobileOpen(false); }}
+                                    title="Cambiar de empresa"
+                                    aria-label="Cambiar de empresa"
                                     className="flex items-center space-x-3 text-indigo-400 w-full px-3 py-2 hover:bg-white/5 rounded-md transition-colors mb-2"
                                 >
                                     <Building2 size={20} />
                                     <div className="flex flex-col items-start translate-y-[1px] min-w-0 flex-1">
-                                        <span className="text-sm font-medium">Cambiar contexto</span>
+                                        <span className="text-sm font-medium">Cambiar de empresa</span>
                                         <span className="text-[10px] opacity-70 uppercase tracking-tighter truncate w-full text-left">
                                             {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                             {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
@@ -386,12 +388,13 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                             "flex items-center space-x-3 px-3 py-2 text-indigo-400 hover:text-indigo-300 w-full transition-colors mb-2 hover:bg-white/5 rounded-md group",
                             !expanded && "justify-center px-0 mx-auto w-[40px]"
                         )}
-                        title="Cambiar contexto"
+                        title="Cambiar de empresa"
+                        aria-label="Cambiar de empresa"
                     >
                         <Building2 size={20} className="flex-shrink-0" />
                         {expanded && (
                             <div className="flex flex-col items-start min-w-0 flex-1">
-                                <span className="text-sm font-medium">Cambiar contexto</span>
+                                <span className="text-sm font-medium">Cambiar de empresa</span>
                                 <span className="text-[10px] opacity-50 uppercase font-bold tracking-tighter truncate w-full text-left">
                                     {activeCompany ? <span data-sensitive>{activeCompany.name} • </span> : ''}
                                     {getRoleLabel(user?.isPlatformAdmin && !user?.activeRole ? 'admin' : (user?.activeRole || 'worker'))}
