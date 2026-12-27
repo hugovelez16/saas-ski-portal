@@ -2,7 +2,7 @@
 export const dynamic = "force-dynamic";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ChevronDown, ChevronUp, ScrollText, Trash2 } from "lucide-react";
@@ -91,7 +91,7 @@ function JsonBlock({ label, value }: { label: string; value: Record<string, unkn
 }
 
 export default function AuditLogsPage() {
-    const router = useRouter();
+    const router = useNavRouter();
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const { user, loading } = useAuth();

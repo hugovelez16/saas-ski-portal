@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - Las Novedades de cada release son obligatorias: `scripts/check-novedades.mjs` comprueba que `novedades.ts` tenga la entrada de la version, un job de CI lo exige en los PR `chore(release): prepara` y en los PR a `main`, y se anaden las entradas de 1.4.0 y 1.5.0 que faltaban (#694)
+- Transiciones entre pantallas en modo movil con `next-view-transitions` (deslizar al entrar y al volver), regla global de movimiento reducido (solo fundido corto, tambien en Dialog, Sheet y tailwindcss-animate), respuesta inmediata al toque (`:active`, `touch-action: manipulation`), esqueletos de carga en listas y tarjetas y restauracion del scroll al volver a una lista (#645)
 
 ## [1.5.0] - 2026-12-27
 

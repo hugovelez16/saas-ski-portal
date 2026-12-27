@@ -196,3 +196,146 @@
     display: none !important;
   }
 }
+
+/* Issue #645: transiciones de ruta. Por defecto (escritorio) no hay animacion de View Transitions. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+}
+
+/* Issue #645: transicion tipo app en movil. Copia exacta del query de MOBILE_LAYOUT_QUERY. */
+@media (orientation: portrait) and (max-width: 1023px), (orientation: landscape) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+  [data-mobile-shell] > header {
+    view-transition-name: mobile-header;
+  }
+
+  [data-mobile-shell] > nav {
+    view-transition-name: mobile-nav;
+  }
+
+  [data-mobile-content] {
+    view-transition-name: mobile-content;
+  }
+
+  /* Cabecera, barra inferior y fondo fijos: sin animacion propia. */
+  ::view-transition-group(mobile-header),
+  ::view-transition-group(mobile-nav),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  ::view-transition-group(mobile-content) {
+    overflow: clip;
+  }
+
+  /* Adelante: la pantalla entra por la derecha y la anterior sale por la izquierda. */
+  ::view-transition-old(mobile-content) {
+    animation: 250ms ease both nav-slide-out-to-left;
+  }
+
+  ::view-transition-new(mobile-content) {
+    animation: 250ms ease both nav-slide-in-from-right;
+  }
+
+  /* Atras: sentido inverso. */
+  html[data-nav-direction="back"]::view-transition-old(mobile-content) {
+    animation-name: nav-slide-out-to-right;
+  }
+
+  html[data-nav-direction="back"]::view-transition-new(mobile-content) {
+    animation-name: nav-slide-in-from-left;
+  }
+
+  @keyframes nav-slide-in-from-right {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes nav-slide-out-to-left {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(-30%); opacity: 0.6; }
+  }
+
+  @keyframes nav-slide-in-from-left {
+    from { transform: translateX(-30%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes nav-slide-out-to-right {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
+  }
+}
+
+/* Issue #645: respuesta al toque. Los elementos interactivos no esperan el doble toque. */
+@layer base {
+  a,
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+}
+
+/* Issue #645: respuesta visual inmediata al pulsar (escala breve al toque). */
+@layer components {
+  .tap-feedback {
+    touch-action: manipulation;
+    transition: transform 100ms ease-out, background-color 100ms ease-out;
+  }
+
+  .tap-feedback:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Issue #645: movimiento reducido. Va sin capa y al final para ganar a las reglas anteriores. */
+@media (prefers-reduced-motion: reduce) {
+  /* Dialog, Sheet y tailwindcss-animate: sin desplazamiento ni escala, solo fundido corto. */
+  .animate-in,
+  .animate-out {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+    animation-duration: 150ms !important;
+  }
+
+  @keyframes nav-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes nav-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  /* Transiciones de ruta: solo fundido en ambas direcciones. */
+  ::view-transition-old(root),
+  ::view-transition-old(mobile-content),
+  html[data-nav-direction="back"]::view-transition-old(mobile-content) {
+    animation: 150ms ease both nav-fade-out;
+  }
+
+  ::view-transition-new(root),
+  ::view-transition-new(mobile-content),
+  html[data-nav-direction="back"]::view-transition-new(mobile-content) {
+    animation: 150ms ease both nav-fade-in;
+  }
+
+  /* Sin escala al pulsar. */
+  .tap-feedback:active {
+    transform: none;
+  }
+}

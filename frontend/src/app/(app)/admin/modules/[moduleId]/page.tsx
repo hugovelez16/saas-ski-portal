@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getModule, updateModule } from "@/lib/api/v2/modules";
 import { getSubscriptions, createSubscription, updateSubscription } from "@/lib/api/v2/modules";
@@ -22,7 +22,7 @@ import { useMobileLayout } from "@/hooks/use-mobile-layout";
 
 export default function ModuleDetailPage({ params }: { params: Promise<{ moduleId: string }> }) {
     const { moduleId } = use(params);
-    const router = useRouter();
+    const router = useNavRouter();
     const queryClient = useQueryClient();
     const isMobileLayout = useMobileLayout();
 

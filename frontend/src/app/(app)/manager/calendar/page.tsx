@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours, format, startOfDay } from "date-fns";
 import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 import {
@@ -44,7 +45,7 @@ export default function ManagerCalendarPage() {
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
     const { confirm, confirmDialog } = useConfirm();
-    const router = useRouter();
+    const router = useNavRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { canCreateWorkLog, role } = usePermissions();

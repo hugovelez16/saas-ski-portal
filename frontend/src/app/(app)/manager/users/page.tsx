@@ -10,10 +10,12 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { Badge } from "@/components/ui/badge";
 import { Users, GripVertical } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/hooks/use-nav-router";
 import { useAuth } from "@/context/AuthContext";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
+// Issue #645: esqueleto de lista durante la carga.
+import { ListSkeleton } from "@/components/ui/skeletons";
 import { CompanyInvitationsSection } from "@/components/company/company-invitations-section";
 import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
@@ -70,7 +72,7 @@ function SortableUserItem({ user }: { user: any }) {
 }
 
 export default function ManagerUsersPage() {
-    const router = useRouter();
+    const router = useNavRouter();
     const { user: currentUser } = useAuth();
 
     const { toast } = useToast();
@@ -265,7 +267,8 @@ export default function ManagerUsersPage() {
     ];
 
     if (isLoading) {
-        return <div className="p-8">Cargando gestión de usuarios...</div>;
+        // Issue #645: esqueleto de lista en lugar de texto de carga.
+        return <div className="p-8"><ListSkeleton rows={5} /></div>;
     }
 
     return (

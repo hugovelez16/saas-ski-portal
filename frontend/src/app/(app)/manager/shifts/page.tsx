@@ -17,7 +17,9 @@ import {
     TableRow,
 } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Loader2, ArrowUp, ArrowDown, ArrowUpDown, User as UserIcon, Calendar, Sparkles, Moon } from "lucide-react";
+import { ArrowUp, ArrowDown, ArrowUpDown, User as UserIcon, Calendar, Sparkles, Moon } from "lucide-react";
+// Issue #645: esqueleto de lista durante la carga.
+import { ListSkeleton } from "@/components/ui/skeletons";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { Badge } from "@/components/ui/badge";
@@ -94,7 +96,8 @@ export default function ManagerShiftsPage() {
 
 
     if (loadingCompanies) {
-        return <div className="p-8 flex items-center justify-center text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Cargando empresas...</div>;
+        // Issue #645: esqueleto de lista en lugar de texto de carga.
+        return <div className="p-8"><ListSkeleton rows={5} /></div>;
     }
 
     const filterConfig: FilterConfig[] = [
