@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
+
 ## [1.4.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer
