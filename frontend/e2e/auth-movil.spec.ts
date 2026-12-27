@@ -62,16 +62,22 @@ for (const route of FORM_ROUTES) {
         await expect(shell.getByAltText("Logo de Vesotel")).toHaveClass(/h-10/);
         await expect(lastInput).toBeInViewport();
 
-        // La pagina debe poder desplazarse: al ir al final, el scroll avanza.
-        const scrollInfo = await page.evaluate(() => {
-            window.scrollTo(0, document.documentElement.scrollHeight);
+        // #631: el scroll lo tiene el contenedor [data-testid="auth-shell"], no window.
+        // Al ir al final del contenedor avanza su scrollTop y el documento no se mueve.
+        const scrollInfo = await shell.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
             return {
-                scrollY: window.scrollY,
-                maxScroll: document.documentElement.scrollHeight - window.innerHeight,
+                scrollTop: el.scrollTop,
+                maxScroll: el.scrollHeight - el.clientHeight,
+                windowScrollY: window.scrollY,
             };
         });
         expect(scrollInfo.maxScroll).toBeGreaterThan(0);
-        expect(scrollInfo.scrollY).toBeGreaterThan(0);
-        expect(scrollInfo.scrollY).toBeGreaterThanOrEqual(scrollInfo.maxScroll - 1);
+        expect(scrollInfo.scrollTop).toBeGreaterThan(0);
+        expect(scrollInfo.scrollTop).toBeGreaterThanOrEqual(scrollInfo.maxScroll - 1);
+        expect(scrollInfo.windowScrollY).toBe(0);
+
+        // El boton de envio del formulario debe seguir alcanzable con el teclado abierto.
+        await expect(shell.locator('button[type="submit"]')).toBeInViewport();
     });
 }

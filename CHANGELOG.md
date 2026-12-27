@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- Script idempotente `backend/scripts/seed_managed_company.py` que crea la empresa gestionada de prueba `Escuela Gestionada de Prueba` (un gestor, tres monitores y turnos del mes en las tres unidades), con `--dry-run`, contraseñas generadas al ejecutar, bloqueo en produccion y guia en `docs/operaciones/datos-de-prueba.md` (#494)
 - Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
 
 ### Cambiado
@@ -39,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).
 - Campos de fecha y hora en Safari de iPhone: una regla comun en `globals.css` alinea el valor de los campos `date`, `time`, `datetime-local` y `month` (centrado vertical y a la izquierda, sin hueco inferior), con lo que el filtro movil de turnos ("Desde" y "Hasta") deja de verse roto (#615).
 - Chat del asistente de ayuda: tras un error se conserva el texto y se puede reintentar; la conversacion se mantiene al navegar o recargar (se borra al cerrar sesion) y hay boton "Nueva conversación"; las respuestas largas se muestran desde su inicio; aviso de espera agotada a los 50 s (el backend corta a los 45 s por defecto) y contador de caracteres (#622)
+- Pantallas de acceso en iPhone: con el teclado abierto la tarjeta se desplaza dentro de su propio contenedor (ajustado al viewport visual) y el documento queda fijo, de modo que se llega al checkbox de terminos y al boton principal sin temblores (#631).
 
 ## [1.4.0] - 2026-12-27
 
