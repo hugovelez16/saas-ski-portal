@@ -87,7 +87,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa o de rol.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa o de rol, creas un trabajo propio o renombras el activo si es un trabajo propio.",
             target: CONTEXT,
         },
         {
@@ -119,7 +119,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Desde tu perfil puedes cambiar de empresa.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa, creas un trabajo propio o renombras el activo si es un trabajo propio.",
             target: CONTEXT,
         },
         {
@@ -175,6 +175,9 @@ const MOBILE_ASSISTANT_STEP: TutorialStep = {
     target: HELP_BUTTON,
 };
 
+const MOBILE_MORE_CONTEXT_DESCRIPTION =
+    "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión. En tu perfil, «Cambiar contexto» te deja crear un trabajo propio y renombrar el activo si es un trabajo propio.";
+
 const INSTALL_IPHONE_SAFARI_STEP: TutorialStep = {
     id: INSTALL_IPHONE_STEP_ID,
     title: "Instala la aplicación en tu iPhone",
@@ -229,7 +232,9 @@ export function getTutorialSteps(
         steps = [
             byId("welcome"),
             MOBILE_NAV_STEPS[key],
-            MOBILE_MORE_STEP,
+            key === "admin"
+                ? MOBILE_MORE_STEP
+                : { ...MOBILE_MORE_STEP, description: MOBILE_MORE_CONTEXT_DESCRIPTION },
             byId("content"),
             MOBILE_ASSISTANT_STEP,
             HELP_STEP,
