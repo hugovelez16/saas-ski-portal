@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Calendario del gestor: en "ver como" (modo solo lectura) ya no se muestra el botón "Añadir Registro" (#518)
 - Nombre de empresa: el alta y el renombrado rechazan con 422 los caracteres de control (NUL, saltos de línea, tabulador y resto de la categoría Unicode `Cc`) (#534)
 - Alta de turno: los campos obligatorios vacíos muestran su error bajo el campo y reciben el foco; la fecha de hoy viene por defecto, el tipo y las horas se sugieren a partir de los últimos turnos del usuario, y "Opciones" pasa a llamarse "Pluses" (#561)
 - Tests del frontend: las pruebas de Mis tarifas esperan a que las tarifas estén cargadas en el formulario antes de leerlo o editarlo, y dejan de fallar de forma intermitente con la máquina cargada (#515)

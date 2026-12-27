@@ -258,9 +258,11 @@ export default function ManagerCalendarPage() {
                         </Select>
                     </div>
 
-                    <Button onClick={() => { setSelectedUserIdForCreate(null); setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
-                        Añadir Registro
-                    </Button>
+                    {canCreateWorkLog && (
+                        <Button onClick={() => { setSelectedUserIdForCreate(null); setSelectedDate(null); setIsCreateOpen(true); }} className="bg-indigo-600 hover:bg-indigo-700 shadow-md">
+                            Añadir Registro
+                        </Button>
+                    )}
                 </div>
             </div>
 
