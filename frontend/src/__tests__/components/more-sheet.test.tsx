@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     openSupportReport: vi.fn(),
     startTutorial: vi.fn(),
     startTutorialAtStep: vi.fn(),
+    abrirNovedades: vi.fn(),
 }));
 
 let mockPushEnv: {
@@ -50,6 +51,11 @@ vi.mock("@/lib/api/companies", () => ({
 
 vi.mock("@/components/support/support-report-context", () => ({
     useSupportReport: () => ({ openSupportReport: mocks.openSupportReport }),
+}));
+
+// Issue #614: la fila Novedades llama a abrirNovedades del contexto.
+vi.mock("@/context/NovedadesContext", () => ({
+    useNovedades: () => ({ abrirNovedades: mocks.abrirNovedades, hayNovedadesNuevas: false }),
 }));
 
 vi.mock("@/components/help/tutorial", () => ({
@@ -104,6 +110,22 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
         expect(within(ayuda).getByRole("button", { name: "Soporte" })).toBeInTheDocument();
     });
 
+    // Issue #614: la fila Novedades va en el grupo Ayuda, entre Ayuda y Soporte.
+    it("el grupo Ayuda contiene Novedades entre Ayuda y Soporte", () => {
+        renderSheet();
+
+        const nombres = within(group("Ayuda"))
+            .getAllByRole("button")
+            .map((el) => el.textContent?.trim());
+        const posAyuda = nombres.indexOf("Ayuda");
+        const posNovedades = nombres.indexOf("Novedades");
+        const posSoporte = nombres.indexOf("Soporte");
+
+        expect(posNovedades).toBeGreaterThanOrEqual(0);
+        expect(posAyuda).toBeLessThan(posNovedades);
+        expect(posNovedades).toBeLessThan(posSoporte);
+    });
+
     // Issue #557: filas movidas al perfil y al boton flotante de ayuda.
     it.each(["Cambiar contexto", "Asistente", "WhatsApp", "Información legal"])(
         "ya no muestra la fila %s",
@@ -116,7 +138,8 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
     );
 
     // Issue #557: trabajador (4 secciones) y gestor con todos los modulos (7) caben sin scroll.
-    it.each([4, 7])("con %i secciones la hoja tiene como mucho 12 filas", (count) => {
+    // Issue #614: la fila Novedades sube el limite de 12 a 13 (el recuento incluye el boton Cerrar).
+    it.each([4, 7])("con %i secciones la hoja tiene como mucho 13 filas", (count) => {
         const items = Array.from({ length: count }, (_, i) => ({
             href: `/seccion-${i}`,
             label: `Seccion ${i}`,
@@ -132,7 +155,7 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
         const dialog = screen.getByRole("dialog");
         const rows = within(dialog).queryAllByRole("link").length +
             within(dialog).queryAllByRole("button").filter((b) => b.className.includes("min-h-11")).length;
-        expect(rows).toBeLessThanOrEqual(12);
+        expect(rows).toBeLessThanOrEqual(13);
     });
 
     // Issue #327: el grupo Sesión contiene solo Cerrar sesión.
@@ -175,6 +198,24 @@ describe("MoreSheet: acciones (#327)", () => {
         fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Soporte" }));
 
         expect(mocks.openSupportReport).toHaveBeenCalledTimes(1);
+    });
+
+    // Issue #614: Novedades cierra la hoja y abre las novedades tras un setTimeout(0).
+    it("pulsar Novedades cierra la hoja y abre las novedades", () => {
+        vi.useFakeTimers();
+        try {
+            const { onOpenChange } = renderSheet();
+
+            fireEvent.click(within(group("Ayuda")).getByRole("button", { name: "Novedades" }));
+
+            expect(onOpenChange).toHaveBeenCalledWith(false);
+            act(() => {
+                vi.runAllTimers();
+            });
+            expect(mocks.abrirNovedades).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     // Issue #327: Cerrar sesión cierra la sesion y se muestra en rojo.

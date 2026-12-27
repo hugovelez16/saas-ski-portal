@@ -10,6 +10,7 @@ import { PostHogProvider } from "posthog-js/react";
 import { Toaster } from "@/components/ui/toaster";
 import { ToastAction } from "@/components/ui/toast";
 import { SupportReportProvider, useSupportReport } from "@/components/support/support-report-context";
+import { NovedadesProvider } from "@/context/NovedadesContext";
 import { useToast } from "@/hooks/use-toast";
 import { setErrorNotifier, type ErrorNotification } from "@/lib/api";
 import {
@@ -240,10 +241,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <PostHogInit>
       <QueryClientProvider client={queryClient}>
         <SupportReportProvider>
-          {children}
-          <ApiErrorNotifier />
-          <Toaster />
-          <SonnerToaster />
+          <NovedadesProvider>
+            {children}
+            <ApiErrorNotifier />
+            <Toaster />
+            <SonnerToaster />
+          </NovedadesProvider>
         </SupportReportProvider>
       </QueryClientProvider>
     </PostHogInit>
