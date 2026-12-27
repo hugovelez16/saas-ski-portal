@@ -144,7 +144,7 @@ test.describe("dashboard worker movil", () => {
         await page.goto("/dashboard");
         await page.waitForLoadState("networkidle");
 
-        for (const label of ["Horas del mes", "Turnos", "Cobrado", "Pendiente"]) {
+        for (const label of ["Horas del mes", "Turnos del mes", "Ingresos del mes", "Días de actividad"]) {
             await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
         }
         await expect(page.getByRole("table")).toHaveCount(0);
