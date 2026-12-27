@@ -50,7 +50,7 @@ export interface ExtraFormEntry {
 export type ExtrasFormValues = Record<string, Record<string, ExtraFormEntry>>;
 
 type RatesConfigLike = Record<string, any> | null | undefined;
-/** `options` llega como cadenas (formato antiguo) u objetos `{ name, per_unit }`; se normaliza al leer. */
+/** `options` son objetos `{ name, per_unit }`; se normaliza al leer. */
 type DefinitionsLike = Record<string, { label?: unknown; options?: unknown } | undefined> | null | undefined;
 
 /**

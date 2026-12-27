@@ -282,15 +282,6 @@ class WorklogDefinition(BaseModel):
     options: list[WorklogOption] = Field(default_factory=list)
     is_active: Annotated[bool, Strict()] = True
 
-    @field_validator("options", mode="before")
-    @classmethod
-    def _coerce_legacy_options(cls, value: Any) -> Any:
-        # Compatibilidad transitoria de #484: una cadena antigua se lee como plus fijo.
-        # Cuando la migracion b7e1a0d1001f este aplicada en todos los entornos, se puede retirar.
-        if isinstance(value, list):
-            return [{"name": item, "per_unit": False} if isinstance(item, str) else item for item in value]
-        return value
-
     @field_validator("options", mode="after")
     @classmethod
     def _merge_duplicate_options(cls, value: list[WorklogOption]) -> list[WorklogOption]:

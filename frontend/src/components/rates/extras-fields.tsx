@@ -6,7 +6,7 @@ import { parseRateInputValue, type ExtraFormEntry } from "@/lib/utils/rate-form"
 import { normalizeWorklogOptions, perUnitLabel } from "@/lib/worklog-definitions";
 
 interface ExtrasFieldsProps {
-    /** Opciones (pluses) del tipo de turno: cadenas u objetos `{ name, per_unit }`. Sin opciones no se muestra nada. */
+    /** Opciones (pluses) del tipo de turno: objetos `{ name, per_unit }`. Sin opciones no se muestra nada. */
     options: unknown;
     /** Unidad del tipo de turno (`hours`, `days`, `fixed`). Solo afecta al texto del modo por unidad. */
     unit?: string;

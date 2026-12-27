@@ -28,7 +28,10 @@ const company = {
             label: 'Clase particular',
             unit: 'hours',
             fields: ['alumno', 'nivel'],
-            options: ['coordinacion', 'nocturno'],
+            options: [
+                { name: 'coordinacion', per_unit: false },
+                { name: 'nocturno', per_unit: false },
+            ],
         },
     },
     createdAt: '',

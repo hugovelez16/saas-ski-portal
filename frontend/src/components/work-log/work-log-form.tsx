@@ -121,7 +121,7 @@ export function WorkLogForm({ formData, setFormData, logType, setLogType, compan
         setFormData(prev => ({ ...prev, [name]: checked }));
     };
 
-    // Pluses del tipo de turno; la API puede devolver cadenas u objetos { name, per_unit }.
+    // Pluses del tipo de turno, objetos { name, per_unit } normalizados.
     const pluses = normalizeWorklogOptions(currentDefinition?.options);
 
     const isRange = currentDefinition?.unit === "days"; // unidad en dias: el turno es un rango de fechas

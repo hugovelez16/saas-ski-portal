@@ -47,18 +47,14 @@ export interface WorklogOption {
 }
 
 /**
- * Normaliza las `options` de un tipo de turno. La API puede devolver cadenas (formato antiguo)
- * u objetos `{ name, per_unit }`. Una cadena se toma como fija (`per_unit` false); un objeto
- * solo es por unidad si `per_unit === true`. Se ignora lo que no tenga un nombre no vacio.
+ * Normaliza las `options` de un tipo de turno a objetos `{ name, per_unit }`. Solo se aceptan
+ * objetos; un objeto es por unidad si `per_unit === true`. Las cadenas se ignoran, y tambien
+ * lo que no tenga un nombre no vacio.
  */
 export function normalizeWorklogOptions(options: unknown): WorklogOption[] {
     if (!Array.isArray(options)) return [];
     const result: WorklogOption[] = [];
     for (const item of options) {
-        if (typeof item === "string") {
-            if (item.trim() !== "") result.push({ name: item, per_unit: false });
-            continue;
-        }
         if (item && typeof item === "object") {
             const name = (item as { name?: unknown }).name;
             if (typeof name === "string" && name.trim() !== "") {

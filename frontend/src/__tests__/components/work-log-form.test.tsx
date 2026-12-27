@@ -95,15 +95,23 @@ describe('WorkLogForm sin tipos de turno activos (#338)', () => {
         expect(screen.getAllByRole('radio')).toHaveLength(1);
     });
 
-    // R-TAR-17: un plus (option) se pinta como switch con su nombre, en cadenas (formato antiguo)
-    it('con options en cadenas pinta un switch por plus', () => {
-        renderForm({ clase: { ...hours, options: ['Nocturnidad', 'Festivo'] } });
+    // R-TAR-17: un plus (option) se pinta como switch con su nombre
+    it('con options en objeto {name, per_unit} pinta un switch por plus', () => {
+        renderForm({
+            clase: {
+                ...hours,
+                options: [
+                    { name: 'Nocturnidad', per_unit: false },
+                    { name: 'Festivo', per_unit: false },
+                ],
+            },
+        });
 
         expect(screen.getByRole('switch', { name: 'Nocturnidad' })).toBeInTheDocument();
         expect(screen.getByRole('switch', { name: 'Festivo' })).toBeInTheDocument();
     });
 
-    // R-TAR-17: un plus en objeto {name, per_unit} se pinta igual que una cadena
+    // R-TAR-17: un plus en objeto {name, per_unit} se pinta como switch con su nombre
     it('con options en objetos pinta un switch por plus con su nombre', () => {
         renderForm({
             clase: {
