@@ -250,7 +250,7 @@ jobs:
   # PR no corre, para no bloquear a `develop` mientras acumula la version siguiente.
   novedades:
     name: Novedades de la version
-    if: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.event.pull_request.title, 'chore(release): prepara')) }}
+    if: "${{ github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.event.pull_request.title, 'chore(release): prepara')) }}"
     runs-on: ubuntu-latest
     permissions:
       contents: read
