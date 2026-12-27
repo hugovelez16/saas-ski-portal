@@ -27,19 +27,22 @@ class SqlAlchemyWorkLogRepository(WorkLogRepositoryPort):
         orm_log = self.db.query(models.WorkLog).filter(models.WorkLog.id == log_id).first()
         return SqlAlchemyWorkLogMapper.to_domain(orm_log) if orm_log else None
 
-    async def get_in_company(self, log_id: str, company_id: str | None) -> WorkLog | None:
-        orm_log = self._in_company(log_id, company_id).first()
+    async def get_in_company(self, log_id: str, company_id: str | None, *, for_update: bool = False) -> WorkLog | None:
+        query = self._in_company(log_id, company_id)
+        if for_update:
+            query = query.with_for_update().populate_existing()
+        orm_log = query.first()
         return SqlAlchemyWorkLogMapper.to_domain(orm_log) if orm_log else None
 
-    async def list_group(self, company_id: str | None, group_id: str) -> list[WorkLog]:
-        orm_logs = (
-            self.db.query(models.WorkLog)
-            .filter(
-                models.WorkLog.company_id == company_id,
-                models.WorkLog.extra_data["group_id"].as_string() == str(group_id),
-            )
-            .all()
+    async def list_group(self, company_id: str | None, group_id: str, *, for_update: bool = False) -> list[WorkLog]:
+        query = self.db.query(models.WorkLog).filter(
+            models.WorkLog.company_id == company_id,
+            models.WorkLog.extra_data["group_id"].as_string() == str(group_id),
         )
+        if for_update:
+            # Orden de bloqueo por id ascendente (ver comentario sobre la clase del puerto).
+            query = query.with_for_update().populate_existing().order_by(models.WorkLog.id)
+        orm_logs = query.all()
         return [SqlAlchemyWorkLogMapper.to_domain(log) for log in orm_logs]
 
     async def list_member_range(
@@ -51,10 +54,20 @@ class SqlAlchemyWorkLogRepository(WorkLogRepositoryPort):
             models.WorkLog.end_date >= start_date,
             models.WorkLog.start_date <= end_date,
         )
-        if for_update:
-            # Bloquea las filas y refresca el estado ya leido en la sesion (mismo patron que la membresia).
-            query = query.with_for_update().populate_existing()
-        orm_logs = query.order_by(models.WorkLog.start_date, models.WorkLog.start_time, models.WorkLog.id).all()
+        if not for_update:
+            orm_logs = query.order_by(models.WorkLog.start_date, models.WorkLog.start_time, models.WorkLog.id).all()
+            return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
+        # Bloqueo en orden de id ascendente (#591); despues se relee esas filas en el orden de fechas
+        locked_ids = [o.id for o in query.order_by(models.WorkLog.id).with_for_update().all()]
+        if not locked_ids:
+            return []
+        orm_logs = (
+            self.db.query(models.WorkLog)
+            .filter(models.WorkLog.id.in_(locked_ids))
+            .populate_existing()
+            .order_by(models.WorkLog.start_date, models.WorkLog.start_time, models.WorkLog.id)
+            .all()
+        )
         return [SqlAlchemyWorkLogMapper.to_domain(o) for o in orm_logs]
 
     async def release_locks(self) -> None:
