@@ -20,10 +20,12 @@ import {
 } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+// Issue #645: esqueletos de carga para la lista de turnos.
+import { ListSkeleton } from "@/components/ui/skeletons";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { format, parseISO } from 'date-fns';
 import { es } from "date-fns/locale";
-import { Loader2, PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
+import { PlusCircle, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, Moon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { subscribeWorkLogsChanged } from "@/lib/work-log-events";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
@@ -490,9 +492,8 @@ export default function ListPage() {
         </section>
 
         {isLoadingLogs ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-slate-900" />
-          </div>
+          // Issue #645: esqueleto de tarjetas en lugar de spinner mientras carga.
+          <ListSkeleton rows={4} className="py-2" />
         ) : loadError ? (
           <p role="alert" data-sensitive className="rounded-[14px] border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
             {loadError}
@@ -640,8 +641,9 @@ export default function ListPage() {
           <TableBody>
             {isLoadingLogs ? (
               <TableRow>
-                <TableCell colSpan={totalCols} className="text-center py-12">
-                  <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                <TableCell colSpan={totalCols} className="py-4">
+                  {/* Issue #645: esqueleto de filas mientras carga. */}
+                  <ListSkeleton rows={4} />
                 </TableCell>
               </TableRow>
             ) : loadError ? (
@@ -690,7 +692,7 @@ export default function ListPage() {
                 }
 
                 acc.push(
-                  <TableRow key={log.id} onClick={() => handleRowClick(log)} className="cursor-pointer transition-colors hover:bg-slate-200 dark:hover:bg-slate-700 even:bg-slate-100 dark:even:bg-slate-800">
+                  <TableRow key={log.id} onClick={() => handleRowClick(log)} className="tap-feedback cursor-pointer transition-[color,background-color,transform] hover:bg-slate-200 active:bg-slate-100 dark:hover:bg-slate-700 even:bg-slate-100 dark:even:bg-slate-800">
                     <TableCell className="py-2">
                       <div className="flex items-center gap-2">
                         <span className="font-medium whitespace-nowrap">

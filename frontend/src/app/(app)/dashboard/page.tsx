@@ -3,7 +3,9 @@ export const dynamic = "force-dynamic";
 
 import { useAuth } from "@/context/AuthContext"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Loader2, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+// Issue #645: esqueleto de carga en lugar de spinner.
+import { CardSkeleton } from "@/components/ui/skeletons"
 import { useRouter } from "next/navigation"
 import { format, subMonths, addMonths, startOfMonth, endOfMonth } from "date-fns"
 import { es } from "date-fns/locale"
@@ -85,7 +87,7 @@ export default function DashboardPage() {
   if (loading || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin" />
+        <CardSkeleton className="w-full max-w-md" />
       </div>
     )
   }
