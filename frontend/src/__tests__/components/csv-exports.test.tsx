@@ -4,7 +4,6 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { mkConfig, generateCsv } from 'export-to-csv';
 import { ExportLogsDialog } from '@/components/work-log/export-dialog';
-import { ReportGenerationDialog } from '@/components/work-log/report-generation-dialog';
 import { CompanyDashboard } from '@/components/manager/company-dashboard';
 import BillingPage from '@/app/(app)/manager/billing/BillingPageClient';
 import { getAllWorkLogs, getBillingSummary } from '@/lib/api/v2/work-log-queries';
@@ -150,42 +149,6 @@ describe('Exportaciones CSV', () => {
         exportLogs([{ ...log, companyId: crypto.randomUUID() }]);
 
         expect(captured.rows[0]).toMatchObject({ Empresa: 'Desconocida' });
-    });
-
-    it('informe por mes: separador ";", coma decimal y textos saneados', async () => {
-        renderWithQuery(<ReportGenerationDialog companies={[company] as never} open onOpenChange={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: /Generar Informe/ }));
-
-        await waitFor(() => expect(generateCsv).toHaveBeenCalled());
-        expect(lastConfig()).toMatchObject({ fieldSeparator: ';' });
-        // Issue #512: importes desde grossAmount/netAmount; sin columna Total
-        expect(captured.rows[0]).toMatchObject({
-            Tipo: "'@Particular",
-            'Descripción': `'=HYPERLINK("x")`,
-            Horas: '1,50',
-            Tarifa: '27,00',
-            Importe_Bruto: '50,25',
-            Importe_Neto: '40,50',
-            Cliente: "'+cliente",
-            Empresa: "'=Escuela",
-        });
-        expect(captured.rows[0]).not.toHaveProperty('Total');
-    });
-
-    it('informe por mes: celdas vacias si duracion e importes son null y 0,00 si son cero', async () => {
-        // Issue #512: null se exporta como celda vacia; cero como 0,00
-        vi.mocked(getAllWorkLogs).mockResolvedValue([
-            { ...log, description: 'sin importes', duration: null, grossAmount: null, netAmount: null },
-            { ...log, description: 'cero', grossAmount: 0, netAmount: 0 },
-        ] as never);
-        renderWithQuery(<ReportGenerationDialog companies={[company] as never} open onOpenChange={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: /Generar Informe/ }));
-
-        await waitFor(() => expect(generateCsv).toHaveBeenCalled());
-        const sinImportes = captured.rows.find((r) => r['Descripción'] === 'sin importes');
-        const cero = captured.rows.find((r) => r['Descripción'] === 'cero');
-        expect(sinImportes).toMatchObject({ Horas: '', Importe_Bruto: '', Importe_Neto: '' });
-        expect(cero).toMatchObject({ Importe_Bruto: '0,00', Importe_Neto: '0,00' });
     });
 
     it('panel de empresa: separador ";", coma decimal y textos saneados', async () => {

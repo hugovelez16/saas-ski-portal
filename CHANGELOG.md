@@ -56,6 +56,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Móvil en horizontal: el teléfono mantiene el shell móvil con barra inferior compacta y botón de crear turno en lugar del diseño de escritorio (#562)
 - Móvil: toda pantalla fuera de la barra inferior, los textos legales y las pantallas de acceso (incluido el código 2FA) tienen una salida visible para volver; las hojas inferiores se cierran al deslizar hacia abajo, y los diálogos de alta de usuario y de tarifas permiten llegar al botón de guardar con el teclado abierto (#532)
 
+### Eliminado
+
+- Frontend: se borra el componente `ReportGenerationDialog`, que no se usaba en ninguna pantalla, junto con sus dos tests del informe por mes (#571)
+
 ### Seguridad
 
 - La API exige el cambio de contraseña obligatorio: con el cambio pendiente responde 403 a todo salvo consultar el usuario propio, cambiar la contraseña, renovar la sesión y cerrarla; la suplantación de solo lectura no se bloquea, y la pantalla de cambio se muestra aunque no se hayan cargado las empresas del usuario (#535)
