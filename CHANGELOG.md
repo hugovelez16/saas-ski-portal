@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+### Tipo de Cambio SemVer
+
+MINOR: novedades de cada version, recalculo de turnos sin plus, cantidad por plus, mejoras de la experiencia movil (horizontal, volver atras, teclado) y correcciones de avisos, pluses y ver como.
+
 ### Anadido
 
 - Documentación de los trabajos propios: el tutorial guiado, el mapa de pantallas, el glosario y los planes explican cómo crear y renombrar un trabajo propio (máximo 5 activos) y que el informe propio es gratis (#543)
