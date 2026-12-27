@@ -205,7 +205,7 @@ describe('Companies API Client', () => {
     // Issue #466 (R-ACC-72): PUT de tipos de turno y pluses al endpoint propio del manager y del worker unico
     it('updateWorklogDefinitions should PUT /v2/companies/{id}/worklog-definitions with snake_case body and return response.data', async () => {
         const worklogDefinitions = {
-            particular: { label: 'Particular', unit: 'hours', options: ['Nocturnidad'], is_active: true },
+            particular: { label: 'Particular', unit: 'hours', options: [{ name: 'Nocturnidad', per_unit: false }], is_active: true },
         };
         (mockedApi.put as any).mockResolvedValueOnce({ data: { worklog_definitions: worklogDefinitions } });
 

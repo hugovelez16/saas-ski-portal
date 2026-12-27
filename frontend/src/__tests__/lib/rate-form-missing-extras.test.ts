@@ -78,10 +78,16 @@ describe("findExtrasWithoutAmount: pluses sin importe (#563)", () => {
         expect(findExtrasWithoutAmount(definitions, {})).toEqual([]);
     });
 
-    // Issue #563: opciones en formato antiguo (cadenas) se normalizan igual
-    it("acepta opciones como cadenas antiguas", () => {
+    // Issue #563: opciones como objetos {name, per_unit}; los extras sin importe se detectan por name
+    it("acepta opciones como objetos {name, per_unit}", () => {
         const definitions = {
-            tarde: { label: "Tarde", options: ["Nocturnidad", "Festivo"] },
+            tarde: {
+                label: "Tarde",
+                options: [
+                    { name: "Nocturnidad", per_unit: false },
+                    { name: "Festivo", per_unit: false },
+                ],
+            },
         };
         const extras = { tarde: { Nocturnidad: { value: 10 } } };
 

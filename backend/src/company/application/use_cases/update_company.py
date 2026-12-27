@@ -13,9 +13,7 @@ from src.shared.domain.domain_exceptions import ConflictException, EntityNotFoun
 
 
 def _normalize_option(option: Any) -> Any:
-    """Forma comparable de un plus: cadena -> {name, per_unit: False}; objeto sin per_unit -> per_unit False (R-TAR-17)."""
-    if isinstance(option, str):
-        return {"name": option, "per_unit": False}
+    """Forma comparable de un plus: objeto sin per_unit -> per_unit False (R-TAR-17)."""
     if isinstance(option, dict) and "per_unit" not in option:
         return {**option, "per_unit": False}
     return option

@@ -171,8 +171,8 @@ export interface DailyReportLog {
 export interface DailyReportWorkType {
     label: string;
     unit: string;
-    /** Pluses: cadenas (formato antiguo) u objetos { name, per_unit }. Normalizar con normalizeWorklogOptions. */
-    options?: Array<string | WorklogOption>;
+    /** Pluses: objetos { name, per_unit }. Normalizar con normalizeWorklogOptions. */
+    options?: WorklogOption[];
     is_active?: boolean;
     [key: string]: unknown;
 }

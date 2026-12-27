@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- Tipos de turno: `options` solo admite objetos `{ name, per_unit }`; una cadena se rechaza con 422 y se retira la compatibilidad transitoria de #484. Los turnos con `calculation_snapshot` antiguo no cambian (#488).
+
 ### Corregido
 
 - Suplantacion y PostHog: las demas pestanas abiertas dejan de grabar al iniciar una suplantacion (aviso entre pestanas y revalidacion de `/v2/me` al recuperar el foco), y una sesion suplantada no llama a `posthog.identify` ni envia eventos (#509).

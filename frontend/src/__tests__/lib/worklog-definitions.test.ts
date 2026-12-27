@@ -155,9 +155,9 @@ describe('normalizeWorklogOptions (R-TAR-17)', () => {
         expect(normalizeWorklogOptions(options)).toEqual([]);
     });
 
-    // R-TAR-17: una cadena (formato antiguo) es un plus fijo por turno
-    it('convierte una cadena en un plus fijo por turno', () => {
-        expect(normalizeWorklogOptions(['festivo'])).toEqual([{ name: 'festivo', per_unit: false }]);
+    // R-TAR-17: una cadena (formato retirado) se ignora; no produce plus
+    it('ignora una cadena y no la convierte en plus', () => {
+        expect(normalizeWorklogOptions(['festivo'])).toEqual([]);
     });
 
     // R-TAR-17: un objeto conserva per_unit solo si es true
@@ -187,18 +187,18 @@ describe('normalizeWorklogOptions (R-TAR-17)', () => {
                 null,
                 7,
                 'valida',
+                { name: 'valida' },
             ]),
         ).toEqual([{ name: 'valida', per_unit: false }]);
     });
 
-    // R-TAR-17: mezcla de cadenas y objetos en el orden original
-    it('mantiene el orden de cadenas y objetos mezclados', () => {
+    // R-TAR-17: las cadenas se ignoran mezcladas con objetos; los objetos conservan su orden
+    it('ignora las cadenas y mantiene el orden de los objetos', () => {
         expect(
-            normalizeWorklogOptions(['a', { name: 'b', per_unit: true }, 'c']),
+            normalizeWorklogOptions(['a', { name: 'b', per_unit: true }, 'c', { name: 'd', per_unit: false }]),
         ).toEqual([
-            { name: 'a', per_unit: false },
             { name: 'b', per_unit: true },
-            { name: 'c', per_unit: false },
+            { name: 'd', per_unit: false },
         ]);
     });
 });

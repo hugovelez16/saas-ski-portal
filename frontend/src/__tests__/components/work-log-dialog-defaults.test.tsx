@@ -536,7 +536,7 @@ describe('Formulario de turno (#561): etiqueta de pluses', () => {
     it('la seccion de pluses se etiqueta "Pluses" y no "Opciones"', () => {
         renderUserDialog({
             defs: {
-                clase: { label: 'Clase', unit: 'hours', options: ['Nocturno'], is_active: true },
+                clase: { label: 'Clase', unit: 'hours', options: [{ name: 'Nocturno', per_unit: false }], is_active: true },
             },
         });
 

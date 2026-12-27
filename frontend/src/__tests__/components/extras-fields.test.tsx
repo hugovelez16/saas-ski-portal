@@ -25,13 +25,16 @@ describe("ExtrasFields (R-TAR-17, R-TAR-18, R-ACC-70)", () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    // R-TAR-17: options en cadenas (datos antiguos) y en objetos conviven
-    it("muestra una fila por plus con su importe, en cadenas y en objetos", () => {
+    // R-TAR-17: options son objetos {name, per_unit}
+    it("muestra una fila por plus con su importe", () => {
         render(
             <ExtrasFields
                 idPrefix="a"
                 unit="hours"
-                options={["festivo", { name: "nocturno", per_unit: true }]}
+                options={[
+                    { name: "festivo", per_unit: false },
+                    { name: "nocturno", per_unit: true },
+                ]}
                 value={{ festivo: { value: 12.5 }, nocturno: { value: 0 } }}
                 onChange={vi.fn()}
             />
@@ -143,7 +146,7 @@ describe("ExtrasFields (R-TAR-17, R-TAR-18, R-ACC-70)", () => {
 });
 
 describe("buildExtrasFormValues (R-TAR-17)", () => {
-    const defs = { particular: { options: ["festivo"] }, tutorial: { options: [] }, otro: {} };
+    const defs = { particular: { options: [{ name: "festivo", per_unit: false }] }, tutorial: { options: [] }, otro: {} };
 
     // R-TAR-17: el formulario solo lleva el importe; el modo viene del tipo y no se copia
     it("carga los importes guardados sin per_unit y pone 0 en los que faltan", () => {
@@ -156,12 +159,12 @@ describe("buildExtrasFormValues (R-TAR-17)", () => {
         });
     });
 
-    // R-TAR-17: options en cadenas y en objetos dan el mismo formulario
-    it("acepta options en cadenas y en objetos", () => {
+    // R-TAR-17: options como objetos {name, per_unit} dan el formulario de cada tipo de turno
+    it("acepta options como objetos {name, per_unit}", () => {
         const result = buildExtrasFormValues(
             {
                 a: { options: [{ name: "festivo", per_unit: true }] },
-                b: { options: ["nocturno"] },
+                b: { options: [{ name: "nocturno", per_unit: false }] },
             },
             {},
         );
@@ -184,7 +187,7 @@ describe("buildRateEntry (R-TAR-17)", () => {
             existingEntry: existing,
             baseRate: 11,
             taxOverrides: {},
-            formExtras: buildExtrasFormValues({ particular: { options: ["festivo"] } }, { particular: existing }).particular,
+            formExtras: buildExtrasFormValues({ particular: { options: [{ name: "festivo", per_unit: false }] } }, { particular: existing }).particular,
         });
         expect(entry.base_rate).toBe(11);
         expect(entry.extras).toEqual({ festivo: { value: 5 }, antiguo: { value: 2 } });
