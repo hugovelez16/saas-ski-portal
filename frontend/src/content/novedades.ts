@@ -32,7 +32,7 @@ export const NOVEDADES: Novedad[] = [
             "La aplicación móvil se siente más fluida: hay transiciones entre pantallas y los botones responden al tocarlos.",
             "Las listas recuerdan dónde estabas al volver desde un detalle y muestran un esqueleto mientras cargan.",
             "Se respeta la opción de movimiento reducido de tu dispositivo.",
-            "Mejoras internas y de seguridad.",
+            "Mejoras internas de funcionamiento.",
         ],
     },
     {
@@ -87,7 +87,7 @@ export const NOVEDADES: Novedad[] = [
         fecha: "2026-12-13",
         puntos: [
             "Los avisos push ya no abren una página de error.",
-            "En el parte diario por monitor vuelve a verse el nombre del monitor en escritorio, y el círculo con la inicial es más cómodo de tocar en el móvil.",
+            "En el parte diario por monitor vuelve a verse el nombre del monitor en escritorio y el círculo con la inicial se ve más pequeño en el móvil.",
         ],
     },
     {
