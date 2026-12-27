@@ -2,6 +2,12 @@
 
 Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llegar (menu y boton) y el rol que la ve. Lo usa el asistente de ayuda (#328, #429) para citar pantallas reales. Fuentes: `frontend/src/app/(app)/` (rutas), `frontend/src/app/(app)/layout.tsx` (menus de escritorio y movil), `frontend/src/components/mobile/more-sheet.tsx` (hoja "Más") y `frontend/src/lib/help/content.ts` (textos de cada pagina). Si una pantalla no esta aqui, no existe: no se debe inventar su nombre ni su ruta. Cada seccion cabe en 800 caracteres (limite de recuperacion del asistente): al anadir texto, comprueba `backend/tests/assistant/test_mapa_pantallas.py`.
 
+## Acceso
+
+### Iniciar sesion (ruta /login)
+
+Como llegar: "Acceder" en la portada. Arriba, "Continuar con Google"; debajo, correo, contraseña (con "¿Olvidaste tu contraseña?") y el boton "Iniciar sesión". Quien no tiene cuenta usa "Crear cuenta" o entra con la invitacion de una empresa.
+
 ## Menus y navegacion
 
 El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Tutorial", "Novedades", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar contexto" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
