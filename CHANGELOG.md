@@ -49,6 +49,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Pantallas de acceso en iPhone: con el teclado abierto la tarjeta se desplaza dentro de su propio contenedor (ajustado al viewport visual) y el documento queda fijo, de modo que se llega al checkbox de terminos y al boton principal sin temblores (#631).
 - El test e2e del dashboard móvil del trabajador espera las etiquetas actuales de las métricas del mes y ya no busca "Cobrado" ni "Pendiente" (#595)
 - El asistente responde 504 cuando agota su tiempo, de modo que la aplicación muestra "La respuesta tarda demasiado, inténtalo de nuevo." en lugar de "no disponible" (#629)
+- Scroll en móvil: el contenedor de la aplicación ya no se recoloca siguiendo el viewport visual sin teclado (en "Turnos" el contenido saltaba o se movía al revés), y el documento queda fijo de modo que solo se desplaza el contenido (#649)
 
 ## [1.4.0] - 2026-12-27
 

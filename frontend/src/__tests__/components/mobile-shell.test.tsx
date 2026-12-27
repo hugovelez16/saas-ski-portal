@@ -775,7 +775,8 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
         expect(document.body.style.overflow).toBe('');
     });
 
-    it('fuera de /help conserva height/top de visualViewport con teclado cerrado y sin overscroll-none', () => {
+    // #649: con teclado cerrado el shell no fija top ni height; fuera de /help tampoco lleva overscroll-none.
+    it('fuera de /help con teclado cerrado no fija top ni height y no lleva overscroll-none', () => {
         vi.mocked(usePathname).mockReturnValue('/dashboard');
 
         render(
@@ -786,8 +787,8 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
 
         const shell = document.querySelector('[data-mobile-shell="true"]') as HTMLElement;
         expect(shell).not.toHaveClass('overscroll-none');
-        expect(shell.style.height).toBe('844px');
-        expect(shell.style.top).toBe('0px');
+        expect(shell.style.height).toBe('');
+        expect(shell.style.top).toBe('');
     });
 
     it('restablece window.scrollTo(0, 0) tambien al cerrar el teclado si quedo desplazamiento residual', () => {
@@ -1131,5 +1132,184 @@ describe('Shell movil en horizontal de telefono (#562)', () => {
 
         expect(document.querySelector('[data-mobile-shell="true"]')).not.toBeNull();
         expect(screen.queryByTestId('sidebar')).not.toBeInTheDocument();
+    });
+});
+
+// #649: el contenedor movil sigue al viewport visual solo con teclado abierto; con teclado cerrado
+// queda fijado a la pantalla y el documento no hace scroll detras del shell.
+describe('Shell movil con teclado cerrado (#649)', () => {
+    const originalVisualViewport = window.visualViewport;
+    const originalInnerHeight = window.innerHeight;
+    const trabajador = {
+        id: 'u1',
+        email: 'trabajador@example.test',
+        role: 'user',
+        firstName: 'Ana',
+        isPlatformAdmin: false,
+        activeRole: 'worker',
+        activeCompanyId: 'c1',
+    };
+    let vv: FakeVisualViewport;
+    let scrollToSpy: ReturnType<typeof vi.spyOn>;
+
+    const conUsuario = (user: Record<string, unknown>) => {
+        vi.mocked(useAuth).mockReturnValue({
+            user,
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+    };
+
+    const conEmpresas = (data: unknown[]) => {
+        vi.mocked(useQuery).mockReturnValue({
+            data,
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(usePathname).mockReturnValue('/dashboard');
+        vi.mocked(useMobileLayout).mockReturnValue(true);
+        conEmpresas([{ id: 'c1', name: 'Escuela' }]);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+        conUsuario(trabajador);
+
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
+        vv = createFakeVisualViewport(800, 0);
+        Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: vv });
+        scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+        // Valores previos no vacios para comprobar la restauracion al desmontar.
+        document.documentElement.style.overflow = 'auto';
+        document.documentElement.style.overscrollBehavior = 'auto';
+        document.body.style.overflow = 'scroll';
+        document.body.style.overscrollBehavior = 'contain';
+    });
+
+    afterEach(() => {
+        scrollToSpy.mockRestore();
+        document.documentElement.style.overflow = '';
+        document.documentElement.style.overscrollBehavior = '';
+        document.body.style.overflow = '';
+        document.body.style.overscrollBehavior = '';
+        Object.defineProperty(window, 'visualViewport', {
+            configurable: true,
+            writable: true,
+            value: originalVisualViewport,
+        });
+        Object.defineProperty(window, 'innerHeight', {
+            configurable: true,
+            writable: true,
+            value: originalInnerHeight,
+        });
+    });
+
+    // #649 punto 2: sin teclado el shell no fija top/height en linea y usa fixed inset-0 h-dvh.
+    it.each(['/dashboard', '/list', '/help'])(
+        'en %s con teclado cerrado no fija top ni height y lleva fixed inset-0 h-dvh',
+        (ruta) => {
+            vi.mocked(usePathname).mockReturnValue(ruta);
+            vv.offsetTop = 30;
+
+            render(
+                <AppLayout>
+                    <div>Contenido</div>
+                </AppLayout>,
+            );
+
+            const shell = document.querySelector('[data-mobile-shell="true"]') as HTMLElement;
+            expect(shell).not.toBeNull();
+            expect(shell).toHaveClass('fixed', 'inset-0', 'h-dvh');
+            expect(shell.style.top).toBe('');
+            expect(shell.style.height).toBe('');
+        },
+    );
+
+    // #649 punto 3: mientras el shell movil esta montado el documento no hace scroll ni rebote.
+    it.each(['/dashboard', '/list', '/help', '/profile'])(
+        'en %s fija overflow hidden y overscroll none en html y body y restaura los valores previos al desmontar',
+        (ruta) => {
+            vi.mocked(usePathname).mockReturnValue(ruta);
+
+            const { unmount } = render(
+                <AppLayout>
+                    <div>Contenido</div>
+                </AppLayout>,
+            );
+
+            expect(document.documentElement.style.overflow).toBe('hidden');
+            expect(document.documentElement.style.overscrollBehavior).toBe('none');
+            expect(document.body.style.overflow).toBe('hidden');
+            expect(document.body.style.overscrollBehavior).toBe('none');
+
+            unmount();
+
+            expect(document.documentElement.style.overflow).toBe('auto');
+            expect(document.documentElement.style.overscrollBehavior).toBe('auto');
+            expect(document.body.style.overflow).toBe('scroll');
+            expect(document.body.style.overscrollBehavior).toBe('contain');
+        },
+    );
+
+    // #649 punto 3: la pantalla "No estas vinculado a ninguna empresa" no bloquea el documento.
+    it('la pantalla sin empresa vinculada no fija overflow ni overscroll en html y body', () => {
+        conEmpresas([]);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>,
+        );
+
+        expect(screen.getByRole('heading', { name: 'No estás vinculado a ninguna empresa' })).toBeInTheDocument();
+        expect(document.documentElement.style.overflow).toBe('auto');
+        expect(document.documentElement.style.overscrollBehavior).toBe('auto');
+        expect(document.body.style.overflow).toBe('scroll');
+        expect(document.body.style.overscrollBehavior).toBe('contain');
+    });
+
+    // #649 punto 3: en escritorio no se fija nada sobre html ni body.
+    it('en escritorio no fija overflow ni overscroll en html y body', () => {
+        vi.mocked(useMobileLayout).mockReturnValue(false);
+
+        render(
+            <AppLayout>
+                <div>Escritorio</div>
+            </AppLayout>,
+        );
+
+        expect(document.documentElement.style.overflow).toBe('auto');
+        expect(document.documentElement.style.overscrollBehavior).toBe('auto');
+        expect(document.body.style.overflow).toBe('scroll');
+        expect(document.body.style.overscrollBehavior).toBe('contain');
+    });
+
+    // #649 punto 4 (regresion): al cerrar el teclado con visualViewport.offsetTop > 0 se llama scrollTo(0, 0).
+    it('al cerrar el teclado con visualViewport.offsetTop > 0 vuelve a window.scrollTo(0, 0)', () => {
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>,
+        );
+
+        act(() => {
+            vv.height = 450;
+            vv.offsetTop = 40;
+            vv.emit('resize');
+        });
+        scrollToSpy.mockClear();
+
+        act(() => {
+            vv.height = 800;
+            vv.emit('resize');
+        });
+
+        expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
     });
 });
