@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
 import { AppSplash } from "@/components/app-splash";
+import { isPasswordChangePending } from "@/lib/password-change-pending";
 
 interface SidebarNavItem {
     href: string;
@@ -138,7 +139,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const { data: myCompanies = [], isLoading: loadingCompanies } = useQuery<MyCompany[]>({
         queryFn: getMyCompanies,
         queryKey: ['myCompanies'],
-        enabled: !!user && !user.mustChangePassword
+        enabled: !!user && !isPasswordChangePending(user)
     });
 
     // ... (managedCompanies removed as legacy switcher is gone)
@@ -340,7 +341,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         if (!loading) {
             if (!user) {
                 router.push('/login');
-            } else if (user.mustChangePassword && pathname !== '/force-change-password') {
+            } else if (isPasswordChangePending(user) && pathname !== '/force-change-password') {
                 router.push('/force-change-password');
             }
         }
@@ -353,7 +354,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     if (!user) return null;
 
     // Issue #535 (R-ACC-107): con el cambio pendiente la API responde 403 al resto de rutas; va antes del aviso "sin empresa".
-    if (user.mustChangePassword) {
+    if (isPasswordChangePending(user)) {
         if (pathname !== '/force-change-password') return <AppSplash />;
         return (
             <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">

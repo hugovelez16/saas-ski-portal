@@ -90,6 +90,14 @@ describe("TutorialProvider", () => {
     expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
   });
 
+  // R-ACC-107: en suplantacion el flag no rige; el tutorial se comporta como sin el flag.
+  it("con mustChangePassword e isImpersonated se autoarranca como si no hubiera flag", () => {
+    mockUser = { ...mockUser, mustChangePassword: true, isImpersonated: true };
+    renderProvider();
+    expect(screen.getByRole("dialog", DIALOG)).toBeInTheDocument();
+    expect(screen.getByText("Paso 1 de 6")).toBeInTheDocument();
+  });
+
   it("solo se autoarranca una vez por usuario", () => {
     renderProvider();
     fireEvent.click(screen.getByRole("button", { name: "Saltar tutorial" }));
