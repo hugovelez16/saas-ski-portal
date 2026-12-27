@@ -535,18 +535,19 @@ def test_admin_list_and_read_users(client, world):
 
 def test_admin_list_users_paginates_without_skipping_or_repeating(client, db, world):
     as_user(client, world.pa)
-    created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    # Fecha antigua: en PostgreSQL otros tests confirman usuarios ajenos (#667),
+    # asi que estos 4 deben ordenar antes que cualquier usuario de la base.
+    created_at = datetime(1900, 1, 1, tzinfo=UTC)
+    own = []
     for _ in range(4):
         user = make_user(db, email=f"{secrets.token_urlsafe(12)}@test.com")
         user.created_at = created_at
+        own.append(user)
     db.commit()
-    expected_ids = [
-        str(user.id)
-        for user in db.query(models.User).order_by(models.User.created_at, models.User.id).all()
-    ]
+    expected_ids = sorted(str(user.id) for user in own)
 
-    first_page = client.get("/v2/admin/users", params={"skip": 0, "limit": 4})
-    second_page = client.get("/v2/admin/users", params={"skip": 4, "limit": 4})
+    first_page = client.get("/v2/admin/users", params={"skip": 0, "limit": 2})
+    second_page = client.get("/v2/admin/users", params={"skip": 2, "limit": 2})
 
     assert first_page.status_code == 200, first_page.text
     assert second_page.status_code == 200, second_page.text
