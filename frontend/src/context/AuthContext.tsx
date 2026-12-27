@@ -13,7 +13,7 @@ import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
 import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { clearSessionHint } from "@/lib/session-hint";
-import { setRecordingSession } from "@/lib/posthog";
+import { onImpersonationStartedElsewhere, setRecordingSession } from "@/lib/posthog";
 import { useRouter } from 'next/navigation';
 import posthog from 'posthog-js';
 import { allowUnload, confirmNavigation, hasUnsavedChanges } from "@/hooks/use-unsaved-changes";
@@ -53,7 +53,8 @@ let secuenciaAnalytics = 0;
 // Issue #480: no bloquea fetchUser (se llama con void). Si getCompany falla, identifica sin company_name.
 async function identifyUser(u: UserProfile) {
   const secuencia = ++secuenciaAnalytics;
-  if (!analyticsEnabled() || !u?.id) return;
+  // #509: una sesion suplantada no se identifica en PostHog.
+  if (!analyticsEnabled() || !u?.id || u.isImpersonated) return;
   const companyId = u.activeCompanyId ?? null;
   const propiedades: Record<string, string | null> = { role: u.role, company_id: companyId };
   if (!companyId) {
@@ -231,6 +232,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     useLayoutEffect(() => {
         setRecordingSession(loading || sesionIncierta ? null : Boolean(user?.isImpersonated));
     }, [user, loading, sesionIncierta]);
+
+    // #509: otra pestana inicio una suplantacion (las cookies son compartidas): esta deja de grabar y
+    // de enviar eventos. Al recuperar el foco se revalida la sesion por si el aviso no llego.
+    useEffect(() => {
+        const bloquear = () => setRecordingSession(true);
+        const revalidar = async () => {
+            if (document.visibilityState !== 'visible') return;
+            try {
+                const response = await api.get<UserV2>('/v2/me', { meta: { silent: true, skipSessionExpired: true } });
+                if (response.data.is_impersonated) bloquear();
+            } catch {
+                // Sin respuesta no se decide nada: el estado actual se mantiene.
+            }
+        };
+        const cancelarAviso = onImpersonationStartedElsewhere(bloquear);
+        document.addEventListener('visibilitychange', revalidar);
+        window.addEventListener('focus', revalidar);
+        return () => {
+            cancelarAviso();
+            document.removeEventListener('visibilitychange', revalidar);
+            window.removeEventListener('focus', revalidar);
+        };
+    }, []);
 
     const devLogin = async () => {
         try {
