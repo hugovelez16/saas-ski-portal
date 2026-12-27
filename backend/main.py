@@ -38,6 +38,7 @@ from src.shared.domain.domain_exceptions import (
     DomainException,
     EmailDeliveryException,
     EntityNotFoundException,
+    GatewayTimeoutException,
     InactiveMembershipException,
     InvalidRateConfigurationException,
     ModuleAccessDeniedException,
@@ -195,6 +196,7 @@ DOMAIN_EXCEPTION_STATUS = (
     (AuthenticationException, 401),
     (RateLimitExceededException, 429),
     (ServiceUnavailableException, 503),
+    (GatewayTimeoutException, 504),
     (BadRequestException, 400),
     (EmailDeliveryException, 500),
 )

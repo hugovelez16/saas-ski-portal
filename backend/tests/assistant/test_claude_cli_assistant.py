@@ -16,7 +16,12 @@ import time
 from pathlib import Path
 
 import pytest
-from src.assistant.domain.assistant import AssistantRole, AssistantUnavailableException, ConversationTurn
+from src.assistant.domain.assistant import (
+    AssistantRole,
+    AssistantTimeoutException,
+    AssistantUnavailableException,
+    ConversationTurn,
+)
 from src.assistant.domain.prompt import build_system_prompt, build_user_prompt
 from src.assistant.infrastructure.claude_cli_assistant import ClaudeCliAssistant
 
@@ -295,12 +300,12 @@ async def test_salida_vacia_lanza_no_disponible(tmp_path, token):
         await _adaptador(ejecutable, token).ask("pregunta", AssistantRole.WORKER, [], [])
 
 
-# Spec #251 (adaptador): timeout -> se mata el proceso y se lanza AssistantUnavailableException
-async def test_timeout_lanza_no_disponible(tmp_path, token):
+# Spec #629 (adaptador): timeout -> se mata el proceso y se lanza AssistantTimeoutException (504), no AssistantUnavailableException
+async def test_timeout_lanza_asistente_timeout(tmp_path, token):
     ejecutable, _ = crear_cli_falso(tmp_path, duerme=5)
     inicio = time.monotonic()
 
-    with pytest.raises(AssistantUnavailableException) as excinfo:
+    with pytest.raises(AssistantTimeoutException) as excinfo:
         await _adaptador(ejecutable, token, timeout_seconds=0.5).ask(
             "pregunta", AssistantRole.WORKER, [], []
         )
@@ -358,18 +363,21 @@ async def test_segunda_llamada_con_tope_alcanzado_no_lanza_proceso(tmp_path, tok
 async def test_hueco_se_libera_tras_un_fallo(tmp_path, token, fallo):
     ejecutable = tmp_path / "fake_claude"
     kwargs: dict = {}
+    # Spec #629: el timeout lanza AssistantTimeoutException; el resto de fallos, AssistantUnavailableException
+    esperada = AssistantUnavailableException
     if fallo == "codigo_distinto_de_cero":
         crear_cli_falso(tmp_path, codigo=1, salida="fallo")
     elif fallo == "timeout":
         crear_cli_falso(tmp_path, duerme=5)
         kwargs["timeout_seconds"] = 0.5
+        esperada = AssistantTimeoutException
     elif fallo == "salida_excesiva":
         crear_cli_falso(tmp_path, salida="a" * 1000)
         kwargs["max_output_chars"] = 10
     # ejecutable_inexistente: el fichero todavia no existe
 
     adaptador = _adaptador(ejecutable, token, max_concurrency=1, **kwargs)
-    with pytest.raises(AssistantUnavailableException):
+    with pytest.raises(esperada):
         await adaptador.ask("pregunta", AssistantRole.WORKER, [], [])
 
     crear_cli_falso(tmp_path, salida="ok")
