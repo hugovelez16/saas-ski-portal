@@ -327,6 +327,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           ? "Perfil"
           : "Vesotel";
 
+    // Issue #532: sin "Volver" en las raices de la barra; en el resto, reserva al padre mas cercano del menu.
+    const mobileBackHref = barHrefs.has(pathname)
+        ? undefined
+        : [...allNavItems, ...mobileBarItems]
+              .map((item) => item.href)
+              .filter((href) => pathname.startsWith(href + "/"))
+              .sort((a, b) => b.length - a.length)[0] ?? mobileBarItems[0]?.href ?? "/";
+
     useEffect(() => {
         if (!loading) {
             if (!user) {
@@ -411,7 +419,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 : undefined
                         }
                     >
-                        <MobileHeader title={mobileTitle} />
+                        <MobileHeader title={mobileTitle} backHref={mobileBackHref} />
                         <main
                             ref={mobileMainRef}
                             onFocusCapture={handleMobileFocusCapture}

@@ -13,12 +13,13 @@ import { useMobileLayout } from '@/hooks/use-mobile-layout';
 const navMocks = vi.hoisted(() => ({
     push: vi.fn(),
     replace: vi.fn(),
+    back: vi.fn(),
     invalidateQueries: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(() => '/dashboard'),
-    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace })),
+    useRouter: vi.fn(() => ({ push: navMocks.push, replace: navMocks.replace, back: navMocks.back })),
     useSearchParams: vi.fn(() => ({ get: vi.fn(() => null) })),
 }));
 
@@ -823,6 +824,218 @@ describe('Shell movil en /help con teclado en PWA iOS (#366)', () => {
                 value: originalScrollY,
             });
         }
+    });
+});
+
+// Issue #532: boton Volver en la cabecera del shell movil. Solo fuera de la barra inferior.
+// Reserva: el href de menu que sea padre estricto de la ruta; si no hay, el primer elemento de la barra.
+describe('Shell movil: boton Volver (#532)', () => {
+    const trabajador = {
+        id: 'u1',
+        email: 'trabajador@example.test',
+        role: 'user',
+        firstName: 'Ana',
+        isPlatformAdmin: false,
+        activeRole: 'worker',
+        activeCompanyId: 'c1',
+    };
+    const manager = { ...trabajador, activeRole: 'manager' };
+    const admin = {
+        id: 'a1',
+        email: 'admin@example.test',
+        role: 'admin',
+        firstName: 'Admin',
+        isPlatformAdmin: true,
+        activeRole: undefined,
+    };
+
+    function conUsuario(user: Record<string, unknown>) {
+        vi.mocked(useAuth).mockReturnValue({
+            user,
+            loading: false,
+            logout: vi.fn(),
+            stopImpersonation: vi.fn(),
+        } as unknown as ReturnType<typeof useAuth>);
+    }
+
+    function conRuta(path: string, movil = true) {
+        vi.mocked(usePathname).mockReturnValue(path);
+        vi.mocked(useMobileLayout).mockReturnValue(movil);
+        vi.mocked(useModules).mockReturnValue({
+            modules: [],
+            isLoading: false,
+            hasModule: () => false,
+        } as unknown as ReturnType<typeof useModules>);
+        vi.mocked(useQuery).mockReturnValue({
+            data: [{ id: 'c1', name: 'Escuela' }],
+            isLoading: false,
+        } as unknown as UseQueryResult<unknown, unknown>);
+    }
+
+    function botonVolver() {
+        return screen.queryByRole('button', { name: 'Volver' });
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        // Sin historial propio: el boton sustituye la entrada por la reserva.
+        Object.defineProperty(window.history, 'length', { value: 1, configurable: true });
+    });
+
+    afterEach(() => {
+        delete (window.history as unknown as { length?: number }).length;
+    });
+
+    // Issue #532: las entradas de la barra inferior de worker no llevan Volver.
+    it.each(['/dashboard', '/calendar', '/list'])('worker en %s no muestra Volver', (ruta) => {
+        conUsuario(trabajador);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: cualquier ruta fuera de la barra inferior de worker muestra Volver en la cabecera.
+    it.each(['/profile', '/help', '/my-rates'])('worker en %s muestra Volver dentro del header', (ruta) => {
+        conUsuario(trabajador);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        const cabecera = document.querySelector('header');
+        expect(cabecera).not.toBeNull();
+        expect(within(cabecera!).getByRole('button', { name: 'Volver' })).toBeInTheDocument();
+    });
+
+    // Issue #532: /profile no tiene padre en el menu; la reserva es el primer elemento de la barra (/dashboard).
+    it('worker en /profile sin historial vuelve a /dashboard', () => {
+        conUsuario(trabajador);
+        conRuta('/profile');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/dashboard');
+    });
+
+    // Issue #532: /my-rates sin padre estricto en el menu usa el primer elemento de la barra.
+    it('worker en /my-rates sin historial vuelve a /dashboard', () => {
+        conUsuario(trabajador);
+        conRuta('/my-rates');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/dashboard');
+    });
+
+    // Issue #532: las entradas de la barra inferior de manager no llevan Volver.
+    it.each(['/manager/dashboard', '/manager/calendar', '/manager/shifts'])('manager en %s no muestra Volver', (ruta) => {
+        conUsuario(manager);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: manager en /manager/users/abc: el padre estricto /manager/users es la reserva.
+    it('manager en /manager/users/abc muestra Volver y vuelve a /manager/users', () => {
+        conUsuario(manager);
+        conRuta('/manager/users/abc');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/manager/users');
+    });
+
+    // Issue #532: admin sin activeRole: las entradas de su barra inferior no llevan Volver.
+    it.each(['/admin/companies', '/admin/users', '/admin/modules'])('admin sin activeRole en %s no muestra Volver', (ruta) => {
+        conUsuario(admin);
+        conRuta(ruta);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
+    });
+
+    // Issue #532: admin en /admin/users/abc: el padre estricto /admin/users es la reserva.
+    it('admin sin activeRole en /admin/users/abc vuelve a /admin/users', () => {
+        conUsuario(admin);
+        conRuta('/admin/users/abc');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/admin/users');
+    });
+
+    // Issue #532: admin en /profile sin padre en el menu: primer elemento de su barra (/admin/companies).
+    it('admin sin activeRole en /profile vuelve a /admin/companies', () => {
+        conUsuario(admin);
+        conRuta('/profile');
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+        expect(botonVolver()).toBeInTheDocument();
+        fireEvent.click(botonVolver()!);
+
+        expect(navMocks.replace).toHaveBeenCalledWith('/admin/companies');
+    });
+
+    // Issue #532: el boton Volver es del shell movil; el escritorio no lo pinta.
+    it('en escritorio no muestra Volver aunque la ruta no sea de la barra', () => {
+        conUsuario(trabajador);
+        conRuta('/profile', false);
+
+        render(
+            <AppLayout>
+                <div>Contenido</div>
+            </AppLayout>
+        );
+
+        expect(botonVolver()).not.toBeInTheDocument();
     });
 });
 

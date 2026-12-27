@@ -184,6 +184,11 @@ export default function LoginPage() {
       title="Vesotel Jornadas"
       footer={
         <>
+          {!showTwoFactor && (
+            <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+              Volver a la página de inicio
+            </Link>
+          )}
           <span>Vesotel Jornadas © 2026</span>
           <LegalFooter />
         </>
@@ -324,6 +329,21 @@ export default function LoginPage() {
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isLoading ? "Iniciando sesión..." : isDevMode ? "Entrar como administrador (desarrollo)" : "Iniciar sesión"}
             </Button>
+            {showTwoFactor && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 w-full"
+                disabled={isLoading}
+                onClick={() => {
+                  setShowTwoFactor(false)
+                  setTwoFactorCode("")
+                  setError("")
+                }}
+              >
+                Volver a iniciar sesión
+              </Button>
+            )}
             {!showTwoFactor && (
               <>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
