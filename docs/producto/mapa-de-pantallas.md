@@ -6,6 +6,10 @@ Que pantalla usar para cada tarea, con su ruta, su nombre en el menu, como llega
 
 El menu depende del rol activo y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar Contexto", el nombre del usuario (perfil), "Asistente", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno (si el usuario puede registrar turnos) y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Ayuda (abre el tutorial guiado), Soporte y Cerrar sesión. En movil, "Cambiar contexto" (elegir otra empresa u otro rol) esta en el Perfil, y la información legal al final del Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"): flotante en escritorio y en la cabecera en movil, donde ademas un icono abre el asistente en un toque. Pulsar la version al pie abre "Novedades" con lo nuevo de cada version.
 
+### Cambiar contexto y trabajos propios
+
+Como llegar: "Cambiar contexto" en el menu lateral en escritorio; en el Perfil en movil. Ademas de elegir empresa o rol, permite crear un trabajo propio (una empresa autonoma en la que solo estas tu) con el boton "Nuevo trabajo": se escribe el nombre, se pulsa "Crear" y la sesion pasa a ese trabajo. Si la empresa activa es un trabajo propio, "Cambiar nombre" lo renombra. Cada usuario puede tener como maximo 5 trabajos propios activos (R-EMP-52). El administrador de la plataforma no ve "Nuevo trabajo".
+
 ### Volver atras en movil
 
 Como llegar: en movil, toda pantalla que no este en la barra inferior tiene una flecha "Volver" a la izquierda de la cabecera. Lleva a la pantalla anterior; si la pantalla se abrio directamente (un enlace o un aviso), lleva a la lista de la que depende o a la primera entrada de la barra. Los textos legales tienen la misma flecha. En el acceso, "Volver a la página de inicio" lleva a la portada y, en el paso del codigo de verificacion, "Volver a iniciar sesión" permite cambiar de cuenta. Las hojas que suben desde abajo ("Más", la ayuda y el detalle de un turno) se cierran deslizando hacia abajo, con la X o pulsando fuera.
@@ -30,7 +34,7 @@ Como llegar: menu "Parte Diario" en escritorio; en movil, "Más" y "Parte Diario
 
 ### Informes del trabajador (ruta /reports)
 
-Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Es gratis: no necesita el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes en la empresa activa para un mes, una temporada o un rango, y se descarga en PDF o CSV. No incluye datos de otros usuarios.
+Como llegar: menu "Informes Personales" en escritorio; en movil, "Más" y "Informes Personales". Es gratis: no necesita el modulo de informes. Pantalla "Mis informes": genera un informe de los turnos propios con sus importes en la empresa activa para un mes, una temporada o un rango, y se descarga en PDF o CSV. No incluye datos de otros usuarios. Los informes de empresa y de empleado son otra pantalla (`/manager/reports`).
 
 ### Perfil y contrasena (ruta /profile)
 
@@ -64,7 +68,7 @@ Como llegar: menu "Facturación" en escritorio; en movil, "Más" y "Facturación
 
 ### Informes del gestor (ruta /manager/reports)
 
-Como llegar: menu "Informes" en escritorio; en movil, "Más" y "Informes". Solo con el modulo de informes activo. Informes de horas e importes de la empresa o de un empleado, en PDF o CSV.
+Como llegar: menu "Informes" en escritorio; en movil, "Más" y "Informes". Solo con el modulo de informes (`reports`) activo. Informes de horas e importes de la empresa o de un empleado, en PDF o CSV. El informe de los turnos propios es gratis para todos y esta en `/reports`.
 
 ### Avisos al equipo (ruta /manager/notifications)
 

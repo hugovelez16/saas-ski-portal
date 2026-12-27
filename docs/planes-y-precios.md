@@ -19,6 +19,7 @@ Los planes llevan el nombre del color de las pistas de esqui, de menor a mayor t
 
 - Mas de 50 monitores: Pista Negra, a consultar.
 - Informes a medida: bajo consulta.
+- El informe de los turnos propios (`/reports`) es gratis para todos los usuarios: no depende del plan ni de ningun modulo. La fila "Informes" de la tabla son los informes de empresa y de empleado (`/manager/reports`, modulo `reports`).
 - Los planes Azul y Roja incluyen solo los modulos que nombran (Cuadrante compartido e Informes). Un modulo nuevo no queda incluido automaticamente: se decide su precio por plan al lanzarlo.
 
 ## Meses activos
