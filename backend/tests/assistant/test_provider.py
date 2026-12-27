@@ -195,3 +195,18 @@ async def test_max_concurrency_por_defecto_es_cuatro(tmp_path, token):
         await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
 
     assert await asyncio.gather(*tareas) == ["ok"] * 4
+
+
+# Issue #622 (timeout): sin ASSISTANT_TIMEOUT_SECONDS el proveedor usa 45 s, por debajo del timeout del cliente (50 s)
+def test_timeout_por_defecto_es_45(token):
+    assistant = build_assistant(_env_claude_cli(token))
+
+    assert isinstance(assistant, ClaudeCliAssistant)
+    assert assistant._timeout_seconds == 45
+
+
+# Issue #622 (timeout): el adaptador de CLI usa 45 s por defecto si no se le pasa timeout
+def test_claude_cli_assistant_timeout_por_defecto_es_45(token):
+    assistant = ClaudeCliAssistant(cli_path="claude", oauth_token=token)
+
+    assert assistant._timeout_seconds == 45
