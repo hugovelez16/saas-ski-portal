@@ -12,6 +12,7 @@ import pytest
 from src.assistant.domain.assistant import (
     AssistantNotConfiguredException,
     AssistantRole,
+    AssistantTimeoutException,
     AssistantUnavailableException,
     ConversationTurn,
 )
@@ -136,13 +137,14 @@ async def test_claude_cli_por_defecto_busca_claude_en_el_path(tmp_path, token, m
 
 
 # Spec #251 (provider): ASSISTANT_TIMEOUT_SECONDS se aplica al lanzar el proceso
+# Spec #629 (provider): agotar ASSISTANT_TIMEOUT_SECONDS lanza AssistantTimeoutException (504)
 async def test_timeout_configurado_se_aplica(tmp_path, token):
     ejecutable, _ = crear_cli_falso(tmp_path, duerme=5)
     assistant = build_assistant(
         _env_claude_cli(token, CLAUDE_CLI_PATH=str(ejecutable), ASSISTANT_TIMEOUT_SECONDS="0.5")
     )
 
-    with pytest.raises(AssistantUnavailableException):
+    with pytest.raises(AssistantTimeoutException):
         await assistant.ask("pregunta", AssistantRole.WORKER, [], [])
 
 

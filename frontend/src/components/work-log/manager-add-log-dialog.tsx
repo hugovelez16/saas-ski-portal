@@ -116,7 +116,7 @@ export function ManagerAddWorkLogDialog({
                     ...initialData,
                     startTime: initialData.startTime || undefined,
                     endTime: initialData.endTime || undefined,
-                    date: initialData.date || undefined,
+                    date: initialData.date ?? initialData.startDate,
                 } : {}),
                 // Issue #561: en alta la fecha por defecto es hoy (local), salvo initialData.date
                 ...(isAlta ? {

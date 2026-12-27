@@ -10,12 +10,13 @@ import pytest
 from src.assistant.domain.assistant import (
     AssistantNotConfiguredException,
     AssistantRole,
+    AssistantTimeoutException,
     AssistantUnavailableException,
     ConversationTurn,
     resolve_assistant_role,
 )
 from src.assistant.domain.prompt import SYSTEM_PROMPT_BASE, build_system_prompt, build_user_prompt
-from src.shared.domain.domain_exceptions import ServiceUnavailableException
+from src.shared.domain.domain_exceptions import GatewayTimeoutException, ServiceUnavailableException
 
 
 def _sin_tildes(texto: str) -> str:
@@ -78,6 +79,13 @@ def test_turno_de_conversacion_es_inmutable():
 )
 def test_excepciones_del_asistente_son_de_servicio_no_disponible(excepcion):
     assert issubclass(excepcion, ServiceUnavailableException)
+
+
+# Spec #629 (excepciones): el timeout del CLI es de pasarela (504), no de servicio no disponible (503)
+def test_timeout_del_asistente_es_gateway_timeout_y_no_servicio_no_disponible():
+    assert issubclass(AssistantTimeoutException, GatewayTimeoutException)
+    assert not issubclass(AssistantTimeoutException, ServiceUnavailableException)
+    assert not issubclass(AssistantTimeoutException, AssistantUnavailableException)
 
 
 # Spec #251 (prompt): el prompt base obliga a responder en espanol y a no ejecutar acciones

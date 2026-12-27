@@ -209,7 +209,7 @@ export function UserCreateWorkLogDialog({
                 setLogType(logToEdit.type as 'particular' | 'tutorial');
                 setFormData({
                     companyId: logToEdit.companyId,
-                    date: logToEdit.date,
+                    date: logToEdit.date ?? logToEdit.startDate,
                     startTime: logToEdit.startTime,
                     endTime: logToEdit.endTime,
                     startDate: logToEdit.startDate,

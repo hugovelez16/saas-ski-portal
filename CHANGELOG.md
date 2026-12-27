@@ -36,6 +36,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Al editar un turno por horas, el campo Fecha muestra la fecha del turno en lugar de "Elige una fecha", y se puede guardar sin volver a elegirla (#651)
 - El nombre y el apellido de usuario rechazan caracteres de control en el registro, el alta y edición de usuarios y el perfil propio; el alta con Google los elimina antes de guardar nombre, apellido y nombre de empresa (#585)
 - El servidor ya no se queda colgado cuando dos peticiones simultáneas de alta de trabajo propio, aceptación de invitación, baja de miembro o cambio de usuario terminan sin guardar: los bloqueos de base de datos se liberan en todas las salidas (#590)
 - El asistente de ayuda deja de recibir documentacion interna: lista cerrada de ficheros, del dominio solo las reglas y sin identificadores, endpoints ni codigos HTTP; las tablas se envian por fila con su encabezado y un fragmento llega a 1200 caracteres (#619)
@@ -46,6 +47,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Chat del asistente de ayuda: tras un error se conserva el texto y se puede reintentar; la conversacion se mantiene al navegar o recargar (se borra al cerrar sesion) y hay boton "Nueva conversación"; las respuestas largas se muestran desde su inicio; aviso de espera agotada a los 50 s (el backend corta a los 45 s por defecto) y contador de caracteres (#622)
 - Pantallas de acceso en iPhone: con el teclado abierto la tarjeta se desplaza dentro de su propio contenedor (ajustado al viewport visual) y el documento queda fijo, de modo que se llega al checkbox de terminos y al boton principal sin temblores (#631).
 - El test e2e del dashboard móvil del trabajador espera las etiquetas actuales de las métricas del mes y ya no busca "Cobrado" ni "Pendiente" (#595)
+- El asistente responde 504 cuando agota su tiempo, de modo que la aplicación muestra "La respuesta tarda demasiado, inténtalo de nuevo." en lugar de "no disponible" (#629)
 - Scroll en móvil: el contenedor de la aplicación ya no se recoloca siguiendo el viewport visual sin teclado (en "Turnos" el contenido saltaba o se movía al revés), y el documento queda fijo de modo que solo se desplaza el contenido (#649)
 
 ## [1.4.0] - 2026-12-27
