@@ -40,6 +40,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Test de Mis tarifas: el caso de cambio de tarifa neta a bruta espera a que el formulario cargue antes de pulsar el botón, lo que elimina el fallo intermitente en CI (#523)
 - Perfil: en "ver como" (modo solo lectura) ya no se muestran el control de notificaciones del dispositivo ni las preferencias de avisos (#517)
 - Panel del gestor: el botón "Añadir Registro" de la tarjeta de hoy abre el diálogo de alta de registro, igual que el de la cabecera (#516)
 - Calendario del gestor: en "ver como" (modo solo lectura) ya no se muestra el botón "Añadir Registro" (#518)
