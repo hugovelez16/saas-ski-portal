@@ -369,11 +369,11 @@ describe("formatErrorDetail traduce errores 422 de validacion", () => {
       formatErrorDetail([
         {
           type: "assertion_error",
-          loc: ["body", "password"],
-          msg: "Assertion failed, La contrasena no cumple la politica",
+          loc: ["body", "name"],
+          msg: "Assertion failed, El nombre no cumple la politica",
         },
       ]),
-    ).toBe("password: La contrasena no cumple la politica");
+    ).toBe("name: El nombre no cumple la politica");
   });
 
   // Payload real de Pydantic para un correo mal formado.
@@ -401,12 +401,12 @@ describe("formatErrorDetail traduce errores 422 de validacion", () => {
       formatErrorDetail([
         {
           type: "string_too_short",
-          loc: ["body", "password"],
+          loc: ["body", "name"],
           msg: "String should have at least 8 characters",
           ctx: { min_length: 8 },
         },
       ]),
-    ).toBe("password: Debe tener al menos 8 caracteres");
+    ).toBe("name: Debe tener al menos 8 caracteres");
   });
 
   it("traduce string_too_long con max_length de ctx", () => {
