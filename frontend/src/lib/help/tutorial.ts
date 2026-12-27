@@ -53,9 +53,9 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
         },
         {
             id: "context",
-            title: "Tu perfil y contexto",
+            title: "Tu perfil y empresa",
             description:
-                "Aquí ves tu usuario y puedes cambiar de contexto para actuar como responsable o trabajador de una empresa.",
+                "Aquí ves tu usuario. Con «Cambiar de empresa» puedes actuar como responsable o trabajador de una empresa.",
             target: CONTEXT,
         },
         {
@@ -87,7 +87,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa o de rol, creas un trabajo propio o renombras el activo si es un trabajo propio.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar de empresa», en el menú lateral, cambias de empresa o de rol, creas una empresa propia o renombras la activa si es propia.",
             target: CONTEXT,
         },
         {
@@ -119,7 +119,7 @@ const STEPS: Record<HelpRole, TutorialStep[]> = {
             id: "context",
             title: "Empresa activa",
             description:
-                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar contexto», en el menú lateral, cambias de empresa, creas un trabajo propio o renombras el activo si es un trabajo propio.",
+                "Aquí ves tu usuario y la empresa en la que trabajas. Con «Cambiar de empresa», en el menú lateral, cambias de empresa, creas una empresa propia o renombras la activa si es propia.",
             target: CONTEXT,
         },
         {
@@ -176,7 +176,7 @@ const MOBILE_ASSISTANT_STEP: TutorialStep = {
 };
 
 const MOBILE_MORE_CONTEXT_DESCRIPTION =
-    "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión. En tu perfil, «Cambiar contexto» te deja crear un trabajo propio y renombrar el activo si es un trabajo propio.";
+    "Pulsa Más para abrir tu perfil, la ayuda, el soporte y cerrar sesión. En tu perfil, «Cambiar de empresa» te deja crear una empresa propia y renombrar la activa si es propia.";
 
 const INSTALL_IPHONE_SAFARI_STEP: TutorialStep = {
     id: INSTALL_IPHONE_STEP_ID,

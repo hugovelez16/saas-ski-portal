@@ -178,7 +178,8 @@ describe("MoreSheet: agrupacion de entradas (#327)", () => {
     });
 
     // Issue #557: filas movidas al perfil y al boton flotante de ayuda.
-    it.each(["Cambiar contexto", "Asistente", "WhatsApp", "Información legal"])(
+    // Issue #642: la fila de cambio de empresa se llama "Cambiar de empresa"; ambos nombres deben seguir fuera de la hoja.
+    it.each(["Cambiar contexto", "Cambiar de empresa", "Asistente", "WhatsApp", "Información legal"])(
         "ya no muestra la fila %s",
         (name) => {
             renderSheet();

@@ -355,6 +355,49 @@ describe('tutorial en modo movil (#327)', () => {
     });
 });
 
+// Issue #642: el tutorial usa "Cambiar de empresa" y "empresa propia" en lugar de "Cambiar contexto" y "trabajo propio".
+describe('textos del tutorial tras renombrar el cambio de contexto (#642)', () => {
+    // Issue #642: el paso context del administrador tiene el titulo y la descripcion nuevos.
+    it('el paso context del admin se titula Tu perfil y empresa y describe Cambiar de empresa', () => {
+        const step = getTutorialSteps('admin', false).find((s) => s.id === 'context');
+        expect(step).toBeDefined();
+        expect(step!.title).toBe('Tu perfil y empresa');
+        expect(step!.description).toBe(
+            'Aquí ves tu usuario. Con «Cambiar de empresa» puedes actuar como responsable o trabajador de una empresa.',
+        );
+    });
+
+    // Issue #642: el paso context de responsable y trabajador usa el nombre nuevo y "empresa propia".
+    it.each(['worker', 'manager'] as const)('el paso context de escritorio (%s) usa Cambiar de empresa y empresa propia', (role) => {
+        const step = getTutorialSteps(role, false).find((s) => s.id === 'context');
+        expect(step).toBeDefined();
+        expect(step!.description).toContain('«Cambiar de empresa»');
+        expect(step!.description).toContain('empresa propia');
+        expect(step!.description).not.toContain('Cambiar contexto');
+        expect(step!.description).not.toContain('trabajo propio');
+    });
+
+    // Issue #642: el paso more movil de responsable y trabajador usa el nombre nuevo y "empresa propia".
+    it.each(['worker', 'manager'] as const)('el paso more movil (%s) usa Cambiar de empresa y empresa propia', (role) => {
+        const step = getTutorialSteps(role, true).find((s) => s.id === 'more');
+        expect(step).toBeDefined();
+        expect(step!.description).toContain('«Cambiar de empresa»');
+        expect(step!.description).toContain('empresa propia');
+        expect(step!.description).not.toContain('Cambiar contexto');
+        expect(step!.description).not.toContain('trabajo propio');
+    });
+
+    // Issue #642: ningun paso del tutorial conserva los textos antiguos.
+    it.each(ALL_VARIANTS)('ningun paso menciona los textos antiguos en escritorio ni movil para el rol %s', (role) => {
+        for (const mobile of [false, true]) {
+            for (const step of getTutorialSteps(role, mobile)) {
+                expect(step.description, `paso ${step.id}`).not.toContain('Cambiar contexto');
+                expect(step.description, `paso ${step.id}`).not.toContain('trabajo propio');
+            }
+        }
+    });
+});
+
 // Issue #559: el boton flotante de ayuda desaparece en movil; la ayuda vive en la cabecera
 // y las filas Asistente y Cambiar contexto ya no estan en la hoja "Más" (#557).
 describe('tutorial movil tras mover la ayuda a la cabecera (#559)', () => {
@@ -375,11 +418,16 @@ describe('tutorial movil tras mover la ayuda a la cabecera (#559)', () => {
         expect(step!.description).not.toMatch(/Más/);
     });
 
-    // Issue #559: el paso del menu "Más" no promete cambio de contexto/empresa ni el asistente.
-    it.each(ALL_VARIANTS)('el paso Más movil no menciona cambio de contexto ni asistente para el rol %s', (role) => {
+    // Issue #559: el paso del menu "Más" no promete una fila de cambio de empresa ni el asistente.
+    // Issue #642: el cambio de empresa se nombra "Cambiar de empresa" y solo se remite al perfil ("En tu perfil").
+    it.each(ALL_VARIANTS)('el paso Más movil no promete cambio de empresa en la hoja ni menciona el asistente para el rol %s', (role) => {
         const step = getTutorialSteps(role, true).find((s) => s.id === 'more');
         expect(step).toBeDefined();
-        expect(step!.description).not.toMatch(/cambiar de (contexto|empresa)/i);
+        if (role === 'admin') {
+            expect(step!.description).not.toMatch(/cambiar de (contexto|empresa)/i);
+        } else {
+            expect(step!.description).toMatch(/En tu perfil, «Cambiar de empresa»/);
+        }
         expect(step!.description).not.toMatch(/asistente/i);
     });
 

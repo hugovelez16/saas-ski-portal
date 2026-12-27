@@ -23,7 +23,7 @@ ME_COMPANIES = "/v2/me/companies"
 COMPANIES = "/v2/companies"
 SWITCH_SCOPE = "/v2/auth/switch-scope"
 
-MSG_MAX_OWN = "Has alcanzado el maximo de 5 trabajos propios activos"
+MSG_MAX_OWN = "Has alcanzado el máximo de 5 empresas propias activas"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 
 DEFINITIONS_OWN = {
