@@ -34,7 +34,9 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
 
 ## Ciclo de una issue
 
-1. **Lanzar** (`/issue-start <n>`, desde el checkout principal):
+1. **Lanzar** (`/issue-start <n>`, desde el checkout principal). Para lanzar con
+   la autorizacion expresa en el prompt y vigilar a los agentes, ver
+   [orquestacion.md](orquestacion.md).
 
    ```bash
    git fetch origin

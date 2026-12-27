@@ -1,0 +1,1 @@
+/issue-work __N__. Autorizacion expresa del usuario: commit, push, PR a develop y merge commit con checks en verde y revisores APTO (ADR-0002), sin preguntar. Si hay una decision de producto que no puedes resolver, decide lo mas conservador y dejalo anotado en el PR.

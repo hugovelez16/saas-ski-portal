@@ -40,6 +40,7 @@ jobs:
               - 'tests/hooks/**'
               - 'tests/scripts/**'
               - 'scripts/check-novedades.mjs'
+              - 'scripts/orquestacion/**'
               - '.claude/hooks/**'
               - '.githooks/**'
               - 'bin/orca-*'
@@ -180,7 +181,7 @@ jobs:
       - name: Calcular hash de las entradas
         id: hash
         working-directory: ${{ github.workspace }}
-        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', 'tests/scripts/**', 'scripts/check-novedades.mjs', '.claude/hooks/**', '.githooks/**', 'bin/orca-*', 'bin/project-name.sh') }}" >> "$GITHUB_OUTPUT"
+        run: echo "value=${{ hashFiles('frontend/**', '.github/workflows/ci.yml', 'tests/hooks/**', 'tests/scripts/**', 'scripts/check-novedades.mjs', 'scripts/orquestacion/**', '.claude/hooks/**', '.githooks/**', 'bin/orca-*', 'bin/project-name.sh') }}" >> "$GITHUB_OUTPUT"
 
       - name: Consultar marca de codigo ya probado
         id: mark
