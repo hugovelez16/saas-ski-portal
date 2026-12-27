@@ -219,7 +219,7 @@ describe("AssistantChat", () => {
   // Seccion #310: textos de bienvenida y ejemplos de preguntas del asistente
   const WELCOME = "¿En qué puedo ayudarte?";
   const EXAMPLES = [
-    "¿Cómo registro una jornada?",
+    "¿Cómo creo un turno?",
     "¿Cómo cambio de empresa?",
     "¿Dónde veo mis turnos?",
   ] as const;
@@ -463,7 +463,7 @@ describe("AssistantChat con teclado virtual (#337)", () => {
 
 // Issue #559: en movil los controles tactiles del asistente cumplen el area minima de 44px.
 describe("AssistantChat: areas tactiles en movil (#559)", () => {
-  const EXAMPLES = ["¿Cómo registro una jornada?", "¿Cómo cambio de empresa?", "¿Dónde veo mis turnos?"];
+  const EXAMPLES = ["¿Cómo creo un turno?", "¿Cómo cambio de empresa?", "¿Dónde veo mis turnos?"];
 
   // Issue #559: los botones de ejemplo tienen min-h-11.
   it.each(EXAMPLES)("el boton de ejemplo '%s' tiene min-h-11", (example) => {
@@ -487,7 +487,7 @@ describe("AssistantChat: areas tactiles en movil (#559)", () => {
   });
 });
 
-const EJEMPLO = "¿Cómo registro una jornada?";
+const EJEMPLO = "¿Cómo creo un turno?";
 
 function getRetry() {
   return screen.getByRole("button", { name: "Reintentar" });

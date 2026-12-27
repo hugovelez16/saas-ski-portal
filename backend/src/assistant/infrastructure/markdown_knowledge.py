@@ -29,11 +29,14 @@ ARCHIVOS_DOMINIO = (
     "dominio/tarifa.md",
     "dominio/turno.md",
 )
-ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md")
+ARCHIVOS_RAIZ = ("glosario.md", "planes-y-precios.md", "producto/mapa-de-pantallas.md", "producto/preguntas-frecuentes.md")
 ARCHIVO_CON_PREAMBULO = "planes-y-precios.md"
 ARCHIVO_MAPA = "mapa-de-pantallas.md"
-# Secciones ## del mapa (titulo exacto del encabezado) que no llegan a ciertos roles (#621). Sus ### y su
-# texto propio heredan la restriccion. El administrador de plataforma ve todo.
+ARCHIVO_FAQ = "preguntas-frecuentes.md"
+# Ficheros cuyas secciones ## llevan restriccion por rol (RESTRICCIONES_MAPA).
+ARCHIVOS_CON_RESTRICCION = (ARCHIVO_MAPA, ARCHIVO_FAQ)
+# Secciones ## (titulo exacto del encabezado) que no llegan a ciertos roles (#621), en el mapa y en la FAQ. Sus ###
+# y su texto propio heredan la restriccion. El administrador de plataforma ve todo.
 RESTRICCIONES_MAPA: Mapping[str, frozenset[AssistantRole]] = {
     "Gestor (manager)": frozenset({AssistantRole.WORKER}),
     "Administrador de plataforma": frozenset({AssistantRole.WORKER, AssistantRole.MANAGER}),
@@ -82,7 +85,7 @@ class _Fragmento:
     menciona_manager: bool = False
     menciona_pa: bool = False
     menciona_worker: bool = False
-    # Roles a los que no se devuelve el fragmento (solo secciones del mapa de pantallas, #621).
+    # Roles a los que no se devuelve el fragmento (secciones restringidas del mapa y de la FAQ, #621, #620).
     excluidos: frozenset[AssistantRole] = frozenset()
 
 
@@ -145,7 +148,7 @@ class MarkdownKnowledgeSource(KnowledgeSourcePort):
                 if ruta.parent.name == "dominio":
                     fragmentos.extend(_parsear_reglas(contenido))
                 else:
-                    restricciones = RESTRICCIONES_MAPA if ruta.name == ARCHIVO_MAPA else {}
+                    restricciones = RESTRICCIONES_MAPA if ruta.name in ARCHIVOS_CON_RESTRICCION else {}
                     fragmentos.extend(_parsear_secciones(contenido, ruta.name == ARCHIVO_CON_PREAMBULO, restricciones))
             self._fragmentos = fragmentos
         return self._fragmentos

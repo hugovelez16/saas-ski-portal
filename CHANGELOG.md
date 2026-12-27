@@ -26,6 +26,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - Script idempotente `backend/scripts/seed_managed_company.py` que crea la empresa gestionada de prueba `Escuela Gestionada de Prueba` (un gestor, tres monitores y turnos del mes en las tres unidades), con `--dry-run`, contraseñas generadas al ejecutar, bloqueo en produccion y guia en `docs/operaciones/datos-de-prueba.md` (#494)
 - Acceso a "Novedades" desde el menú: fila en la hoja "Más" (móvil) y entrada en el menú lateral (escritorio y cajón móvil), con un punto de aviso hasta que el usuario abre las novedades de la versión actual (se guarda en el navegador, sin llamadas al servidor) (#614)
+- Preguntas frecuentes en vocabulario de usuario como conocimiento del asistente de ayuda, y pregunta de ejemplo alineada; la imagen del backend incluye ahora también el mapa de pantallas, que no llegaba a los despliegues (#620)
 
 ### Cambiado
 
