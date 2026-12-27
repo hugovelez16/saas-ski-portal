@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/auth/auth-shell"
 import { Loader2, ArrowLeft, MailCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { forgotPassword } from "@/lib/api/users"
+import { formatErrorDetail } from "@/lib/api"
 import { LegalFooter } from "@/components/legal-footer"
 
 export default function ForgotPasswordPage() {
@@ -25,7 +26,7 @@ export default function ForgotPasswordPage() {
       await forgotPassword(email)
       setIsSubmitted(true)
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Ha ocurrido un error al procesar tu solicitud.")
+      setError(formatErrorDetail(err.response?.data?.detail) || "Ha ocurrido un error al procesar tu solicitud.")
     } finally {
       setIsLoading(false)
     }
