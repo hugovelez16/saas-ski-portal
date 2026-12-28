@@ -10,7 +10,7 @@ Como llegar: "Acceder" en la portada. Arriba, "Continuar con Google"; debajo, co
 
 ## Menus y navegacion
 
-El menu depende del rol y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar de empresa", el nombre del usuario (perfil), "Asistente", "Tutorial", "Novedades", "Soporte", "Información legal" y "Cerrar sesión". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar de empresa" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
+El menu depende del rol y de la empresa activa. En escritorio es el menu lateral; abajo tiene "Cambiar de empresa", el nombre del usuario (perfil), "Tutorial", "Novedades", "Soporte", "Cerrar sesión" y, debajo, el enlace "Información legal". En movil hay una barra inferior con tres entradas, un boton "+" para anadir un turno y un boton "Más" que abre una hoja con: las demas pantallas del rol, Perfil, Tutorial, Novedades, Soporte y Cerrar sesión. En movil, "Cambiar de empresa" y la información legal estan en el Perfil. El chat del asistente (ruta `/help`), el WhatsApp y el tutorial estan en el boton de ayuda ("?"). "Novedades" muestra lo nuevo de cada version; un punto avisa si hay una sin ver. La version aparece junto a "Novedades" en el menu lateral y en la hoja "Más".
 
 ### Cambiar de empresa y empresas propias
 
