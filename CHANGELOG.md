@@ -31,6 +31,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - El pie del menú lateral de escritorio queda como la hoja "Más" del móvil: se quitan las filas Asistente y WhatsApp (siguen en Ayuda) e "Información legal" pasa a un enlace de texto bajo "Cerrar sesión" (#713)
 - El test de idempotencia del sembrado de la empresa gestionada compara solo esa empresa, sus usuarios, membresías y turnos, para que los datos ajenos en la base compartida no lo rompan (#682)
 
+### Eliminado
+
+- Diálogo de creación de turnos de administrador (`AdminCreateWorkLogDialog`) y su test, que no tenían ningún uso (#687)
+
 ## [1.6.1] - 2026-12-28
 
 ### Tipo de Cambio SemVer
