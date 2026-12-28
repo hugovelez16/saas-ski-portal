@@ -8,7 +8,7 @@ import { es } from 'date-fns/locale';
 import { WorkLog, WorkLogSummary } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { getWorklogTypeLabel } from '@/lib/worklog-definitions';
-import { WorklogDefinitions, buildTypeBlocks, blockQuantity, netByMonth } from '@/lib/reports/report-types';
+import { WorklogDefinitions, buildTypeBlocks, formatLogDate, blockQuantity, netByMonth } from '@/lib/reports/report-types';
 
 // Register standard fonts
 Font.register({
@@ -400,7 +400,7 @@ export const PDFReport = ({ workLogs, summary, worklogDefinitions, title, dateRa
                                         <Text style={styles.tableCell}>
                                             {log.type === 'tutorial' && log.startDate && log.endDate
                                                 ? `${format(new Date(log.startDate), "dd/MM")}-${format(new Date(log.endDate), "dd/MM/yy")}`
-                                                : log.date ? format(new Date(log.date), "dd/MM/yy") : "-"}
+                                                : formatLogDate(log)}
                                         </Text>
                                         {log.startTime && log.endTime && (
                                             <Text style={[styles.tableCell, { fontSize: 7, color: '#64748b' }]}>

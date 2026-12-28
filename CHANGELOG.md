@@ -22,6 +22,9 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+- Los informes PDF y de impresion muestran la fecha de los turnos por horas (usan `startDate` cuando la API no envia `date`) (#653)
+
 ## [1.6.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer
