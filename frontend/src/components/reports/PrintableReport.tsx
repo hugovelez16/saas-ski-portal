@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Banknote, CalendarDays, Clock, User as UserIcon } from "lucide-react";
 import {
     WorklogDefinitions,
-    buildTypeBlocks,
+    buildTypeBlocks, formatLogDate,
     blockQuantity,
     blockQuantityText,
     netByMonth
@@ -185,7 +185,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                         <TableCell className="whitespace-nowrap py-2 text-xs font-medium text-slate-700">
                                             {log.type === 'tutorial' && log.startDate && log.endDate
                                                 ? `${format(new Date(log.startDate), "dd/MM/yy")} - ${format(new Date(log.endDate), "dd/MM/yy")}`
-                                                : log.date ? format(new Date(log.date), "dd/MM/yy") : "-"}
+                                                : formatLogDate(log)}
                                         </TableCell>
                                         <TableCell className="capitalize py-2 text-xs text-slate-600">{getWorklogTypeLabel(worklogDefinitions, log.type)}</TableCell>
                                         <TableCell className="py-2 text-xs flex items-center gap-1 text-slate-600">

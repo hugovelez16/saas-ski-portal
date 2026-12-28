@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Loader2, KeyRound } from "lucide-react"
-import { useNavRouter } from "@/hooks/use-nav-router"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
 import { changePassword, requestPasswordSetupEmail } from "@/lib/api/users"
 import { useToast } from "@/hooks/use-toast"
@@ -25,7 +25,7 @@ const formSchema = z.object({
 
 export default function ForceChangePasswordPage() {
   const { checkAuth, user, logout } = useAuth()
-  const router = useNavRouter()
+  const router = useRouter()
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(false)
   const [isSendingSetup, setIsSendingSetup] = useState(false)

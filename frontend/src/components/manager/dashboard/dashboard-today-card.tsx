@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { TransitionLink as Link } from "@/components/transition-link";
+import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";

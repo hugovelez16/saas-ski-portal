@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { TransitionLink as Link } from "@/components/transition-link";
+import Link from "next/link";
 import {
     Table,
     TableHeader,

@@ -1,6 +1,6 @@
 "use client";
 
-import { TransitionLink } from "@/components/transition-link";
+import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { HelpButton } from "@/components/help/help-button";
 import { BackButton } from "@/components/mobile/back-button";
@@ -21,13 +21,13 @@ export function MobileHeader({ title, backHref }: { title: string; backHref?: st
                 )}
                 <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
                 <HelpButton />
-                <TransitionLink
+                <Link
                     href="/profile"
                     aria-label="Perfil"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-slate-50"
                 >
                     <span data-sensitive>{initial}</span>
-                </TransitionLink>
+                </Link>
             </div>
         </header>
     );

@@ -1,5 +1,15 @@
-import { WorkLogTypeTotals } from "@/lib/types";
+import { format } from "date-fns";
+import { WorkLog, WorkLogTypeTotals } from "@/lib/types";
 import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
+
+/**
+ * Fecha (dd/MM/yy) de un turno que no es tutorial. La API v2 envia startDate y no date:
+ * se usa date si existe y, si no, startDate. Sin ninguna de las dos devuelve "-".
+ */
+export function formatLogDate(log: Pick<WorkLog, "date" | "startDate">): string {
+    const value = log.date || log.startDate;
+    return value ? format(new Date(value), "dd/MM/yy") : "-";
+}
 
 export type WorklogUnit = "hours" | "days" | "fixed";
 

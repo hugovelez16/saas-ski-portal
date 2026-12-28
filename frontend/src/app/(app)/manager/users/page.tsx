@@ -10,7 +10,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { Badge } from "@/components/ui/badge";
 import { Users, GripVertical } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavRouter } from "@/hooks/use-nav-router";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ function SortableUserItem({ user }: { user: any }) {
 }
 
 export default function ManagerUsersPage() {
-    const router = useNavRouter();
+    const router = useRouter();
     const { user: currentUser } = useAuth();
 
     const { toast } = useToast();

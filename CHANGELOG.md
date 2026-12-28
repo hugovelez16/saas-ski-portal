@@ -22,6 +22,20 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-28
+
+### Tipo de Cambio SemVer
+
+PATCH: elimina las transiciones entre pantallas del movil y corrige la fecha de los turnos por horas en los informes.
+
+### Eliminado
+
+- Transiciones entre pantallas en movil (`next-view-transitions`), que se veian rotas en iPhone; se mantienen la respuesta al toque, los esqueletos de carga, la restauracion del scroll y el movimiento reducido (#705)
+
+### Corregido
+
+- Los informes PDF y de impresion muestran la fecha de los turnos por horas (usan `startDate` cuando la API no envia `date`) (#653)
+
 ## [1.6.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer

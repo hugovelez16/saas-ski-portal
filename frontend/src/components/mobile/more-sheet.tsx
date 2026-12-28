@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { TransitionLink } from "@/components/transition-link";
+import Link from "next/link";
 import { GraduationCap, Ghost, LifeBuoy, LogOut, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AuthContext";
@@ -73,20 +73,20 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 {items.map((item) => {
                                     const Icon = item.icon;
                                     return (
-                                        <TransitionLink key={item.href} href={item.href} onClick={close} className={rowClass}>
+                                        <Link key={item.href} href={item.href} onClick={close} className={rowClass}>
                                             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                                             <span>{item.label}</span>
-                                        </TransitionLink>
+                                        </Link>
                                     );
                                 })}
                             </div>
                         )}
 
                         <div role="group" aria-label="Cuenta" className={items.length > 0 ? separatedGroupClass : groupClass}>
-                            <TransitionLink href="/profile" onClick={close} className={rowClass}>
+                            <Link href="/profile" onClick={close} className={rowClass}>
                                 <User className="h-5 w-5 shrink-0" aria-hidden="true" />
                                 <span>Perfil</span>
-                            </TransitionLink>
+                            </Link>
 
                             {user?.isImpersonated && (
                                 <button
