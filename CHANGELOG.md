@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- El pie del menú lateral de escritorio queda como la hoja "Más" del móvil: se quitan las filas Asistente y WhatsApp (siguen en Ayuda) e "Información legal" pasa a un enlace de texto bajo "Cerrar sesión" (#713)
+
 ## [1.6.1] - 2026-12-28
 
 ### Tipo de Cambio SemVer
