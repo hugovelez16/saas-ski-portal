@@ -176,7 +176,8 @@ export default function CalendarPage() {
       getWorklogTypeLabel(activeCompany?.worklogDefinitions, log.type);
 
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      // Issue #661: la vista de dia ocupa el alto libre, con o sin aviso push.
+      <div className="flex flex-1 flex-col gap-4" data-fill-viewport={mobileView === "timeGridDay" ? true : undefined}>
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Calendario</h1>
           {!canCreateWorkLog && role === "worker" && isManaged && (
@@ -189,7 +190,7 @@ export default function CalendarPage() {
         <div
           className={
             mobileView === "timeGridDay"
-              ? "h-[calc(100dvh-16rem)] min-h-[26rem] rounded-[14px] bg-white p-2 shadow-sm"
+              ? "flex-1 min-h-[21rem] rounded-[14px] bg-white p-2 shadow-sm"
               : "rounded-[14px] bg-white p-2 shadow-sm"
           }
         >

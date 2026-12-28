@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- En móvil, el inicio y la vista de día del calendario del trabajador ya no desplazan la página cuando se muestra el aviso de notificaciones (#661)
+
 ### Cambiado
 
 - El pie del menú lateral de escritorio queda como la hoja "Más" del móvil: se quitan las filas Asistente y WhatsApp (siguen en Ayuda) e "Información legal" pasa a un enlace de texto bajo "Cerrar sesión" (#713)
