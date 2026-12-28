@@ -43,10 +43,9 @@ describe('globals.css: movimiento reducido (#645)', () => {
         expect(block).toContain('--tw-exit-translate-x');
     });
 
-    it('sustituye la transicion de ruta por fundido (nav-fade) en mobile-content', () => {
-        const block = blockAt(css, reduceStart);
-        expect(block).toContain('nav-fade');
-        expect(block).toContain('::view-transition-old(mobile-content)');
+    // Issue #705: sin transiciones entre pantallas, globals.css no declara View Transitions ni keyframes de ruta.
+    it('no declara View Transitions ni animaciones de ruta', () => {
+        expect(css).not.toMatch(/view-?transition|nav-(slide|fade)/);
     });
 
     // Criterio #645: el feedback al toque no escala cuando el usuario pide menos movimiento.

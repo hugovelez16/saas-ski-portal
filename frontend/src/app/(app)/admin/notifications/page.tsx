@@ -2,7 +2,7 @@
 export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
-import { useNavRouter } from "@/hooks/use-nav-router";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -30,7 +30,7 @@ function Counter({ label, value, help }: CounterProps) {
 }
 
 export default function NotificationStatsPage() {
-    const router = useNavRouter();
+    const router = useRouter();
     const { user, loading } = useAuth();
 
     const isPlatformAdmin = Boolean(user?.role === "admin" || user?.isPlatformAdmin);

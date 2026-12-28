@@ -7,7 +7,7 @@ import { CompanyDialog } from "@/components/admin/company-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Building2, Users, Wallet, Search, LayoutGrid, List, ChevronRight } from "lucide-react";
-import { useNavRouter } from "@/hooks/use-nav-router";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ function describePendingChange(change: PendingChange) {
 }
 
 export default function AdminCompaniesPage() {
-    const router = useNavRouter();
+    const router = useRouter();
     const { toast } = useToast();
     const queryClient = useQueryClient();
     const { canEditCompany } = usePermissions();

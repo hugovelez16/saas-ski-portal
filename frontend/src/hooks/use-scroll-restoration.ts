@@ -20,6 +20,18 @@ export function clearScrollPositions(): void {
     scrollPositions.clear()
 }
 
+// Indica que la proxima navegacion es hacia atras (boton Volver o popstate del navegador).
+// Se consume en el siguiente cambio de clave: el resto de navegaciones empiezan arriba.
+let backNavigationPending = false
+
+export function markBackNavigation(): void {
+    backNavigationPending = true
+}
+
+export function clearBackNavigation(): void {
+    backNavigationPending = false
+}
+
 // requestAnimationFrame con respaldo en setTimeout para entornos sin rAF (jsdom antiguo, SSR).
 function scheduleFrame(callback: () => void): number {
     return typeof requestAnimationFrame === "function"
@@ -101,7 +113,8 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, key: st
 
         saveScrollPosition(prevKey, el.scrollTop)
 
-        const isBack = document.documentElement.dataset.navDirection === "back"
+        const isBack = backNavigationPending
+        backNavigationPending = false
         const saved = isBack ? getScrollPosition(key) : undefined
         if (saved !== undefined) {
             cancelRestoreRef.current = restoreScroll(el, saved)
@@ -109,6 +122,12 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, key: st
             el.scrollTop = 0
         }
     }, [key, ref])
+
+    // El boton atras del navegador o del sistema dispara popstate: la siguiente navegacion es "back".
+    useEffect(() => {
+        window.addEventListener("popstate", markBackNavigation)
+        return () => window.removeEventListener("popstate", markBackNavigation)
+    }, [])
 
     // Cancela cualquier reintento pendiente al desmontar.
     useEffect(() => {

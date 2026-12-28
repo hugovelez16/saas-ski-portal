@@ -10,12 +10,12 @@ import { useToast } from "@/hooks/use-toast";
 import { UserDialog } from "@/components/admin/user-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Users, Ghost } from "lucide-react";
-import { useNavRouter } from "@/hooks/use-nav-router";
+import { useRouter } from "next/navigation";
 import { ColumnDef } from "@tanstack/react-table";
 import { setAuthToken } from "@/lib/api";
 
 export default function AdminUsersPage() {
-    const router = useNavRouter();
+    const router = useRouter();
     const { toast } = useToast();
     const queryClient = useQueryClient();
 

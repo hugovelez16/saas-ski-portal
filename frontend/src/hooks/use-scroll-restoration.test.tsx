@@ -6,12 +6,15 @@ import {
     saveScrollPosition,
     getScrollPosition,
     clearScrollPositions,
+    markBackNavigation,
+    clearBackNavigation,
 } from './use-scroll-restoration';
 
 // Issue #645: restaurar la posicion de scroll del contenedor movil al volver atras.
 // Limites de jsdom: no hay layout ni scroll real. scrollTop se simula con un accesor que
 // acepta valores hasta `max` (simula un contenido que aun no ha crecido). El tiempo se
 // controla con fake timers (rAF y Date incluidos) para que los reintentos sean deterministas.
+// La navegacion "atras" se indica con markBackNavigation() (o con popstate del navegador).
 
 function Scroller({ id }: { id: string }) {
     const ref = useRef<HTMLDivElement>(null);
@@ -78,12 +81,12 @@ describe('useScrollRestoration (#645)', () => {
             toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'Date'],
         });
         clearScrollPositions();
-        delete document.documentElement.dataset.navDirection;
+        clearBackNavigation();
     });
 
     afterEach(() => {
         vi.useRealTimers();
-        delete document.documentElement.dataset.navDirection;
+        clearBackNavigation();
     });
 
     // Guarda la posicion mientras el usuario se desplaza (evento scroll, con frame diferido).
@@ -100,26 +103,57 @@ describe('useScrollRestoration (#645)', () => {
     });
 
     // Criterio #645: al volver atras se recupera la posicion de la lista.
-    it('con direccion back restaura la posicion guardada al volver a la clave', () => {
+    it('tras markBackNavigation restaura la posicion guardada al volver a la clave', () => {
         const { el, rerender } = setup('/list');
         el.scrollTop = 300;
 
-        document.documentElement.dataset.navDirection = 'forward';
         rerender(<Scroller id="/list/42" />);
         expect(getScrollPosition('/list')).toBe(300);
         expect(el.scrollTop).toBe(0);
 
-        document.documentElement.dataset.navDirection = 'back';
+        markBackNavigation();
         rerender(<Scroller id="/list" />);
         expect(el.scrollTop).toBe(300);
     });
 
-    // Criterio #645: una navegacion hacia delante empieza arriba, aunque haya posicion guardada.
-    it('sin direccion back pone scrollTop a 0 aunque la clave tenga posicion guardada', () => {
+    // Criterio #645: al volver atras con el boton del navegador (popstate) se recupera la posicion.
+    it('popstate antes de volver a la clave anterior restaura la posicion guardada', () => {
         const { el, rerender } = setup('/list');
         el.scrollTop = 300;
 
-        document.documentElement.dataset.navDirection = 'forward';
+        rerender(<Scroller id="/list/42" />);
+        expect(el.scrollTop).toBe(0);
+
+        act(() => {
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+        rerender(<Scroller id="/list" />);
+        expect(el.scrollTop).toBe(300);
+    });
+
+    // La marca de back se consume en el primer cambio de clave: la navegacion siguiente empieza arriba
+    // aunque la clave de destino tenga posicion guardada.
+    it('la marca de back se consume: la siguiente navegacion normal pone scrollTop a 0', () => {
+        const { el, rerender } = setup('/list');
+        el.scrollTop = 300;
+
+        rerender(<Scroller id="/list/42" />);
+        el.scrollTop = 80;
+
+        markBackNavigation();
+        rerender(<Scroller id="/list" />);
+        expect(el.scrollTop).toBe(300);
+        expect(getScrollPosition('/list/42')).toBe(80);
+
+        rerender(<Scroller id="/list/42" />);
+        expect(el.scrollTop).toBe(0);
+    });
+
+    // Criterio #645: una navegacion hacia delante empieza arriba, aunque haya posicion guardada.
+    it('sin marca de back pone scrollTop a 0 aunque la clave tenga posicion guardada', () => {
+        const { el, rerender } = setup('/list');
+        el.scrollTop = 300;
+
         rerender(<Scroller id="/list/42" />);
 
         el.scrollTop = 150;
@@ -128,11 +162,11 @@ describe('useScrollRestoration (#645)', () => {
         expect(getScrollPosition('/list')).toBe(300);
     });
 
-    it('con direccion back y sin posicion guardada pone scrollTop a 0', () => {
+    it('tras markBackNavigation y sin posicion guardada pone scrollTop a 0', () => {
         const { el, rerender } = setup('/list');
         el.scrollTop = 200;
 
-        document.documentElement.dataset.navDirection = 'back';
+        markBackNavigation();
         rerender(<Scroller id="/nueva-ruta" />);
         expect(el.scrollTop).toBe(0);
     });
@@ -142,7 +176,6 @@ describe('useScrollRestoration (#645)', () => {
         const { el, rerender } = setup('/list');
         el.scrollTop = 500;
 
-        document.documentElement.dataset.navDirection = 'forward';
         rerender(<Scroller id="/list/42" />);
         expect(getScrollPosition('/list')).toBe(500);
     });
@@ -154,12 +187,11 @@ describe('useScrollRestoration (#645)', () => {
         const { el, rerender, control } = setup('/list');
         el.scrollTop = 300;
 
-        document.documentElement.dataset.navDirection = 'forward';
         rerender(<Scroller id="/list/42" />);
         expect(getScrollPosition('/list')).toBe(300);
 
         control.setMax(100);
-        document.documentElement.dataset.navDirection = 'back';
+        markBackNavigation();
         rerender(<Scroller id="/list" />);
         expect(el.scrollTop).toBe(100);
 
@@ -175,11 +207,10 @@ describe('useScrollRestoration (#645)', () => {
         const { el, rerender, control } = setup('/list');
         el.scrollTop = 300;
 
-        document.documentElement.dataset.navDirection = 'forward';
         rerender(<Scroller id="/list/42" />);
 
         control.setMax(100);
-        document.documentElement.dataset.navDirection = 'back';
+        markBackNavigation();
         rerender(<Scroller id="/list" />);
         expect(el.scrollTop).toBe(100);
 

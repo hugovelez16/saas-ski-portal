@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
-import { TransitionLink } from '@/components/transition-link';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useVisualViewport } from '@/hooks/use-visual-viewport';
-import { registerTabOrder } from '@/lib/nav-direction';
 import { cn } from '@/lib/utils';
 
 // Issue #301: barra de navegacion inferior del shell movil.
@@ -38,16 +36,11 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
     const { keyboardOpen } = useVisualViewport();
     const showCreate = Boolean(onCreate) && canCreateWorkLog && hasActiveWorkLogTypes;
 
-    // Issue #645: el orden de las pestañas decide la direccion de las transiciones entre ellas.
-    useEffect(() => {
-        registerTabOrder(items.map((item) => item.href));
-    }, [items]);
-
     const renderItem = (item: BottomNavItem) => {
         const active = isActivePath(pathname, item.href);
         const Icon = item.icon;
         return (
-            <TransitionLink
+            <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
@@ -55,7 +48,7 @@ export function BottomNav({ items, onCreate, onOpenMore, moreActive = false }: B
             >
                 <Icon className="h-6 w-6" aria-hidden="true" />
                 <span className="text-xs">{item.label}</span>
-            </TransitionLink>
+            </Link>
         );
     };
 
