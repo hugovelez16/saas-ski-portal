@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { TransitionLink as Link } from "@/components/transition-link"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { BotMessageSquare, HelpCircle, MessageCircle } from "lucide-react"
 

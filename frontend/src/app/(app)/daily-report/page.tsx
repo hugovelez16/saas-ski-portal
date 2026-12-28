@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavRouter } from "@/hooks/use-nav-router";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Building2, CalendarDays } from "lucide-react";
 // Issue #645: esqueleto de tarjeta durante la carga.
@@ -28,7 +28,7 @@ const MODULE_INACTIVE_MESSAGE = "El módulo Parte diario no está activo para tu
 
 export default function DailyReportPage() {
   const { user } = useAuth();
-  const router = useNavRouter();
+  const router = useRouter();
   const redirected = useRef(false);
   const companyId = user?.activeCompanyId ?? null;
   // Un 403 para un worker es falta de permiso (el guard lo redirige); para el admin de plataforma

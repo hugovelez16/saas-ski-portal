@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Eliminado
+
+- Transiciones entre pantallas en movil (`next-view-transitions`), que se veian rotas en iPhone; se mantienen la respuesta al toque, los esqueletos de carga, la restauracion del scroll y el movimiento reducido (#705)
+
 ## [1.6.0] - 2026-12-27
 
 ### Tipo de Cambio SemVer
