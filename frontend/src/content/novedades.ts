@@ -26,6 +26,14 @@ export type Novedad = {
 
 export const NOVEDADES: Novedad[] = [
     {
+        version: "1.6.1",
+        fecha: "2026-12-28",
+        puntos: [
+            "Se quitan las transiciones entre pantallas de la aplicación móvil, que se veían entrecortadas.",
+            "Los informes en PDF y la vista de impresión vuelven a mostrar la fecha de cada turno por horas.",
+        ],
+    },
+    {
         version: "1.6.0",
         fecha: "2026-12-27",
         puntos: [
