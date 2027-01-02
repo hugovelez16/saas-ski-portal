@@ -74,6 +74,16 @@ export const setErrorNotifier = (fn: ErrorNotifier | null) => {
   errorNotifier = fn;
 };
 
+const notifiedErrors = new WeakSet<object>();
+
+/**
+ * True si el interceptor ya aviso de este error. El aviso local de la pantalla
+ * no debe lanzarse: sustituiria al global (solo se ve un aviso a la vez).
+ */
+export function wasErrorNotified(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && notifiedErrors.has(error);
+}
+
 type SessionExpiredHandler = () => void;
 
 let sessionExpiredHandler: SessionExpiredHandler | null = null;
@@ -311,6 +321,7 @@ api.interceptors.response.use(
             });
           }
           errorNotifier(notification);
+          notifiedErrors.add(error);
         }
       } else if (!error?.response && !isCancelled) {
         const notification: ErrorNotification = {
@@ -327,6 +338,7 @@ api.interceptors.response.use(
           });
         }
         errorNotifier(notification);
+        notifiedErrors.add(error);
       }
     }
 

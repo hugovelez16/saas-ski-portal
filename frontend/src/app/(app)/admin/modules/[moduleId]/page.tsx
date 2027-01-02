@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
+import { wasErrorNotified } from "@/lib/api";
 import { ArrowLeft, Package, Sparkles, Edit2, X, ShieldAlert, PlusCircle } from "lucide-react";
 import { SubscriptionBadge } from "@/components/modules/SubscriptionBadge";
 import { ModuleSubscription } from "@/lib/types";
@@ -83,9 +84,11 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
         mutationFn: (data: Parameters<typeof updateModule>[1]) => updateModule(moduleId, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["modules"] });
-            toast.success("Módulo actualizado correctamente.");
+            toast({ title: "Módulo actualizado correctamente." });
         },
-        onError: () => toast.error("Error al actualizar el módulo."),
+        onError: (e) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: "Error al actualizar el módulo." });
+        },
     });
 
     const addSubMutation = useMutation({
@@ -94,9 +97,11 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
             queryClient.invalidateQueries({ queryKey: ["subscriptions", { moduleId }] });
             setShowSubForm(false);
             setSubForm({ companyId: "", status: "active", expiresAt: "", notes: "" });
-            toast.success("Suscripción registrada correctamente.");
+            toast({ title: "Suscripción registrada correctamente." });
         },
-        onError: (e: AxiosError<{ detail?: string }>) => toast.error(e?.response?.data?.detail ?? "Error al registrar la suscripción."),
+        onError: (e: AxiosError<{ detail?: string }>) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: e?.response?.data?.detail ?? "Error al registrar la suscripción." });
+        },
     });
 
     const editSubMutation = useMutation({
@@ -106,18 +111,22 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
             setEditingSub(null);
             setShowSubForm(false);
             setSubForm({ companyId: "", status: "active", expiresAt: "", notes: "" });
-            toast.success("Suscripción actualizada correctamente.");
+            toast({ title: "Suscripción actualizada correctamente." });
         },
-        onError: (e: AxiosError<{ detail?: string }>) => toast.error(e?.response?.data?.detail ?? "Error al actualizar la suscripción."),
+        onError: (e: AxiosError<{ detail?: string }>) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: e?.response?.data?.detail ?? "Error al actualizar la suscripción." });
+        },
     });
 
     const cancelSubMutation = useMutation({
         mutationFn: (id: string) => updateSubscription(id, { status: "cancelled" }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["subscriptions", { moduleId }] });
-            toast.success("Suscripción cancelada.");
+            toast({ title: "Suscripción cancelada." });
         },
-        onError: () => toast.error("Error al cancelar la suscripción."),
+        onError: (e) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: "Error al cancelar la suscripción." });
+        },
     });
 
     // ─── Handlers ───────────────────────────────────────────────────────────
@@ -131,7 +140,7 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
 
     const handleSaveSubscription = () => {
         if (!subForm.companyId && !editingSub) {
-            toast.error("Por favor, selecciona una empresa para la suscripción.");
+            toast({ variant: "destructive", title: "Por favor, selecciona una empresa para la suscripción." });
             return;
         }
 

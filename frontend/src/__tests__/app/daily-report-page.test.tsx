@@ -6,7 +6,7 @@ import { CALENDAR_PAGE_KEYS } from '@/lib/calendar-preferences';
 import DailyReportPage from '@/app/(app)/daily-report/page';
 import { getDailyReport } from '@/lib/api/v2/daily-report';
 import { NO_ACCESS_MESSAGE } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/hooks/use-toast';
 
 const calendarProps = vi.hoisted(() => ({ current: null as any }));
 const authState = vi.hoisted(() => ({
@@ -23,9 +23,11 @@ vi.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock('sonner', () => ({
-    toast: vi.fn(),
-}));
+// Issue #744: un solo sistema de avisos; useToast y toast comparten el mismo mock.
+vi.mock('@/hooks/use-toast', () => {
+    const toast = vi.fn();
+    return { toast, useToast: () => ({ toast, dismiss: vi.fn(), toasts: [] }) };
+});
 
 vi.mock('@/context/AuthContext', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/context/AuthContext')>()),
@@ -137,7 +139,7 @@ describe('Parte diario del worker', () => {
         render(<DailyReportPage />, { wrapper });
 
         await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
-        expect(toast).toHaveBeenCalledWith(NO_ACCESS_MESSAGE);
+        expect(toast).toHaveBeenCalledWith({ title: NO_ACCESS_MESSAGE });
         expect(screen.queryByText(MODULE_OFF_TEXT)).not.toBeInTheDocument();
         expect(screen.queryByText(LOAD_ERROR_TEXT)).not.toBeInTheDocument();
     });

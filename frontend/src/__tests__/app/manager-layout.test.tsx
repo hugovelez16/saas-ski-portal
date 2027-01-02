@@ -3,7 +3,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import ManagerLayout from '@/app/(app)/manager/layout';
 import { NO_ACCESS_MESSAGE } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/hooks/use-toast';
 
 // Issue #307: guard de acceso a /manager. Solo entran el manager con rol activo en la empresa
 // actual (R-ACC-04, rol activo desde GET /api/v2/me) y el admin de plataforma (isPlatformAdmin
@@ -24,9 +24,11 @@ vi.mock('@/context/AuthContext', async (importOriginal) => ({
     useAuth: () => authState.current,
 }));
 
-vi.mock('sonner', () => ({
-    toast: vi.fn(),
-}));
+// Issue #744: un solo sistema de avisos; useToast y toast comparten el mismo mock.
+vi.mock('@/hooks/use-toast', () => {
+    const toast = vi.fn();
+    return { toast, useToast: () => ({ toast, dismiss: vi.fn(), toasts: [] }) };
+});
 
 const CHILD_TEXT = 'Contenido de manager';
 
@@ -69,7 +71,7 @@ describe('ManagerLayout (guard de acceso a /manager)', () => {
         expect(replace).toHaveBeenCalledTimes(1);
         expect(replace).toHaveBeenCalledWith('/dashboard');
         expect(toast).toHaveBeenCalledTimes(1);
-        expect(toast).toHaveBeenCalledWith(NO_ACCESS_MESSAGE);
+        expect(toast).toHaveBeenCalledWith({ title: NO_ACCESS_MESSAGE });
         expect(logout).not.toHaveBeenCalled();
     });
 
@@ -103,7 +105,7 @@ describe('ManagerLayout (guard de acceso a /manager)', () => {
 
         expect(screen.queryByText(CHILD_TEXT)).not.toBeInTheDocument();
         expect(replace).toHaveBeenCalledWith('/dashboard');
-        expect(toast).toHaveBeenCalledWith(NO_ACCESS_MESSAGE);
+        expect(toast).toHaveBeenCalledWith({ title: NO_ACCESS_MESSAGE });
     });
 
     it('mientras carga la sesion no renderiza ni redirige', () => {

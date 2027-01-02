@@ -3,7 +3,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { Toaster as SonnerToaster } from "sonner";
 import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
 
@@ -254,7 +253,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
             {children}
             <ApiErrorNotifier />
             <Toaster />
-            <SonnerToaster />
           </NovedadesProvider>
         </SupportReportProvider>
       </QueryClientProvider>

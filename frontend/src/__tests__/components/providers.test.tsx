@@ -78,10 +78,6 @@ vi.mock("@/components/ui/toaster", () => ({
   Toaster: () => null,
 }));
 
-vi.mock("sonner", () => ({
-  Toaster: () => null,
-}));
-
 describe("stripUrl utility", () => {
   it("should remove query string and hash from URLs", () => {
     const url = "https://x.com/reset-password?token=abc#section";

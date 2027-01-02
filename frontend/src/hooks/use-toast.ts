@@ -176,6 +176,8 @@ function useToast() {
 
   React.useEffect(() => {
     listeners.push(setState)
+    // Avisos lanzados antes de suscribirse (p. ej. antes de montar <Toaster />)
+    setState(memoryState)
     return () => {
       const index = listeners.indexOf(setState)
       if (index > -1) {

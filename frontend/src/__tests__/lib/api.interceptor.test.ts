@@ -8,6 +8,7 @@ import api, {
   describeLoadError,
   SUSPENDED_COMPANY_DETAIL,
   SUSPENDED_COMPANY_MESSAGE,
+  wasErrorNotified,
 } from "@/lib/api";
 
 const NETWORK_TITLE = "Error de conexion";
@@ -273,6 +274,46 @@ describe("api response interceptor", () => {
 
     expect(notifier).toHaveBeenCalledTimes(1);
     expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
+  });
+
+  // #744: el aviso local de la pantalla no debe sustituir al del interceptor.
+  describe("marca de error ya notificado", () => {
+    const rejectionOf = (request: Promise<unknown>) => request.then(() => null, (error: unknown) => error);
+
+    it("marca el error que notifica, con respuesta y de red", async () => {
+      failWith(500, { detail: "boom" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(true);
+
+      failNetwork();
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(true);
+    });
+
+    it("no marca con meta.silent", async () => {
+      failWith(500, { detail: "boom" });
+
+      expect(wasErrorNotified(await rejectionOf(api.get("/x", { meta: { silent: true } })))).toBe(false);
+    });
+
+    it("no marca el 409 plan_limit_confirmation_required", async () => {
+      failWith(409, {
+        detail: "Superas los 10 monitores de tu plan",
+        plan_limit: { code: "plan_limit_confirmation_required", plan: "pista_verde", role: "worker" },
+      });
+
+      expect(wasErrorNotified(await rejectionOf(api.post("/x", {})))).toBe(false);
+    });
+
+    it("no marca un status sin aviso, sin notificador ni valores que no son errores", async () => {
+      failWith(400, { detail: "x" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(false);
+
+      setErrorNotifier(null);
+      failWith(500, { detail: "boom" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(false);
+
+      expect(wasErrorNotified(undefined)).toBe(false);
+      expect(wasErrorNotified("boom")).toBe(false);
+    });
   });
 
   // #288: el 409 de confirmacion de plan lo gestiona el dialogo (PlanLimitWarning), no el toast.
