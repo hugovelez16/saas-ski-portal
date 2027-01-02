@@ -29,6 +29,7 @@ con estado `Abierto` citan aqui su ID.
 | O34 | Borrado en cascada del token del feed de calendario | R-MEM-09 dice que no hay cascadas al eliminar una membresia; `calendar_feed_tokens` se borra en cascada con el miembro. Confirmar si es una excepcion | #767 | R-MEM-09 |
 | O35 | Correo de las alertas P2 al administrador de plataforma | `docs/producto/notificaciones-administrador.md` dice "correo inmediato" en la tabla de la seccion 2 y "solo si el push no llego" en la seccion 6.4; el codigo sigue la 6.4 y, si el PA tiene el push permitido, en horas de silencio aplaza tambien el correo | #767 | R-AVI-58, R-AVI-59 |
 | O36 | Preferencias push de empresa del administrador de plataforma | El documento de producto dice que el PA no las tiene porque el endpoint exige empresa; el codigo le deja leerlas y escribirlas sin membresia | #767 | R-AVI-09 |
+| O37 | Destinatarios de los reportes de soporte en el dossier | La seccion 11 de `docs/producto/dossier-producto.md` solo cita el aviso opcional a `SUPPORT_EMAIL`; el codigo envia ademas correo a los PA activos con `email_support_reports` no desactivado y encola un aviso push (`backend/src/support/infrastructure/platform_support_notifier.py`) | #771 | - |
 
 ## Cerradas
 
