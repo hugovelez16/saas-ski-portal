@@ -20,7 +20,7 @@ BASE = "/v2/companies"
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
-MSG_VIEW_AS_READONLY = "Modo 'ver como' de solo lectura: sal del modo para modificar datos"
+MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
 MSG_MANAGED_DEFINITIONS_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar los tipos de turno"
 MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si eres el unico miembro activo de la empresa"
 
@@ -263,15 +263,17 @@ def test_platform_admin_can_edit_worklog_definitions(client, db, managed):
     assert _fresh_definitions(db, cid) == NEW_DEFINITIONS
 
 
-def test_platform_admin_viewing_as_worker_gets_read_only_403(client, db, managed):
-    # Modo 'ver como' de solo lectura (access_policy.assert_view_as_read_only): el PA no escribe.
+def test_impersonated_manager_gets_read_only_403(client, db, managed):
+    # R-ACC-66: suplantacion de solo lectura (access_policy.assert_impersonation_read_only): no se escribe.
     cid = managed.company.id
-    as_user(client, managed.pa, managed.company, claims={"view_as": "worker"})
+    as_user(
+        client, managed.manager, managed.company, scope="impersonated", claims={"admin_user_id": str(managed.pa.id)}
+    )
 
     resp = client.put(_url(cid), json={"worklog_definitions": NEW_DEFINITIONS})
 
     assert resp.status_code == 403, resp.text
-    assert resp.json()["detail"] == MSG_VIEW_AS_READONLY
+    assert resp.json()["detail"] == MSG_IMPERSONATION_READONLY
     assert _fresh_definitions(db, cid) == DEFINITIONS
     assert _definition_audit_rows(db, cid) == []
 

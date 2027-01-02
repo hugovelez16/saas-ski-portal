@@ -103,7 +103,6 @@ async def _notify(notify, current_user, company_id, kind: str, items: list[WorkL
             kind=kind,
             items=items,
             actor_is_platform_admin=deps.acting_platform_admin(current_user),
-            read_only_view=bool(getattr(current_user, "view_as", None)),
         )
     except Exception:
         logger.exception("No se pudieron encolar los avisos de turno (empresa %s)", company_id)
@@ -122,7 +121,6 @@ async def _notify_changed(notify, work_log_repo, current_user, log: WorkLog, sav
             kind=KIND_WORK_LOG_CHANGED,
             items=items,
             actor_is_platform_admin=deps.acting_platform_admin(current_user),
-            read_only_view=bool(getattr(current_user, "view_as", None)),
         )
     except Exception:
         logger.exception("No se pudieron encolar los avisos de turno (empresa %s)", log.company_id)

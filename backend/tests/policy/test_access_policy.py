@@ -15,14 +15,12 @@ from access_policy import (
     MSG_NO_ACCESS,
     MSG_SUSPENDED,
     MSG_SWITCH_COMPANY,
-    MSG_VIEW_AS_READONLY,
     ROLE_MANAGER,
     ROLE_PLATFORM_ADMIN,
     ROLE_WORKER,
     CompanyFacts,
     PolicyError,
     assert_impersonation_read_only,
-    assert_view_as_read_only,
     authorize_company,
     can_edit_member_rates,
     can_edit_member_settings,
@@ -34,7 +32,6 @@ from access_policy import (
 
 COMPANY_ID = "company-a"
 OTHER_COMPANY_ID = "company-b"
-ALLOWLISTED_PATHS = ["/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"]
 IMPERSONATION_ALLOWLISTED_PATHS = [
     "/v2/auth/switch-scope",
     "/v2/auth/logout",
@@ -173,7 +170,7 @@ def test_membership_admin_role_is_normalized_to_manager_in_authorization():
 
 
 # ---------------------------------------------------------------------------
-# authorize_company: platform admin sin modo "ver como"
+# authorize_company: platform admin
 # ---------------------------------------------------------------------------
 
 
@@ -197,119 +194,6 @@ def test_platform_admin_on_suspended_company_returns_platform_admin_role():
         min_role=ROLE_MANAGER,
     )
     assert result == ROLE_PLATFORM_ADMIN
-
-
-# ---------------------------------------------------------------------------
-# authorize_company: modo "ver como" (view_as)
-# ---------------------------------------------------------------------------
-
-
-def test_view_as_worker_on_manager_min_role_gets_forbidden_403():
-    with pytest.raises(PolicyError) as exc_info:
-        authorize_company(
-            is_platform_admin=True,
-            view_as=ROLE_WORKER,
-            token_company_id=COMPANY_ID,
-            facts=_facts(),
-            min_role=ROLE_MANAGER,
-        )
-    _assert_policy_error(exc_info, 403, MSG_FORBIDDEN)
-
-
-def test_view_as_worker_on_worker_min_role_returns_worker():
-    result = authorize_company(
-        is_platform_admin=True,
-        view_as=ROLE_WORKER,
-        token_company_id=COMPANY_ID,
-        facts=_facts(),
-        min_role=ROLE_WORKER,
-    )
-    assert result == ROLE_WORKER
-
-
-def test_view_as_manager_on_manager_min_role_with_matching_company_returns_manager():
-    result = authorize_company(
-        is_platform_admin=True,
-        view_as=ROLE_MANAGER,
-        token_company_id=COMPANY_ID,
-        facts=_facts(),
-        min_role=ROLE_MANAGER,
-    )
-    assert result == ROLE_MANAGER
-
-
-def test_view_as_manager_on_platform_admin_min_role_gets_forbidden_403():
-    with pytest.raises(PolicyError) as exc_info:
-        authorize_company(
-            is_platform_admin=True,
-            view_as=ROLE_MANAGER,
-            token_company_id=COMPANY_ID,
-            facts=_facts(),
-            min_role=ROLE_PLATFORM_ADMIN,
-        )
-    _assert_policy_error(exc_info, 403, MSG_FORBIDDEN)
-
-
-def test_view_as_on_missing_company_gets_not_found_404():
-    with pytest.raises(PolicyError) as exc_info:
-        authorize_company(
-            is_platform_admin=True,
-            view_as=ROLE_WORKER,
-            token_company_id=COMPANY_ID,
-            facts=_missing_company_facts(),
-            min_role=ROLE_WORKER,
-        )
-    _assert_policy_error(exc_info, 404, "Empresa no encontrada")
-
-
-def test_view_as_manager_with_other_token_company_gets_switch_company_403():
-    with pytest.raises(PolicyError) as exc_info:
-        authorize_company(
-            is_platform_admin=True,
-            view_as=ROLE_MANAGER,
-            token_company_id=OTHER_COMPANY_ID,
-            facts=_facts(),
-            min_role=ROLE_MANAGER,
-        )
-    _assert_policy_error(exc_info, 403, MSG_SWITCH_COMPANY)
-
-
-# ---------------------------------------------------------------------------
-# assert_view_as_read_only
-# ---------------------------------------------------------------------------
-
-
-def test_view_as_worker_post_to_work_logs_is_rejected_read_only_403():
-    """R-ACC-47: en modo ver como, un metodo no seguro responde 403."""
-    with pytest.raises(PolicyError) as exc_info:
-        assert_view_as_read_only(ROLE_WORKER, "POST", "/v2/work-logs")
-    _assert_policy_error(exc_info, 403, MSG_VIEW_AS_READONLY)
-
-
-def test_view_as_worker_get_is_allowed():
-    assert_view_as_read_only(ROLE_WORKER, "GET", "/v2/work-logs")
-
-
-@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
-def test_view_as_safe_methods_are_allowed(method):
-    assert_view_as_read_only(ROLE_MANAGER, method, "/companies/1/members")
-
-
-@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
-def test_view_as_manager_unsafe_methods_are_rejected(method):
-    with pytest.raises(PolicyError) as exc_info:
-        assert_view_as_read_only(ROLE_MANAGER, method, "/companies/1/members")
-    _assert_policy_error(exc_info, 403, MSG_VIEW_AS_READONLY)
-
-
-@pytest.mark.parametrize("path", ALLOWLISTED_PATHS)
-def test_view_as_post_to_allowlisted_path_is_allowed(path):
-    """R-ACC-47: en modo ver como, se permiten switch-scope, logout y refresh-token."""
-    assert_view_as_read_only(ROLE_WORKER, "POST", path)
-
-
-def test_without_view_as_write_is_allowed():
-    assert_view_as_read_only(None, "POST", "/v2/work-logs")
 
 
 # ---------------------------------------------------------------------------

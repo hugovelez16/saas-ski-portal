@@ -6,8 +6,7 @@ en `notification_events` (kinds work_log_assigned, work_log_changed, work_log_ca
 La cola de despacho se sustituye por un doble que registra los ids encolados: en estos tests no se envia nada
 y no se abre ninguna sesion de despacho. El encolado real (no bloqueante) se prueba en test_notification_dispatch.py.
 
-Reglas: #97 (criterios 1 y 6 de la issue), R-ACC-19 (empresa suspendida: solo el PA escribe), R-ACC-47 (en modo
-"ver como" no hay avisos), ADR-0004 (aislamiento multiempresa: company_id del evento = company_id del turno),
+Reglas: #97 (criterios 1 y 6 de la issue), R-ACC-19 (empresa suspendida: solo el PA escribe), ADR-0004 (aislamiento multiempresa: company_id del evento = company_id del turno),
 T1 (el usuario del turno debe ser miembro activo de la empresa del turno).
 """
 
@@ -21,7 +20,6 @@ from src.push.infrastructure.background_tasks_queue import BackgroundTasksQueue
 from tests.factories import as_user, make_company, make_member, make_user, make_work_log
 
 MANAGER_CLAIMS = {"role": "manager"}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 PA_CLAIMS = {"is_admin": True}
 DEFAULT_RATES = {
     "particular": {"base_rate": 20.0, "tax_overrides": {}},
@@ -271,20 +269,6 @@ def test_empresa_suspendida_pa_si_genera_evento(client, db):
     events = _events(db)
     assert len(events) == 1
     assert events[0].kind == KIND_ASSIGNED
-
-
-def test_ver_como_no_genera_evento(client, db):
-    """#97 / R-ACC-47: en modo "ver como" no se generan avisos (la accion no es del usuario real)."""
-    company = _company(db)
-    _enable_automatic(db, company)
-    pa = make_user(db, role="admin")
-    worker = _member(db, company)
-    as_user(client, pa, company, claims=VIEW_AS_MANAGER)
-
-    resp = client.post("/v2/work-logs", json=_body(worker, company))
-
-    assert resp.status_code < 500, resp.text
-    assert _events(db) == []
 
 
 def test_modo_manual_no_genera_evento(client, db):

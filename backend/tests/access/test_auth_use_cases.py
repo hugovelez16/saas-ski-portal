@@ -323,7 +323,7 @@ class _FakeTokenService(TokenServicePort):
         return f"prov:{user_id}:{expires_minutes}"
 
     def generate_user_tokens(
-        self, user_id: str, *, company_id=None, scope=None, force_none=False, view_as=None
+        self, user_id: str, *, company_id=None, scope=None, force_none=False
     ) -> tuple[str, str]:
         self.generated_calls.append(
             {
@@ -331,13 +331,12 @@ class _FakeTokenService(TokenServicePort):
                 "company_id": company_id,
                 "scope": scope,
                 "force_none": force_none,
-                "view_as": view_as,
             }
         )
-        access = f"acc:{user_id}:{None if force_none else company_id}:{view_as}"
+        access = f"acc:{user_id}:{None if force_none else company_id}"
         refresh = f"ref:{secrets.token_urlsafe(8)}"
         self.refresh_payloads[refresh] = RefreshTokenPayload(
-            user_id=user_id, scope=scope or "full", company_id=company_id, view_as=view_as
+            user_id=user_id, scope=scope or "full", company_id=company_id
         )
         return access, refresh
 
@@ -659,7 +658,7 @@ async def test_refresh_session_pa_drops_missing_company_and_blocks_impersonated(
     tokens = _FakeTokenService()
     companies = _InMemoryCompanyRepo()
 
-    _, refresh = tokens.generate_user_tokens("pa1", company_id="missing-c", scope="full", view_as="worker")
+    _, refresh = tokens.generate_user_tokens("pa1", company_id="missing-c", scope="full")
     await sessions.create(user_id="pa1", refresh_token=refresh, device_name=None, ip_address=None)
 
     uc = RefreshSessionUseCase(users, sessions, companies, tokens)
@@ -667,7 +666,7 @@ async def test_refresh_session_pa_drops_missing_company_and_blocks_impersonated(
     resultado = await uc.execute(refresh_token=refresh)
 
     assert resultado.access_max_age == 1800
-    assert resultado.access_token == "acc:pa1:None:None"
+    assert resultado.access_token == "acc:pa1:None"
     assert resultado.refresh_token is not None
     assert resultado.refresh_token != refresh
 

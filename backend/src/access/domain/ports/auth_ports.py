@@ -14,7 +14,6 @@ class RefreshTokenPayload:
     user_id: str
     scope: Optional[str]
     company_id: Optional[str]
-    view_as: Optional[str]
 
 
 class TokenServicePort(ABC):
@@ -30,7 +29,6 @@ class TokenServicePort(ABC):
         company_id: Optional[str] = None,
         scope: Optional[str] = None,
         force_none: bool = False,
-        view_as: Optional[str] = None,
     ) -> tuple[str, str]:
         """Genera el par (access_token, refresh_token) resolviendo la empresa activa."""
 

@@ -343,7 +343,7 @@ class _FakeTokenService(TokenServicePort):
     def create_provisional_2fa_token(self, user_id: str, *, expires_minutes: int = 5) -> str:
         return f"prov:{user_id}"
 
-    def generate_user_tokens(self, user_id: str, *, company_id=None, scope=None, force_none=False, view_as=None):
+    def generate_user_tokens(self, user_id: str, *, company_id=None, scope=None, force_none=False):
         return f"acc:{user_id}", f"ref:{secrets.token_urlsafe(8)}"
 
     def decode_refresh_token(self, refresh_token: str):

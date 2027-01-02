@@ -122,14 +122,13 @@ def test_get_me_deleted_user_gets_401(client, db, world):
     assert client.get("/v2/me").status_code == 401
 
 
-def test_get_me_view_as_is_read_only(client, world):
-    as_user(client, world.pa, world.company_a, claims={"is_admin": True, "view_as": "manager"})
+def test_get_me_impersonated_is_read_only(client, world):
+    as_user(client, world.worker_a, world.company_a, scope="impersonated", claims={"admin_user_id": str(world.pa.id)})
 
     resp = client.get("/v2/me")
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["is_read_only_view"] is True
-    assert resp.json()["view_as"] == "manager"
 
 
 def test_put_me_updates_names_and_discards_none(client, db, world):

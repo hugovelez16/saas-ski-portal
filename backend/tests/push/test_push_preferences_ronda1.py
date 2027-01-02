@@ -63,7 +63,6 @@ async def _enqueue(events: FakeEventRepository, item: WorkLogNoticeItem) -> str:
         kind=KIND_WORK_LOG_ASSIGNED,
         items=[item],
         actor_is_platform_admin=False,
-        read_only_view=False,
     )
     assert len(ids) == 1
     return ids[0]

@@ -1,8 +1,8 @@
 """Caso de uso: crear y encolar los avisos de un alta, edicion o borrado de turnos (issue #97).
 
-Reglas: no se avisa si la accion es en modo "ver como" (R-ACC-47), si el destinatario es quien actua, si la
-empresa no es automatica (sin ajustes = manual) ni si la empresa esta suspendida salvo que actue el PA
-(R-ACC-19). Los avisos se confirman antes de encolar, para que el despacho los vea desde su propia sesion.
+Reglas: no se avisa si el destinatario es quien actua, si la empresa no es automatica (sin ajustes = manual)
+ni si la empresa esta suspendida salvo que actue el PA (R-ACC-19). Los avisos se confirman antes de encolar,
+para que el despacho los vea desde su propia sesion.
 Cualquier fallo se registra y no se propaga: la respuesta del turno no cambia.
 """
 
@@ -63,10 +63,9 @@ class EnqueueWorkLogNotificationsUseCase:
         kind: str,
         items: list[WorkLogNoticeItem],
         actor_is_platform_admin: bool,
-        read_only_view: bool,
     ) -> list[str]:
         """Devuelve los ids de los avisos encolados (vacia si no hubo ninguno). Nunca lanza excepcion."""
-        if read_only_view or not items:
+        if not items:
             return []
         try:
             return await self._enqueue(

@@ -4,7 +4,7 @@ Ruta: POST /v2/companies/{company_id}/notifications/broadcast. Cuerpo {recipient
 
 Reglas: #98 (criterios 1 y 2), R-ACC-18 (sin membresia activa, 403), R-ACC-19 (empresa suspendida, 403 salvo PA),
 R-ACC-23 (worker, 403), R-ACC-24 (sin modulo push_notifications, 403; el PA pasa), R-ACC-41 (cruce de empresas,
-403), R-ACC-47 ("ver como", 403 tambien para el PA), R-MOD-11 (guardia de modulo), R-AUD-01 (auditoria de la
+403), R-ACC-66 (suplantacion, 403), R-MOD-11 (guardia de modulo), R-AUD-01 (auditoria de la
 difusion: actor, empresa y numero de destinatarios, sin el texto), ADR-0004 (aislamiento multiempresa), ADR-0008
 (cuerpos y respuestas en snake_case). Limite de 10 difusiones por empresa y hora con Redis (#98, criterio 1).
 
@@ -24,7 +24,6 @@ from src.push.infrastructure.background_tasks_queue import BackgroundTasksQueue
 from tests.factories import as_user, make_company, make_member, make_user
 
 PA_CLAIMS = {"is_admin": True}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 MANAGER_CLAIMS = {"role": "manager"}
 WORKER_CLAIMS = {"role": "worker"}
 PUSH_CODE = "push_notifications"
@@ -319,10 +318,12 @@ def test_empresa_suspendida_recibe_403_para_manager(client, db, world):
     assert _broadcast_events(db) == []
 
 
-def test_ver_como_recibe_403_tambien_para_el_pa(client, db, world):
-    """#98 criterio 1 / R-ACC-47: en modo "ver como" la difusion responde 403, tambien para el PA."""
+def test_suplantacion_recibe_403(client, db, world):
+    """#98 criterio 1 / R-ACC-66: en suplantacion de un manager la difusion responde 403."""
     company = world["company"]
-    as_user(client, world["pa"], company, claims=VIEW_AS_MANAGER)
+    as_user(
+        client, world["manager"], company, scope="impersonated", claims={"admin_user_id": str(world["pa"].id)}
+    )
 
     resp = client.post(_url(company.id), json=_payload("all"))
 

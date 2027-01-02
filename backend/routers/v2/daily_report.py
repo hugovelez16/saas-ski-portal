@@ -28,7 +28,7 @@ async def read_daily_report(
 ):
     """
     Parte diario de la empresa: miembros activos y turnos del dia de toda la empresa.
-    Manager y platform admin reciben importes; el worker (incluido el PA en "ver como" worker) recibe
+    Manager y platform admin reciben importes; el worker recibe
     un esquema distinto en el que las claves de importe no existen [P-14].
     """
     day = day or date.today()

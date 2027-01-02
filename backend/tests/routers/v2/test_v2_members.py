@@ -30,7 +30,7 @@ MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_FORBIDDEN = "No tienes permisos para esta accion"
 MSG_NOT_FOUND = "Empresa no encontrada"
 MSG_MANAGED_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar turnos y tarifas"
-VIEW_AS_READONLY_FRAGMENT = "solo lectura"
+MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
 ORDER_MESSAGE = "Order updated successfully"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
@@ -182,13 +182,9 @@ def test_list_members_rejects_non_boolean_is_active_with_422(client, db):
     assert resp.status_code == 422, resp.text
 
 
-@pytest.mark.parametrize("claims", [None, {"view_as": "worker"}], ids=["worker", "pa_view_as_worker"])
-def test_list_members_forbidden_for_worker_and_pa_view_as_worker(client, db, claims):
+def test_list_members_forbidden_for_worker(client, db):
     s = _scenario(db)
-    if claims is None:
-        as_user(client, s.worker, s.company)
-    else:
-        as_user(client, s.pa, s.company, claims=claims)
+    as_user(client, s.worker, s.company)
 
     resp = client.get(_members_url(s.company))
 
@@ -269,15 +265,14 @@ def test_manager_is_allowed_on_rates_settings_and_order(client, db, name):
 
 
 @pytest.mark.parametrize("name", ALL_MEMBER_ENDPOINTS)
-@pytest.mark.parametrize("view_as", ["worker", "manager"])
-def test_view_as_pa_is_read_only_on_member_endpoints(client, db, view_as, name):
+def test_impersonated_manager_is_read_only_on_member_endpoints(client, db, name):
     s = _scenario(db)
-    as_user(client, s.pa, s.company, claims={"view_as": view_as})
+    as_user(client, s.manager, s.company, scope="impersonated", claims={"admin_user_id": str(s.pa.id)})
 
     resp = _call(client, name, s.company, s.worker, s.outsider)
 
     assert resp.status_code == 403, resp.text
-    assert VIEW_AS_READONLY_FRAGMENT in resp.json()["detail"]
+    assert resp.json()["detail"] == MSG_IMPERSONATION_READONLY
 
 
 # --- add: POST /v2/companies/{company_id}/members ---
@@ -1523,25 +1518,6 @@ def test_member_of_a_and_b_with_token_b_cannot_change_role_in_a(client, db, role
     assert resp.status_code == 403, resp.text
     assert resp.json()["detail"] == MSG_FORBIDDEN
     assert _membership(db, other, company_a).role == models.CompanyRole.worker
-
-
-def test_list_members_is_allowed_for_pa_view_as_manager(client, db):
-    s = _scenario(db)
-    as_user(client, s.pa, s.company, claims={"view_as": "manager"})
-
-    resp = client.get(_members_url(s.company))
-
-    assert resp.status_code == 200, resp.text
-    assert {member["user_id"] for member in resp.json()} == {str(s.manager.id), str(s.worker.id)}
-
-
-def test_view_as_claim_is_ignored_for_non_pa_manager(client, db):
-    s = _scenario(db)
-    as_user(client, s.manager, s.company, claims={"role": "manager", "view_as": "worker"})
-
-    resp = client.get(_members_url(s.company))
-
-    assert resp.status_code == 200, resp.text
 
 
 def test_role_claim_manager_is_ignored_when_membership_is_worker(client, db):

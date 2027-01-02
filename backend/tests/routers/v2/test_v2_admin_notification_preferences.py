@@ -5,8 +5,8 @@ Rutas: GET y PUT /v2/admin/notification-preferences/me. Solo el PA actuando; el 
 Reglas: R-ACC-26 y R-ACC-37 (el PA opera sin empresa activa ni membresias, por eso sus preferencias no van en
 push_preferences), R-ACC-105 (preferencias de avisos del PA), #467 seccion 5 (cuerpo sin user_id ni campos extra -> 422; horas de silencio invalidas -> 422; GET sin fila
 devuelve defaults sin crearla), R-EMP-45 (lectura y escritura de administracion solo para el PA: manager y worker
-reciben 403), R-ACC-47 (en "ver como" el PA no actua como PA: 403), R-ACC-66 (en suplantacion no hay escrituras:
-403), 401 sin autenticar. La suplantacion y "ver como" se prueban con los mismos claims que el resto de tests v2.
+reciben 403), R-ACC-66 (en suplantacion no hay escrituras: 403), 401 sin autenticar. La suplantacion se prueba con
+los mismos claims que el resto de tests v2.
 """
 
 import uuid
@@ -29,7 +29,6 @@ DEFAULTS = {
     "consent_revoked_at": None,
 }
 QUIET_HOURS = {"start": "23:00", "end": "07:00", "timezone": "Europe/Madrid"}
-VIEW_AS_WORKER = {"view_as": "worker"}
 
 
 def _payload(**overrides) -> dict:
@@ -176,21 +175,6 @@ def test_manager_y_worker_reciben_403(client, db, world, role, method):
 
     assert resp.status_code == 403, resp.text
     assert _rows(db, user.id) == []
-
-
-@pytest.mark.parametrize("method", ["get", "put"], ids=["get", "put"])
-def test_pa_en_ver_como_recibe_403(client, db, world, method):
-    """R-ACC-47 / #467 seccion 5: el PA en modo "ver como" no actua como PA: GET y PUT responden 403."""
-    # Sin empresa en el token "ver como" se ignora (R-ACC-37): el modo exige `cid`.
-    as_user(client, world["pa"], world["company"], claims=VIEW_AS_WORKER)
-
-    if method == "get":
-        resp = client.get(BASE)
-    else:
-        resp = client.put(BASE, json=_payload())
-
-    assert resp.status_code == 403, resp.text
-    assert _rows(db, world["pa"].id) == []
 
 
 def test_escritura_con_token_de_suplantacion_recibe_403(client, db, world):

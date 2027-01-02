@@ -49,7 +49,7 @@ Estructura (avisos de turno, issue #97):
 Reglas de avisos de turno:
 
 - Modo: `automatico` o `manual`. Sin fila de ajustes la empresa es manual y no se genera ningun aviso.
-- No se avisa si actua el propio destinatario, si la accion es en modo "ver como" (R-ACC-47), ni si la
+- No se avisa si actua el propio destinatario, ni si la
   empresa esta suspendida salvo que actue el PA (R-ACC-19). El `company_id` del aviso es el del turno.
 - El texto sale solo de la plantilla con `{empresa}`, `{tipo}`, `{fecha_inicio}` y `{fecha_fin}`. Las
   plantillas con variables fuera de la lista, importes, tarifas o moneda responden 422. Nunca se incluyen
@@ -86,7 +86,7 @@ Difusiones del manager (issue #98, F3):
 Reglas de difusiones:
 
 - Solo manager de la empresa y PA actuando (`require_company(ROLE_MANAGER, module="push_notifications")`). Worker,
-  manager de otra empresa, empresa suspendida (no PA) y "ver como" (tambien PA) responden 403. Sin el modulo, 403.
+  manager de otra empresa, empresa suspendida (no PA) y suplantacion responden 403. Sin el modulo, 403.
 - Un destinatario que no es miembro activo de la empresa responde 422 y no se crea nada.
 - `title` (max. 80) y `body` (max. 240). `url` opcional: solo ruta relativa del propio sitio (empieza por "/", no
   por "//", sin esquema ni host); por defecto `BROADCAST_URL` (`/dashboard`). Valores en
@@ -125,8 +125,8 @@ Contadores de entrega (issue #100):
   `domain/ports/notification_stats_port.py` (`NotificationStatsPort`, solo agregados) y adaptador
   `infrastructure/notification_stats_repository.py`.
 - Endpoint: `backend/routers/v2/admin/notification_stats.py`,
-  `GET /v2/admin/companies/{company_id}/notification-stats?from=YYYY-MM-DD&to=YYYY-MM-DD`. Solo PA fuera de
-  "ver como" (`require_platform_admin`); manager y worker reciben 403. Esquemas en
+  `GET /v2/admin/companies/{company_id}/notification-stats?from=YYYY-MM-DD&to=YYYY-MM-DD`. Solo PA
+  (`require_platform_admin`); manager y worker reciben 403. Esquemas en
   `routers/v2/notification_stats_schemas.py`; fabricas en `routers/v2/push_deps.py`.
 - Periodo: fechas UTC inclusivas; eventos con `created_at` en [from 00:00 UTC, to + 1 dia 00:00 UTC). Sin fechas,
   los ultimos 30 dias. `from > to` o rango de mas de `RETENTION_DAYS` (90 dias, inclusivos) responden 422; empresa
@@ -162,7 +162,7 @@ Avisos al administrador de plataforma (issue #467, base; los avisos concretos ll
 - Infraestructura: `admin_notification_preferences_repository.py`, `platform_admin_recipients.py`; `EmailBackupSender`
   y `email_utils.send_work_log_notification_email` reciben el texto del boton (`action_label`, por defecto "Ver turnos").
 - Endpoint: `backend/routers/v2/admin/notification_preferences.py`, `GET` y `PUT /v2/admin/notification-preferences/me`
-  (`require_platform_admin`; 403 en "ver como", suplantacion, manager y worker). Regla R-ACC-105.
+  (`require_platform_admin`; 403 en suplantacion, manager y worker). Regla R-ACC-105.
 
 Altas publicas (issue #469):
 

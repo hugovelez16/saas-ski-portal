@@ -5,8 +5,7 @@ Respuesta: {company_id, from, to, sent, failed, discarded, pending, by_kind: {ki
 subscriptions: {active, disabled}, members_with_active_push, active_members} (#458: los dos ultimos
 son de estado actual y no dependen de from/to).
 
-Reglas: R-EMP-45 (lectura de datos de empresa solo para el PA; manager y worker 403), R-ACC-47 (en modo
-"ver como" el PA no obtiene la lectura), ADR-0004 (aislamiento multiempresa: solo eventos y suscripciones de
+Reglas: R-EMP-45 (lectura de datos de empresa solo para el PA; manager y worker 403), ADR-0004 (aislamiento multiempresa: solo eventos y suscripciones de
 la empresa de la ruta), #100 (contadores: eventos por estado y kind dentro de [from, to] en UTC, suscripciones
 de miembros activos, rango maximo 90 dias, por defecto ultimos 30 dias, sin datos sensibles: ni title, body,
 endpoint, p256dh ni auth). Cuerpos y respuestas en snake_case (ADR-0008).
@@ -24,7 +23,6 @@ import pytest
 from tests.factories import as_user, make_company, make_member, make_user
 
 PA_CLAIMS = {"is_admin": True}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 
 FROM = "2026-11-01"
 TO = "2026-11-30"
@@ -387,7 +385,7 @@ def test_miembro_inactivo_con_push_activo_no_cuenta(client, db, world):
     assert body["active_members"] == 2
 
 
-# --- Autorizacion (R-EMP-45, R-ACC-47) ---
+# --- Autorizacion (R-EMP-45) ---
 
 
 @pytest.mark.parametrize("actor", ["manager", "worker"], ids=["manager_propia_empresa", "worker"])
@@ -396,17 +394,6 @@ def test_manager_y_worker_reciben_403(client, db, world, actor):
     company = world["company"]
     _event(db, company, world["worker"], "broadcast", "enviado", IN_RANGE)
     as_user(client, world[actor], company)
-
-    resp = client.get(_base(company.id), params={"from": FROM, "to": TO})
-
-    assert resp.status_code == 403, resp.text
-
-
-def test_pa_en_ver_como_recibe_403(client, db, world):
-    """R-ACC-47, #100: en modo "ver como" el PA no obtiene los contadores de la empresa."""
-    company = world["company"]
-    _event(db, company, world["worker"], "broadcast", "enviado", IN_RANGE)
-    as_user(client, world["pa"], company, claims=VIEW_AS_MANAGER)
 
     resp = client.get(_base(company.id), params={"from": FROM, "to": TO})
 

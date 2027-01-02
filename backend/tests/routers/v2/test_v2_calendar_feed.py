@@ -261,21 +261,17 @@ def test_me_sin_sesion_responde_401(client, world, metodo):
     assert resp.status_code == 401
 
 
-@pytest.mark.parametrize("escenario", ["ver_como", "suplantacion"])
 @pytest.mark.parametrize("metodo", ["post", "delete"])
-def test_escrituras_en_ver_como_o_suplantacion_responden_403_sin_tocar_el_token(client, world, escenario, metodo):
-    """R-ACC-99, R-ACC-66, #128 (criterio 3): POST y DELETE en "ver como" o suplantacion -> 403; el token previo sigue vivo."""
+def test_escrituras_en_suplantacion_responden_403_sin_tocar_el_token(client, world, metodo):
+    """R-ACC-99, R-ACC-66, #128 (criterio 3): POST y DELETE en suplantacion -> 403; el token previo sigue vivo."""
     token = _crear_token(client, world.worker, world.empresa_a)
-    if escenario == "ver_como":
-        as_user(client, world.pa, world.empresa_a, claims={"view_as": "manager"})
-    else:
-        as_user(
-            client,
-            world.worker,
-            world.empresa_a,
-            scope="impersonated",
-            claims={"admin_user_id": str(world.pa.id)},
-        )
+    as_user(
+        client,
+        world.worker,
+        world.empresa_a,
+        scope="impersonated",
+        claims={"admin_user_id": str(world.pa.id)},
+    )
 
     resp = getattr(client, metodo)(ME)
 

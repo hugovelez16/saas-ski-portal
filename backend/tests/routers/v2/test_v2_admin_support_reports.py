@@ -4,7 +4,7 @@ Reglas aplicables:
 - R-AUD-06: solo el PA accede; manager y worker reciben 403.
 - R-ACC-25: API de administracion bajo /api/v2/admin con comprobacion de PA una sola vez en la entrada del router.
 - ADR-0004: aislamiento multiempresa (el PA ve todas las empresas).
-- ADR-0005: matriz de permisos (403 en manager, worker y view_as).
+- ADR-0005: matriz de permisos (403 en manager y worker).
 
 Cobertura: listado paginado ordenado por fecha descendente, filtros por estado y tipo,
 detalle con asunto, descripcion, URL, technical_detail, user_agent, autor y empresa,
@@ -75,25 +75,20 @@ def test_support_reports_admin_without_token_is_401(client, db):
     assert client.patch(f"{LIST}/{report.id}", json={"status": "resuelto"}).status_code == 401
 
 
-@pytest.mark.parametrize("actor", ["worker", "manager", "pa_view_as_manager", "pa_view_as_worker"])
+@pytest.mark.parametrize("actor", ["worker", "manager"])
 def test_support_reports_admin_rejects_non_acting_pa_with_403(client, db, actor):
-    """R-AUD-06, R-ACC-25 y ADR-0005: solo PA actuando; manager, worker y view_as reciben 403."""
+    """R-AUD-06, R-ACC-25 y ADR-0005: solo PA; manager y worker reciben 403."""
     company = make_company(db)
     manager = make_user(db)
     worker = make_user(db)
-    pa = make_user(db, role="admin")
     make_member(db, manager, company, role="manager")
     make_member(db, worker, company, role="worker")
     report = _report(db, user=worker, company=company)
 
     if actor == "worker":
         as_user(client, worker, company, claims={"role": "worker"})
-    elif actor == "manager":
-        as_user(client, manager, company, claims={"role": "manager"})
-    elif actor == "pa_view_as_manager":
-        as_user(client, pa, company, claims={"is_admin": True, "view_as": "manager"})
     else:
-        as_user(client, pa, company, claims={"is_admin": True, "view_as": "worker"})
+        as_user(client, manager, company, claims={"role": "manager"})
 
     assert client.get(LIST).status_code == 403
     assert client.get(f"{LIST}/{report.id}").status_code == 403

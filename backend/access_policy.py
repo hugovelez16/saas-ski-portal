@@ -11,9 +11,7 @@ ROLE_PLATFORM_ADMIN = "platform_admin"
 ROLE_MANAGER = "manager"
 ROLE_WORKER = "worker"
 
-VIEW_AS_ROLES = frozenset({ROLE_WORKER, ROLE_MANAGER})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-VIEW_AS_WRITE_ALLOWLIST = frozenset({"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/refresh-token"})
 IMPERSONATION_WRITE_ALLOWLIST = frozenset(
     {"/v2/auth/switch-scope", "/v2/auth/logout", "/v2/auth/stop-impersonation"}
 )
@@ -31,7 +29,6 @@ MSG_MANAGED_READONLY = "En empresas gestionadas solo el equipo gestor puede modi
 MSG_MANAGED_DEFINITIONS_READONLY = "En empresas gestionadas solo el equipo gestor puede modificar los tipos de turno"
 MSG_DEFINITIONS_SHARED_COMPANY = "Solo puedes modificar los tipos de turno si eres el unico miembro activo de la empresa"
 MSG_CREATE_OWN_COMPANY_FORBIDDEN = "Solo los usuarios normales pueden dar de alta trabajos propios"
-MSG_VIEW_AS_READONLY = "Modo 'ver como' de solo lectura: sal del modo para modificar datos"
 MSG_IMPERSONATION_READONLY = "Modo suplantacion de solo lectura: sal de la suplantacion para modificar datos"
 MSG_PASSWORD_CHANGE_REQUIRED = "Debes cambiar tu contrasena antes de continuar"
 
@@ -64,13 +61,6 @@ def normalize_member_role(role: str | None) -> str | None:
     return None
 
 
-def assert_view_as_read_only(view_as: str | None, method: str, path: str) -> None:
-    if view_as and method.upper() not in SAFE_METHODS:
-        normalized_path = path.removeprefix("/api") if path.startswith("/api/") else path
-        if path not in VIEW_AS_WRITE_ALLOWLIST and normalized_path not in VIEW_AS_WRITE_ALLOWLIST:
-            raise PolicyError(403, MSG_VIEW_AS_READONLY)
-
-
 def assert_impersonation_read_only(token_scope: str | None, method: str, path: str) -> None:
     """En suplantacion solo se admiten metodos seguros o la lista blanca de salida/cambio de empresa (R-ACC-66)."""
     if token_scope == "impersonated" and method.upper() not in SAFE_METHODS:
@@ -95,7 +85,6 @@ def _rank(role: str | None) -> int:
 def authorize_company(
     *,
     is_platform_admin: bool,
-    view_as: str | None = None,
     token_company_id: str | None,
     facts: CompanyFacts,
     min_role: str,
@@ -111,12 +100,6 @@ def authorize_company(
     if is_platform_admin:
         if not facts.exists:
             raise PolicyError(404, "Empresa no encontrada")
-        if view_as in VIEW_AS_ROLES:
-            if min_role == ROLE_PLATFORM_ADMIN or _rank(view_as) < _rank(min_role):
-                raise PolicyError(403, MSG_FORBIDDEN)
-            if min_role == ROLE_MANAGER and token_company_id != facts.company_id:
-                raise PolicyError(403, MSG_SWITCH_COMPANY)
-            return view_as
         return ROLE_PLATFORM_ADMIN
 
     if not facts.exists or not facts.membership_active:
@@ -169,7 +152,7 @@ def can_edit_worklog_definitions(*, role: str, is_managed: bool, has_single_acti
 
 
 def can_create_own_company(*, is_platform_admin: bool) -> None:
-    # Solo usuarios normales: el PA, el ver como y la suplantacion no dan de alta trabajos propios (#495).
+    # Solo usuarios normales: el PA y la suplantacion no dan de alta trabajos propios (#495).
     if is_platform_admin:
         raise PolicyError(403, MSG_CREATE_OWN_COMPANY_FORBIDDEN)
 

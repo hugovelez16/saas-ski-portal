@@ -1,7 +1,7 @@
 """Suscripciones Web Push de la API v2 (`/v2/push/*`, issue #96, Web Push F1).
 
-Las suscripciones son de usuario: el usuario sale del token y no se exige empresa activa. El modo
-"ver como" (solo lectura) bloquea las escrituras en `get_verified_user`, igual que en el resto de v2.
+Las suscripciones son de usuario: el usuario sale del token y no se exige empresa activa. La suplantacion
+(solo lectura) bloquea las escrituras en `get_verified_user`, igual que en el resto de v2.
 """
 
 import os
