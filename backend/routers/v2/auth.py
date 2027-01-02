@@ -134,7 +134,7 @@ async def refresh_access_token(
     use_case=Depends(auth_deps.get_refresh_session_use_case),
 ):
     try:
-        new_access_token, max_age = await use_case.execute(refresh_token=request.cookies.get("refresh_token"))
+        result = await use_case.execute(refresh_token=request.cookies.get("refresh_token"))
     except AuthenticationException as exc:
         # Mismo contrato que domain_exception_handler (main.py): 401 y body {"detail": ...}.
         # Se devuelve aqui para poder borrar la pista de sesion en la misma respuesta.
@@ -144,14 +144,7 @@ async def refresh_access_token(
         if "admin_refresh_token" not in request.cookies:
             delete_session_hint(failed)
         return failed
-    response.set_cookie(
-        key="access_token",
-        value=new_access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=max_age,
-    )
+    apply_auth_cookies(response, result)
     return {"access_token": "cookie", "token_type": "bearer"}
 
 

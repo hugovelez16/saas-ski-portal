@@ -31,6 +31,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 - Cada pantalla que no es raíz muestra una sola flecha de volver, arriba, también en escritorio y tablet en horizontal; las páginas de detalle dejan de tener la suya propia (#756)
 - En pantallas táctiles, mantener pulsado un botón o una tarjeta ya no selecciona texto ni abre el menú de iOS; los campos y datos copiables (emails, importes, identificadores) se siguen pudiendo seleccionar (#760)
+- La sesión se renueva con el uso: cada renovación alarga 30 días la caducidad, con un máximo de 90 días por sesión; la última actividad de cada sesión es real, al iniciar sesión se cierran las sesiones del mismo dispositivo sin uso en 7 días y la limpieza solo borra sesiones revocadas o caducadas (#777)
 - La aplicación instalada (PWA) declara identidad, orientación y categorías, y ofrece atajos a "Asistente de ayuda" y "Mi perfil" (#766)
 - La landing muestra "Crear cuenta gratis" en la cabecera también en móvil y añade "Crear mi cuenta" en el bloque "Para los monitores" (#752)
 
