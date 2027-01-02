@@ -7,6 +7,7 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { ignoreToastInteraction } from "@/components/ui/toast"
+import { useCloseOnBack } from "@/hooks/use-close-on-back"
 import { useSwipeToClose } from "@/hooks/use-swipe-to-close"
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
 
@@ -68,6 +69,12 @@ const SheetContent = React.forwardRef<
 
     // Cerrar con click sobre Close sirve para hojas controladas y no controladas.
     useSwipeToClose(contentNode, side === "bottom", () => closeRef.current?.click())
+    // El atras del sistema cierra la hoja antes de cambiar de pantalla (#743).
+    useCloseOnBack(
+        contentNode !== null,
+        () => closeRef.current?.click(),
+        () => contentNode?.dataset.state === "open",
+    )
 
     const setRefs = React.useCallback(
         (node: HTMLDivElement | null) => {

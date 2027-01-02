@@ -199,6 +199,44 @@ test("un gesto corto y lento de 30 px no cierra la hoja Más", async ({ page }) 
     await expect(hoja).toBeVisible();
 });
 
+// Issue #743: el atras del sistema cierra la hoja antes de cambiar de pantalla.
+test("atrás cierra la hoja Más sin cambiar de ruta y el siguiente atrás sale de la pantalla", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("cerrar la hoja Más con la X no deja entradas en el historial", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+    await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.history.state?.__overlay ?? 0)).toBe(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("navegar desde la hoja Más: un solo atrás vuelve a la pantalla anterior", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+    await page.getByRole("dialog").getByRole("link", { name: "Perfil" }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
 // 6) Login con 2FA y teclado virtual (viewport reducido a 390x420). Solo vertical.
 test("2FA con teclado: el primer campo queda visible y Volver a iniciar sesión es alcanzable", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "movil-vertical", "solo aplica al viewport vertical");
