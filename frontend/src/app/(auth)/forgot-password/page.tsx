@@ -4,14 +4,13 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AuthShell } from "@/components/auth/auth-shell"
-import { Loader2, ArrowLeft, MailCheck } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { Loader2, MailCheck } from "lucide-react"
+import Link from "next/link"
 import { forgotPassword } from "@/lib/api/users"
 import { formatErrorDetail } from "@/lib/api"
 import { LegalFooter } from "@/components/legal-footer"
 
 export default function ForgotPasswordPage() {
-  const router = useRouter()
   const [email, setEmail] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
@@ -36,16 +35,12 @@ export default function ForgotPasswordPage() {
     <AuthShell
       title="Recuperar Contraseña"
       description="Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña."
+      backHref="/login"
       footer={
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/login")}
-            className="text-xs text-muted-foreground gap-2 hover:bg-slate-100"
-          >
-            <ArrowLeft className="h-3 w-3" /> Volver a iniciar sesión
-          </Button>
+          <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
+            Volver a iniciar sesión
+          </Link>
           <LegalFooter />
         </>
       }

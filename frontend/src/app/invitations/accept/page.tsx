@@ -208,10 +208,12 @@ function AcceptInvitationContent() {
 }
 
 export default function AcceptInvitationPage() {
+    const { user } = useAuth();
     return (
         <AuthShell
             title="Invitacion a empresa"
             description="Revisa los datos de la invitacion antes de confirmar tu incorporacion."
+            backHref={user ? "/home" : "/login"}
             footer={
                 <>
                     <span>Vesotel Jornadas 2026</span>

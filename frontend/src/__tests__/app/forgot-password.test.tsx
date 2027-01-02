@@ -2,15 +2,17 @@
 // en lugar de pintar el detail crudo (lista de Pydantic) o romper el render.
 
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
-const { forgotPasswordMock } = vi.hoisted(() => ({
+const { forgotPasswordMock, replaceMock, pushMock } = vi.hoisted(() => ({
     forgotPasswordMock: vi.fn(),
+    replaceMock: vi.fn(),
+    pushMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+    useRouter: () => ({ push: pushMock, replace: replaceMock, back: vi.fn() }),
     useSearchParams: () => ({ get: () => null }),
 }));
 
@@ -103,5 +105,35 @@ describe("ForgotPasswordPage: errores y exito del envio (#670)", () => {
 
         expect(await screen.findByText(SUCCESS_TITLE)).toBeInTheDocument();
         await waitFor(() => expect(forgotPasswordMock).toHaveBeenCalledWith(TEST_EMAIL));
+    });
+
+    // Issue #757: la pagina de recuperar contrasena muestra la flecha Volver; sin historial propio va a /login.
+    describe("flecha Volver (#757)", () => {
+        beforeEach(() => {
+            Object.defineProperty(window.history, "length", { value: 1, configurable: true });
+        });
+
+        afterEach(() => {
+            delete (window.history as unknown as { length?: number }).length;
+        });
+
+        // Issue #757: la flecha Volver esta presente y sin historial propio lleva a /login
+        it("muestra la flecha Volver y sin historial propio llama a router.replace con /login", () => {
+            render(<ForgotPasswordPage />);
+
+            const volver = screen.getByRole("button", { name: "Volver" });
+            fireEvent.click(volver);
+
+            expect(replaceMock).toHaveBeenCalledWith("/login");
+        });
+
+        // Issue #757: el texto "Volver a iniciar sesión" del pie es un enlace a /login, sin icono svg
+        it('"Volver a iniciar sesión" es un enlace a /login sin icono svg', () => {
+            render(<ForgotPasswordPage />);
+
+            const enlace = screen.getByRole("link", { name: "Volver a iniciar sesión" });
+            expect(enlace).toHaveAttribute("href", "/login");
+            expect(enlace.querySelector("svg")).toBeNull();
+        });
     });
 });

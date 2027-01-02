@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
@@ -6,6 +6,7 @@ const {
     previewInvitation,
     acceptInvitation,
     pushMock,
+    replaceMock,
     switchScopeMock,
     logoutMock,
     authState,
@@ -14,6 +15,7 @@ const {
     previewInvitation: vi.fn(),
     acceptInvitation: vi.fn(),
     pushMock: vi.fn(),
+    replaceMock: vi.fn(),
     switchScopeMock: vi.fn(),
     logoutMock: vi.fn(),
     authState: { user: null as any, loading: false },
@@ -43,7 +45,7 @@ vi.mock("@/context/AuthContext", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-    useRouter: () => ({ push: pushMock }),
+    useRouter: () => ({ push: pushMock, replace: replaceMock, back: vi.fn() }),
     useSearchParams: () => ({
         get: (key: string) => (key === "token" ? tokenState.token : null),
     }),
@@ -164,6 +166,41 @@ describe("AcceptInvitationPage", () => {
 
             await screen.findByText("Escuela Sierra");
             expect(screen.getByText(/mismo correo/)).toBeInTheDocument();
+        });
+    });
+
+    // Issue #757: la pagina de invitacion muestra la flecha Volver; sin historial propio va a /login (sin sesion) o /home (con sesion).
+    describe("flecha Volver (#757)", () => {
+        beforeEach(() => {
+            Object.defineProperty(window.history, "length", { value: 1, configurable: true });
+        });
+
+        afterEach(() => {
+            delete (window.history as unknown as { length?: number }).length;
+        });
+
+        // Issue #757: sin sesion la flecha Volver lleva a /login
+        it("sin sesion muestra la flecha Volver y llama a router.replace con /login", async () => {
+            authState.user = null;
+
+            render(<AcceptInvitationPage />);
+
+            await screen.findByText("Escuela Sierra");
+            fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+
+            expect(replaceMock).toHaveBeenCalledWith("/login");
+        });
+
+        // Issue #757: con sesion iniciada la flecha Volver lleva a /home
+        it("con sesion muestra la flecha Volver y llama a router.replace con /home", async () => {
+            authState.user = { id: "u-1", email: "monitor@sierra.es" };
+
+            render(<AcceptInvitationPage />);
+
+            await screen.findByRole("button", { name: "Aceptar invitacion" });
+            fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+
+            expect(replaceMock).toHaveBeenCalledWith("/home");
         });
     });
 
