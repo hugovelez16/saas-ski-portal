@@ -6,6 +6,7 @@ It serves as the entry point for the backend service.
 """
 
 import asyncio
+import itertools
 import math
 import os
 import re
@@ -257,24 +258,72 @@ def _encode_bytes(value: bytes) -> str:
         return f"<{len(value)} bytes>"
 
 
+MAX_422_ERRORS = 50
+MAX_422_VALUE_CHARS = 1024
+MAX_422_VALUE_DEPTH = 20
+MAX_422_TEXT_CHARS = 500
+MAX_422_LOC_ITEMS = 20
+_FIN_ITERACION = object()
+
+
+def _iterador_de_nodos(valor):
+    # Hijos de un contenedor: claves y valores de un dict, elementos del resto.
+    if isinstance(valor, dict):
+        return itertools.chain.from_iterable(valor.items())
+    return iter(valor)
+
+
+def _cabe_en_json(valor) -> bool:
+    """
+    Indica si `valor` cabe en un presupuesto aproximado de MAX_422_VALUE_CHARS caracteres (sin contar escapes
+    del JSON) y anida como mucho MAX_422_VALUE_DEPTH niveles. Corta en cuanto se agota, para no codificar ni
+    copiar un valor grande.
+    """
+    restante = MAX_422_VALUE_CHARS
+    pila = [iter((valor,))]
+    while pila:
+        nodo = next(pila[-1], _FIN_ITERACION)
+        if nodo is _FIN_ITERACION:
+            pila.pop()
+            continue
+        restante -= 1
+        if isinstance(nodo, (str, bytes)):
+            restante -= len(nodo)
+        elif isinstance(nodo, (dict, list, tuple, set)):
+            if len(pila) > MAX_422_VALUE_DEPTH:
+                return False
+            restante -= 2
+            pila.append(_iterador_de_nodos(nodo))
+        else:
+            restante -= len(str(nodo))
+        if restante < 0:
+            return False
+    return True
+
+
+def _recorta_error(error: dict) -> dict:
+    # `input` y `ctx` se omiten si son demasiado grandes o profundos; `msg` y `loc` se truncan.
+    recortado = {}
+    for clave, valor in error.items():
+        if clave in ("input", "ctx") and not _cabe_en_json(valor):
+            continue
+        if clave == "msg" and isinstance(valor, str):
+            valor = valor[:MAX_422_TEXT_CHARS]
+        elif clave == "loc" and isinstance(valor, (list, tuple)):
+            valor = [
+                item[:MAX_422_TEXT_CHARS] if isinstance(item, str) else item for item in valor[:MAX_422_LOC_ITEMS]
+            ]
+        recortado[clave] = valor
+    return recortado
+
+
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
     # Cada error incluye el valor de entrada (`input`), que puede ser NaN, surrogates sueltos (p. ej. un \ud83d
     # sin par) o bytes (cuerpo sin decodificar): se sanea para serializar el 422 sin errores Unicode.
-    try:
-        content = _make_json_safe(jsonable_encoder(exc.errors(), custom_encoder={bytes: _encode_bytes}))
-        return JSONResponse(status_code=422, content={"detail": content})
-    except RecursionError:
-        # Un cuerpo muy anidado no se puede serializar: el 422 omite `input` y `ctx`. No se registra nada,
-        # la traza arrastraria datos del cuerpo (#723).
-        content = [
-            {key: error[key] for key in ("type", "loc", "msg") if key in error}
-            for error in exc.errors()
-        ]
-        for error in content:
-            if "loc" in error:
-                error["loc"] = list(error["loc"])
-        return JSONResponse(status_code=422, content={"detail": _make_json_safe(content)})
+    errores = [_recorta_error(error) for error in exc.errors()[:MAX_422_ERRORS]]
+    content = _make_json_safe(jsonable_encoder(errores, custom_encoder={bytes: _encode_bytes}))
+    return JSONResponse(status_code=422, content={"detail": content})
 
 
 @app.get("/health", tags=["system"])
