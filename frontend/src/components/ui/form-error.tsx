@@ -1,0 +1,13 @@
+/** Error de envio de un formulario, mostrado en linea dentro del dialogo o la hoja. */
+export function FormError({ message }: { message?: string | null }) {
+    if (!message) return null;
+
+    return (
+        <p
+            role="alert"
+            className="w-full rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+            {message}
+        </p>
+    );
+}

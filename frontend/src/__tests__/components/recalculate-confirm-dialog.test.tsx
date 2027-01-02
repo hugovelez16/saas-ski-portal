@@ -60,6 +60,19 @@ describe('RecalculateConfirmDialog', () => {
         expect(screen.getByText(/180,00/)).toBeInTheDocument();
     });
 
+    // Issue #758: el error al confirmar se muestra dentro del dialogo de confirmacion.
+    it('muestra el error recibido como alerta dentro del dialogo', () => {
+        const props = { open: true, preview: basePreview, mode: 'recalculate' as const, onConfirm: vi.fn(), onCancel: vi.fn() };
+        const { rerender } = render(<RecalculateConfirmDialog {...props} error="Periodo cerrado" />);
+
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent('Periodo cerrado');
+        expect(screen.getByRole('dialog')).toContainElement(alert);
+
+        rerender(<RecalculateConfirmDialog {...props} error={null} />);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('ejecuta onConfirm y onCancel desde los botones', () => {
         const onConfirm = vi.fn();
         const onCancel = vi.fn();

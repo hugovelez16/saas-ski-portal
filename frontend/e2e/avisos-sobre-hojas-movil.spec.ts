@@ -62,7 +62,8 @@ async function mockApi(page: Page) {
         if (path === "/v2/modules/me") return json(modules);
         if (path === `/v2/companies/${COMPANY_ID}`) return json(company);
         if (path === `/v2/companies/${COMPANY_ID}/settings`) return json({ id: COMPANY_ID, name: company.name, settings: company.settings });
-        if (path === "/v2/work-logs" && method === "POST") return json({ detail: DETALLE_ERROR }, 500);
+        // La hoja pide la membresia propia al abrirse, sin `silent`: su fallo lanza el aviso global.
+        if (path === `/v2/companies/${COMPANY_ID}/members/me`) return json({ detail: DETALLE_ERROR }, 500);
         // El listado exige la cabecera X-Total-Count.
         if (path === "/v2/work-logs") {
             return route.fulfill({ status: 200, contentType: "application/json", headers: { "x-total-count": "0" }, body: "[]" });
@@ -91,8 +92,6 @@ async function provocarError(page: Page) {
     await sinAnimaciones(dialogo);
 
     const crear = dialogo.getByRole("button", { name: "Crear" });
-    await crear.click();
-
     const aviso = page.locator("[data-toast-viewport] li").filter({ hasText: DETALLE_ERROR });
     await expect(aviso).toBeVisible();
     await sinAnimaciones(aviso);

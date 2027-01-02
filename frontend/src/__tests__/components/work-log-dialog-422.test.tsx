@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ManagerAddWorkLogDialog } from '@/components/work-log/manager-add-log-dialog';
 import { UserCreateWorkLogDialog } from '@/components/work-log/user-dialog';
@@ -9,6 +9,7 @@ import { getWorkLogs } from '@/lib/api/v2/work-log-queries';
 
 // Issue #671: los tres dialogos de turno (admin, manager y usuario) deben mostrar los errores 422
 // de FastAPI traducidos al espanol con formatErrorDetail de @/lib/api, sin el prefijo "Value error, ".
+// Issue #758: el error de guardado se muestra dentro del dialogo (role="alert"), sin toast.
 // Las reglas de dominio de estos dialogos no tienen ID propio: se citan por issue.
 
 const toastMock = vi.hoisted(() => vi.fn());
@@ -69,11 +70,17 @@ const DEFS = {
     clase: { label: 'Clase', unit: 'hours', options: [], is_active: true },
 };
 
-// Error 422 tal como llega de axios con el detail de FastAPI/Pydantic v2.
-const apiError = (detail: unknown) =>
-    Object.assign(new Error('Request failed with status code 422'), {
-        response: { status: 422, data: { detail } },
+// Error tal como llega de axios con respuesta del servidor.
+const httpError = (status: number, data: unknown) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), {
+        response: { status, data },
     });
+
+// Error 422 con el detail de FastAPI/Pydantic v2.
+const apiError = (detail: unknown) => httpError(422, { detail });
+
+// Sin respuesta del servidor: error de red de axios.
+const networkError = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
 
 // Pydantic v2 antepone "Value error, " al mensaje de un validador que lanza ValueError.
 const LIST_DETAIL = [
@@ -87,23 +94,37 @@ const LIST_DETAIL = [
 const LIST_TEXT = 'La hora de fin debe ser posterior a la de inicio';
 
 const STRING_DETAIL = 'Ya existe un turno en ese horario';
+const OTHER_DETAIL = 'El turno se solapa con otro turno';
+const NETWORK_TEXT = 'No se ha podido conectar con el servidor. Comprueba tu conexión.';
 
 function renderWithClient(ui: React.ReactElement) {
     const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+    const wrap = (node: React.ReactElement) => (
+        <QueryClientProvider client={queryClient}>{node}</QueryClientProvider>
+    );
+    const result = render(wrap(ui));
+    return { ...result, rerenderUi: (node: React.ReactElement) => result.rerender(wrap(node)) };
 }
 
-// Comprueba el toast de error: el texto exacto y que no aparece el prefijo de Pydantic.
-function expectErrorToast(description: string) {
-    expect(toastMock).toHaveBeenCalledWith(
-        expect.objectContaining({ variant: 'destructive', description }),
-    );
-    expect(toastMock).not.toHaveBeenCalledWith(
-        expect.objectContaining({ description: expect.stringContaining('Value error, ') }),
-    );
+const dialogAlert = () => within(screen.getByRole('dialog')).queryByRole('alert');
+
+function expectNoDestructiveToast() {
+    expect(toastMock).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
 }
+
+// Comprueba la alerta dentro del dialogo: texto, sin prefijo de Pydantic y sin toast.
+async function expectInlineError(text: string) {
+    await waitFor(() => expect(dialogAlert()).toHaveTextContent(text));
+    expect(dialogAlert()).not.toHaveTextContent('Value error, ');
+    expectNoDestructiveToast();
+}
+
+const fillHours = (start: string, end: string) => {
+    fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: start } });
+    fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: end } });
+};
 
 beforeAll(() => {
     // Radix Select usa estas APIs de DOM que jsdom no implementa.
@@ -114,6 +135,7 @@ beforeAll(() => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    mockedCreateWorkLog.mockReset();
     mockedCreateWorkLog.mockRejectedValue(apiError(LIST_DETAIL));
     mockedCreateWorkLogBulk.mockRejectedValue(apiError(LIST_DETAIL));
     mockedUpdateWorkLog.mockResolvedValue({ id: 'wl-1' } as any);
@@ -121,82 +143,146 @@ beforeEach(() => {
     mockedGetWorkLogs.mockResolvedValue([]);
 });
 
-describe('UserCreateWorkLogDialog: errores 422 (#671)', () => {
-    function renderUserDialog() {
-        return renderWithClient(
-            <UserCreateWorkLogDialog
-                user={USER}
-                open={true}
-                onOpenChange={vi.fn()}
-                companies={[{ id: COMPANY_ID, name: 'Escuela Norte', worklogDefinitions: DEFS }]}
-                initialDate={new Date('2026-12-09T12:00:00Z')}
-            />,
-        );
+const userDialog = (open: boolean) => (
+    <UserCreateWorkLogDialog
+        user={USER}
+        open={open}
+        onOpenChange={vi.fn()}
+        companies={[{ id: COMPANY_ID, name: 'Escuela Norte', worklogDefinitions: DEFS }]}
+        initialDate={INITIAL_DATE}
+    />
+);
+const INITIAL_DATE = new Date('2026-12-09T12:00:00Z');
+
+const USERS = [USER, { id: 'u-2', firstName: 'Luis', lastName: 'Perez' }];
+const managerDialog = (open: boolean) => (
+    <ManagerAddWorkLogDialog
+        companyId={COMPANY_ID}
+        companyName="Escuela Norte"
+        users={USERS}
+        worklogDefinitions={DEFS}
+        open={open}
+        onOpenChange={vi.fn()}
+    />
+);
+
+const SCENARIOS = [
+    {
+        name: 'UserCreateWorkLogDialog',
+        dialog: userDialog,
+        button: 'Crear',
+        fill: () => fillHours('09:00', '11:00'),
+    },
+    {
+        name: 'ManagerAddWorkLogDialog',
+        dialog: managerDialog,
+        button: 'Guardar',
+        fill: () => {
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Ana Lopez' }));
+            fillHours('09:00', '11:00');
+        },
+    },
+];
+
+describe.each(SCENARIOS)('$name: error de guardado en linea (#671, #758)', ({ dialog, button, fill }) => {
+    const submit = () => fireEvent.click(screen.getByRole('button', { name: button }));
+    const waitForCalls = (n: number) => waitFor(() => expect(mockedCreateWorkLog).toHaveBeenCalledTimes(n));
+    const waitForIdle = () =>
+        waitFor(() => expect(screen.getByRole('button', { name: button })).not.toBeDisabled());
+
+    function open() {
+        const view = renderWithClient(dialog(true));
+        fill();
+        return view;
     }
 
-    // #671: detail en lista de Pydantic se traduce y sin prefijo "Value error, "
-    it('422 con lista de Pydantic muestra el mensaje traducido sin "Value error, "', async () => {
-        renderUserDialog();
+    // #671, #758: detail en lista de Pydantic se traduce y sin prefijo "Value error, "
+    it('422 con lista de Pydantic muestra el mensaje traducido dentro del dialogo', async () => {
+        open();
+        submit();
 
-        fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '11:00' } });
-        fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '09:00' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
-
-        await waitFor(() => expect(mockedCreateWorkLog).toHaveBeenCalledTimes(1));
-        await waitFor(() => expectErrorToast(LIST_TEXT));
+        await waitForCalls(1);
+        await expectInlineError(LIST_TEXT);
     });
 
-    // #671: un detail en cadena se muestra tal cual
+    // #671, #758: un detail en cadena se muestra tal cual
     it('422 con detail en cadena muestra la cadena tal cual', async () => {
         mockedCreateWorkLog.mockRejectedValue(apiError(STRING_DETAIL));
-        renderUserDialog();
+        open();
+        submit();
 
-        fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
-        fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '11:00' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
-
-        await waitFor(() => expectErrorToast(STRING_DETAIL));
+        await expectInlineError(STRING_DETAIL);
     });
-});
 
-describe('ManagerAddWorkLogDialog: errores 422 (#671)', () => {
-    function renderManagerDialog() {
-        return renderWithClient(
-            <ManagerAddWorkLogDialog
-                companyId={COMPANY_ID}
-                companyName="Escuela Norte"
-                users={[USER, { id: 'u-2', firstName: 'Luis', lastName: 'Perez' }]}
-                worklogDefinitions={DEFS}
-                open={true}
-                onOpenChange={vi.fn()}
-            />,
+    // #758: un 5xx sin detail tambien se muestra en el dialogo
+    it('500 sin detail muestra una alerta dentro del dialogo y no lanza toast', async () => {
+        mockedCreateWorkLog.mockRejectedValue(httpError(500, {}));
+        open();
+        submit();
+
+        await waitFor(() => expect(dialogAlert()).toHaveTextContent(/\S/));
+        expect(dialogAlert()).not.toHaveTextContent(NETWORK_TEXT);
+        expectNoDestructiveToast();
+    });
+
+    // #758: sin respuesta del servidor se muestra el texto de conexion
+    it('error de red muestra el aviso de conexion dentro del dialogo', async () => {
+        mockedCreateWorkLog.mockRejectedValue(networkError());
+        open();
+        submit();
+
+        await expectInlineError(NETWORK_TEXT);
+    });
+
+    // #758: el mensaje se borra al reintentar
+    it('el mensaje desaparece al reintentar, antes de que responda el servidor y tras el exito', async () => {
+        let resolve!: (value: any) => void;
+        mockedCreateWorkLog
+            .mockRejectedValueOnce(apiError(STRING_DETAIL))
+            .mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+        open();
+        submit();
+        await expectInlineError(STRING_DETAIL);
+        await waitForIdle();
+
+        submit();
+        await waitForCalls(2);
+        expect(dialogAlert()).toBeNull();
+
+        resolve({ id: 'wl-1' });
+        await waitFor(() =>
+            expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Éxito' })),
         );
-    }
-
-    // #671: detail en lista de Pydantic se traduce y sin prefijo "Value error, "
-    it('422 con lista de Pydantic muestra el mensaje traducido sin "Value error, "', async () => {
-        renderManagerDialog();
-
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Ana Lopez' }));
-        fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '11:00' } });
-        fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '09:00' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-
-        await waitFor(() => expect(mockedCreateWorkLog).toHaveBeenCalledTimes(1));
-        await waitFor(() => expectErrorToast(LIST_TEXT));
+        expect(screen.queryByText(STRING_DETAIL)).toBeNull();
     });
 
-    // #671: un detail en cadena se muestra tal cual
-    it('422 con detail en cadena muestra la cadena tal cual', async () => {
+    // #758: un segundo fallo distinto sustituye al anterior
+    it('al fallar distinto solo queda el mensaje nuevo', async () => {
+        mockedCreateWorkLog
+            .mockRejectedValueOnce(apiError(STRING_DETAIL))
+            .mockRejectedValueOnce(httpError(409, { detail: OTHER_DETAIL }));
+        open();
+        submit();
+        await expectInlineError(STRING_DETAIL);
+        await waitForIdle();
+
+        submit();
+        await expectInlineError(OTHER_DETAIL);
+        expect(screen.queryByText(STRING_DETAIL)).toBeNull();
+    });
+
+    // #758: el mensaje no sobrevive a cerrar y reabrir
+    it('el mensaje se borra al cerrar y reabrir', async () => {
         mockedCreateWorkLog.mockRejectedValue(apiError(STRING_DETAIL));
-        renderManagerDialog();
+        const view = open();
+        submit();
+        await expectInlineError(STRING_DETAIL);
 
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Ana Lopez' }));
-        fireEvent.change(screen.getByLabelText('Hora de inicio'), { target: { value: '09:00' } });
-        fireEvent.change(screen.getByLabelText('Hora de fin'), { target: { value: '11:00' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+        view.rerenderUi(dialog(false));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        view.rerenderUi(dialog(true));
 
-        await waitFor(() => expectErrorToast(STRING_DETAIL));
+        await screen.findByRole('dialog');
+        expect(screen.queryByText(STRING_DETAIL)).toBeNull();
     });
 });
-
