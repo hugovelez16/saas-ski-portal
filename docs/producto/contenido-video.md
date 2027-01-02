@@ -21,7 +21,7 @@ El registro publico gratuito en `clases.vesotel.com` esta operativo (`R-ACC-75` 
 
 ### 1.2 Que es gratuito y que depende de modulos de pago
 
-- **Gratuito para el trabajador en su empresa autonoma** (`R-ACC-06`, `docs/planes-y-precios.md`): acceso completo a `/dashboard`, `/list` (incluyendo exportacion con "Export CSV"), `/calendar`, `/reports` (informe propio), `/my-rates` (tarifas, ajuste bruto o neto e impuestos propios), `/profile` (verificacion en dos pasos 2FA y enlace iCal privado), cambio entre empresas con "Cambiar contexto" (`R-ACC-38`, `R-ACC-43`), ayuda contextual, tutorial guiado (con pasos de instalacion en iPhone desde Safari) y chat del asistente en `/help`.
+- **Gratuito para el trabajador en su empresa autonoma** (`R-ACC-06`, `docs/planes-y-precios.md`): acceso completo a `/dashboard`, `/list` (incluyendo exportacion con "Export CSV"), `/calendar`, `/reports` (informe propio), `/my-rates` (tarifas, ajuste bruto o neto e impuestos propios), `/profile` (verificacion en dos pasos 2FA y enlace iCal privado), cambio entre empresas con "Cambiar de empresa" (`R-ACC-38`, `R-ACC-43`), ayuda contextual, tutorial guiado (con pasos de instalacion en iPhone desde Safari) y chat del asistente en `/help`.
 - **Modulos de pago contratados por empresa** (`R-ACC-24`, `docs/planes-y-precios.md`, `docs/producto/dossier-producto.md`):
   - **Parte diario compartido** (`worker_daily_report`, pantalla `/daily-report`): 5 EUR al mes en Pista Verde; incluido en Pista Azul y Pista Roja.
   - **Informes de empresa y de empleado** (`reports`, pantalla `/manager/reports`, solo gestor): 15 EUR al mes en Pista Verde; incluido en Pista Azul y Pista Roja.
@@ -41,7 +41,7 @@ Fuentes: seccion "Trabajador" de `docs/producto/mapa-de-pantallas.md` y reglas d
   - **Mi cuenta** (afecta a todas las empresas): datos personales ("User Information"), cambio de contrasena ("Change Password", que revoca el resto de sesiones activas segun `R-ACC-82`), verificacion en dos pasos ("Two-Factor Authentication", `R-ACC-07`) y "Notificaciones" (permiso del navegador y dispositivos suscritos).
   - **En `<nombre de la empresa activa>`** (solo para la empresa activa): "Preferencias de avisos" (tipos de aviso y horas de silencio, con boton "Quitar horas de silencio" cuando hay horas guardadas), "Calendario de turnos" (enlace iCal privado por membresia con los turnos de 3 meses atras a 12 meses adelante, sin importes ni `extra_data`, `R-ACC-97` a `R-ACC-99`).
 - **`/my-rates` ("Tarifas de la Empresa")**: importe por tipo de turno, ajuste bruto o neto e impuestos propios. Editable en autonoma y solo lectura en gestionada (`R-ACC-70`, `R-ACC-71`).
-- **`/help` y utilidades del menu**: chat del asistente de ayuda basado en la documentacion real (la conversacion no se guarda al recargar), boton de ayuda contextual (flotante en escritorio y en la cabecera en movil), tutorial guiado (incluye guia de instalacion como PWA en iPhone desde Safari), "Cambiar contexto" para alternar entre varias escuelas (`R-ACC-38`, `R-ACC-43`), "Soporte" e "Informacion legal".
+- **`/help` y utilidades del menu**: chat del asistente de ayuda basado en la documentacion real (la conversacion no se guarda al recargar), boton de ayuda contextual (flotante en escritorio y en la cabecera en movil), tutorial guiado (incluye guia de instalacion como PWA en iPhone desde Safari), "Cambiar de empresa" para alternar entre varias escuelas (`R-ACC-38`, `R-ACC-43`), "Soporte" e "Informacion legal".
 
 ### 1.4 Como se calcula lo ganado
 
@@ -154,7 +154,7 @@ Todas las piezas usan tono cercano para monitores, nombran **Clases Vesotel** y 
 - **Titulo**: Trabajas en mas de una escuela? Cambia de empresa en un toque
 - **Gancho**: Si das clase en dos sitios distintos, no necesitas dos cuentas ni dos aplicaciones.
 - **Guion breve**:
-  1. Abrir "Cambiar contexto" en el menu para pasar de una escuela a otra sin cerrar sesion, manteniendo tarifas y datos separados.
+  1. Abrir "Cambiar de empresa" en el menu para pasar de una escuela a otra sin cerrar sesion, manteniendo tarifas y datos separados.
   2. Mostrar la guia rapida de instalacion en iPhone desde Safari en el tutorial para recibir avisos push.
   3. Ensenar las "Preferencias de avisos" y las horas de silencio (con opcion de "Quitar horas de silencio") para descansar sin notificaciones por la noche.
 - **Pantalla a mostrar**: `/dashboard` y `/profile`.
