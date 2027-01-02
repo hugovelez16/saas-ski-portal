@@ -6,17 +6,16 @@ import { getUser, getUserCompanies } from "@/lib/api/users";
 import { getWorkLogsPage } from "@/lib/api/v2/work-log-queries";
 import { deleteWorkLog } from "@/lib/api/v2/work-logs";
 import { updateMemberRates, updateMemberRole, updateMemberStatus, MemberRole } from "@/lib/api/companies";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, Building2, Wallet, Database, ArrowLeft, Loader2, Sparkles, Moon, Trash2, Pencil, Shield } from "lucide-react";
+import { Calendar, Building2, Wallet, Database, Loader2, Sparkles, Moon, Trash2, Pencil, Shield } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useMemo, useEffect } from "react";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { useToast } from "@/hooks/use-toast";
-import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
 import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
@@ -405,11 +404,9 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
 
 export default function UserDetailPage() {
     const params = useParams();
-    const router = useRouter();
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const userId = params.userId as string;
-    const isMobileLayout = useMobileLayout();
 
 
 
@@ -460,12 +457,6 @@ export default function UserDetailPage() {
     return (
         <div className="space-y-6">
             <div className="flex items-center gap-4">
-                {/* En movil "Volver" va en la cabecera */}
-                {!isMobileLayout && (
-                    <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                        <ArrowLeft className="h-5 w-5" />
-                    </Button>
-                )}
                 <div className="flex-1">
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">{user.firstName} {user.lastName}</h1>
                     <div className="flex items-center gap-2 text-muted-foreground">

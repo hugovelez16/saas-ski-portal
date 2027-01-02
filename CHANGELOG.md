@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Cambiado
 
+- Cada pantalla que no es raíz muestra una sola flecha de volver, arriba, también en escritorio y tablet en horizontal; las páginas de detalle dejan de tener la suya propia (#756)
 - En pantallas táctiles, mantener pulsado un botón o una tarjeta ya no selecciona texto ni abre el menú de iOS; los campos y datos copiables (emails, importes, identificadores) se siguen pudiendo seleccionar (#760)
 
 ### Corregido

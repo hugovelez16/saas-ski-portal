@@ -1028,8 +1028,8 @@ describe('Shell movil: boton Volver (#532)', () => {
         expect(navMocks.replace).toHaveBeenCalledWith('/admin/companies');
     });
 
-    // Issue #532: el boton Volver es del shell movil; el escritorio no lo pinta.
-    it('en escritorio no muestra Volver aunque la ruta no sea de la barra', () => {
+    // Issue #756: el escritorio tambien pinta Volver en las rutas que no son de la barra.
+    it('en escritorio muestra Volver si la ruta no es de la barra', () => {
         conUsuario(trabajador);
         conRuta('/profile', false);
 
@@ -1039,7 +1039,7 @@ describe('Shell movil: boton Volver (#532)', () => {
             </AppLayout>
         );
 
-        expect(botonVolver()).not.toBeInTheDocument();
+        expect(botonVolver()).toBeInTheDocument();
     });
 });
 

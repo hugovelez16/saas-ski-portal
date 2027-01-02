@@ -113,13 +113,7 @@ export default function PrintReportPage() {
     return (
         <div className="min-h-screen bg-slate-100 print:bg-white p-4 print:p-0">
             {/* Print Controls (Hidden when printing) */}
-            <div className="max-w-[210mm] mx-auto mb-4 flex justify-between items-center print:hidden">
-                <button
-                    onClick={() => window.history.back()}
-                    className="text-sm text-slate-500 hover:text-slate-900"
-                >
-                    &larr; Volver
-                </button>
+            <div className="max-w-[210mm] mx-auto mb-4 flex justify-end items-center print:hidden">
                 <button
                     onClick={() => window.print()}
                     className="bg-slate-900 text-white px-4 py-2 rounded-md shadow hover:bg-slate-800 text-sm font-medium"
