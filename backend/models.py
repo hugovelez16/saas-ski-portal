@@ -236,6 +236,8 @@ class UserSession(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
 
     refresh_token_hash = Column(String(64), unique=True, nullable=False)
+    previous_refresh_token_hash = Column(String(64), nullable=True)
+    rotated_at = Column(DateTime(timezone=True), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
     device_name = Column(String, nullable=True)
