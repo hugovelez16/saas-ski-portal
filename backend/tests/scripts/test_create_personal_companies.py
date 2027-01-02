@@ -19,20 +19,21 @@ def test_dry_run_detecta_usuarios_sin_empresa_y_no_escribe(db):
     pa = make_user(db, email="admin@ejemplo.es", role="admin")
     db.commit()
 
-    before_companies = db.query(models.Company).count()
-    before_members = db.query(models.CompanyMember).count()
-    before_audits = db.query(models.AuditLog).count()
+    # #669: solo se miran los usuarios creados aqui; otras filas de la BD compartida no cuentan
+    ids_propios = [sin_empresa.id, con_empresa.id, pa.id]
+    ids_propios_str = {str(uid) for uid in ids_propios}
 
     report = create_personal_companies.run(db, apply=False)
 
     assert report.exit_code() == 0
-    assert len(report.changes) == 1
-    assert report.changes[0]["user_id"] == str(sin_empresa.id)
-    assert report.changes[0]["company_name"] == "Empresa de Ana Lopez"
-    assert db.query(models.Company).count() == before_companies
-    assert db.query(models.CompanyMember).count() == before_members
-    assert db.query(models.AuditLog).count() == before_audits
-    assert db.query(models.CompanyMember).filter_by(user_id=pa.id).count() == 0
+    propios = [change for change in report.changes if change["user_id"] in ids_propios_str]
+    assert [change["user_id"] for change in propios] == [str(sin_empresa.id)]
+    assert propios[0]["company_name"] == "Empresa de Ana Lopez"
+    # Dry-run no escribe: ni empresa ni membresia para los propios, y la cuenta de con_empresa sigue en 1
+    assert db.query(models.CompanyMember).filter(models.CompanyMember.user_id.in_([sin_empresa.id, pa.id])).count() == 0
+    assert db.query(models.CompanyMember).filter_by(user_id=con_empresa.id).count() == 1
+    assert db.query(models.AuditLog).filter(models.AuditLog.target_user_id.in_(ids_propios)).count() == 0
+    assert not db.new and not db.dirty
 
 
 def test_apply_crea_empresa_autonoma_valida_y_es_idempotente(db, tmp_path):
