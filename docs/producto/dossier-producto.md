@@ -128,7 +128,7 @@ Hechos verificados en el codigo y en los ADRs a fecha de este documento:
 - **Planes, cobros e integracion con Odoo**:
   - De `docs/producto/cobros.md` solo esta implementada la fase 0 (asignacion de plan y meses activos por el PA, recuento de pico mensual, avisos de limite en Verde/Azul y tope en Roja, panel de consumo e informe mensual de uso).
   - No estan implementados: envio automatico de uso a Odoo, recepcion de webhooks de pago/impago desde Odoo, bloqueo automatico en solo lectura/suspension por impago, activacion o cambio de plan autonomo por parte del manager, alta comercial autonoma con prueba de 14 dias y pasarela tarjeta/Bizum/SEPA, ni cobro a particulares B2C (`O16`, `O29`, `O30`).
-  - El modulo legado `billing` sigue sembrado en una migracion historica aunque retirado de la interfaz, y la baja de suscripciones aun admite borrado fisico por `DELETE` (`R-MOD-09`).
+  - El modulo legado `billing` esta retirado del catalogo y de la interfaz (`R-MOD-04`), y la baja de una suscripcion es pasarla a `cancelled`, sin borrado fisico (`R-MOD-09`).
 - **Contrato de errores**:
   - ADR-0014 fija el contrato unificado de errores entre backend, gateway y frontend, pero su implementacion esta pendiente: conviven `detail` de FastAPI, `useToast` junto a `sonner` en algunos modulos y respuestas HTML de Nginx en `429`, `502` y `504`.
 - **Asistente, PWA y servicios externos**:
