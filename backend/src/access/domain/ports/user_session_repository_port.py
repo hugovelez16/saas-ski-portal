@@ -60,3 +60,15 @@ class UserSessionRepositoryPort(ABC):
     @abstractmethod
     async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
         """Revoca las sesiones activas del usuario con ese device_name inactivas mas de 7 dias; devuelve el numero."""
+
+
+class UserSessionAdminPort(ABC):
+    """Operaciones de administracion sobre las sesiones de un usuario ajeno (#745)."""
+
+    @abstractmethod
+    async def list_all_for_user(self, user_id: str) -> List[UserSession]:
+        """Lista todas las sesiones del usuario, incluidas revocadas y caducadas; is_active indica si estan vivas."""
+
+    @abstractmethod
+    async def revoke_sessions(self, *, user_id: str, session_ids: List[str]) -> int:
+        """Revoca las sesiones indicadas del usuario y confirma la transaccion; devuelve el numero revocado."""

@@ -7,6 +7,8 @@ from database import get_db
 from fastapi import BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 from src.access.application.use_cases.auth.activate_two_factor import ActivateTwoFactorUseCase
+from src.access.application.use_cases.auth.admin_list_user_sessions import AdminListUserSessionsUseCase
+from src.access.application.use_cases.auth.admin_revoke_user_sessions import AdminRevokeUserSessionsUseCase
 from src.access.application.use_cases.auth.confirm_password_reset import ConfirmPasswordResetUseCase
 from src.access.application.use_cases.auth.dev_login import DevLoginUseCase
 from src.access.application.use_cases.auth.dev_status import GetDevStatusUseCase
@@ -125,6 +127,18 @@ def get_list_sessions_use_case(db: Session = Depends(get_db)) -> ListSessionsUse
 
 def get_revoke_session_use_case(db: Session = Depends(get_db)) -> RevokeSessionUseCase:
     return RevokeSessionUseCase(SqlAlchemyUserSessionRepository(db))
+
+
+def get_admin_list_user_sessions_use_case(db: Session = Depends(get_db)) -> AdminListUserSessionsUseCase:
+    return AdminListUserSessionsUseCase(
+        SqlAlchemyUserRepository(db), SqlAlchemyUserSessionRepository(db), SqlAlchemyAuditLog(db)
+    )
+
+
+def get_admin_revoke_user_sessions_use_case(db: Session = Depends(get_db)) -> AdminRevokeUserSessionsUseCase:
+    return AdminRevokeUserSessionsUseCase(
+        SqlAlchemyUserRepository(db), SqlAlchemyUserSessionRepository(db), SqlAlchemyAuditLog(db)
+    )
 
 
 def get_request_password_reset_use_case(db: Session = Depends(get_db)) -> RequestPasswordResetUseCase:

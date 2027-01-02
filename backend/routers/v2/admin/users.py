@@ -96,6 +96,40 @@ async def reset_2fa_admin_route(
     return {"message": "2FA reset"}
 
 
+@router.get("/users/{user_id}/sessions", response_model=list[auth_schemas.AdminSessionOut])
+async def list_user_sessions_admin_route(
+    user_id: UUID,
+    actor=Depends(deps.require_platform_admin),
+    use_case=Depends(auth_deps.get_admin_list_user_sessions_use_case),
+):
+    """Administrador de plataforma: lista todas las sesiones del usuario, incluidas las revocadas y caducadas (#745)."""
+    sessions = await use_case.execute(actor_id=str(actor.id), user_id=str(user_id))
+    return [auth_schemas.admin_session_out(session) for session in sessions]
+
+
+@router.delete("/users/{user_id}/sessions", response_model=auth_schemas.SessionsRevokedOut)
+async def revoke_all_user_sessions_admin_route(
+    user_id: UUID,
+    actor=Depends(deps.require_platform_admin),
+    use_case=Depends(auth_deps.get_admin_revoke_user_sessions_use_case),
+):
+    """Administrador de plataforma: revoca todas las sesiones vivas del usuario (#745)."""
+    revoked_count = await use_case.execute(actor_id=str(actor.id), user_id=str(user_id))
+    return auth_schemas.SessionsRevokedOut(message="Sesiones revocadas", revoked_count=revoked_count)
+
+
+@router.delete("/users/{user_id}/sessions/{session_id}", response_model=auth_schemas.MessageOut)
+async def revoke_user_session_admin_route(
+    user_id: UUID,
+    session_id: UUID,
+    actor=Depends(deps.require_platform_admin),
+    use_case=Depends(auth_deps.get_admin_revoke_user_sessions_use_case),
+):
+    """Administrador de plataforma: revoca una sesion concreta del usuario (#745)."""
+    await use_case.execute(actor_id=str(actor.id), user_id=str(user_id), session_id=str(session_id))
+    return auth_schemas.MessageOut(message="Sesion revocada")
+
+
 @router.get("/users/{user_id}/companies", response_model=list[schemas.CompanyFullWithMembership])
 async def read_user_companies_admin(
     user_id: UUID,

@@ -46,6 +46,8 @@ class AuditAction:
     USER_PLATFORM_ADMIN_GRANTED = "user.platform_admin_granted"
     USER_REGISTERED = "user.registered"
     USER_EMAIL_VERIFIED = "user.email_verified"
+    USER_SESSIONS_VIEWED = "user.sessions_viewed"
+    USER_SESSIONS_REVOKED = "user.sessions_revoked"
     IMPERSONATION_STARTED = "impersonation.started"
     IMPERSONATION_ENDED = "impersonation.ended"
     AUDIT_PURGED = "audit.purged"

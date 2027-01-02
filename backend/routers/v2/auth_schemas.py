@@ -117,3 +117,26 @@ def session_out(session: Any) -> SessionOut:
         last_active=session.last_active,
         created_at=session.created_at,
     )
+
+
+class AdminSessionOut(SessionOut):
+    """Sesion vista por administracion de plataforma (#745): incluye la fecha de revocacion."""
+
+    revoked_at: datetime | None = None
+
+
+def admin_session_out(session: Any) -> AdminSessionOut:
+    return AdminSessionOut(
+        id=session.id,
+        device_name=session.device_name,
+        ip_address=session.ip_address,
+        is_active=session.is_active,
+        last_active=session.last_active,
+        created_at=session.created_at,
+        revoked_at=session.revoked_at,
+    )
+
+
+class SessionsRevokedOut(V2Model):
+    message: str
+    revoked_count: int
