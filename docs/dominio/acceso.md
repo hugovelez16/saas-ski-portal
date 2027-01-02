@@ -5,29 +5,17 @@ Prefijo: `R-ACC`. Tablas: `users`, `company_members`, `user_sessions`. Modelos:
 `backend/access_policy.py`; dependencias: `backend/routers/deps.py`.
 
 Reglas de token, sesion, [empresa activa](../glosario.md), roles,
-[suplantacion](../glosario.md) y que ve cada rol. "Ver como" se retira
-(2026-11-22, P4 de [revision-base.md](../producto/revision-base.md)).
+[suplantacion](../glosario.md) y que ve cada rol. "Ver como" es un modo de
+solo lectura del PA (#440, ver la seccion "Ver como").
 
 Las reglas R-ACC-64 a R-ACC-79 (R-ACC-79 retirada el 2026-12-11, #397) y los cambios de R-ACC-27, R-ACC-44 a 49 y
 R-ACC-53 vienen de las decisiones de la revision de base (#114, 2026-11-22).
-Describen el comportamiento objetivo: el codigo aun no las cumple.
 Sustituye a las secciones 2.2, 3 y 9 de
 `logica-negocio-empresa.md` (eliminado, ver historial de git). En la columna Codigo, "objetivo" significa que la regla no esta
 implementada hoy; las citas se comprobaron con `grep` el 2026-11-21.
 
-## Campos
-
-Claims del access token (JWT RS256).
-
-| Campo | Tipo | Obligatorio | Descripcion y restricciones |
-|---|---|---|---|
-| `sub` | UUID | Si | Usuario del token |
-| `cid` | UUID | No | Empresa activa. Ausente si no hay ninguna (PA neutro, usuario sin empresas) |
-| `scope` | texto | Si | `full`, `2fa_pending` o `impersonated` |
-| `exp` | fecha | Si | Caducidad |
-| `view_as` | texto | No | `worker` o `manager`, solo para PA con `cid` ("ver como" de solo lectura, R-ACC-44 a R-ACC-49). P4 lo retiraba; #440 lo mantiene |
-| `admin_user_id` | UUID | No | PA que suplanta. Solo con `scope = impersonated` |
-| `iat`, `type`, `jti` | varios | Si | Tecnicos: emision, tipo (`access`, `refresh`) e ID para la lista negra |
+Claims del token (Campos) y casos limite: [acceso-casos.md](acceso-casos.md).
+Limites de entrada (R-ACC-108 a R-ACC-121): [acceso-entrada.md](acceso-entrada.md).
 
 ## Reglas
 
@@ -130,7 +118,7 @@ suplantacion de solo lectura (R-ACC-66 a 68) y los usuarios demo (R-ACC-69).
 | R-ACC-51 | El token de suplantacion lleva `scope = impersonated`, `admin_user_id` del PA y caduca a los 10 min | Cerrado | 3.4, FRD RF-07 (eliminado, ver historial de git) | `backend/src/access/infrastructure/security/auth_services.py:AuthTokenService.create_impersonation_tokens` |
 | R-ACC-52 | La sesion del PA se guarda en `admin_access_token` y `admin_refresh_token`, y `POST /admin/stop-impersonation` la restaura. El fin de la suplantacion exige sesion (`get_current_user`) y revoca la sesion suplantada (#227). `logout` invalida tambien el respaldo: su access pasa a la lista negra y la sesion de su refresh se revoca (#264) | Cerrado | FRD RF-07 (eliminado, ver historial de git), #264 | `backend/routers/v2/admin/users.py:impersonate_user_admin`, `backend/routers/v2/auth.py:stop_impersonation`, `backend/src/access/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase`, `backend/src/access/application/use_cases/auth/logout.py:LogoutUseCase` |
 | R-ACC-87 | El PA no puede suplantarse a si mismo ni suplantar a otro PA: responde 403 | Cerrado | #227 | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
-| R-ACC-53 | **Retirada (P4, 2026-11-22), sustituida por R-ACC-66 y R-ACC-67.** Crear, editar o borrar turnos durante una suplantacion registra en `audit_logs` el usuario suplantado y el PA. Con la suplantacion de solo lectura ya no hay escrituras que registrar | Retirada | 3.4, P4 | `backend/routers/work_logs.py:record_impersonation_audit` |
+| R-ACC-53 | **Retirada (P4, 2026-11-22), sustituida por R-ACC-66 y R-ACC-67.** Crear, editar o borrar turnos durante una suplantacion registra en `audit_logs` el usuario suplantado y el PA. Con la suplantacion de solo lectura ya no hay escrituras que registrar | Retirada | 3.4, P4 | no aplica (retirada; ver R-ACC-66 y R-ACC-67) |
 | R-ACC-66 | Durante una suplantacion toda peticion con metodo distinto de GET, HEAD u OPTIONS responde 403, salvo `stop-impersonation`, `logout` y `switch-scope` entre las empresas del suplantado (R-ACC-42); el refresh no entra aqui (#79) | Cerrado | P4, Repaso 2026-11-25 (D3) | `backend/access_policy.py:assert_impersonation_read_only`, `IMPERSONATION_WRITE_ALLOWLIST` |
 | R-ACC-67 | Cada suplantacion queda auditada: inicio y fin se registran en `audit_logs` con el PA y el usuario suplantado. El fin se registra una sola vez por token: tras auditarlo, el access y el refresh de suplantacion pasan a la lista negra (como minimo la vida del refresh, aunque ya hayan caducado); si al pedir `stop-impersonation` o `logout` alguno ya esta en la lista negra, no se vuelve a auditar (#237). `logout` durante una suplantacion tambien audita el fin con la misma regla. Un token de suplantacion con iat anterior a la vida del refresh no sirve para `stop-impersonation` ni se audita (#242) | Cerrado | P4, #237, #242 | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase`, `backend/src/access/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase`, `backend/src/access/application/use_cases/auth/logout.py:LogoutUseCase` |
 | R-ACC-68 | Durante una suplantacion el frontend muestra un banner visible con el usuario suplantado y la salida | Cerrado | P4 | `frontend/src/components/view-as-banner.tsx:ViewAsBanner` |
@@ -198,54 +186,9 @@ El B2C no es otro producto: es un alta automatica de usuario, empresa autonoma y
 | R-ACC-99 | El usuario consulta, crea o regenera y revoca el token de su membresia en la empresa activa (`GET`, `POST` y `DELETE /api/v2/me/calendar-feed`), con la empresa del claim `cid` (R-ACC-33) y membresia activa (si no, 403). Regenerar sustituye el hash y el token anterior deja de valer. Crear y revocar son escrituras: 403 en "ver como" y en suplantacion (R-ACC-66). El estado nunca devuelve el token ni su hash | Cerrado | #128 | `backend/routers/v2/calendar_feed.py:me_router`, `backend/src/membership/application/use_cases/create_calendar_feed_token.py`, `revoke_calendar_feed_token.py`, `get_calendar_feed_token_status.py` |
 | R-ACC-100 | El token del feed no queda en los registros: el gateway sirve `/api/v2/calendar-feed/` en una location propia con `access_log off` y zona `calendar_feed_zone` (30 por minuto por IP real, rafaga de 10, 429), y el backend sustituye el token por `[redacted]` en el log de acceso de uvicorn, en el log de peticiones y en el de errores no controlados | Cerrado | #128, ADR-0011 | `gateway/nginx.conf`, `gateway/nginx.dev.conf`, `backend/log_redaction.py`, `backend/main.py`, `backend/request_id.py` |
 
-## Casos limite
-
-| Caso | Resultado esperado | Regla |
-|---|---|---|
-| Token `2fa_pending` en `GET /users/me` | 403 | R-ACC-08 |
-| Usuario desactivado con token aun vigente | 401 en la siguiente peticion | R-ACC-16 |
-| Manager de A con `cid` de B pide datos de A | 403 "Cambia a esta empresa para gestionarla" | R-ACC-41 |
-| Worker pide una empresa suspendida de la que es miembro | 403 "Empresa inactiva o suspendida" | R-ACC-19 |
-| No miembro pide una empresa suspendida | 403 "No tienes acceso a esta empresa" | R-ACC-20 |
-| PA pide una empresa inexistente | 404 | R-ACC-61 |
-| PA suplantando a un worker hace `POST /work-logs` | 403 de solo lectura | R-ACC-66 |
-| Manager intenta cambiar el rol de una membresia | 403 | R-ACC-64 |
-| Worker de empresa gestionada intenta editar su tarifa | 403 | R-ACC-70 |
-| Worker de empresa autonoma edita su tarifa | 2xx | R-ACC-71 |
-| Worker, unico miembro activo de su empresa autonoma, edita los tipos de turno y pluses | 200 y evento de auditoria | R-ACC-72 |
-| Worker de empresa gestionada, o de autonoma con mas de un miembro activo, edita los tipos de turno | 403 | R-ACC-72 |
-| Usuario no PA crea un trabajo propio | 201: empresa autonoma, tres tipos de turno y membresia `worker`; sigue sin ser `manager` | R-EMP-06, R-ACC-76, R-ACC-77 |
-| PA crea un trabajo propio | 403 | R-EMP-06, R-ACC-26 |
-| Worker, unico miembro activo de su empresa autonoma activa, cambia su nombre | 200 y evento de auditoria | R-EMP-07 |
-| Manager, o worker de empresa gestionada o compartida, cambia el nombre de la empresa | 403 | R-EMP-07 |
-| Membresia degradada a worker | Efecto en la siguiente peticion (se invalida su cache de acceso en Redis) | R-ACC-22 |
-| Unico PA activo se desactiva | 403 (a si mismo) | R-ACC-31 |
-| Otro PA desactiva al unico PA activo restante | 409 | R-ACC-32 |
-| PA intenta promover a un usuario a `admin` en `PUT /v2/admin/users/{id}` | 422 | R-ACC-65 |
-| Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
-| Usuario cambia su contrasena con varias sesiones activas | Las demas sesiones quedan revocadas (`refresh` 401); la sesion actual sigue valida (sin cookie `refresh_token`, se revocan todas) | R-ACC-82 |
-| Usuario restablece la contrasena por correo con varias sesiones activas | Todas las sesiones quedan revocadas (`refresh` 401); reusar el token da 400 | R-ACC-88 |
-| `forgot-password` con correo existente y fallo del envio | 200 con el mismo mensaje que con correo inexistente | R-ACC-89 |
-| `reset-password` con token valido de un usuario ya borrado | 400 con el mismo mensaje que un token invalido | R-ACC-88 |
-| Alta publica con correo ya registrado (PA o invitacion) | 202 con mismo mensaje; no pisa la cuenta ni envia correo | R-ACC-84 |
-| Cuarta alta o cuarto reenvio en una hora con el mismo correo, exista o no | 429 con `Retry-After`, mismo resultado en ambos casos | R-ACC-90 |
-| Alta publica o reenvio con Redis caido | 503; no se crea nada ni se envia correo | R-ACC-91 |
-| Alta con `x@sub.<dominio desechable>` o en mayusculas | 422 con mensaje generico; no se crea nada | R-ACC-92 |
-| Login con usuario activo sin verificar (`email_verified_at` nulo) | 403 con mensaje propio de verificacion, sin cookies | R-ACC-83 |
-| Reuso, caducidad (>24 h) o inexistencia de token en `verify-email` | 400 con el mismo mensaje generico sin distinguir | R-ACC-85 |
-| Reenvio en `resend-verification` para cuenta pendiente | 202 uniforme; invalida el token anterior y emite uno nuevo | R-ACC-86 |
-| PA crea o edita un turno, edita tarifa de miembro o envia difusion push en ruta operativa | 403 | R-ACC-101 |
-| PA lee directamente turnos, resumen, informe, facturacion, dashboard o parte diario sin suplantacion | 403 | R-ACC-102 |
-| PA inicia suplantacion sin `reason` valido o vacio | 422 | R-ACC-103 |
-| Usuario de Google (`has_password = false`) llama a `POST /api/v2/me/change-password` | 400; `has_password` sigue `false` | R-ACC-104 |
-| Usuario con `has_password = true` llama a `POST /api/v2/me/password-setup-email` | 400; no se envia correo | R-ACC-104 |
-| Usuario con `must_change_password = true` pide `GET /api/v2/work-logs` | 403 con mensaje propio; tras cambiar la contrasena, 200 con el mismo token | R-ACC-107 |
-| PA suplanta a un usuario con `must_change_password = true` y lee sus turnos | 200, en solo lectura | R-ACC-107, R-ACC-66 |
-| Usuario de Google completa el enlace de `password-setup-email` | `has_password` pasa a `true`, revoca todas las sesiones activas y permite login con correo y contrasena | R-ACC-104 |
-
 ## Relacion con otras entidades
 
 - Empresa (`R-EMP`): suspension e `is_managed` alimentan las comprobaciones de R-ACC-19 y las de escritura.
 - Membresia (`R-MEM`): rol y `is_active` deciden R-ACC-18, R-ACC-21, R-ACC-22 y R-ACC-23.
 - Modulo (`R-MOD`): `require_module` aplica R-ACC-24.
-- Auditoria (`R-AUD`): R-ACC-53 escribe en `audit_logs`.
+- Auditoria (`R-AUD`): R-ACC-67 registra las suplantaciones en `audit_logs`.
