@@ -383,6 +383,8 @@ class _FakeResetTokens(ResetTokenPort):
     def __init__(self):
         self.tokens: dict[str, str] = {}
         self.consumed: list[str] = []
+        self.released: list[str] = []
+        self._claimed: dict[str, str] = {}
 
     def create_token(self, email: str) -> str:
         tok = f"rst:{secrets.token_urlsafe(8)}"
@@ -394,7 +396,18 @@ class _FakeResetTokens(ResetTokenPort):
 
     def consume_token(self, token: str) -> bool:
         self.consumed.append(token)
-        return self.tokens.pop(token, None) is not None
+        email = self.tokens.pop(token, None)
+        if email is None:
+            return False
+        self._claimed[token] = email
+        return True
+
+    def release_token(self, token: str) -> None:
+        # Devuelve al estado verificable el token reclamado; sin efecto si no estaba reclamado.
+        self.released.append(token)
+        email = self._claimed.pop(token, None)
+        if email is not None:
+            self.tokens[token] = email
 
 
 class _SingleClaimResetTokens(_FakeResetTokens):
@@ -894,6 +907,93 @@ async def test_confirm_reset_failed_claim_rejects_before_setting_password():
 
     assert users.hashes["u1"] == "old"
     assert "u1" not in users.must_change
+
+
+class _FailOnceUserRepo(_InMemoryUserRepo):
+    """Falla en la primera llamada a set_password (simula un error de base de datos) y luego funciona."""
+
+    def __init__(self):
+        super().__init__()
+        self.set_password_calls = 0
+
+    async def set_password(self, user_id: str, hashed_password: str, *, must_change_password: bool) -> None:
+        self.set_password_calls += 1
+        if self.set_password_calls == 1:
+            raise RuntimeError("fallo de base de datos simulado")
+        await super().set_password(user_id, hashed_password, must_change_password=must_change_password)
+
+
+class _FailOnceHasher(_FakeHasher):
+    """Falla en la primera llamada a hash (simula un error del hasher) y luego funciona."""
+
+    def __init__(self):
+        self.hash_calls = 0
+
+    def hash(self, plain: str) -> str:
+        self.hash_calls += 1
+        if self.hash_calls == 1:
+            raise RuntimeError("fallo de hasher simulado")
+        return super().hash(plain)
+
+
+async def test_confirm_reset_set_password_failure_releases_token_for_retry():
+    # Issue #731 (R-ACC-88): si set_password falla tras consumir el token, el error original se propaga,
+    # el token queda liberado para reintentar y, tras un uso exitoso, vuelve a quedar consumido.
+    users = _FailOnceUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _FakeResetTokens()
+    token = reset_tokens.create_token("a@vesotel.com")
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    with pytest.raises(RuntimeError, match="fallo de base de datos simulado"):
+        await uc.execute(token=token, new_password=NEW_PASSWORD)
+
+    assert reset_tokens.released == [token]
+    assert users.hashes["u1"] == "old"
+
+    # Reintento con el mismo token: no debe rechazarse por token consumido.
+    await uc.execute(token=token, new_password=NEW_PASSWORD)
+    assert users.hashes["u1"] == f"h:{NEW_PASSWORD}"
+
+    # Tercer uso: el token ya esta consumido de forma definitiva.
+    with pytest.raises(BadRequestException):
+        await uc.execute(token=token, new_password=secrets.token_urlsafe(12))
+    assert users.hashes["u1"] == f"h:{NEW_PASSWORD}"
+
+
+async def test_confirm_reset_hasher_failure_releases_token_for_retry():
+    # Issue #731: si el hasher falla tras consumir el token, se libera y se propaga el error original.
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _FakeResetTokens()
+    token = reset_tokens.create_token("a@vesotel.com")
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FailOnceHasher())
+
+    with pytest.raises(RuntimeError, match="fallo de hasher simulado"):
+        await uc.execute(token=token, new_password=NEW_PASSWORD)
+
+    assert reset_tokens.released == [token]
+    assert users.hashes["u1"] == "old"
+
+    # Reintento con el mismo token: funciona.
+    await uc.execute(token=token, new_password=NEW_PASSWORD)
+    assert users.hashes["u1"] == f"h:{NEW_PASSWORD}"
+
+    with pytest.raises(BadRequestException):
+        await uc.execute(token=token, new_password=secrets.token_urlsafe(12))
+
+
+async def test_confirm_reset_failed_claim_does_not_release_token():
+    # Issue #731: si el reclamo no se gana (otra peticion ya consumio el token), no hay nada que liberar.
+    users = _InMemoryUserRepo()
+    users.seed(User(id="u1", email="a@vesotel.com"), password_hash="old")
+    reset_tokens = _SingleClaimResetTokens(claim_results=[False])
+    uc = ConfirmPasswordResetUseCase(users, reset_tokens, _FakeHasher())
+
+    with pytest.raises(BadRequestException):
+        await uc.execute(token="rst:mismo", new_password=NEW_PASSWORD)
+
+    assert reset_tokens.released == []
 
 
 async def test_dev_login_and_status():

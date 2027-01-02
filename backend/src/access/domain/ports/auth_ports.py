@@ -116,6 +116,10 @@ class ResetTokenPort(ABC):
         """Reclama el token de forma atomica; True solo la primera vez."""
         pass
 
+    @abstractmethod
+    def release_token(self, token: str) -> None:
+        """Libera el reclamo del token para que pueda reintentarse tras un fallo posterior."""
+
 
 class DevAuthPort(ABC):
     @abstractmethod
