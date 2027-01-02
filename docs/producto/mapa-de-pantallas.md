@@ -102,7 +102,7 @@ Como llegar: menu "Parte Diario" en escritorio; en movil, "Más" y "Parte Diario
 
 ### Usuarios de la plataforma (ruta /admin/users)
 
-Como llegar: menu "Usuarios" en escritorio y en la barra inferior del movil. Usuarios de la plataforma, su ficha en `/admin/users/[userId]` y la simulacion de un usuario.
+Como llegar: menu "Usuarios" en escritorio y en la barra inferior del movil. Usuarios de la plataforma, su ficha en `/admin/users/[userId]` y la simulacion de un usuario. La ficha tiene las pestanas "Historial de Partes", "Empresas & Configuración" y "Sesiones". En "Sesiones" se ven las sesiones del usuario (dispositivo, IP, creacion, ultima actividad y si esta activa, revocada o caducada) y se cierra una con "Cerrar sesión" o todas las activas con "Cerrar todas"; cada consulta y cada cierre quedan en la auditoria.
 
 ### Modulos (ruta /admin/modules)
 

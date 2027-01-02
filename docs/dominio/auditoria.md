@@ -14,7 +14,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | Campo | Tipo | Obligatorio | Descripcion y restricciones |
 |---|---|---|---|
 | `id` | UUID | Si | Identificador |
-| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25, R-AUD-28 a R-AUD-41) |
+| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25, R-AUD-28 a R-AUD-43) |
 | `actor_user_id` | UUID | No | Quien ejecuta la accion: PA, manager o worker (R-AUD-03) |
 | `company_id` | UUID | No | Empresa afectada; vacio si la accion no es de una empresa |
 | `target_user_id` | UUID | No | Usuario sobre el que recae la accion |
@@ -50,7 +50,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 
 ### Acciones vigentes
 
-Contrastadas con `grep -n '= "' backend/audit.py` (34 acciones) y con
+Contrastadas con `grep -n '= "' backend/audit.py` (36 acciones) y con
 `LEGACY_ACTIONS` de `backend/src/audit/infrastructure/audit_query_repository.py`.
 
 | ID | Regla: accion y cuando se registra | Estado | Codigo |
@@ -102,6 +102,8 @@ Reglas que describen el codigo vigente.
 | R-AUD-39 | `member.invitation_cancelled`: cancelacion de una invitacion no aceptada, con `invitation_id`, `email` y estado anterior y nuevo; cancelar una ya cancelada no audita | Cerrado | codigo vigente | `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase` |
 | R-AUD-40 | `notification_settings.updated`: guardado de los ajustes de avisos de turno de una empresa por el manager o el PA, con modo, envio alternativo por correo y plantillas anteriores y nuevos; cada guardado audita, tambien sin cambios | Cerrado | codigo vigente (#97) | `backend/src/push/application/use_cases/save_notification_settings.py:SaveNotificationSettingsUseCase` |
 | R-AUD-41 | `support_report.status_changed`: cambio de estado de un reporte de soporte por el PA; `company_id` y `target_user_id` son los del reporte, `old_value` y `new_value` guardan `status` y `extra_data` guarda `support_report_id`. Repetir el estado actual no audita | Cerrado | codigo vigente (#359) | `backend/src/support/application/use_cases/update_support_report_status.py:UpdateSupportReportStatusUseCase` |
+| R-AUD-42 | `user.sessions_viewed`: cada consulta del PA a las sesiones de un usuario (R-ACC-126), con el PA como actor y el usuario como objetivo; `extra_data` guarda solo `session_count`, nunca la IP ni el dispositivo. Si no se puede registrar el evento, la consulta no devuelve datos | Cerrado | #745 | `backend/src/access/application/use_cases/auth/admin_list_user_sessions.py:AdminListUserSessionsUseCase` |
+| R-AUD-43 | `user.sessions_revoked`: el PA cierra una sesion o todas las activas de un usuario (R-ACC-126), con el usuario como objetivo; `extra_data` guarda `session_ids` con las sesiones activas que la peticion manda cerrar, en un solo evento por peticion (si otra peticion cierra alguna a la vez, puede figurar en los dos eventos). Va en la misma transaccion que la revocacion (R-AUD-01); si no habia nada que cerrar no audita | Cerrado | #745 | `backend/src/access/application/use_cases/auth/admin_revoke_user_sessions.py:AdminRevokeUserSessionsUseCase` |
 
 ### Acciones historicas de turnos
 
