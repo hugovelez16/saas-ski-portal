@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
 import { Building2, CalendarDays } from "lucide-react";
 // Issue #645: esqueleto de tarjeta durante la carga.
 import { CardSkeleton } from "@/components/ui/skeletons";
@@ -80,7 +80,7 @@ export default function DailyReportPage() {
   useEffect(() => {
     if (!redirectForbidden || redirected.current) return;
     redirected.current = true;
-    toast(NO_ACCESS_MESSAGE);
+    toast({ title: NO_ACCESS_MESSAGE });
     router.replace("/dashboard");
   }, [redirectForbidden, router]);
 

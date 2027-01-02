@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
+import { wasErrorNotified } from "@/lib/api";
 import { PlusCircle, Package } from "lucide-react";
 
 export default function AdminModulesPage() {
@@ -51,18 +52,22 @@ export default function AdminModulesPage() {
             queryClient.invalidateQueries({ queryKey: ["modules"] });
             setShowCreateModule(false);
             setNewModule({ codeName: "", name: "", description: "" });
-            toast.success("Módulo creado correctamente.");
+            toast({ title: "Módulo creado correctamente." });
         },
-        onError: (e: AxiosError<{ detail?: string }>) => toast.error(e?.response?.data?.detail ?? "Error al crear el módulo."),
+        onError: (e: AxiosError<{ detail?: string }>) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: e?.response?.data?.detail ?? "Error al crear el módulo." });
+        },
     });
 
     const cancelSubMutation = useMutation({
         mutationFn: (sub: ModuleSubscription) => updateSubscription(sub.id, { status: "cancelled" }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
-            toast.success("Suscripción cancelada.");
+            toast({ title: "Suscripción cancelada." });
         },
-        onError: () => toast.error("Error al cancelar la suscripción."),
+        onError: (e) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: "Error al cancelar la suscripción." });
+        },
     });
 
     const addSubMutation = useMutation({
@@ -71,9 +76,11 @@ export default function AdminModulesPage() {
             queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
             setShowAddSubscription(null);
             setNewSub({ companyId: "", status: "active", expiresAt: "", notes: "" });
-            toast.success("Suscripción creada correctamente.");
+            toast({ title: "Suscripción creada correctamente." });
         },
-        onError: (e: AxiosError<{ detail?: string }>) => toast.error(e?.response?.data?.detail ?? "Error al crear la suscripción."),
+        onError: (e: AxiosError<{ detail?: string }>) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: e?.response?.data?.detail ?? "Error al crear la suscripción." });
+        },
     });
 
     const editSubMutation = useMutation({
@@ -83,9 +90,11 @@ export default function AdminModulesPage() {
             queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
             setShowEditSubscription(null);
             setEditSubForm({ status: "active", expiresAt: "", notes: "" });
-            toast.success("Suscripción actualizada correctamente.");
+            toast({ title: "Suscripción actualizada correctamente." });
         },
-        onError: (e: AxiosError<{ detail?: string }>) => toast.error(e?.response?.data?.detail ?? "Error al actualizar la suscripción."),
+        onError: (e: AxiosError<{ detail?: string }>) => {
+            if (!wasErrorNotified(e)) toast({ variant: "destructive", title: e?.response?.data?.detail ?? "Error al actualizar la suscripción." });
+        },
     });
 
     // ─── Form States ────────────────────────────────────────────
