@@ -8,10 +8,27 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Gestión de Jornadas de Esquí",
     start_url: "/",
     scope: "/",
+    id: "/",
+    // #766: el shell movil soporta horizontal.
+    orientation: "any",
     display: "standalone",
     theme_color: "#002845",
     background_color: "#ffffff",
     lang: "es",
+    categories: ["business", "productivity"],
+    // Solo rutas disponibles para cualquier usuario autenticado, sin depender del rol.
+    shortcuts: [
+      {
+        name: "Asistente de ayuda",
+        url: "/help",
+        icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+      {
+        name: "Mi perfil",
+        url: "/profile",
+        icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+    ],
     icons: [
       {
         src: "/icon-192.png",
