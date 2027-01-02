@@ -28,6 +28,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)
 - En iOS la aplicación ya no hace zoom al pellizcar, al tocar dos veces ni al enfocar un campo; se sigue respetando el tamaño de letra del sistema (#742)
 - Los errores de base de datos ya no escriben en el log los parametros de las sentencias SQL (#732)

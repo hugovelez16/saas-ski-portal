@@ -92,7 +92,7 @@ export function AuthShell({ title, children, footer, description }: AuthShellPro
       >
         <div
           data-testid="auth-content"
-          className={`flex items-start justify-center px-4 py-8 ${keyboardOpen ? "min-h-[calc(100%+1px)]" : "min-h-full"}`}
+          className={`flex items-start justify-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] ${keyboardOpen ? "min-h-[calc(100%+1px)]" : "min-h-full"}`}
         >
           <Card data-testid="auth-card" className="w-full max-w-md bg-white md:bg-white/95 md:backdrop-blur-sm shadow-xl border-slate-200">
             <CardHeader className="text-center">

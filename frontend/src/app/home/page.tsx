@@ -22,5 +22,5 @@ export default function HomePage() {
         }
     }, [loading, user, router]);
 
-    return <AppSplash />;
+    return <AppSplash className="pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" />;
 }
