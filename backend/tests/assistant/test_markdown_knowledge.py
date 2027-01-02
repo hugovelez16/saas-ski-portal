@@ -818,6 +818,37 @@ def test_planes_y_precios_carga_el_texto_antes_del_primer_encabezado(tmp_path):
     assert any("Condiciones comerciales de la landing" in fragmento for fragmento in resultado)
 
 
+# #790: las filas de catalogo de eventos de auditoria (texto que empieza por `accion.nombre`:) no son reglas de producto
+# y no se indexan; una fila normal que cita una accion a mitad de texto si se devuelve. Rol manager, dos ficheros.
+def test_manager_filas_de_catalogo_de_auditoria_no_se_indexan(tmp_path):
+    docs = tmp_path / "docs"
+    _escribir(
+        docs / "dominio" / "auditoria.md",
+        _tabla(
+            _fila("R-AUD-30", "`member.invitation_cancelled`: cancelacion de una invitacion"),
+            _fila("R-AUD-31", "`member.added` y `member.reactivated`: alta de un miembro tras una invitacion"),
+        ),
+    )
+    _escribir(
+        docs / "dominio" / "membresia.md",
+        _tabla(
+            _fila("R-MEM-21", "Invitar se audita como `member.invited` y el miembro recibe el aviso"),
+            _fila("R-MEM-22", "`users.has_password` indica si el miembro tiene clave tras la invitacion"),
+        ),
+    )
+
+    resultado = MarkdownKnowledgeSource(docs).find_relevant(
+        "cancelacion invitacion alta miembro", AssistantRole.MANAGER
+    )
+
+    assert any("users.has_password" in fragmento for fragmento in resultado)
+
+    assert not any("cancelacion de una invitacion" in fragmento for fragmento in resultado)
+    assert not any("alta de un miembro" in fragmento for fragmento in resultado)
+    assert not any(fragmento.startswith("`member.") for fragmento in resultado)
+    assert any("Invitar se audita como `member.invited`" in fragmento for fragmento in resultado)
+
+
 # #619 (punto 6): el limite por defecto de cada fragmento es de 1200 caracteres
 def test_max_fragment_chars_por_defecto_es_1200(tmp_path):
     docs = tmp_path / "docs"
