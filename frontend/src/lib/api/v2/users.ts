@@ -120,3 +120,34 @@ export const impersonateUser = async (userId: string): Promise<TokenV2> => {
     const response = await api.post<TokenV2>(`/v2/admin/impersonate/${userId}`);
     return response.data;
 };
+
+/** Sesion de un usuario (snake_case). */
+export interface UserSessionV2 {
+    id: string;
+    device_name: string | null;
+    ip_address: string | null;
+    is_active: boolean;
+    revoked_at: string | null;
+    last_active: string;
+    created_at: string;
+}
+
+/**
+ * GET /v2/admin/users/{userId}/sessions. Sin toast global: la tarjeta pinta el error en linea.
+ */
+export const listUserSessions = async (userId: string): Promise<UserSessionV2[]> => {
+    const response = await api.get<UserSessionV2[]>(`/v2/admin/users/${userId}/sessions`, { meta: { silent: true } });
+    return response.data;
+};
+
+/** DELETE /v2/admin/users/{userId}/sessions/{sessionId}. Sin toast global (error en linea). */
+export const revokeUserSession = async (userId: string, sessionId: string): Promise<{ message: string }> => {
+    const response = await api.delete<{ message: string }>(`/v2/admin/users/${userId}/sessions/${sessionId}`, { meta: { silent: true } });
+    return response.data;
+};
+
+/** DELETE /v2/admin/users/{userId}/sessions. Sin toast global (error en linea). */
+export const revokeAllUserSessions = async (userId: string): Promise<{ message: string; revoked_count: number }> => {
+    const response = await api.delete<{ message: string; revoked_count: number }>(`/v2/admin/users/${userId}/sessions`, { meta: { silent: true } });
+    return response.data;
+};

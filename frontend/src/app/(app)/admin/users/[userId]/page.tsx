@@ -17,6 +17,7 @@ import { useState, useMemo, useEffect } from "react";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { useToast } from "@/hooks/use-toast";
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
+import { UserSessionsCard } from "@/components/admin/user-sessions-card";
 import { PlanLimitWarning } from "@/components/company/plan-limit-warning";
 import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
 import { PlanLimitInfo } from "@/lib/api/v2/types";
@@ -478,6 +479,7 @@ export default function UserDetailPage() {
                 <TabsList className="bg-slate-100 dark:bg-slate-900 p-1 rounded-lg">
                     <TabsTrigger value="worklogs">Historial de Partes</TabsTrigger>
                     <TabsTrigger value="companies">Empresas & Configuración</TabsTrigger>
+                    <TabsTrigger value="sessions">Sesiones</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="worklogs" className="pt-4">
@@ -524,6 +526,10 @@ export default function UserDetailPage() {
                             />
                         ))}
                     </div>
+                </TabsContent>
+
+                <TabsContent value="sessions" className="pt-4">
+                    <UserSessionsCard userId={userId} />
                 </TabsContent>
 
             </Tabs>
