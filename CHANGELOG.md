@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Calendario móvil beta del trabajador en `/calendar-beta` (vistas Mes, Semana y Agenda) y botón "Hoy" en el panel (#822)
+
 ### Corregido
 
 - Los turnos ya terminados se muestran como "Hecho" en la lista y en el panel en lugar de "En curso"; si la fecha u hora no se puede interpretar se muestra "Sin estado" (#817)

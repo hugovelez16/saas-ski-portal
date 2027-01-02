@@ -108,7 +108,11 @@ export function useWorkLogDefaults({
 
         setFormData((prev) => {
             const startTime = pickTime(prev.startTime ?? null, before.start, next.start);
-            const endTime = pickTime(prev.endTime ?? null, before.end, next.end);
+            // Si el inicio no es el sugerido (lo fija el usuario o la hora inicial del alta) y la fin sugerida
+            // no es posterior a el, la sugerencia de fin no encaja: no se aplica (HH:MM compara bien como texto).
+            const endConflicts =
+                next.end !== null && startTime !== null && next.end <= startTime && startTime !== next.start;
+            const endTime = pickTime(prev.endTime ?? null, before.end, endConflicts ? null : next.end);
             if (startTime === (prev.startTime ?? null) && endTime === (prev.endTime ?? null)) return prev;
             return { ...prev, startTime, endTime };
         });

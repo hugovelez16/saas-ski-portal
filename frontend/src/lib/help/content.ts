@@ -215,6 +215,19 @@ export const HELP_CONTENT: Record<string, HelpEntryDef> = {
             "Si tu empresa es gestionada, no verás el botón ni podrás crear turnos pulsando un día: lo hace el equipo gestor.",
         ],
     },
+    "/calendar-beta": {
+        title: "Calendario (beta)",
+        summary: "Versión de prueba de tu calendario, con vistas de mes, semana y agenda.",
+        actions: [
+            "Cambiar entre las vistas Mes, Semana y Agenda.",
+            "Moverte con las flechas, elegir una fecha pulsando la fecha de la cabecera o volver a hoy con \"Hoy\".",
+            "Abrir el detalle de un turno pulsándolo.",
+            "Crear un turno con \"Añadir turno\" o, en la vista Semana, pulsando un hueco de la línea de tiempo.",
+        ],
+        notes: [
+            "Si tu empresa es gestionada, no podrás crear turnos: lo hace el equipo gestor.",
+        ],
+    },
 
     // Manager
     "/manager/dashboard": {
