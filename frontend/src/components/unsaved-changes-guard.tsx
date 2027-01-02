@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { overlayHistoryLevel, removeSentinelEntry } from "@/hooks/use-close-on-back";
 import {
   allowUnload,
   cancelPendingNavigation,
@@ -93,16 +94,18 @@ export function UnsavedChangesGuard() {
       if (sentinelHref !== null && current !== sentinelHref) return;
       pushSentinel(current);
       confirmNavigation(() => {
-        // Con solo la pagina y la centinela no hay a donde volver y go(-2) no haria nada.
-        if (window.history.length <= 2) {
+        // Un overlay abierto bajo la centinela anade su propia entrada (#743).
+        const steps = 2 + overlayHistoryLevel();
+        // Sin entradas anteriores no hay a donde volver y go() no haria nada.
+        if (window.history.length <= steps) {
           leaving = false;
           router.replace("/home");
           return;
         }
         leaving = true;
         allowUnload(true);
-        // Descarta la centinela y la entrada de la pagina actual.
-        window.history.go(-2);
+        // Descarta la centinela, las entradas de overlay y la de la pagina actual.
+        window.history.go(-steps);
       });
     };
 
@@ -127,7 +130,8 @@ export function UnsavedChangesGuard() {
     sentinelHref = null;
     leaving = false;
     allowUnload(false);
-    if (stillOnSentinel) {
+    // Con overlays de por medio retira la entrada el propio modulo de overlays (#743).
+    if (stillOnSentinel && !removeSentinelEntry()) {
       removingSentinel = true;
       window.history.back();
     }
@@ -137,7 +141,8 @@ export function UnsavedChangesGuard() {
 
   return (
     <Dialog open={pending} onOpenChange={(open) => !open && cancelPendingNavigation()}>
-      <DialogContent variant="alert">
+      {/* El atras lo gestiona la centinela: con el aviso abierto se vuelve a mostrar. */}
+      <DialogContent variant="alert" closeOnBack={false}>
         <DialogHeader>
           <DialogTitle>Cambios sin guardar</DialogTitle>
           <DialogDescription>Si sales ahora, se perderán los cambios que no hayas guardado.</DialogDescription>

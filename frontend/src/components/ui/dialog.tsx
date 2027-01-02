@@ -6,6 +6,7 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { ignoreToastInteraction } from "@/components/ui/toast"
+import { useCloseOnBack } from "@/hooks/use-close-on-back"
 import { useIsSmallScreen } from "@/hooks/use-is-small-screen"
 import { useSwipeToClose } from "@/hooks/use-swipe-to-close"
 import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visual-viewport"
@@ -60,6 +61,8 @@ interface DialogContentProps
   dismissOutside?: boolean | "if-untouched"
   /** Solo en hoja: clases del cuerpo desplazable. */
   bodyClassName?: string
+  /** false si el dialogo gestiona por su cuenta el atras del sistema. */
+  closeOnBack?: boolean
 }
 
 const DialogContent = React.forwardRef<
@@ -78,6 +81,7 @@ const DialogContent = React.forwardRef<
   variant = "sheet",
   dismissOutside = true,
   bodyClassName,
+  closeOnBack = true,
   ...props
 }, ref) => {
   // Con el teclado virtual abierto (#326) el dialogo se ajusta al viewport visual.
@@ -96,6 +100,12 @@ const DialogContent = React.forwardRef<
 
   // Cerrar con click sobre Close sirve para dialogos controlados y no controlados.
   useSwipeToClose(contentNode, isSheet, () => closeRef.current?.click(), canDismiss)
+  // El atras del sistema cierra el dialogo antes de cambiar de pantalla (#743).
+  useCloseOnBack(
+    closeOnBack && contentNode !== null,
+    () => closeRef.current?.click(),
+    () => contentNode?.dataset.state === "open",
+  )
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
