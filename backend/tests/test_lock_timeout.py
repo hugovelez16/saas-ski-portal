@@ -24,7 +24,7 @@ import models
 import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -193,14 +193,16 @@ def lock_timeout_engine():
 
 def _commit_fixture(engine):
     """Empresa, usuario con membresia y un turno del propio usuario, confirmados para otras sesiones."""
-    with Session(engine) as session:
-        company = make_company(session)
-        user = make_user(session)
-        make_member(session, user, company, rates_config=RATES)
-        log = make_work_log(session, user, company, extra_data={})
-        # El token se genera dentro de la sesion: tras el commit los atributos estan expirados
-        token = make_token(user, company)
-        return str(company.id), str(user.id), str(log.id), token
+    # #669: un unico commit, ningun otro worker ve el usuario sin membresia
+    with engine.connect() as connection, connection.begin():
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
+            company = make_company(session)
+            user = make_user(session)
+            make_member(session, user, company, rates_config=RATES)
+            log = make_work_log(session, user, company, extra_data={})
+            # El token se genera dentro de la sesion: tras el commit los atributos estan expirados
+            token = make_token(user, company)
+            return str(company.id), str(user.id), str(log.id), token
 
 
 def _drop_fixture(engine, company_id: str, user_id: str) -> None:
@@ -292,3 +294,22 @@ def test_main_aplica_lock_timeout_al_motor_de_la_aplicacion():
     assert lineas, proceso.stdout
     nombres = lineas[-1].removeprefix("LISTENERS=").split(",")
     assert "_set_lock_timeout" in nombres, f"main.py no aplica apply_lock_timeout(database.engine): {nombres}"
+
+
+@pytest.mark.postgres
+def test_commit_fixture_confirma_en_una_sola_transaccion(lock_timeout_engine):
+    # #669: _commit_fixture confirma todo el fixture en una unica transaccion (un solo commit)
+    commits: list[int] = []
+
+    def _contar_commit(_connection):
+        commits.append(1)
+
+    event.listen(lock_timeout_engine, "commit", _contar_commit)
+    company_id = user_id = None
+    try:
+        company_id, user_id, _, _ = _commit_fixture(lock_timeout_engine)
+        assert len(commits) == 1, f"commits de _commit_fixture: {len(commits)}"
+    finally:
+        event.remove(lock_timeout_engine, "commit", _contar_commit)
+        if company_id is not None:
+            _drop_fixture(lock_timeout_engine, company_id, user_id)
