@@ -244,6 +244,8 @@ function titleForStatus(status: number): string | null {
 
 const NETWORK_TITLE = 'Error de conexion';
 const NETWORK_DESCRIPTION = 'No se ha podido conectar con el servidor. Comprueba tu conexion.';
+const OFFLINE_TITLE = 'Sin conexión';
+const OFFLINE_DESCRIPTION = 'Comprueba tu conexión a internet e inténtalo de nuevo.';
 const SUPPORT_REPORTS_PATH = '/v2/support/reports';
 const SUPPORT_MESSAGE_MAX = 1000;
 
@@ -323,6 +325,14 @@ api.interceptors.response.use(
           errorNotifier(notification);
           notifiedErrors.add(error);
         }
+      } else if (!error?.response && !isCancelled && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        // #764: sin conexion del dispositivo no hay nada que enviar a soporte.
+        errorNotifier({
+          variant: 'destructive',
+          title: OFFLINE_TITLE,
+          description: OFFLINE_DESCRIPTION,
+        });
+        notifiedErrors.add(error);
       } else if (!error?.response && !isCancelled) {
         const notification: ErrorNotification = {
           variant: 'destructive',

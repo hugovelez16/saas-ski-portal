@@ -228,6 +228,25 @@ describe("api response interceptor", () => {
       expect(arg.supportDetail).not.toHaveProperty("status");
     });
 
+    // #764: sin conexion del navegador el fallo de red se anuncia como "Sin conexion" y sin
+    // datos de soporte (no hay nada que enviar a soporte si el dispositivo esta offline).
+    it("con navigator.onLine=false notifica Sin conexion sin supportDetail", async () => {
+      const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        failNetwork();
+
+        await expect(api.get("/x")).rejects.toBeTruthy();
+
+        expect(notifier).toHaveBeenCalledTimes(1);
+        const arg = notifier.mock.calls[0][0];
+        expect(arg.title).toBe("Sin conexión");
+        expect(arg.description).toBe("Comprueba tu conexión a internet e inténtalo de nuevo.");
+        expect(arg.supportDetail).toBeUndefined();
+      } finally {
+        onLine.mockRestore();
+      }
+    });
+
     it("supportDetail de red solo contiene claves permitidas", async () => {
       failNetwork();
 
