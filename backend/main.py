@@ -249,14 +249,19 @@ def _make_json_safe(value):
     return value
 
 
+def _encode_bytes(value: bytes) -> str:
+    # Un cuerpo no UTF-8 no se devuelve crudo: solo su longitud.
+    try:
+        return value.decode()
+    except UnicodeDecodeError:
+        return f"<{len(value)} bytes>"
+
+
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
     # Cada error incluye el valor de entrada (`input`), que puede ser NaN, surrogates sueltos (p. ej. un \ud83d
-    # sin par) o bytes (cuerpo sin decodificar, no UTF-8): se sanea para serializar el 422 sin errores Unicode,
-    # y los bytes se sustituyen por su longitud en lugar de devolverlos crudos.
-    content = _make_json_safe(
-        jsonable_encoder(exc.errors(), custom_encoder={bytes: lambda value: f"<{len(value)} bytes>"})
-    )
+    # sin par) o bytes (cuerpo sin decodificar): se sanea para serializar el 422 sin errores Unicode.
+    content = _make_json_safe(jsonable_encoder(exc.errors(), custom_encoder={bytes: _encode_bytes}))
     return JSONResponse(status_code=422, content={"detail": content})
 
 

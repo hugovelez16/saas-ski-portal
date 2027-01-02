@@ -69,6 +69,18 @@ def test_input_de_error_no_contiene_bytes_crudos(client: TestClient):
     assert "\\xff" not in resp.text
 
 
+def test_422_de_texto_utf8_conserva_input(client: TestClient):
+    """#659: un cuerpo de texto UTF-8 que no es JSON sigue devolviendo su texto como `input`."""
+    resp = client.post(
+        REGISTER_PATH,
+        content=b"hola",
+        headers={"Content-Type": "text/plain"},
+    )
+
+    assert resp.status_code == 422, resp.text
+    assert [err["input"] for err in resp.json()["detail"]] == ["hola"]
+
+
 def test_422_de_json_valido_conserva_input_del_cuerpo(client: TestClient):
     """#659: un 422 de JSON valido (falta last_name) sigue devolviendo el dict enviado como `input`."""
     # #659: el cambio no altera los errores de cuerpo JSON decodificable.
