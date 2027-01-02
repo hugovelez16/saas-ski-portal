@@ -383,4 +383,32 @@ describe("LoginPage", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
+
+  // #673: un bypass automatico de desarrollo fallido no muestra error; el formulario sigue usable
+  describe("bypass automatico de desarrollo", () => {
+    beforeEach(() => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ dev_bypass: true, email: "dev@vesotel.com" }),
+      }) as unknown as typeof fetch;
+    });
+
+    it("si devLogin automatico falla se llama con silent, no hay error y el boton queda habilitado", async () => {
+      devLoginMock.mockRejectedValueOnce({ response: { status: 401 } });
+
+      render(<LoginPage />);
+
+      await waitFor(() => {
+        expect(devLoginMock).toHaveBeenCalledWith({ silent: true });
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Entrar como administrador (desarrollo)" })).toBeEnabled();
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Credenciales inválidas, código incorrecto o error de conexión")
+      ).not.toBeInTheDocument();
+    });
+  });
 });

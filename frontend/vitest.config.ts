@@ -12,6 +12,11 @@ export default defineConfig({
         include: ['src/**/*.{test,spec}.{ts,tsx}'],
         exclude: [...configDefaults.exclude, 'e2e/**'],
         passWithNoTests: true,
+        // #673: el contenedor de desarrollo define estas variables; los tests no deben depender del entorno.
+        env: {
+            NEXT_PUBLIC_DEV_LOGIN_BYPASS: 'false',
+            NEXT_PUBLIC_API_URL: '',
+        },
         coverage: {
             reporter: ['text', 'html'],
             include: ['src/lib/**'],

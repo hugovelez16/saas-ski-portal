@@ -580,6 +580,69 @@ describe("AuthContext", () => {
   });
 
   // Issue #349: AuthProvider registra el manejador de sesion expirada del interceptor de api.ts.
+  // #673: el auto-login de desarrollo tras un 401 en /v2/me es silencioso
+  describe("bypass de desarrollo en fetchUser", () => {
+    it("llama a dev-login con silent cuando falla el bypass tras un 401 en /v2/me", async () => {
+      vi.stubEnv("NEXT_PUBLIC_DEV_LOGIN_BYPASS", "true");
+
+      const originalLocation = window.location;
+      delete (window as any).location;
+      (window as any).location = { ...originalLocation, pathname: "/login" };
+
+      vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
+      vi.mocked(api.post).mockRejectedValueOnce({ response: { status: 401 } });
+
+      try {
+        render(
+          <AuthProvider>
+            <TestComponent />
+          </AuthProvider>
+        );
+
+        await waitFor(() => {
+          expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+        });
+
+        expect(api.post).toHaveBeenCalledWith("/v2/auth/dev-login", undefined, { meta: { silent: true } });
+      } finally {
+        (window as any).location = originalLocation;
+      }
+    });
+
+    // #673: devLogin({ silent: true }) relanza el error sin registrarlo en consola
+    it("devLogin silent relanza el error del bypass sin console.error", async () => {
+      let auth: any;
+      vi.mocked(api.get).mockRejectedValueOnce({ response: { status: 401 } });
+      const errorBypass = { response: { status: 401 } };
+      vi.mocked(api.post).mockRejectedValueOnce(errorBypass);
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        render(
+          <AuthProvider>
+            <TestComponent onAuthReady={(a) => { auth = a; }} />
+          </AuthProvider>
+        );
+
+        await waitFor(() => {
+          expect(screen.getByTestId("loading")).toHaveTextContent("ready");
+        });
+
+        await act(async () => {
+          await expect(auth.devLogin({ silent: true })).rejects.toBe(errorBypass);
+        });
+
+        expect(api.post).toHaveBeenCalledWith("/v2/auth/dev-login", undefined, { meta: { silent: true } });
+        const errorBypassLogueado = consoleError.mock.calls.some((args) =>
+          String(args[0]).includes("Error en bypass")
+        );
+        expect(errorBypassLogueado).toBe(false);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+  });
+
   describe("manejador de sesion expirada (issue #349)", () => {
     const registeredHandler = (): (() => void) => {
       const calls = vi.mocked(setSessionExpiredHandler).mock.calls;
