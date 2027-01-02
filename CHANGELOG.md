@@ -22,9 +22,13 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Los turnos ya terminados se muestran como "Hecho" en la lista y en el panel en lugar de "En curso"; si la fecha u hora no se puede interpretar se muestra "Sin estado" (#817)
+
 ### Eliminado
 
-- El administrador de plataforma ya no tiene el modo "ver como" gestor o trabajador: para ver la aplicación como otro usuario usa la suplantación de solo lectura. `switch-scope` responde 422 si recibe `view_as` o cualquier otro campo desconocido, y `GET /api/v2/me` deja de devolver ese campo (#490)
+- El administrador de plataforma ya no tiene el modo "ver como" gestor o trabajador: para ver la aplicación como otro usuario usa la suplantación de solo lectura. `switch-scope` responde 422 si recibe `view_as` o cualquier otro campo desconocido, y `GET /api/v2/me` deja de devolver `view_as` (#490)
 
 ## [1.7.0] - 2027-01-02
 

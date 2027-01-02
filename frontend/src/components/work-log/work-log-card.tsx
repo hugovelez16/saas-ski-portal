@@ -21,6 +21,7 @@ const TILE_CLASSES: Record<WorkLogStatus, string> = {
     live: "bg-emerald-100 text-emerald-800",
     next: "bg-slate-200 text-slate-800",
     done: "bg-slate-100 text-slate-700",
+    unknown: "bg-slate-200 text-slate-800",
 };
 
 // Mismos chips para la variante gestionada y la autonoma.
@@ -28,6 +29,7 @@ const CHIP: Record<WorkLogStatus, { label: string; color: string }> = {
     live: { label: "En curso", color: "bg-emerald-100 text-emerald-800" },
     next: { label: "Programado", color: "bg-slate-100 text-slate-700" },
     done: { label: "Hecho", color: "bg-emerald-100 text-emerald-800" },
+    unknown: { label: "Sin estado", color: "bg-slate-100 text-slate-700" },
 };
 
 const parseStartDate = (log: WorkLog): Date => parse(log.startDate.slice(0, 10), "yyyy-MM-dd", new Date());
