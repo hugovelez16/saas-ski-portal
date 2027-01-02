@@ -37,6 +37,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - El botón atrás de Android y el gesto de atrás de iOS cierran primero la hoja o el diálogo abierto, en lugar de salir de la pantalla o de la aplicación (#743)
 - En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)
 - El asistente vuelve a responder cuánto dura una invitación en las preguntas de seguimiento: el catálogo de eventos de auditoría deja de formar parte de su documentación (#790)
+- La PWA instalada en iPhone usa una barra de estado oscura, sin franja blanca sobre la cabecera, y el color de tema coincide con la cabecera móvil (#768)
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)
 - En iOS la aplicación ya no hace zoom al pellizcar, al tocar dos veces ni al enfocar un campo; se sigue respetando el tamaño de letra del sistema (#742)
 - Los errores de base de datos ya no escriben en el log los parametros de las sentencias SQL (#732)
