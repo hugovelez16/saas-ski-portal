@@ -15,6 +15,7 @@ if config.config_file_name is not None:
 # add your model's MetaData object here
 # for 'autogenerate' support
 from database import SQLALCHEMY_DATABASE_URL, Base
+from db_error_redaction import install_db_error_redaction
 
 target_metadata = Base.metadata
 
@@ -61,7 +62,10 @@ def run_migrations_online() -> None:
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        hide_parameters=True,
     )
+    # Sin valores de fila en los logs de errores de migracion (#739).
+    install_db_error_redaction(connectable)
 
     with connectable.connect() as connection:
         context.configure(
