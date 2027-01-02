@@ -121,6 +121,12 @@
     @apply bg-background text-foreground;
   }
 
+  /* #762: evita recargar al tirar en Chrome Android. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
   /* Safari iOS (#615): los campos de fecha y hora pegaban el valor arriba-izquierda; se alinea en el centro sin fijar tamanos */
   input[type="date"],
   input[type="time"],
