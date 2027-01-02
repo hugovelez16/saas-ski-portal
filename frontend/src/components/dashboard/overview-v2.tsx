@@ -314,10 +314,10 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
                         <p className="text-xs text-muted-foreground">Ingresos del mes</p>
-                        <p className="whitespace-nowrap text-lg font-bold text-slate-900" data-sensitive>{formatCurrency(monthStats.monthNet)}</p>
+                        <p className="whitespace-nowrap text-lg font-bold text-slate-900" data-sensitive data-selectable>{formatCurrency(monthStats.monthNet)}</p>
                         <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
                             <span>Bruto</span>
-                            <span className="whitespace-nowrap" data-sensitive>{formatCurrency(monthStats.monthGross)}</span>
+                            <span className="whitespace-nowrap" data-sensitive data-selectable>{formatCurrency(monthStats.monthGross)}</span>
                         </div>
                     </div>
                     <div className="min-w-0 rounded-[14px] bg-white p-3 shadow-sm">
@@ -371,7 +371,7 @@ export function OverviewV3({ workLogs, companies, activeCompanyId, onAddRecord, 
                         </div>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-3xl font-bold text-slate-900 mb-1" data-sensitive>{formatCurrency(stats.income)}</div>
+                        <div className="text-3xl font-bold text-slate-900 mb-1" data-sensitive data-selectable>{formatCurrency(stats.income)}</div>
                         <p className="text-xs text-muted-foreground flex items-center">
                             {stats.percentChange >= 0 ? (
                                 <ArrowUpRight className="h-4 w-4 text-emerald-600 mr-1" />

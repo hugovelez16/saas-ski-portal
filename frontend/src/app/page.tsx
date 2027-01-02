@@ -101,15 +101,15 @@ export default function LandingPage() {
             <SessionRedirect />
             {/* Cabecera */}
             <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-                <div className={`${container} flex items-center justify-between gap-3 py-3.5`}>
-                    <Link href="/" className="flex min-w-0 items-center gap-3">
-                        <Image src="/logo.webp" alt="Vesotel" width={44} height={40} className="h-auto w-11 shrink-0" />
+                <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-3 py-3.5 sm:gap-3 sm:px-6">
+                    <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
+                        <Image src="/logo.webp" alt="Vesotel" width={44} height={40} className="h-auto w-8 shrink-0 sm:w-11" />
                         <span className="flex min-w-0 flex-col leading-tight">
-                            <span className="truncate text-[19px] font-extrabold">Vesotel</span>
+                            <span className="truncate text-base font-extrabold sm:text-[19px]">Vesotel</span>
                             <span className="hidden text-[13px] text-slate-500 sm:inline">Jornadas</span>
                         </span>
                     </Link>
-                    <nav aria-label="Principal" className="flex shrink-0 items-center gap-2 text-[15px] font-medium">
+                    <nav aria-label="Principal" className="flex shrink-0 items-center gap-1.5 text-[15px] sm:gap-2 font-medium">
                         <div className="hidden items-center gap-1 md:flex">
                             <a href="#funciones" className="p-3 text-slate-600 hover:text-slate-900">Funciones</a>
                             <a href="#precios" className="p-3 text-slate-600 hover:text-slate-900">Planes</a>
@@ -117,13 +117,13 @@ export default function LandingPage() {
                         </div>
                         <Link
                             href="/login"
-                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 font-semibold hover:bg-slate-50 sm:px-4"
+                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-2 text-sm font-semibold hover:bg-slate-50 sm:px-4 sm:text-[15px]"
                         >
                             Acceder
                         </Link>
                         <Link
                             href="/register"
-                            className="hidden min-h-11 items-center whitespace-nowrap rounded-[10px] bg-slate-900 px-3 font-semibold text-white hover:bg-slate-800 sm:inline-flex sm:px-4"
+                            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-slate-900 px-2 text-sm font-semibold text-white hover:bg-slate-800 sm:px-4 sm:text-[15px]"
                         >
                             Crear cuenta gratis
                         </Link>
@@ -309,6 +309,12 @@ export default function LandingPage() {
                                         "Acceso con cuenta personal y verificación en dos pasos opcional",
                                     ]}
                                 />
+                                <Link
+                                    href="/register"
+                                    className="inline-flex min-h-11 items-center self-start rounded-[10px] bg-white px-6 py-3.5 font-semibold text-slate-900 hover:bg-slate-100"
+                                >
+                                    Crear mi cuenta
+                                </Link>
                             </div>
                             <div className="mx-auto min-w-0 flex-[0_1_320px]">
                                 <div className="rounded-t-[36px] border border-b-0 border-slate-700 bg-slate-800 px-3 pt-3">
@@ -437,7 +443,7 @@ export default function LandingPage() {
                             ¿Tienes dudas? Escríbenos a{" "}
                             <a
                                 href={`mailto:${CONTACT_EMAIL}`}
-                                className="font-semibold text-white underline underline-offset-4 hover:text-slate-200"
+                                className="font-semibold text-white underline underline-offset-4 hover:text-slate-200" data-selectable
                             >
                                 {CONTACT_EMAIL}
                             </a>

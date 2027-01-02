@@ -323,6 +323,15 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
     async def rotate(self, *, old_refresh_token, user_id, refresh_token, device_name, ip_address):
         raise NotImplementedError("rotate no se ejercita en el registro")
 
+    async def rotate_in_place(self, *, refresh_token: str, new_refresh_token: str) -> bool:
+        return False
+
+    async def touch_within_grace(self, refresh_token: str) -> bool:
+        return False
+
+    async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
+        return 0
+
     async def list_active_for_user(self, user_id: str):
         return []
 

@@ -7,6 +7,8 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useMobileLayout } from "@/hooks/use-mobile-layout"
+import { useVisualViewport } from "@/hooks/use-visual-viewport"
+import { useIsSmallScreen } from "@/hooks/use-is-small-screen"
 
 const ToastProvider = ToastPrimitives.Provider
 
@@ -24,8 +26,20 @@ function ignoreToastInteraction(event: Event) {
 const ToastViewport = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Viewport>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Viewport>
->(({ className, ...props }, ref) => {
+>(({ className, style, ...props }, ref) => {
   const isMobileLayout = useMobileLayout()
+  const { keyboardOpen, height, offsetTop } = useVisualViewport()
+  const isSmallScreen = useIsSmallScreen()
+  // Con el teclado abierto (#770) el aviso ocupa solo el area visible: anclado arriba
+  // en movil, se desplaza offsetTop; anclado abajo en sm+, se eleva sobre el teclado.
+  let keyboardStyle: React.CSSProperties | undefined
+  if (keyboardOpen && height !== null) {
+    const shift =
+      isMobileLayout || isSmallScreen
+        ? offsetTop
+        : -Math.max(0, window.innerHeight - height - offsetTop)
+    keyboardStyle = { transform: `translateY(${shift}px)`, maxHeight: `${height}px` }
+  }
   return (
     <ToastPrimitives.Viewport
       ref={ref}
@@ -33,9 +47,10 @@ const ToastViewport = React.forwardRef<
       className={cn(
         "fixed top-0 z-[200] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
         isMobileLayout &&
-          "inset-x-0 top-auto bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:right-auto sm:max-w-none md:max-w-none",
+          "inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] bottom-auto sm:top-[calc(env(safe-area-inset-top)+0.5rem)] sm:bottom-auto sm:right-auto sm:max-w-none md:max-w-none",
         className
       )}
+      style={{ ...keyboardStyle, ...style }}
       {...props}
     />
   )

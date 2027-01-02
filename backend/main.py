@@ -6,14 +6,16 @@ It serves as the entry point for the backend service.
 """
 
 import asyncio
+import itertools
 import math
 import os
 import re
 from contextlib import asynccontextmanager
 
+import database
 from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
-from database import SessionLocal
+from database import LOCK_TIMEOUT_MS, SessionLocal, apply_lock_timeout
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -24,7 +26,7 @@ from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_excepti
 
 # Import modular routers
 from routers import v2
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.exc import OperationalError
 from src.push.domain.notification_policy import PENDING_LOOP_INTERVAL_SECONDS
 from src.push.infrastructure.background_tasks_queue import (
@@ -52,22 +54,28 @@ from src.shared.domain.domain_exceptions import (
 
 def perform_session_cleanup():
     """
-    Síncrona: Borra de la base de datos las sesiones inactivas por más de 30 días.
+    Síncrona: Borra de la base de datos las sesiones revocadas o caducadas hace más de 7 días.
     """
     from datetime import UTC, datetime, timedelta
 
+    import auth
     import models
 
     db = SessionLocal()
     try:
-        limit_date = datetime.now(UTC) - timedelta(days=30)
+        limit_date = datetime.now(UTC) - timedelta(days=auth.SESSION_CLEANUP_RETENTION_DAYS)
         deleted_count = (
             db.query(models.UserSession)
-            .filter(models.UserSession.last_active < limit_date)
+            .filter(
+                or_(
+                    models.UserSession.revoked_at < limit_date,
+                    models.UserSession.expires_at < limit_date,
+                )
+            )
             .delete(synchronize_session=False)
         )
         db.commit()
-        print(f"Session Cleanup: Borradas {deleted_count} sesiones inactivas expiradas.")
+        print(f"Session Cleanup: Borradas {deleted_count} sesiones revocadas o caducadas.")
     except Exception as e:
         print(f"Session Cleanup Error: {e}")
         db.rollback()
@@ -179,6 +187,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 install_log_redaction()
+# Limite de espera de bloqueos solo para la aplicacion (#664); scripts y migraciones usan el mismo motor sin limite.
+apply_lock_timeout(database.engine)
 
 
 @app.exception_handler(PolicyError)
@@ -223,6 +233,20 @@ async def domain_exception_handler(request: Request, exc: DomainException):
     return JSONResponse(status_code=status_code, content=content, headers=headers or None)
 
 
+@app.exception_handler(OperationalError)
+async def operational_error_handler(request: Request, exc: OperationalError):
+    """Un bloqueo que supera lock_timeout (55P03) responde 503 con Retry-After; el resto sigue en 500 (#664)."""
+    if getattr(exc.orig, "pgcode", None) != "55P03":
+        raise exc
+    request_id = getattr(request.state, "request_id", None)
+    print(f"[WARNING] Bloqueo no liberado a tiempo (55P03): request_id={request_id}")
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "El recurso esta ocupado, intentalo de nuevo en unos segundos", "request_id": request_id},
+        headers={"Retry-After": str(LOCK_TIMEOUT_MS // 1000), REQUEST_ID_HEADER: request_id},
+    )
+
+
 @app.exception_handler(MissingWorklogUnitError)
 async def missing_worklog_unit_error_handler(request: Request, exc: MissingWorklogUnitError):
     return JSONResponse(status_code=422, content={"detail": str(exc)})
@@ -249,11 +273,79 @@ def _make_json_safe(value):
     return value
 
 
+def _encode_bytes(value: bytes) -> str:
+    # Un cuerpo no UTF-8 no se devuelve crudo: solo su longitud.
+    try:
+        return value.decode()
+    except UnicodeDecodeError:
+        return f"<{len(value)} bytes>"
+
+
+MAX_422_ERRORS = 50
+MAX_422_VALUE_CHARS = 1024
+MAX_422_VALUE_DEPTH = 20
+MAX_422_TEXT_CHARS = 500
+MAX_422_LOC_ITEMS = 20
+_FIN_ITERACION = object()
+
+
+def _iterador_de_nodos(valor):
+    # Hijos de un contenedor: claves y valores de un dict, elementos del resto.
+    if isinstance(valor, dict):
+        return itertools.chain.from_iterable(valor.items())
+    return iter(valor)
+
+
+def _cabe_en_json(valor) -> bool:
+    """
+    Indica si `valor` cabe en un presupuesto aproximado de MAX_422_VALUE_CHARS caracteres (sin contar escapes
+    del JSON) y anida como mucho MAX_422_VALUE_DEPTH niveles. Corta en cuanto se agota, para no codificar ni
+    copiar un valor grande.
+    """
+    restante = MAX_422_VALUE_CHARS
+    pila = [iter((valor,))]
+    while pila:
+        nodo = next(pila[-1], _FIN_ITERACION)
+        if nodo is _FIN_ITERACION:
+            pila.pop()
+            continue
+        restante -= 1
+        if isinstance(nodo, (str, bytes)):
+            restante -= len(nodo)
+        elif isinstance(nodo, (dict, list, tuple, set)):
+            if len(pila) > MAX_422_VALUE_DEPTH:
+                return False
+            restante -= 2
+            pila.append(_iterador_de_nodos(nodo))
+        else:
+            restante -= len(str(nodo))
+        if restante < 0:
+            return False
+    return True
+
+
+def _recorta_error(error: dict) -> dict:
+    # `input` y `ctx` se omiten si son demasiado grandes o profundos; `msg` y `loc` se truncan.
+    recortado = {}
+    for clave, valor in error.items():
+        if clave in ("input", "ctx") and not _cabe_en_json(valor):
+            continue
+        if clave == "msg" and isinstance(valor, str):
+            valor = valor[:MAX_422_TEXT_CHARS]
+        elif clave == "loc" and isinstance(valor, (list, tuple)):
+            valor = [
+                item[:MAX_422_TEXT_CHARS] if isinstance(item, str) else item for item in valor[:MAX_422_LOC_ITEMS]
+            ]
+        recortado[clave] = valor
+    return recortado
+
+
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
-    # Cada error incluye el valor de entrada (`input`), que puede ser NaN o contener surrogates sueltos
-    # (p. ej. un \ud83d sin par): se sanea para poder serializar el 422 sin UnicodeEncodeError.
-    content = _make_json_safe(jsonable_encoder(exc.errors()))
+    # Cada error incluye el valor de entrada (`input`), que puede ser NaN, surrogates sueltos (p. ej. un \ud83d
+    # sin par) o bytes (cuerpo sin decodificar): se sanea para serializar el 422 sin errores Unicode.
+    errores = [_recorta_error(error) for error in exc.errors()[:MAX_422_ERRORS]]
+    content = _make_json_safe(jsonable_encoder(errores, custom_encoder={bytes: _encode_bytes}))
     return JSONResponse(status_code=422, content={"detail": content})
 
 

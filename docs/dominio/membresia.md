@@ -31,6 +31,22 @@ retirada (P2).
 | `settings` | JSONB | No | **Retirada (R-MEM-22).** Se elimina |
 | `joined_at`, `updated_at` | fecha y hora | No | Alta y ultima modificacion |
 
+Invitacion (tabla `company_invitations`, modelo `CompanyInvitation`, entidad
+`backend/src/membership/domain/entities/company_invitation.py`). El estado
+(`pending`, `accepted`, `cancelled`, `expired`) no se guarda: se deriva de las fechas.
+
+| Campo | Tipo | Obligatorio | Descripcion y restricciones |
+|---|---|---|---|
+| `id` | UUID | Si | Identificador |
+| `company_id` | UUID | Si | Empresa que invita (aislamiento) |
+| `email` | texto | Si | En minusculas; una sola invitacion sin aceptar ni cancelar por empresa y correo |
+| `token_hash` | texto | Si | SHA-256 del token; unico (R-MEM-26) |
+| `invited_by_user_id` | UUID | Si | Quien creo, renovo o reenvio por ultima vez |
+| `expires_at` | fecha y hora | Si | 7 dias desde la creacion, renovacion o reenvio |
+| `accepted_at`, `accepted_by_user_id` | fecha y hora, UUID | No | Aceptacion |
+| `cancelled_at` | fecha y hora | No | Cancelacion |
+| `created_at`, `updated_at` | fecha y hora | Si | Control |
+
 ## Reglas
 
 ### Modelo y alta
@@ -45,8 +61,29 @@ retirada (P2).
 | R-MEM-06 | Anadir o aceptar invitacion para quien ya es miembro activo no cambia nada (200). Si su membresia esta inactiva, se reactiva segun R-MEM-11 y R-MEM-12 | Cerrado | 5, Repaso 2026-11-25 (ronda 2 3.1, 3.2) | `backend/src/membership/application/use_cases/add_member.py`; fuerza `worker` al reactivar: pendiente de implementar (issue de seguimiento) |
 | R-MEM-07 | Invitaciones por correo (tras el registro publico): el manager escribe un correo; el servidor guarda una invitacion (empresa, correo, quien invita, caduca en 7 dias) y envia un correo con un enlace de un solo uso ("`<manager>` te ha invitado a unirte a `<empresa>`"). La respuesta al manager es siempre la misma, exista o no el correo en la plataforma | Cerrado | Repaso 2026-11-25 (ronda 2 3.1) | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase.execute` |
 | R-MEM-23 | El enlace de invitacion solo vale para su correo (con otra cuenta muestra "esta invitacion es para otro correo"): con cuenta inicia sesion y ve "Aceptar invitacion"; sin cuenta se registra con ese mismo correo creando igualmente su empresa autonoma propia sin aceptar aun la invitacion (`R-ACC-84`), verifica su correo (`R-ACC-85`) y solo despues inicia sesion y acepta la invitacion. Al aceptar se crea la membresia como `worker` o se reactiva con su rol anterior (R-MEM-12); si ya es miembro activo no pasa nada | Cerrado | Repaso 2026-11-25 (ronda 2 3.1), #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase`, `backend/src/membership/application/use_cases/preview_invitation.py:PreviewInvitationUseCase.execute`, `backend/src/membership/application/use_cases/accept_invitation.py:AcceptInvitationUseCase.execute` |
-| R-MEM-24 | El manager ve las invitaciones pendientes y puede reenviarlas o cancelarlas. Invitar y aceptar se auditan. El limite de miembros del plan (R-MOD-22) se comprueba al invitar, anadir y reactivar. En Pista Verde y Pista Azul superar los incluidos exige que el manager o el PA confirmen el coste adicional en ese momento (se audita, R-MOD-25); el aviso al invitar cuenta las invitaciones pendientes como coste previsto sin sumarlas al pico, y aceptar la invitacion no bloquea. En Pista Roja (tope de 50 monitores, R-MOD-27) y en los planes personalizados el limite se comprueba tambien al aceptar | Cerrado | Repaso 2026-11-25 (ronda 2 3.1), Decision 2026-12-08 (#280) | `backend/src/membership/application/use_cases/list_invitations.py:ListInvitationsUseCase.execute`, `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase.execute`, `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase.execute`, `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase.execute`, `backend/src/membership/application/use_cases/accept_invitation.py:AcceptInvitationUseCase.execute`, `backend/src/membership/application/use_cases/plan_limits.py:ensure_member_limit_allows_addition` |
+| R-MEM-24 | El manager ve las invitaciones pendientes y puede reenviarlas o cancelarlas. Invitar y aceptar se auditan. El limite de miembros del plan (R-MOD-22) se comprueba al invitar, anadir y reactivar. En Pista Verde y Pista Azul superar los incluidos exige que el manager o el PA confirmen el coste adicional en ese momento (se audita, R-MOD-25); el aviso al invitar cuenta las invitaciones pendientes como coste previsto sin sumarlas al pico, y aceptar la invitacion no bloquea. En Pista Roja (tope de 50 monitores, R-MOD-27) y en los planes personalizados el limite se comprueba tambien al aceptar | Cerrado | Repaso 2026-11-25 (ronda 2 3.1), Decision 2026-12-08 (#280) | `backend/src/membership/application/use_cases/list_invitations.py:ListInvitationsUseCase.execute`, `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase.execute`, `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase.execute`, `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase.execute`, `backend/src/membership/application/use_cases/accept_invitation.py:AcceptInvitationUseCase.execute`, `backend/src/membership/application/use_cases/plan_limits.py:evaluate_member_addition` |
 | R-MEM-25 | Un monitor cuenta para el recuento de facturacion desde que acepta la invitacion (membresia activa), no desde que se envia | Cerrado | Repaso 2026-11-25 (ronda 2 3.1) | `backend/src/membership/application/use_cases/accept_invitation.py:AcceptInvitationUseCase.execute` |
+
+### Invitaciones
+
+| ID | Regla | Estado | Origen | Codigo |
+|---|---|---|---|---|
+| R-MEM-26 | El token de invitacion solo se envia en el correo: se guarda su SHA-256 y ninguna respuesta de la API devuelve el token ni el hash | Confirmar | codigo vigente | `backend/src/membership/domain/entities/company_invitation.py:generate_invitation_token`, `backend/routers/v2/invitations.py:create_invitation` |
+| R-MEM-27 | Invitar un correo sin invitacion sin aceptar ni cancelar en la empresa responde 201 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase`, `backend/routers/v2/invitations.py:create_invitation` |
+| R-MEM-28 | Previsualizar o aceptar con un token desconocido responde 404 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/invitation_common.py:validate_active_invitation` |
+| R-MEM-29 | Si falla el envio del correo al invitar o reenviar, responde 500 y no cambia ninguna invitacion: el token anterior sigue valiendo | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase`, `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase` |
+| R-MEM-30 | La previsualizacion (`GET /api/v2/invitations/preview`) no exige sesion y devuelve empresa, estado y caducidad, sin el correo invitado | Confirmar | codigo vigente | `backend/routers/v2/invitations.py:preview_invitation` |
+| R-MEM-31 | Reenviar una invitacion aceptada o cancelada responde 409 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase` |
+| R-MEM-32 | Cancelar una invitacion aceptada responde 409 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase` |
+| R-MEM-33 | La lista sin filtro devuelve las invitaciones sin aceptar ni cancelar (pendientes y caducadas), de la mas reciente a la mas antigua; `status` admite `pending`, `expired`, `accepted`, `cancelled` y `all` | Confirmar | codigo vigente | `backend/src/membership/infrastructure/company_invitation_repository.py:SqlAlchemyCompanyInvitationRepository.list_by_company` |
+| R-MEM-34 | El worker recibe 403 al listar, crear, reenviar o cancelar invitaciones; lo hacen el manager en su empresa activa y el PA (tambien por `/api/v2/admin/...`) | Confirmar | codigo vigente, R-AUD-38 | `backend/routers/v2/invitations.py:create_invitation`, `backend/routers/v2/admin/invitations.py:create_invitation_admin` |
+| R-MEM-35 | Reenviar o cancelar con el id de una invitacion de otra empresa responde 404 | Confirmar | codigo vigente | `backend/src/membership/infrastructure/company_invitation_repository.py:SqlAlchemyCompanyInvitationRepository.get_by_id` |
+| R-MEM-36 | Invitar un correo que ya tiene una invitacion sin aceptar ni cancelar (aunque este caducada) la renueva, con token, caducidad e invitador nuevos, y responde 200 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase`, `backend/routers/v2/invitations.py:create_invitation` |
+| R-MEM-37 | El enlace anterior a una renovacion de la invitacion responde 404 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase` |
+| R-MEM-38 | Previsualizar o aceptar una invitacion cancelada o ya aceptada responde 409 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/invitation_common.py:validate_active_invitation` |
+| R-MEM-39 | Previsualizar o aceptar una invitacion caducada responde 422 | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/invitation_common.py:validate_active_invitation` |
+| R-MEM-40 | Reenviar una invitacion caducada la deja de nuevo pendiente | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase` |
+| R-MEM-41 | Cancelar una invitacion ya cancelada responde 200 sin cambios | Confirmar | codigo vigente | `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase` |
 
 ### Baja
 
@@ -114,6 +151,13 @@ R-ACC-29 (solo el PA cambia el rol) viven en `acceso.md`.
 | Manager cambia el rol de una membresia | 403 | R-MEM-16 |
 | PA cambia el rol a `admin` | 422 | R-MEM-15 |
 | Worker pide la lista de miembros o la reordena | 403 | R-MEM-19, R-MEM-20 |
+| Invitar dos veces el mismo correo, cambiando mayusculas | 201 y despues 200; una sola invitacion | R-MEM-27, R-MEM-36 |
+| Abrir el enlace anterior tras reenviar | 404 | R-MEM-28, R-MEM-37 |
+| Aceptar una invitacion caducada | 422 | R-MEM-39 |
+| Aceptar con la sesion de otro correo | 403 | R-MEM-23 |
+| PA acepta una invitacion dirigida a su correo | 422 | R-ACC-26 |
+| Aceptar una invitacion de una empresa suspendida | 403 | R-ACC-19 |
+| Reenviar una invitacion cancelada | 409 | R-MEM-31 |
 
 ## Relacion con otras entidades
 

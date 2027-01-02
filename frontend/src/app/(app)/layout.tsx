@@ -15,11 +15,13 @@ import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
+import { OfflineBanner } from "@/components/offline-banner";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
 import { MobileCreateWorkLogDialog } from "@/components/mobile/mobile-create-work-log-dialog";
 import { MobileHeader } from "@/components/mobile/mobile-header";
+import { BackButton } from "@/components/mobile/back-button";
 import { MoreSheet } from "@/components/mobile/more-sheet";
 import { useMobileLayout } from "@/hooks/use-mobile-layout";
 // Issue #645: restauracion de scroll del contenedor movil.
@@ -349,8 +351,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           ? "Perfil"
           : "Vesotel";
 
-    // Issue #532: sin "Volver" en las raices de la barra; en el resto, reserva al padre mas cercano del menu.
-    const mobileBackHref = barHrefs.has(pathname)
+    // Issue #532 y #756: sin "Volver" en las raices de la barra; en el resto, reserva al padre mas cercano del menu. Lo usan el shell movil y el de escritorio.
+    const backHref = barHrefs.has(pathname)
         ? undefined
         : [...allNavItems, ...mobileBarItems]
               .map((item) => item.href)
@@ -402,7 +404,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     {CONTACT_EMAIL && (
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 mb-8">
                             <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto del administrador</p>
-                            <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline">
+                            <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline" data-selectable>
                                 {CONTACT_EMAIL}
                             </a>
                         </div>
@@ -443,7 +445,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     >
                         {/* Issue #649: bloqueo del scroll del documento solo con el shell movil montado. */}
                         <LockDocumentScroll />
-                        <MobileHeader title={mobileTitle} backHref={mobileBackHref} />
+                        <MobileHeader title={mobileTitle} backHref={backHref} />
+                        <OfflineBanner />
                         <main
                             ref={mobileMainRef}
                             onFocusCapture={handleMobileFocusCapture}
@@ -508,7 +511,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             isHelpPage && "min-h-0 overflow-hidden",
                         )}
                     >
+                        <OfflineBanner />
                         <ViewAsBanner />
+                        {/* Issue #756: flecha de volver en escritorio, con el mismo destino que en movil. */}
+                        {backHref && (
+                            <header className="flex shrink-0 px-4 pt-2 md:px-8 md:pt-4 print:hidden">
+                                <BackButton fallbackHref={backHref} className="-ml-3 text-slate-700 hover:bg-slate-200" />
+                            </header>
+                        )}
                         <div
                             data-tutorial="content"
                             className={cn(

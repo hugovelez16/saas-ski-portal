@@ -25,7 +25,6 @@ import {
     LifeBuoy,
     MessageCircle,
     Newspaper,
-    Sparkles,
     GraduationCap
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -435,19 +434,6 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         )}
                     </Link>
 
-                    <Link
-                        href="/help"
-                        aria-label="Asistente"
-                        title="Asistente"
-                        className={cn(
-                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
-                            !expanded && "justify-center px-0"
-                        )}
-                    >
-                        <Sparkles size={18} className="flex-shrink-0" />
-                        {expanded && <span>Asistente</span>}
-                    </Link>
-
                     <button
                         type="button"
                         onClick={() => start()}
@@ -492,34 +478,6 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         {expanded && <span>Soporte</span>}
                     </button>
 
-                    <a
-                        href={whatsAppUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="WhatsApp"
-                        title="WhatsApp"
-                        className={cn(
-                            "ph-no-capture flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
-                            !expanded && "justify-center px-0"
-                        )}
-                    >
-                        <MessageCircle size={18} className="flex-shrink-0" />
-                        {expanded && <span>WhatsApp</span>}
-                    </a>
-
-                    <Link
-                        href="/aviso-legal"
-                        aria-label="Información legal"
-                        title="Información legal"
-                        className={cn(
-                            "flex items-center space-x-3 px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 w-full transition-colors whitespace-nowrap rounded-md hover:bg-slate-800/50 mb-1",
-                            !expanded && "justify-center px-0"
-                        )}
-                    >
-                        <Scale size={18} className="flex-shrink-0" />
-                        {expanded && <span>Información legal</span>}
-                    </Link>
-
                     <button
                         onClick={logout}
                         className={cn(
@@ -531,6 +489,18 @@ export function Sidebar({ navGroups }: { navGroups: NavGroup[] }) {
                         <LogOut size={20} className="flex-shrink-0" />
                         {expanded && <span>Cerrar sesión</span>}
                     </button>
+
+                    <Link
+                        href="/aviso-legal"
+                        aria-label="Información legal"
+                        title="Información legal"
+                        className={cn(
+                            "block text-[11px] text-slate-500 hover:text-slate-300 transition-colors px-3 pt-1",
+                            !expanded && "text-center px-0"
+                        )}
+                    >
+                        {expanded ? "Información legal" : "Legal"}
+                    </Link>
                 </div>
 
                 <ScopeSelectionDialog open={isScopeDialogOpen} onOpenChange={setIsScopeDialogOpen} />

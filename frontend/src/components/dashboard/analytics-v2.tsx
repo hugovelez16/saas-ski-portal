@@ -285,7 +285,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                         {monthlyData.map((data) => (
                                             <TableRow key={data.name}>
                                                 <TableCell className="font-medium text-xs capitalize">{data.name}</TableCell>
-                                                <TableCell className="text-right font-bold text-slate-700 text-xs" data-sensitive>
+                                                <TableCell className="text-right font-bold text-slate-700 text-xs" data-sensitive data-selectable>
                                                     {formatCurrency(data.income)}
                                                 </TableCell>
                                             </TableRow>
@@ -381,7 +381,7 @@ export function AnalyticsV2({ workLogs, selectedDate, companies = [], activeComp
                                             <TableCell className="text-right font-bold text-slate-800 text-xs">
                                                 {item.unit === "hours" ? `${item.quantity.toFixed(1)} h` : item.unit === "days" ? `${item.quantity} días` :`${item.quantity} serv.`}
                                             </TableCell>
-                                            <TableCell className="text-right font-bold text-emerald-700 text-xs" data-sensitive>
+                                            <TableCell className="text-right font-bold text-emerald-700 text-xs" data-sensitive data-selectable>
                                                 {formatCurrency(item.totalAmount)}
                                             </TableCell>
                                         </TableRow>

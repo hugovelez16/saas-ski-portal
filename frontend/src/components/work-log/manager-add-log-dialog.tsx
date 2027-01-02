@@ -22,7 +22,8 @@ import { notifyWorkLogWarnings } from "@/lib/work-log-warnings";
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
 import { createWorkLog, createWorkLogBulk, previewWorkLogRecalculation, updateWorkLog } from "@/lib/api/v2/work-logs";
 import { WorkLogForm } from "./work-log-form";
-import { extractDetailMessage } from "./save-error";
+import { describeSaveError } from "./save-error";
+import { FormError } from "@/components/ui/form-error";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
@@ -92,6 +93,13 @@ export function ManagerAddWorkLogDialog({
         recalculateWithCurrentRates: boolean;
     } | null>(null);
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+    // Issue #758: error de guardado o recalculo mostrado dentro del dialogo, no en un toast
+    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    // Al abrir o cerrar el dialogo no queda un error de la sesion anterior
+    useEffect(() => {
+        setSubmitError(null);
+    }, [open]);
 
     // Issue #561: obligatorios por campo. Solo se muestran tras pulsar Guardar/Recalcular.
     const [submitted, setSubmitted] = useState(false);
@@ -233,6 +241,7 @@ export function ManagerAddWorkLogDialog({
 
     const persistEdit = async (body: any, recalculateWithCurrentRates: boolean) => {
         if (!initialData?.id) return;
+        setSubmitError(null);
         setIsLoading(true);
         try {
             const updated = await updateWorkLog(initialData.id, body, false, {
@@ -252,6 +261,7 @@ export function ManagerAddWorkLogDialog({
 
     const handleRequestRecalculate = async () => {
         if (!initialData?.id) return;
+        setSubmitError(null);
         if (rejectIncompleteFields()) return;
         const sharedData = buildSharedData();
         if (!sharedData) return;
@@ -276,6 +286,7 @@ export function ManagerAddWorkLogDialog({
     };
 
     const handleSubmit = async () => {
+        setSubmitError(null);
         if (rejectIncompleteFields()) return;
         const sharedData = buildSharedData();
         if (!sharedData) return;
@@ -333,22 +344,7 @@ export function ManagerAddWorkLogDialog({
 
     const showSaveError = (error: any) => {
         console.error("Error saving work log:", error);
-        let msg = "No se pudo guardar el registro.";
-        const detailMsg = extractDetailMessage(error.response?.data?.detail);
-
-        if (detailMsg) {
-            msg = detailMsg;
-        } else if (error.message) {
-            msg = error.message;
-        }
-
-        // Check if it's a rate/pricing related validation error and make it friendly
-        const lowercaseMsg = msg.toLowerCase();
-        if (lowercaseMsg.includes("precio") || lowercaseMsg.includes("rate") || lowercaseMsg.includes("tarifa")) {
-            msg = "No se puede guardar: El usuario no tiene tarifas configuradas para este tipo de turno. Por favor, configura sus tarifas primero.";
-        }
-
-        toast({ title: "Error al guardar", description: msg, variant: "destructive" });
+        setSubmitError(describeSaveError(error, "No se pudo guardar el registro."));
     };
 
 
@@ -470,6 +466,7 @@ export function ManagerAddWorkLogDialog({
                     />
                 </div>
 
+                {!pendingConfirm && <FormError message={submitError} />}
                 <DialogFooter className="gap-2 sm:gap-2">
                     {initialData?.id && (
                         <Button
@@ -516,10 +513,14 @@ export function ManagerAddWorkLogDialog({
             preview={pendingConfirm?.preview ?? null}
             mode={pendingConfirm?.mode ?? 'recalculate'}
             isSubmitting={isLoading}
+            error={pendingConfirm ? submitError : null}
             onConfirm={() =>
                 pendingConfirm && persistEdit(pendingConfirm.body, pendingConfirm.recalculateWithCurrentRates)
             }
-            onCancel={() => setPendingConfirm(null)}
+            onCancel={() => {
+                setSubmitError(null);
+                setPendingConfirm(null);
+            }}
         />
         </>
     )

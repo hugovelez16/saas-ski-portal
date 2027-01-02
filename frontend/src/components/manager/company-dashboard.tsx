@@ -41,7 +41,8 @@ import {
 } from "./dashboard/dashboard-charts";
 import { DashboardTeamTable } from "./dashboard/dashboard-team-table";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
+import { wasErrorNotified } from "@/lib/api";
 
 interface CompanyDashboardProps {
     companyId: string;
@@ -252,7 +253,9 @@ export function CompanyDashboard({ companyId, companyName }: CompanyDashboardPro
                 endDate: endDateStr
             });
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "No se pudo exportar el periodo");
+            if (!wasErrorNotified(error)) {
+                toast({ variant: "destructive", title: error instanceof Error ? error.message : "No se pudo exportar el periodo" });
+            }
             return;
         }
         if (!exportRows.length) return;

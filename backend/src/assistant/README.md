@@ -32,7 +32,7 @@ excepciones, prompts en `prompt.py` y puerto del limite en `rate_limit.py`); `ap
 - `KnowledgeSourcePort` lo implementa `MarkdownKnowledgeSource` (#252) sobre la lista cerrada de
   `knowledge/` (siete ficheros de `dominio/` en `ARCHIVOS_DOMINIO`, `glosario.md`, `planes-y-precios.md` y
   `producto/mapa-de-pantallas.md`, #328: rutas y menus reales por rol; el prompt base obliga a citar solo
-  lo que la documentacion incluya). De `dominio/` solo salen las filas de regla y todo texto se sanea en
+  lo que la documentacion incluya). De `dominio/` solo salen las filas de regla, salvo las del catalogo de eventos de auditoria, cuya regla empieza por `` `accion.nombre`: `` o `` `accion.nombre` y `otra` `` ( `RE_CATALOGO_AUDITORIA`, #790), y todo texto se sanea en
   `markdown_sanitizer.py` (sin ids de regla, codigos HTTP, endpoints ni `per_unit`, #619). Cada fragmento
   se recorta a 1200 caracteres. Si el directorio no existe devuelve `[]`. Parsea una vez por proceso;
   `get_knowledge_source` esta cacheado.

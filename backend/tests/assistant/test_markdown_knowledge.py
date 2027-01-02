@@ -35,6 +35,16 @@ DOMINIO_ESPERADO = (
     "dominio/tarifa.md",
     "dominio/turno.md",
 )
+# #765: ficheros de dominio/ que el asistente no lee (claims, casos limite y limites tecnicos de entrada)
+# #767: los ficheros nuevos de avisos, soporte y asistente no se anaden a las fuentes del asistente
+DOMINIO_NO_LEIDO = (
+    "dominio/acceso-casos.md",
+    "dominio/acceso-entrada.md",
+    "dominio/asistente.md",
+    "dominio/aviso.md",
+    "dominio/aviso-plataforma.md",
+    "dominio/soporte.md",
+)
 
 
 def _fila(
@@ -362,11 +372,11 @@ def test_archivos_dominio_es_la_lista_cerrada():
     )
 
 
-# #619 (punto 1): en docs/ reales, dominio/*.md salvo README.md coincide exactamente con la lista cerrada
+# #619 (punto 1): en docs/ reales, dominio/*.md salvo README.md coincide con la lista cerrada mas los no leidos
 def test_docs_reales_dominio_coincide_con_archivos_dominio():
     hallados = {f"dominio/{ruta.name}" for ruta in (DOCS_REALES / "dominio").glob("*.md") if ruta.name != "README.md"}
 
-    assert hallados == set(DOMINIO_ESPERADO)
+    assert hallados == set(DOMINIO_ESPERADO) | set(DOMINIO_NO_LEIDO)
 
 
 # #252 (fuentes) y #619 (punto 1): allowlist cerrada. dominio/README.md y dominio/otro.md no se leen nunca
@@ -816,6 +826,37 @@ def test_planes_y_precios_carga_el_texto_antes_del_primer_encabezado(tmp_path):
     resultado = MarkdownKnowledgeSource(docs).find_relevant("condiciones comerciales landing", AssistantRole.MANAGER)
 
     assert any("Condiciones comerciales de la landing" in fragmento for fragmento in resultado)
+
+
+# #790: las filas de catalogo de eventos de auditoria (texto que empieza por `accion.nombre`:) no son reglas de producto
+# y no se indexan; una fila normal que cita una accion a mitad de texto si se devuelve. Rol manager, dos ficheros.
+def test_manager_filas_de_catalogo_de_auditoria_no_se_indexan(tmp_path):
+    docs = tmp_path / "docs"
+    _escribir(
+        docs / "dominio" / "auditoria.md",
+        _tabla(
+            _fila("R-AUD-30", "`member.invitation_cancelled`: cancelacion de una invitacion"),
+            _fila("R-AUD-31", "`member.added` y `member.reactivated`: alta de un miembro tras una invitacion"),
+        ),
+    )
+    _escribir(
+        docs / "dominio" / "membresia.md",
+        _tabla(
+            _fila("R-MEM-21", "Invitar se audita como `member.invited` y el miembro recibe el aviso"),
+            _fila("R-MEM-22", "`users.has_password` indica si el miembro tiene clave tras la invitacion"),
+        ),
+    )
+
+    resultado = MarkdownKnowledgeSource(docs).find_relevant(
+        "cancelacion invitacion alta miembro", AssistantRole.MANAGER
+    )
+
+    assert any("users.has_password" in fragmento for fragmento in resultado)
+
+    assert not any("cancelacion de una invitacion" in fragmento for fragmento in resultado)
+    assert not any("alta de un miembro" in fragmento for fragmento in resultado)
+    assert not any(fragmento.startswith("`member.") for fragmento in resultado)
+    assert any("Invitar se audita como `member.invited`" in fragmento for fragmento in resultado)
 
 
 # #619 (punto 6): el limite por defecto de cada fragmento es de 1200 caracteres

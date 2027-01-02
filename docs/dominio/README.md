@@ -20,15 +20,36 @@ codigo.
 | Prefijo | Fichero | Contenido | Origen en `logica-negocio-empresa.md` (eliminado) |
 |---|---|---|---|
 | `R-ACC` | `acceso.md` | Token, sesion, empresa activa, roles, suplantacion y "ver como" de solo lectura, comprobaciones por peticion | 2.2, 3 y 9 |
+| `R-ACC` | `acceso-casos.md` | Claims del token y casos limite de `acceso.md` | 2.2, 3 y 9 |
+| `R-ACC` | `acceso-entrada.md` | Limites de entrada de la API y del gateway | #765 |
 | `R-EMP` | `empresa.md` | Atributos, ciclo de vida, empresa gestionada y suspendida, campos JSON | 4 |
 | `R-MEM` | `membresia.md` | Alta, baja, reactivacion, rol y estado de la membresia | 2.3 y 5 |
 | `R-TUR` | `turno.md` | Turnos (work logs): quien hace que, validaciones, recalculo, parte diario | 6 y 8 (parte diario) |
 | `R-TAR` | `tarifa.md` | Tarifas por miembro, impuestos, overrides, calculo del importe y billing basica (P17) | 4.4 y 7 |
 | `R-MOD` | `modulo.md` | Catalogo de modulos, suscripciones y `require_module` (la billing no es modulo, P17) | 8 |
 | `R-AUD` | `auditoria.md` | Eventos que se registran y consulta de `audit_logs` | 10 |
+| `R-AVI` | `aviso.md` | Avisos push: suscripciones, preferencias, ajustes de empresa, difusiones y recordatorios | #767 |
+| `R-AVI` | `aviso-plataforma.md` | Avisos al administrador de plataforma y alertas operativas | #767 |
+| `R-SOP` | `soporte.md` | Reportes de soporte | #767 |
+| `R-ASI` | `asistente.md` | Asistente de ayuda | #767 |
 
 Los ficheros se crean en las issues de cada entidad. Un prefijo nuevo se anade
 primero a esta tabla, en su propio PR o en el que crea la entidad.
+
+### Contextos de `backend/src/`
+
+| Contexto | Donde se documenta |
+|---|---|
+| `access` | `acceso.md`, `acceso-casos.md`, `acceso-entrada.md` |
+| `assistant` | `asistente.md` |
+| `audit` | `auditoria.md` |
+| `company` | `empresa.md` |
+| `membership` | `membresia.md` (incluye invitaciones); tarifas en `tarifa.md` |
+| `module` | `modulo.md` |
+| `push` | `aviso.md`, `aviso-plataforma.md` |
+| `support` | `soporte.md` |
+| `work_log` | `turno.md` (incluye el feed iCal); importes en `tarifa.md` |
+| `shared` | Sin documento: solo piezas tecnicas comunes, sin reglas de negocio propias |
 
 ## Formato de las reglas
 

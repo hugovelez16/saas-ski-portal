@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -53,7 +53,6 @@ const MOBILE_VIEWS_WITHOUT_HOURS: WorkLogCalendarView[] = [
 ];
 
 export default function CalendarPage() {
-  const router = useRouter();
   const { user } = useAuth();
   const isMobile = useMobileLayout();
   const { confirm, confirmDialog } = useConfirm();
@@ -82,8 +81,9 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!wantsNew || !canCreateWorkLog) return;
     setIsCreateOpen(true);
-    router.replace(pathname);
-  }, [wantsNew, canCreateWorkLog, router, pathname]);
+    // Sincrono: tiene que aplicarse antes de que el dialogo apile su entrada de historial (#743).
+    window.history.replaceState(null, "", pathname);
+  }, [wantsNew, canCreateWorkLog, pathname]);
 
   const { data: activeCompany = null } = useQuery({
     queryKey: ["company", user?.activeCompanyId],
@@ -176,7 +176,8 @@ export default function CalendarPage() {
       getWorklogTypeLabel(activeCompany?.worklogDefinitions, log.type);
 
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      // Issue #661: la vista de dia ocupa el alto libre, con o sin aviso push.
+      <div className="flex flex-1 flex-col gap-4" data-fill-viewport={mobileView === "timeGridDay" ? true : undefined}>
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Calendario</h1>
           {!canCreateWorkLog && role === "worker" && isManaged && (
@@ -189,7 +190,7 @@ export default function CalendarPage() {
         <div
           className={
             mobileView === "timeGridDay"
-              ? "h-[calc(100dvh-16rem)] min-h-[26rem] rounded-[14px] bg-white p-2 shadow-sm"
+              ? "flex-1 min-h-[21rem] rounded-[14px] bg-white p-2 shadow-sm"
               : "rounded-[14px] bg-white p-2 shadow-sm"
           }
         >

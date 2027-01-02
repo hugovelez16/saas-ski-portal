@@ -22,6 +22,60 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-02
+
+### Tipo de Cambio SemVer
+
+MINOR: sesion deslizante con rotacion del refresh token (migracion), mejoras de la aplicacion movil e instalada (PWA), endurecimiento de la API y correcciones
+
+### Anadido
+
+- Las pantallas de registro, recuperar contraseña, restablecer contraseña, verificación de correo e invitaciones muestran una flecha de volver arriba en la tarjeta (#757)
+- Aviso "Sin conexión" en la aplicación y página `/offline` cuando la PWA instalada no tiene red; los fallos de red sin conexión muestran un mensaje específico (#764)
+
+### Cambiado
+
+- Cada pantalla que no es raíz muestra una sola flecha de volver, arriba, también en escritorio y tablet en horizontal; las páginas de detalle dejan de tener la suya propia (#756)
+- En pantallas táctiles, mantener pulsado un botón o una tarjeta ya no selecciona texto ni abre el menú de iOS; los campos y datos copiables (emails, importes, identificadores) se siguen pudiendo seleccionar (#760)
+- La sesión se renueva con el uso: cada renovación alarga 30 días la caducidad, con un máximo de 90 días por sesión; la última actividad de cada sesión es real, al iniciar sesión se cierran las sesiones del mismo dispositivo sin uso en 7 días y la limpieza solo borra sesiones revocadas o caducadas (#777)
+- La aplicación instalada (PWA) declara identidad, orientación y categorías, y ofrece atajos a "Asistente de ayuda" y "Mi perfil" (#766)
+- La landing muestra "Crear cuenta gratis" en la cabecera también en móvil y añade "Crear mi cuenta" en el bloque "Para los monitores" (#752)
+
+### Corregido
+
+- Los tests del backend en CI dejan de fallar de forma intermitente: los que confirman filas en PostgreSQL corren en serie y crean sus datos en una sola transacción (#669)
+- Los errores de PostgreSQL ya no escriben en el log los valores de fila que incluye el driver (`DETAIL`, `LINE`, literales): quedan el tipo de error, el SQLSTATE, los identificadores y el `request_id` (#739)
+- Documentación de producto: citas y nombres vigentes en notificaciones y vídeo, y límites de entrada en el dossier (#771)
+- El botón atrás de Android y el gesto de atrás de iOS cierran primero la hoja o el diálogo abierto, en lugar de salir de la pantalla o de la aplicación (#743)
+- En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)
+- El asistente vuelve a responder cuánto dura una invitación en las preguntas de seguimiento: el catálogo de eventos de auditoría deja de formar parte de su documentación (#790)
+- La PWA instalada en iPhone usa una barra de estado oscura, sin franja blanca sobre la cabecera, y el color de tema coincide con la cabecera móvil (#768)
+- Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)
+- En iOS la aplicación ya no hace zoom al pellizcar, al tocar dos veces ni al enfocar un campo; se sigue respetando el tamaño de letra del sistema (#742)
+- Los errores de base de datos ya no escriben en el log los parametros de las sentencias SQL (#732)
+- La difusión del manager admite como máximo 500 destinatarios en lista y responde 422 por encima (#728)
+- `/login` en desarrollo ya no muestra el aviso "Sin permiso" cuando el acceso directo automático falla, y los tests del frontend ya no dependen de las variables del contenedor de desarrollo (#673)
+- Una fila bloqueada por un proceso ajeno a la API ya no detiene las peticiones sin límite: la espera se corta a los 5 s y se responde 503 con `Retry-After` (#664)
+- Un surrogate Unicode suelto en cualquier texto de entrada de la API v2, incluidas claves y valores de diccionarios JSON, se rechaza con 422 en lugar de provocar un error 500 o aceptarse (#722)
+- Las respuestas 422 quedan acotadas: como máximo 50 errores, sin `input` ni `ctx` cuando son grandes y con los textos truncados; el gateway admite cuerpos de 1 MB en lugar de 50 MB (#725)
+- En móvil, el inicio y la vista de día del calendario del trabajador ya no desplazan la página cuando se muestra el aviso de notificaciones (#661)
+- Un cuerpo JSON muy anidado responde 422, sin devolver el valor enviado ni registrarlo, en lugar de provocar un error 500 (#723)
+- Una petición sin `Content-Type` JSON con un cuerpo que no es UTF-8 responde 422 en lugar de 500 (#659)
+- Un nombre de empresa con un surrogate Unicode suelto se rechaza con 422 en el alta y la edición, en lugar de provocar un error 500 (#658)
+- Si falla el guardado de la contraseña al restablecerla, el enlace de restablecimiento ya no queda inservible y se puede reintentar (#731)
+- Los errores al guardar o recalcular un turno se muestran dentro del diálogo o hoja, sin aviso flotante duplicado (#758).
+- En móvil, con el teclado abierto los avisos se ajustan al área visible y ya no quedan fuera de pantalla ni tapados (#770)
+
+### Cambiado
+
+- El pie del menú lateral de escritorio queda como la hoja "Más" del móvil: se quitan las filas Asistente y WhatsApp (siguen en Ayuda) e "Información legal" pasa a un enlace de texto bajo "Cerrar sesión" (#713)
+- El test de idempotencia del sembrado de la empresa gestionada compara solo esa empresa, sus usuarios, membresías y turnos, para que los datos ajenos en la base compartida no lo rompan (#682)
+- El test de `--dry-run` del sembrado de la empresa gestionada comprueba solo esa empresa y sus usuarios, sin contar filas de otras empresas (#715)
+
+### Eliminado
+
+- Diálogo de creación de turnos de administrador (`AdminCreateWorkLogDialog`) y su test, que no tenían ningún uso (#687)
+
 ## [1.6.1] - 2026-12-28
 
 ### Tipo de Cambio SemVer

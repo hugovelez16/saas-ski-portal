@@ -26,6 +26,17 @@ export type Novedad = {
 
 export const NOVEDADES: Novedad[] = [
     {
+        version: "1.7.0",
+        fecha: "2027-01-02",
+        puntos: [
+            "La sesión se mantiene abierta mientras usas la aplicación, así no tienes que volver a entrar con frecuencia.",
+            "La aplicación instalada en el iPhone se ve mejor: la barra de estado es oscura, el contenido ya no queda bajo la muesca y no se amplía sin querer al tocarla.",
+            "En el móvil, el botón atrás cierra primero las hojas y los diálogos abiertos antes de salir de la pantalla.",
+            "Si no hay conexión, la aplicación lo indica con un aviso «Sin conexión», y los avisos ya no tapan los botones en el móvil.",
+            "Cada pantalla tiene una sola flecha de volver, arriba.",
+        ],
+    },
+    {
         version: "1.6.1",
         fecha: "2026-12-28",
         puntos: [

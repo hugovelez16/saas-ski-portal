@@ -19,7 +19,6 @@ import { getRoleLabel } from "@/lib/roles";
 import { WorkLogsTable } from "@/components/work-log/work-logs-table";
 import { FilterBar, FilterConfig } from "@/components/ui/filter-bar";
 import { useState, useMemo, use, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { WorkLogDetailsDialog } from "@/components/work-log/details-dialog";
 import { UserCreateWorkLogDialog } from "@/components/work-log/user-dialog";
@@ -28,7 +27,6 @@ import { getPlanLimitFromError } from "@/lib/api/v2/plan-limit";
 import { PlanLimitInfo } from "@/lib/api/v2/types";
 import { describeLoadError } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { useMobileLayout } from "@/hooks/use-mobile-layout";
 import { User, WorkLog } from "@/lib/types";
 import { OverviewV3 } from "@/components/dashboard/overview-v2";
 import { AnalyticsV2 as AnalyticsV3 } from "@/components/dashboard/analytics-v2";
@@ -212,7 +210,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                     <Building2 className="h-5 w-5 text-indigo-600" />
                     <div>
                         <CardTitle data-sensitive className="text-lg">{company.name}</CardTitle>
-                        <CardDescription className="text-xs">ID: {company.id}</CardDescription>
+                        <CardDescription className="text-xs">ID: <span data-selectable>{company.id}</span></CardDescription>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -387,10 +385,8 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
 
 export default function ManagerUserDetailsPage({ params }: { params: Promise<{ userId: string }> }) {
     const { userId } = use(params);
-    const router = useRouter();
     const { user: currentUser } = useAuth();
     const activeCompanyId = currentUser?.activeCompanyId ?? null;
-    const isMobileLayout = useMobileLayout();
 
     const { toast } = useToast();
     const queryClient = useQueryClient();
@@ -653,14 +649,6 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
 
     return (
         <div className="space-y-6">
-            {/* En movil "Volver" va en la cabecera */}
-            {!isMobileLayout && (
-                <Button variant="ghost" onClick={() => router.back()} className="pl-0 hover:bg-transparent">
-                    <ChevronLeft className="mr-2 h-4 w-4" />
-                    Volver
-                </Button>
-            )}
-
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="flex items-center gap-4">
@@ -670,12 +658,12 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight" data-sensitive>{user.firstName} {user.lastName}</h1>
                         <div className="flex items-center gap-2 text-muted-foreground">
-                            <span data-sensitive>{user.email}</span>
+                            <span data-sensitive data-selectable>{user.email}</span>
                             <span>•</span>
                             <Badge variant={user.isActive ? "default" : "destructive"}>
                                 {user.isActive ? "Activo" : "Inactivo"}
                             </Badge>
-                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive>{user.id}</Badge>
+                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive data-selectable>{user.id}</Badge>
                         </div>
                         <div className="flex gap-2 mt-1">
                             {user.isActiveWorker && <Badge variant="secondary" className="text-xs border-green-200 bg-green-50 text-green-700">{getRoleLabel("worker")}</Badge>}

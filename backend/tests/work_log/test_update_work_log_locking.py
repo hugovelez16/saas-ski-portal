@@ -358,12 +358,14 @@ def pg_engine():
 
 def _commit_fixture(engine) -> tuple[str, str, str]:
     """Empresa, usuario con membresia y un turno, confirmados para que otras sesiones los vean."""
-    with Session(engine) as session:
-        company = make_company(session)
-        user = make_user(session)
-        make_member(session, user, company, rates_config=RATES)
-        log = make_work_log(session, user, company, extra_data={})
-        return str(company.id), str(user.id), str(log.id)
+    # #669: un unico commit, ningun otro worker ve el usuario sin membresia
+    with engine.connect() as connection, connection.begin():
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
+            company = make_company(session)
+            user = make_user(session)
+            make_member(session, user, company, rates_config=RATES)
+            log = make_work_log(session, user, company, extra_data={})
+            return str(company.id), str(user.id), str(log.id)
 
 
 def _drop_fixture(engine, company_id: str, user_id: str) -> None:
@@ -472,3 +474,22 @@ def test_for_update_sql_locks_rows_in_id_order(pg_engine):
             session.close()
     finally:
         _drop_fixture(pg_engine, company_id, user_id)
+
+
+@pytest.mark.postgres
+def test_commit_fixture_confirma_en_una_sola_transaccion(pg_engine):
+    # #669: _commit_fixture confirma todo el fixture en una unica transaccion (un solo commit)
+    commits: list[int] = []
+
+    def _contar_commit(_connection):
+        commits.append(1)
+
+    event.listen(pg_engine, "commit", _contar_commit)
+    company_id = user_id = None
+    try:
+        company_id, user_id, _ = _commit_fixture(pg_engine)
+        assert len(commits) == 1, f"commits de _commit_fixture: {len(commits)}"
+    finally:
+        event.remove(pg_engine, "commit", _contar_commit)
+        if company_id is not None:
+            _drop_fixture(pg_engine, company_id, user_id)

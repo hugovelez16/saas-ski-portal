@@ -1,11 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
-const { registerMock, googleSignInUrlMock, pushMock, searchState } = vi.hoisted(() => ({
+const { registerMock, googleSignInUrlMock, pushMock, replaceMock, searchState } = vi.hoisted(() => ({
   registerMock: vi.fn(),
   googleSignInUrlMock: vi.fn(),
   pushMock: vi.fn(),
+  replaceMock: vi.fn(),
   searchState: { next: null as string | null },
 }));
 
@@ -15,7 +16,7 @@ vi.mock("@/lib/api/v2/auth", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock, back: vi.fn() }),
   useSearchParams: () => ({
     get: (key: string) => (key === "next" ? searchState.next : null),
   }),
@@ -251,5 +252,59 @@ describe("RegisterPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar con Google" }));
     expect(googleSignInUrlMock).toHaveBeenCalledWith(undefined);
+  });
+
+  // Issue #757: sin historial propio (history.length = 1) la flecha Volver sustituye por /login
+  describe("flecha Volver (#757)", () => {
+    beforeEach(() => {
+      // Fija un historial de una sola entrada para que la flecha use el fallback.
+      Object.defineProperty(window.history, "length", { value: 1, configurable: true });
+    });
+
+    afterEach(() => {
+      delete (window.history as unknown as { length?: number }).length;
+    });
+
+    // Issue #757: la pantalla de registro muestra la flecha Volver
+    it("muestra la flecha Volver", () => {
+      render(<RegisterPage />);
+
+      expect(screen.getByRole("button", { name: "Volver" })).toBeInTheDocument();
+    });
+
+    // Issue #757: sin next, la flecha Volver sustituye la entrada por /login
+    it("sin next, la flecha Volver llama a router.replace con /login", () => {
+      render(<RegisterPage />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+      expect(pushMock).not.toHaveBeenCalled();
+    });
+
+    // Issue #757: con next la flecha Volver conserva el destino de retorno en /login
+    it("con next, la flecha Volver usa /login?next= con el valor codificado", () => {
+      const next = "/invitations/accept?token=abc";
+      searchState.next = next;
+
+      render(<RegisterPage />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+
+      expect(replaceMock).toHaveBeenCalledWith(`/login?next=${encodeURIComponent(next)}`);
+    });
+
+    // Issue #757: el panel "Revisa tu correo" tambien muestra la flecha Volver
+    it("muestra la flecha Volver en el panel 'Revisa tu correo'", async () => {
+      registerMock.mockResolvedValueOnce({ message: "ok" });
+
+      render(<RegisterPage />);
+
+      fillForm();
+      fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+      expect(await screen.findByText(/Revisa tu correo/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Volver" })).toBeInTheDocument();
+    });
   });
 });

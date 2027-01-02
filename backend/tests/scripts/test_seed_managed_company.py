@@ -17,6 +17,7 @@ from datetime import date
 import auth
 import models
 import pytest
+from sqlalchemy import func, or_, select
 from src.work_log.application.use_cases.create_work_log import CreateWorkLogUseCase
 
 from tests.factories import make_company, make_member, make_user, make_work_log
@@ -46,8 +47,12 @@ def _managed_company(db, script) -> models.Company | None:
     return db.query(models.Company).filter(models.Company.name == script.COMPANY_NAME).first()
 
 
-def _snapshot_db(db) -> tuple[dict, dict, dict, dict]:
+def _snapshot_db(db, script) -> tuple[dict, dict, dict, dict]:
+    # Issue #682: acotado a la empresa gestionada y a sus usuarios; otros workers comparten la BD en CI.
     db.expire_all()
+    managed_ids = select(models.Company.id).where(models.Company.name == script.COMPANY_NAME)
+    member_user_ids = select(models.CompanyMember.user_id).where(models.CompanyMember.company_id.in_(managed_ids))
+    template_emails = [p.email.strip().lower() for p in script.PEOPLE]
     companies = {
         str(c.id): (
             c.name,
@@ -57,15 +62,22 @@ def _snapshot_db(db) -> tuple[dict, dict, dict, dict]:
             repr(c.worklog_definitions),
             repr(c.settings),
         )
-        for c in db.query(models.Company).all()
+        for c in db.query(models.Company).filter(models.Company.id.in_(managed_ids)).all()
     }
     users = {
         str(u.id): (u.email, u.role.value, u.is_active, u.hashed_password, repr(u.email_verified_at))
-        for u in db.query(models.User).all()
+        for u in db.query(models.User)
+        .filter(
+            or_(
+                models.User.id.in_(member_user_ids),
+                func.lower(models.User.email).in_(template_emails),
+            )
+        )
+        .all()
     }
     members = {
         (str(m.user_id), str(m.company_id)): (m.role.value, m.is_active, m.is_gross, repr(m.rates_config))
-        for m in db.query(models.CompanyMember).all()
+        for m in db.query(models.CompanyMember).filter(models.CompanyMember.company_id.in_(managed_ids)).all()
     }
     logs = {
         str(w.id): (
@@ -79,18 +91,9 @@ def _snapshot_db(db) -> tuple[dict, dict, dict, dict]:
             float(w.gross_amount) if w.gross_amount is not None else None,
             float(w.net_amount) if w.net_amount is not None else None,
         )
-        for w in db.query(models.WorkLog).all()
+        for w in db.query(models.WorkLog).filter(models.WorkLog.company_id.in_(managed_ids)).all()
     }
     return companies, users, members, logs
-
-
-def _count_everything(db) -> tuple[int, int, int, int]:
-    return (
-        db.query(models.Company).count(),
-        db.query(models.User).count(),
-        db.query(models.CompanyMember).count(),
-        db.query(models.WorkLog).count(),
-    )
 
 
 # Criterio 1: empresa gestionada, miembros, usuarios, turnos y unidades.
@@ -199,10 +202,10 @@ def test_on_credentials_not_called_on_dry_run_or_when_nothing_created(db, script
 # Criterio 3: idempotencia. La segunda ejecucion no crea nada ni cambia la BD.
 def test_second_run_creates_nothing_and_keeps_snapshot(db, script):
     first = script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
-    snap_after_first = _snapshot_db(db)
+    snap_after_first = _snapshot_db(db, script)
 
     second = script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
-    snap_after_second = _snapshot_db(db)
+    snap_after_second = _snapshot_db(db, script)
 
     assert first.companies_created == 1
     assert first.users_created == 4
@@ -214,6 +217,27 @@ def test_second_run_creates_nothing_and_keeps_snapshot(db, script):
     assert second.worklog_definitions_added == 0
     assert second.work_logs_created == 0
     assert snap_after_second == snap_after_first
+
+
+# Issue #682: la instantanea se limita a la empresa gestionada; datos ajenos creados entre ejecuciones no la alteran.
+def test_second_run_ignores_writes_from_other_company_between_runs(db, script):
+    first = script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
+    assert first.companies_created == 1
+    snap_before_foreign_writes = _snapshot_db(db, script)
+
+    other = make_company(db, name="Escuela Ajena de Prueba", tax_config={"IRPF": 0.12})
+    other_user = make_user(db)
+    make_member(db, other_user, other, rates_config={"clase": {"base_rate": 35.0, "tax_overrides": {}}}, is_gross=False)
+    make_work_log(db, other_user, other, type="particular", start_date=date(2026, 3, 10), end_date=date(2026, 3, 10))
+    make_user(db)  # usuario sin membresia
+
+    second = script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
+
+    assert second.companies_created == 0
+    assert second.users_created == 0
+    assert second.memberships_created == 0
+    assert second.work_logs_created == 0
+    assert _snapshot_db(db, script) == snap_before_foreign_writes
 
 
 # Criterio 4: no toca otra empresa con miembro y turno propios.
@@ -260,29 +284,36 @@ def test_does_not_touch_other_company(db, script):
 # Criterio 5: produccion rechazada sin escribir (run lanza RuntimeError; main devuelve error).
 @pytest.mark.parametrize("env_value", ["production", "prod", "PRODUCTION", " Prod "])
 def test_refuses_production_environment_without_writing(db, script, monkeypatch, capsys, own_session, env_value):
-    before = _snapshot_db(db)
+    before = _snapshot_db(db, script)
     monkeypatch.setenv("ENVIRONMENT", env_value)
 
     with pytest.raises(RuntimeError):
         script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
     code = script.main([])
     captured = capsys.readouterr()
 
     assert code != 0
     assert "[ERROR]" in captured.err
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
 
 # Criterio 6: dry_run no escribe, tambien sobre BD vacia, y sus contadores coinciden con la real.
 def test_dry_run_on_empty_database_writes_nothing_and_counts_match(db, script):
-    assert _count_everything(db) == (0, 0, 0, 0)
+    # Issue #715: datos ajenos (otra empresa, usuario sin membresia, membresia y turno) en una BD compartida
+    # no deben alterar el conteo ni el dry-run.
+    other = make_company(db, name="Escuela Ajena de Prueba", tax_config={"IRPF": 0.12})
+    other_user = make_user(db)
+    make_member(db, other_user, other, rates_config={"clase": {"base_rate": 35.0, "tax_overrides": {}}}, is_gross=False)
+    make_work_log(db, other_user, other, type="particular", start_date=date(2026, 3, 10), end_date=date(2026, 3, 10))
+
+    assert _snapshot_db(db, script) == ({}, {}, {}, {})
 
     dry = script.run(db, dry_run=True, reference_date=REFERENCE_DATE)
 
     assert dry.dry_run is True
-    assert _count_everything(db) == (0, 0, 0, 0)
+    assert _snapshot_db(db, script) == ({}, {}, {}, {})
     assert dry.companies_created == 1
     assert dry.users_created == 4
     assert dry.memberships_created == 4
@@ -307,22 +338,22 @@ def test_homonym_company_fails_without_modifying_it(db, script, scenario):
         make_company(db, name=script.COMPANY_NAME, is_managed=True)
         make_company(db, name=script.COMPANY_NAME, is_managed=True)
 
-    before = _snapshot_db(db)
+    before = _snapshot_db(db, script)
 
     with pytest.raises(ValueError):
         script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
 
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
 
 # Criterio 8: contrato de main() con --dry-run y con ejecucion real.
 def test_main_dry_run_writes_nothing_and_returns_zero(db, script, own_session, capsys):
-    before = _snapshot_db(db)
+    before = _snapshot_db(db, script)
 
     code = script.main(["--dry-run"])
 
     assert code == 0
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
 
 def test_main_apply_prints_each_credential_once_and_second_run_prints_none(db, script, own_session, capsys):
@@ -359,23 +390,23 @@ def test_main_apply_prints_each_credential_once_and_second_run_prints_none(db, s
 # Correccion: DEPLOY_ENV en produccion bloquea sin escribir (variantes con espacios y mayusculas).
 @pytest.mark.parametrize("deploy_env", ["prod", "production", " PROD ", "Production "])
 def test_refuses_deploy_env_production_without_writing(db, script, monkeypatch, deploy_env):
-    before = _snapshot_db(db)
+    before = _snapshot_db(db, script)
     monkeypatch.setenv("DEPLOY_ENV", deploy_env)
 
     with pytest.raises(RuntimeError):
         script.run(db, dry_run=False, reference_date=REFERENCE_DATE)
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
 
 # Correccion: un correo de la plantilla ya ocupado por un usuario ajeno falla antes de escribir (tambien dry_run).
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_preexisting_user_with_template_email_fails_without_writing(db, script, dry_run):
     make_user(db, email="gestor.gestionada@example.com")
-    before = _snapshot_db(db)
+    before = _snapshot_db(db, script)
 
     with pytest.raises(ValueError, match="gestor.gestionada@example.com"):
         script.run(db, dry_run=dry_run, reference_date=REFERENCE_DATE)
-    assert _snapshot_db(db) == before
+    assert _snapshot_db(db, script) == before
 
 
 # Correccion: membresia de monitor inactiva se omite con [WARNING] y no falla en otro mes.

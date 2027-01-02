@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from src.access.application.use_cases.auth.models import AuthTokensResult
 from src.access.domain.ports.auth_ports import TokenServicePort
 from src.access.domain.ports.user_repository_port import UserRepositoryPort
 from src.access.domain.ports.user_session_repository_port import UserSessionRepositoryPort
@@ -22,7 +23,7 @@ class RefreshSessionUseCase:
         self.company_repo = company_repo
         self.token_service = token_service
 
-    async def execute(self, *, refresh_token: Optional[str]) -> tuple[str, int]:
+    async def execute(self, *, refresh_token: Optional[str]) -> AuthTokensResult:
         if not refresh_token:
             raise AuthenticationException("Refresh token missing")
 
@@ -51,10 +52,29 @@ class RefreshSessionUseCase:
             raw_cid = None
             raw_view_as = None
 
-        new_access_token, _ = self.token_service.generate_user_tokens(
+        new_access_token, new_refresh_token = self.token_service.generate_user_tokens(
             user.id,
             company_id=raw_cid,
             scope=payload.scope,
             view_as=raw_view_as,
         )
-        return new_access_token, self.token_service.access_token_max_age_seconds()
+        access_max_age = self.token_service.access_token_max_age_seconds()
+        if await self.session_repo.rotate_in_place(refresh_token=refresh_token, new_refresh_token=new_refresh_token):
+            return AuthTokensResult(
+                access_token=new_access_token,
+                refresh_token=new_refresh_token,
+                requires_2fa=False,
+                access_max_age=access_max_age,
+                refresh_max_age=self.token_service.refresh_token_max_age_seconds(),
+            )
+        # Token anterior dentro de la gracia: no se reescribe la cookie refresh, porque las respuestas
+        # pueden llegar desordenadas y pisar la vigente.
+        if not await self.session_repo.touch_within_grace(refresh_token):
+            raise AuthenticationException("Invalid or revoked session")
+        return AuthTokensResult(
+            access_token=new_access_token,
+            refresh_token=None,
+            requires_2fa=False,
+            access_max_age=access_max_age,
+            refresh_max_age=None,
+        )

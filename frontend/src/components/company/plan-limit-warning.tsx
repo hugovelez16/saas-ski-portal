@@ -50,7 +50,7 @@ function ConfirmationBody({ limit }: { limit: PlanLimitConfirmationRequired }) {
                 </div>
                 <div>
                     <p className="text-xs font-medium text-muted-foreground">Total previsto del mes</p>
-                    <p className="text-base font-semibold" data-sensitive>{formatCurrency(limit.monthly_total)}</p>
+                    <p className="text-base font-semibold" data-sensitive data-selectable>{formatCurrency(limit.monthly_total)}</p>
                     <p className="text-xs text-muted-foreground">Plan {planName(limit.plan)}</p>
                 </div>
             </div>

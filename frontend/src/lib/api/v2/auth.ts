@@ -30,8 +30,10 @@ export interface SwitchScopeV2 {
     view_as?: "manager" | "worker";
 }
 
-export const devLoginV2 = async (): Promise<TokenV2> => {
-    const response = await api.post<TokenV2>("/v2/auth/dev-login");
+export const devLoginV2 = async (options?: { silent?: boolean }): Promise<TokenV2> => {
+    const response = options?.silent
+        ? await api.post<TokenV2>("/v2/auth/dev-login", undefined, { meta: { silent: true } })
+        : await api.post<TokenV2>("/v2/auth/dev-login");
     return response.data;
 };
 

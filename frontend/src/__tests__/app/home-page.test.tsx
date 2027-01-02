@@ -48,6 +48,8 @@ describe("ruta puente /home (issue #436)", () => {
         render(<HomePage />);
 
         expect(screen.getByRole("status")).toHaveTextContent("Cargando");
+        // Issue #757: la pagina de inicio (ruta puente) no muestra la flecha Volver
+        expect(screen.queryByRole("button", { name: "Volver" })).not.toBeInTheDocument();
         expect(screen.queryByText(/loading/i)).toBeNull();
         expect(replace).not.toHaveBeenCalled();
         expect(clearSessionHint).not.toHaveBeenCalled();

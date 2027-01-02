@@ -132,6 +132,7 @@ export default function VerifyEmailPage() {
   return (
     <AuthShell
       title="Verificación de correo"
+      backHref="/login"
       footer={
         <>
           <span>Vesotel Jornadas © 2026</span>

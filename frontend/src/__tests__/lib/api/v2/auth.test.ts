@@ -107,4 +107,12 @@ describe("Auth v2 API client", () => {
         });
         expect(mockedApi.post).toHaveBeenNthCalledWith(2, "/v2/auth/stop-impersonation");
     });
+
+    // #673: el intento automatico de login de desarrollo pide modo silencioso
+    it("devLoginV2 con silent envia meta.silent al cliente HTTP", async () => {
+        (mockedApi.post as any).mockResolvedValue({ data: { access_token: "cookie", token_type: "bearer", requires_2fa: false } });
+        const res = await devLoginV2({ silent: true });
+        expect(mockedApi.post).toHaveBeenCalledWith("/v2/auth/dev-login", undefined, { meta: { silent: true } });
+        expect(res.requires_2fa).toBe(false);
+    });
 });

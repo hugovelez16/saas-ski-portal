@@ -23,6 +23,27 @@ autorización.
 El script no comprueba estos límites: los comprueba la sesión principal antes de
 lanzar.
 
+Los agentes lanzados siguen además las reglas de [uso de recursos](#uso-de-recursos).
+
+## Uso de recursos
+
+Con 2 issues a la vez en un equipo de 12 núcleos, suites y builds simultáneos lo
+saturan (carga 21 el 2027-01-02, con un `next build` y la pila Docker de un
+worktree levantada mientras otro agente corría tests). Cada agente cumple:
+
+1. Ejecutar solo los tests de los ficheros que toca; la suite completa, en una
+   única pasada final.
+2. Nunca lanzar dos suites o un build a la vez, y anteponer `nice -n 10` a
+   `npm test`, `vitest`, `pytest` y `next build`.
+3. No ejecutar `npm run build` ni `next build` salvo que un criterio de
+   aceptación lo exija, y solo una vez al final.
+4. Si levanta la pila Docker del worktree, bajarla
+   (`docker compose -f docker-compose.dev.yml down`) en cuanto termine de usarla.
+5. No repetir pasadas de la misma suite sin haber cambiado código, salvo que la
+   issue pida repetir ejecuciones para reproducir un fallo intermitente.
+
+Estas reglas van en el prompt de lanzamiento (ver [Lanzar](#lanzar)).
+
 ## Lanzar
 
 ```bash

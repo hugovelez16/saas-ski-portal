@@ -37,10 +37,12 @@ function registerErrorMessage(err: unknown): string | null {
   return null
 }
 
-function RegisterForm() {
-  const searchParams = useSearchParams()
-  const nextPath = safeNextPath(searchParams.get("next"))
+// Enlace a iniciar sesion que conserva ?next= (flecha de volver y enlaces del formulario)
+function loginHrefFor(nextPath: string | undefined): string {
+  return nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"
+}
 
+function RegisterForm({ nextPath }: { nextPath: string | undefined }) {
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [email, setEmail] = useState("")
@@ -85,7 +87,7 @@ function RegisterForm() {
     }
   }
 
-  const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"
+  const loginHref = loginHrefFor(nextPath)
 
   if (submitted) {
     return (
@@ -218,26 +220,37 @@ function RegisterForm() {
   )
 }
 
+const registerFooter = (
+  <>
+    <span>Vesotel Jornadas © 2026</span>
+    <LegalFooter />
+  </>
+)
+
+// useSearchParams va bajo Suspense; el shell tambien vive aqui porque su flecha depende de ?next=
+function RegisterShell() {
+  const searchParams = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get("next"))
+
+  return (
+    <AuthShell title="Crear cuenta" backHref={loginHrefFor(nextPath)} footer={registerFooter}>
+      <RegisterForm nextPath={nextPath} />
+    </AuthShell>
+  )
+}
+
 export default function RegisterPage() {
   return (
-    <AuthShell
-      title="Crear cuenta"
-      footer={
-        <>
-          <span>Vesotel Jornadas © 2026</span>
-          <LegalFooter />
-        </>
-      }
-    >
-      <Suspense
-        fallback={
+    <Suspense
+      fallback={
+        <AuthShell title="Crear cuenta" backHref="/login" footer={registerFooter}>
           <div className="flex justify-center py-6">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
-        }
-      >
-        <RegisterForm />
-      </Suspense>
-    </AuthShell>
+        </AuthShell>
+      }
+    >
+      <RegisterShell />
+    </Suspense>
   )
 }

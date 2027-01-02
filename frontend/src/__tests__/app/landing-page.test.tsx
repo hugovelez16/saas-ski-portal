@@ -177,4 +177,44 @@ describe("LandingPage", () => {
             expect(link).toHaveAttribute("href", "/register");
         }
     });
+
+    it('issue #752 criterio 1: en la cabecera, "Crear cuenta gratis" no esta oculto y ambos CTA tienen min-h-11', () => {
+        const { container } = renderPage();
+        const header = container.querySelector("header");
+        expect(header).not.toBeNull();
+
+        const register = within(header!).getByRole("link", { name: "Crear cuenta gratis" });
+        expect(register.classList.contains("hidden")).toBe(false);
+        expect(register.classList.contains("min-h-11")).toBe(true);
+
+        const login = within(header!).getByRole("link", { name: "Acceder" });
+        expect(login.classList.contains("min-h-11")).toBe(true);
+    });
+
+    it('issue #752 criterio 2: el bloque oscuro "Para los monitores" contiene "Crear mi cuenta" apuntando a /register', () => {
+        const { container } = renderPage();
+        const block = Array.from(container.querySelectorAll("section")).find((section) =>
+            (section.textContent ?? "").includes("Para los monitores"),
+        );
+        expect(block, "seccion 'Para los monitores' ausente").toBeDefined();
+
+        const link = within(block!).getByRole("link", { name: "Crear mi cuenta" });
+        expect(link).toHaveAttribute("href", "/register");
+    });
+
+    it('issue #752 criterio 3: los 2 enlaces "Crear mi cuenta" y todos los "Crear cuenta gratis" apuntan a /register', () => {
+        renderPage();
+
+        const monitorLinks = screen.getAllByRole("link", { name: "Crear mi cuenta" });
+        expect(monitorLinks).toHaveLength(2);
+        for (const link of monitorLinks) {
+            expect(link).toHaveAttribute("href", "/register");
+        }
+
+        const registerLinks = screen.getAllByRole("link", { name: "Crear cuenta gratis" });
+        expect(registerLinks.length).toBeGreaterThanOrEqual(1);
+        for (const link of registerLinks) {
+            expect(link).toHaveAttribute("href", "/register");
+        }
+    });
 });

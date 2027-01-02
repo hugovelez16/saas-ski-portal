@@ -93,7 +93,7 @@ export default function LoginPage() {
             // Bypass automatico en desarrollo
             setIsLoading(true);
             try {
-              await devLogin();
+              await devLogin({ silent: true });
             } catch (bypassErr) {
               console.warn("Fallo el bypass automatico de login, esperando accion manual:", bypassErr);
               if (isMounted) setIsLoading(false);

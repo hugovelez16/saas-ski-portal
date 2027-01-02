@@ -147,7 +147,7 @@ export function DashboardKpis({
                             <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
+                            <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive data-selectable>
                                 {formatCurrency(kpis.totalGross || kpis.totalNet)}
                             </div>
                             <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-1">
@@ -165,7 +165,7 @@ export function DashboardKpis({
                                 <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive data-selectable>
                                     {formatCurrency(kpis.totalGross)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">
@@ -182,7 +182,7 @@ export function DashboardKpis({
                                 <Wallet className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100" data-sensitive data-selectable>
                                     {formatCurrency(kpis.totalNet)}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">

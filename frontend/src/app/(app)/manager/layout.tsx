@@ -4,7 +4,7 @@
 // este layout solo evita pintar la zona y redirige con aviso a quien no tiene rol de responsable.
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/hooks/use-toast";
 import { isPlatformAdminUser, useAuth } from "@/context/AuthContext";
 import { NO_ACCESS_MESSAGE } from "@/lib/api";
 
@@ -20,7 +20,7 @@ export default function ManagerLayout({ children }: { children: React.ReactNode 
   useEffect(() => {
     if (loading || !user || allowed || redirected.current) return;
     redirected.current = true;
-    toast(NO_ACCESS_MESSAGE);
+    toast({ title: NO_ACCESS_MESSAGE });
     router.replace("/dashboard");
   }, [loading, user, allowed, router]);
 

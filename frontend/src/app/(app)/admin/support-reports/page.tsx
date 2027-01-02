@@ -247,7 +247,7 @@ export default function AdminSupportReportsPage() {
                                                         </Badge>
                                                     </td>
                                                     <td className="px-3 py-2">{report.subject ?? "-"}</td>
-                                                    <td className="px-3 py-2">
+                                                    <td className="px-3 py-2" data-selectable>
                                                         {report.userEmail ?? report.userId}
                                                     </td>
                                                     <td className="px-3 py-2">
@@ -305,7 +305,7 @@ export default function AdminSupportReportsPage() {
                                                                         <p className="text-xs font-medium text-slate-500">
                                                                             Autor
                                                                         </p>
-                                                                        <p className="text-sm">
+                                                                        <p className="text-sm" data-selectable>
                                                                             {report.userEmail ?? report.userId}
                                                                         </p>
                                                                     </div>
@@ -321,7 +321,7 @@ export default function AdminSupportReportsPage() {
                                                                         <p className="text-xs font-medium text-slate-500">
                                                                             URL
                                                                         </p>
-                                                                        <p className="break-all font-mono text-xs">
+                                                                        <p className="break-all font-mono text-xs" data-selectable>
                                                                             {report.url ?? "-"}
                                                                         </p>
                                                                     </div>

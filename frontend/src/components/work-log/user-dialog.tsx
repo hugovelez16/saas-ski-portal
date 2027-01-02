@@ -27,7 +27,8 @@ import { validateWorkLogForm, type WorkLogFormErrors } from "@/lib/work-log-form
 import { useWorkLogDefaults } from "@/hooks/use-work-log-defaults";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
 import { useAuth } from "@/context/AuthContext";
-import { extractDetailMessage } from "./save-error";
+import { describeSaveError } from "./save-error";
+import { FormError } from "@/components/ui/form-error";
 
 interface UserCreateWorkLogDialogProps {
     user: { id: string; firstName?: string | null; lastName?: string | null; activeCompanyId?: string | null };
@@ -161,6 +162,13 @@ export function UserCreateWorkLogDialog({
         recalculateWithCurrentRates: boolean;
     } | null>(null);
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+    // Issue #758: error de guardado o recalculo mostrado dentro del dialogo, no en un toast
+    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    // Al abrir o cerrar el dialogo no queda un error de la sesion anterior
+    useEffect(() => {
+        setSubmitError(null);
+    }, [open]);
 
     // Reset form
     const resetForm = () => {
@@ -218,22 +226,7 @@ export function UserCreateWorkLogDialog({
 
     const showSaveError = (error: any) => {
         console.error("Error saving work log:", error);
-        let msg = "No se pudo guardar el turno.";
-        const detailMsg = extractDetailMessage(error.response?.data?.detail);
-
-        if (detailMsg) {
-            msg = detailMsg;
-        } else if (error.message) {
-            msg = error.message;
-        }
-
-        // Check if it's a rate/pricing related validation error and make it friendly
-        const lowercaseMsg = msg.toLowerCase();
-        if (lowercaseMsg.includes("precio") || lowercaseMsg.includes("rate") || lowercaseMsg.includes("tarifa")) {
-            msg = "No se puede guardar: El usuario no tiene tarifas configuradas para este tipo de turno. Por favor, configura sus tarifas primero.";
-        }
-
-        toast({ title: "Error", description: String(msg), variant: "destructive" });
+        setSubmitError(describeSaveError(error, "No se pudo guardar el turno."));
     };
 
     const buildValidatedPayload = (): any | null => {
@@ -279,6 +272,7 @@ export function UserCreateWorkLogDialog({
 
     const persistUpdate = async (body: any, recalculateWithCurrentRates: boolean) => {
         if (!logToEdit) return;
+        setSubmitError(null);
         setIsLoading(true);
         try {
             const savedLog = await updateWorkLog(logToEdit.id, body, initialApplyToGroup, {
@@ -298,6 +292,7 @@ export function UserCreateWorkLogDialog({
 
     const handleRequestRecalculate = async () => {
         if (!logToEdit) return;
+        setSubmitError(null);
         if (rejectIncompleteFields()) return;
         const logData = buildValidatedPayload();
         if (!logData) return;
@@ -321,6 +316,7 @@ export function UserCreateWorkLogDialog({
     };
 
     const handleSubmit = async () => {
+        setSubmitError(null);
         if (blockCreate) return;
         if (rejectIncompleteFields()) return;
         const logData = buildValidatedPayload();
@@ -407,6 +403,7 @@ export function UserCreateWorkLogDialog({
                     </div>
                 </DialogHeader>
 
+                {!pendingConfirm && <FormError message={submitError} />}
                 <DialogFooter className="gap-2 sm:gap-2">
                     {logToEdit && canRecalculate && (
                         <Button
@@ -439,10 +436,14 @@ export function UserCreateWorkLogDialog({
             preview={pendingConfirm?.preview ?? null}
             mode={pendingConfirm?.mode ?? 'recalculate'}
             isSubmitting={isLoading}
+            error={pendingConfirm ? submitError : null}
             onConfirm={() =>
                 pendingConfirm && persistUpdate(pendingConfirm.body, pendingConfirm.recalculateWithCurrentRates)
             }
-            onCancel={() => setPendingConfirm(null)}
+            onCancel={() => {
+                setSubmitError(null);
+                setPendingConfirm(null);
+            }}
         />
         </>
     )

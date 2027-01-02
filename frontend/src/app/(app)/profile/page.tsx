@@ -322,11 +322,11 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 {user?.email && (
                   <p className="text-sm text-muted-foreground">
-                    Cuenta: <span className="font-medium text-foreground">{user.email}</span>
+                    Cuenta: <span className="font-medium text-foreground" data-selectable>{user.email}</span>
                   </p>
                 )}
                 {passwordSetupSent && (
-                  <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+                  <div data-selectable className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
                     Te hemos enviado un enlace a {user?.email}. Ábrelo para elegir tu contraseña (caduca en 30 minutos).
                   </div>
                 )}

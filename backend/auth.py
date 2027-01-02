@@ -36,6 +36,14 @@ logger = logging.getLogger(__name__)
 ALGORITHM = "RS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 REFRESH_TOKEN_EXPIRE_DAYS = 30
+# Sesion deslizante (#777): ventana en la que el refresh anterior sigue sirviendo tras una rotacion
+REFRESH_GRACE_SECONDS = 60
+# Tope absoluto de la sesion desde created_at, con independencia de la renovacion
+SESSION_ABSOLUTE_MAX_DAYS = 90
+# Un login revoca las sesiones del mismo dispositivo inactivas mas de estos dias
+STALE_DEVICE_SESSION_DAYS = 7
+# La limpieza borra sesiones revocadas o caducadas hace mas de estos dias
+SESSION_CLEANUP_RETENTION_DAYS = 7
 
 # Load RSA Keys (ficheros, variables de entorno o par efimero si esta permitido)
 PRIVATE_KEY, PUBLIC_KEY = load_jwt_keys()
@@ -178,6 +186,25 @@ def consume_reset_token(token: str) -> bool:
     except Exception:
         logger.error("Error de Redis al consumir token de reseteo; se rechaza")
         return False
+
+
+def release_reset_token(token: str) -> None:
+    """Libera el reclamo de un token de reseteo para permitir reintentarlo; nunca lanza."""
+    try:
+        payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        return
+    jti = payload.get("jti")
+    if not jti:
+        return
+    try:
+        redis_client = redis_manager.client
+        if redis_client is None:
+            logger.error("Redis no disponible al liberar token de reseteo")
+            return
+        redis_client.delete(_reset_jti_key(jti))
+    except Exception:
+        logger.error("Error de Redis al liberar token de reseteo")
 
 
 def _normalize_uuid(value) -> str | None:
@@ -527,19 +554,35 @@ def create_session(
     return session
 
 
+def live_session_filters(now: datetime) -> tuple:
+    """Condiciones de sesion viva: activa, no revocada, no caducada y dentro del tope absoluto."""
+    return (
+        models.UserSession.is_active == True,  # noqa: E712
+        models.UserSession.revoked_at.is_(None),
+        or_(models.UserSession.expires_at.is_(None), models.UserSession.expires_at > now),
+        models.UserSession.created_at > now - timedelta(days=SESSION_ABSOLUTE_MAX_DAYS),
+    )
+
+
+def grace_session_filters(token_hash: str, now: datetime) -> tuple:
+    """Condiciones del refresh anterior a la rotacion, dentro de la ventana de gracia."""
+    return (
+        models.UserSession.previous_refresh_token_hash == token_hash,
+        models.UserSession.rotated_at > now - timedelta(seconds=REFRESH_GRACE_SECONDS),
+    )
+
+
 def get_session_by_token(db: Session, refresh_token: str):
     now = datetime.now(UTC)
     token_hash = hash_refresh_token(refresh_token)
-    return (
+    session = (
         db.query(models.UserSession)
-        .filter(
-            models.UserSession.refresh_token_hash == token_hash,
-            models.UserSession.is_active == True,
-            models.UserSession.revoked_at.is_(None),
-            or_(models.UserSession.expires_at.is_(None), models.UserSession.expires_at > now),
-        )
+        .filter(models.UserSession.refresh_token_hash == token_hash, *live_session_filters(now))
         .first()
     )
+    if session is not None:
+        return session
+    return db.query(models.UserSession).filter(*grace_session_filters(token_hash, now), *live_session_filters(now)).first()
 
 
 def revoke_session(db: Session, refresh_token: str, *, commit: bool = True):
@@ -552,6 +595,16 @@ def revoke_session(db: Session, refresh_token: str, *, commit: bool = True):
         )
         .first()
     )
+    if session is None:
+        # Sin ventana de tiempo: revocar siempre es el lado seguro (un logout con el token anterior cierra la sesion).
+        session = (
+            db.query(models.UserSession)
+            .filter(
+                models.UserSession.previous_refresh_token_hash == token_hash,
+                models.UserSession.is_active == True,
+            )
+            .first()
+        )
     if session:
         session.is_active = False
         session.revoked_at = datetime.now(UTC)

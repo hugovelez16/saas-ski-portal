@@ -168,7 +168,7 @@ function AcceptInvitationContent() {
             ) : (
                 <div className="space-y-4">
                     <p className="text-sm text-center text-slate-600">
-                        Sesion iniciada como <strong>{user.email}</strong>.
+                        Sesion iniciada como <strong data-selectable>{user.email}</strong>.
                     </p>
                     {acceptError && (
                         <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 text-center space-y-2">
@@ -208,10 +208,12 @@ function AcceptInvitationContent() {
 }
 
 export default function AcceptInvitationPage() {
+    const { user } = useAuth();
     return (
         <AuthShell
             title="Invitacion a empresa"
             description="Revisa los datos de la invitacion antes de confirmar tu incorporacion."
+            backHref={user ? "/home" : "/login"}
             footer={
                 <>
                     <span>Vesotel Jornadas 2026</span>

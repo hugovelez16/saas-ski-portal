@@ -83,7 +83,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                         {!isManaged && (
                             <div className="min-w-0">
                                 <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Importe</h4>
-                                <p className="whitespace-nowrap font-medium" data-sensitive>{formatCurrency(amount)}</p>
+                                <p className="whitespace-nowrap font-medium" data-sensitive data-selectable>{formatCurrency(amount)}</p>
                             </div>
                         )}
                     </div>
@@ -125,7 +125,7 @@ export function WorkLogDetailSheet({ log, open, onOpenChange, company, onEdit, o
                                 {extraLines.map((line, index) => (
                                     <li key={`${String(line.label)}-${index}`} className="flex items-baseline justify-between gap-3">
                                         <span className="min-w-0 break-words">{String(line.label ?? "")}</span>
-                                        <span className="whitespace-nowrap font-medium" data-sensitive>
+                                        <span className="whitespace-nowrap font-medium" data-sensitive data-selectable>
                                             {formatCurrency(Number(line.value) || 0)}
                                         </span>
                                     </li>

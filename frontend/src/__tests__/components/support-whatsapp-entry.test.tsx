@@ -1,5 +1,5 @@
-// Issue #497: acceso "WhatsApp" junto a "Soporte" en el sidebar de escritorio
-// y en el drawer movil (boton hamburguesa del header).
+// Issue #497: acceso "WhatsApp" junto a "Soporte" en el drawer movil (boton hamburguesa del header).
+// El pie del sidebar de escritorio ya no tiene WhatsApp (issue #713): se cubre en sidebar-desktop-footer.test.tsx.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,44 +74,6 @@ function openDrawer(): HTMLElement {
     fireEvent.click(within(header).getByRole("button"));
     return screen.getByRole("heading", { name: "Menú" }).closest("div.fixed") as HTMLElement;
 }
-
-describe("Sidebar de escritorio: acceso WhatsApp (#497)", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
-    // Issue #497: el enlace WhatsApp va justo despues de Soporte.
-    it("muestra WhatsApp despues de Soporte", () => {
-        renderSidebar();
-
-        const soporte = screen.getByRole("button", { name: "Soporte" });
-        const whatsapp = screen.getByRole("link", { name: "WhatsApp" });
-        expect(soporte.compareDocumentPosition(whatsapp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    // Issue #497: aria-label "WhatsApp" para que el nombre sea accesible aunque el sidebar este colapsado.
-    it("el enlace tiene aria-label WhatsApp, target, rel y clase ph-no-capture", () => {
-        renderSidebar();
-
-        const whatsapp = screen.getByRole("link", { name: "WhatsApp" });
-        expect(whatsapp).toHaveAttribute("aria-label", "WhatsApp");
-        expect(whatsapp).toHaveAttribute("target", "_blank");
-        expect(whatsapp).toHaveAttribute("rel", "noopener noreferrer");
-        expect(whatsapp).toHaveClass("ph-no-capture");
-    });
-
-    // Issue #497: la URL usa la empresa activa y el mensaje sin correo ni ids.
-    it("el href es la URL de wa.me con nombre y empresa activa", async () => {
-        renderSidebar();
-
-        const whatsapp = screen.getByRole("link", { name: "WhatsApp" });
-        await waitFor(() => expect(whatsapp).toHaveAttribute("href", EXPECTED_URL));
-        const decoded = decodeURIComponent(whatsapp.getAttribute("href")!.split("?text=")[1]);
-        expect(decoded).not.toContain(fixtures.email);
-        expect(decoded).not.toContain(fixtures.userId);
-        expect(decoded).not.toContain(fixtures.activeCompanyId);
-    });
-});
 
 describe("Drawer movil: acceso WhatsApp (#497)", () => {
     beforeEach(() => {

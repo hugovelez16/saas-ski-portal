@@ -13,12 +13,15 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import type { WorkLogRecalculatePreview } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
+import { FormError } from "@/components/ui/form-error";
 
 export interface RecalculateConfirmDialogProps {
     open: boolean;
     preview: WorkLogRecalculatePreview | null;
     mode: "recalculate" | "type_change";
     isSubmitting?: boolean;
+    /** Error del ultimo intento de confirmacion, mostrado dentro del dialogo. */
+    error?: string | null;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -32,6 +35,7 @@ export function RecalculateConfirmDialog({
     preview,
     mode,
     isSubmitting = false,
+    error,
     onConfirm,
     onCancel,
 }: RecalculateConfirmDialogProps) {
@@ -104,6 +108,7 @@ export function RecalculateConfirmDialog({
                         )}
                 </div>
 
+                <FormError message={error} />
                 <DialogFooter className="gap-2 sm:gap-2">
                     <Button variant="ghost" disabled={isSubmitting} onClick={onCancel}>
                         Cancelar

@@ -233,6 +233,54 @@ def test_recipients_fuera_de_contrato_responde_422(client, db, world):
     assert _broadcast_events(db) == []
 
 
+def _errores_422(resp) -> list[dict]:
+    detail = resp.json().get("detail")
+    return detail if isinstance(detail, list) else []
+
+
+def test_lista_con_501_destinatarios_responde_422_por_el_limite_y_no_envia(client, db, world, queue_calls):
+    """#728 / regla: la lista de destinatarios admite como maximo 500 elementos; con 501 responde 422 por el limite
+    (error too_long sobre recipients) y no se crea evento, no se encola ni se audita."""
+    company = world["company"]
+    as_user(client, world["manager"], company, claims=MANAGER_CLAIMS)
+    recipients = [str(world["worker"].id)] + [str(uuid.uuid4()) for _ in range(500)]
+    assert len(recipients) == 501
+
+    resp = client.post(_url(company.id), json=_payload(recipients))
+
+    assert resp.status_code == 422, resp.text
+    errores = _errores_422(resp)
+    assert any(
+        error.get("type") == "too_long" and "recipients" in error.get("loc", []) and "500" in error.get("msg", "")
+        for error in errores
+    ), resp.text
+    assert _broadcast_events(db) == []
+    assert queue_calls == []
+    assert _audit_rows(db, company.id) == []
+
+
+def test_lista_con_500_destinatarios_no_falla_por_el_limite_de_longitud(client, db, world, queue_calls):
+    """#728 / regla: exactamente 500 destinatarios estan dentro del limite. A nivel de esquema BroadcastIn no se
+    rechaza por longitud; por HTTP, si falla, es por miembros inexistentes (422 sin error too_long) y no se envia."""
+    from routers.v2.notification_schemas import BroadcastIn
+
+    company = world["company"]
+    as_user(client, world["manager"], company, claims=MANAGER_CLAIMS)
+    recipients = [str(uuid.uuid4()) for _ in range(500)]
+
+    # Esquema: 500 elementos son validos (ningun error de longitud).
+    esquema = BroadcastIn.model_validate(_payload(recipients))
+    assert len(esquema.recipients) == 500
+
+    resp = client.post(_url(company.id), json=_payload(recipients))
+
+    assert all(error.get("type") != "too_long" for error in _errores_422(resp)), resp.text
+    assert "too_long" not in resp.text
+    assert resp.status_code == 422, resp.text
+    assert _broadcast_events(db) == []
+    assert queue_calls == []
+
+
 # --- Criterio 1: autorizacion (401, 403) ---
 
 

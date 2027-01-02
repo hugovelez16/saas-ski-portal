@@ -164,7 +164,7 @@ Los datos vigentes en `frontend/src/lib/legal-config.ts` son:
 
 | Tabla / Almacen | Plazo actual en codigo | Referencia | Valoracion |
 |---|---|---|---|
-| `user_sessions` | Limpieza automatica cada 24 h de sesiones con `last_active` > 30 dias | `backend/main.py:47-69` | Adecuado |
+| `user_sessions` | Limpieza automatica cada 24 h de sesiones revocadas o caducadas hace mas de 7 dias | `backend/main.py:perform_session_cleanup` | Adecuado |
 | `notification_events` | Borrado oportunista por lotes de registros > 90 dias | `notification_policy.py:26`, `dispatch_notification.py` | Adecuado |
 | `email_verification_tokens` y `company_invitations` | Sin limpieza automatica de tokens/invitaciones caducados o usados | `backend/models.py` | Anadir limpieza periodica (p. ej. 30 dias tras caducidad) |
 | `users`, `companies`, `company_members`, `work_logs`, `support_reports`, `push_subscriptions`, `audit_logs` | Conservacion indefinida (sin purga automatica ni borrado de usuario) | `backend/models.py`, `delete_company.py` | Insuficiente para RGPD (art. 5.1.e y 17) |
@@ -246,7 +246,7 @@ Contraste entre `frontend/src/app/(legal)/cookies/page.tsx` y el codigo actual:
 | Elemento | Tipo | Estado en codigo | Estado en `/cookies` | Accion recomendada |
 |---|---|---|---|---|
 | `access_token` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente (30 min; 5 min 2FA; 10 min suplantacion) | Listada (falta mencionar 10 min en suplantacion) | Actualizar duracion |
-| `refresh_token` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente (30 dias; 10 min en suplantacion) | Listada | Mantener |
+| `refresh_token` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente (30 dias desde el ultimo uso; 10 min en suplantacion) | Listada | Mantener |
 | `admin_access_token` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente durante suplantacion (`routers/v2/admin/users.py`) | **Falta** | Anadir a tabla de cookies tecnicas |
 | `admin_refresh_token` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente durante suplantacion (`routers/v2/admin/users.py`) | **Falta** | Anadir a tabla de cookies tecnicas |
 | `google_oauth_state` | Cookie `HttpOnly`, `Secure`, `SameSite=Lax` | Presente (10 min, `routers/v2/oauth.py`) | **Falta** | Anadir a tabla de cookies tecnicas |

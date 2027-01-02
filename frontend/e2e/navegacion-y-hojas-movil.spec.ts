@@ -134,7 +134,7 @@ test("abrir /my-rates en una pestana nueva y Volver lleva a /dashboard", async (
     await expect(pestana).toHaveURL(/\/dashboard$/);
 });
 
-// 4) Las paginas legales muestran Volver y, desde /login, Volver regresa a /login.
+// 4) Las paginas legales muestran Volver y, desde /register, Volver regresa a /register.
 for (const ruta of ["/privacidad", "/terminos", "/cookies", "/aviso-legal"]) {
     test(`pagina legal ${ruta} muestra Volver en la cabecera`, async ({ page }) => {
         await page.goto(ruta);
@@ -143,13 +143,13 @@ for (const ruta of ["/privacidad", "/terminos", "/cookies", "/aviso-legal"]) {
     });
 }
 
-test("desde /login a /privacidad, Volver regresa a /login", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByRole("link", { name: "política de privacidad" }).click();
+test("desde /register a /privacidad, Volver regresa a /register", async ({ page }) => {
+    await page.goto("/register");
+    await page.getByRole("link", { name: "política de privacidad", exact: true }).click();
     await expect(page).toHaveURL(/\/privacidad$/);
 
     await volver(page).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/register$/);
 });
 
 // 5) La hoja Mas se cierra deslizando, con la X y pulsando fuera. Un gesto corto y lento no la cierra.
@@ -197,6 +197,62 @@ test("un gesto corto y lento de 30 px no cierra la hoja Más", async ({ page }) 
     await deslizar(page, x, desde, desde + 30, 400);
 
     await expect(hoja).toBeVisible();
+});
+
+// Issue #743: el atras del sistema cierra la hoja antes de cambiar de pantalla.
+test("atrás cierra la hoja Más sin cambiar de ruta y el siguiente atrás sale de la pantalla", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("cerrar la hoja Más con la X no deja entradas en el historial", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+    await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.history.state?.__overlay ?? 0)).toBe(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("navegar desde la hoja Más: un solo atrás vuelve a la pantalla anterior", async ({ page }) => {
+    await page.goto("/calendar");
+    await abrirMas(page);
+    await page.getByRole("dialog").getByRole("link", { name: "Perfil" }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("alta desde el botón +: cerrar y atrás vuelve a la pantalla anterior sin reabrirla", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+    await barra(page).getByRole("link", { name: "Calendario" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await barra(page).getByRole("button", { name: "Añadir registro" }).or(barra(page).getByRole("link", { name: "Añadir registro" })).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page).toHaveURL(/\/calendar$/);
+
+    await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.history.state?.__overlay ?? 0)).toBe(0);
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/nuevo=1/);
+    await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 // 6) Login con 2FA y teclado virtual (viewport reducido a 390x420). Solo vertical.

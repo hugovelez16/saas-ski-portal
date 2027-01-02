@@ -8,6 +8,7 @@ import api, {
   describeLoadError,
   SUSPENDED_COMPANY_DETAIL,
   SUSPENDED_COMPANY_MESSAGE,
+  wasErrorNotified,
 } from "@/lib/api";
 
 const NETWORK_TITLE = "Error de conexion";
@@ -227,6 +228,25 @@ describe("api response interceptor", () => {
       expect(arg.supportDetail).not.toHaveProperty("status");
     });
 
+    // #764: sin conexion del navegador el fallo de red se anuncia como "Sin conexion" y sin
+    // datos de soporte (no hay nada que enviar a soporte si el dispositivo esta offline).
+    it("con navigator.onLine=false notifica Sin conexion sin supportDetail", async () => {
+      const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      try {
+        failNetwork();
+
+        await expect(api.get("/x")).rejects.toBeTruthy();
+
+        expect(notifier).toHaveBeenCalledTimes(1);
+        const arg = notifier.mock.calls[0][0];
+        expect(arg.title).toBe("Sin conexión");
+        expect(arg.description).toBe("Comprueba tu conexión a internet e inténtalo de nuevo.");
+        expect(arg.supportDetail).toBeUndefined();
+      } finally {
+        onLine.mockRestore();
+      }
+    });
+
     it("supportDetail de red solo contiene claves permitidas", async () => {
       failNetwork();
 
@@ -273,6 +293,46 @@ describe("api response interceptor", () => {
 
     expect(notifier).toHaveBeenCalledTimes(1);
     expect(notifier.mock.calls[0][0].supportDetail).toBeUndefined();
+  });
+
+  // #744: el aviso local de la pantalla no debe sustituir al del interceptor.
+  describe("marca de error ya notificado", () => {
+    const rejectionOf = (request: Promise<unknown>) => request.then(() => null, (error: unknown) => error);
+
+    it("marca el error que notifica, con respuesta y de red", async () => {
+      failWith(500, { detail: "boom" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(true);
+
+      failNetwork();
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(true);
+    });
+
+    it("no marca con meta.silent", async () => {
+      failWith(500, { detail: "boom" });
+
+      expect(wasErrorNotified(await rejectionOf(api.get("/x", { meta: { silent: true } })))).toBe(false);
+    });
+
+    it("no marca el 409 plan_limit_confirmation_required", async () => {
+      failWith(409, {
+        detail: "Superas los 10 monitores de tu plan",
+        plan_limit: { code: "plan_limit_confirmation_required", plan: "pista_verde", role: "worker" },
+      });
+
+      expect(wasErrorNotified(await rejectionOf(api.post("/x", {})))).toBe(false);
+    });
+
+    it("no marca un status sin aviso, sin notificador ni valores que no son errores", async () => {
+      failWith(400, { detail: "x" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(false);
+
+      setErrorNotifier(null);
+      failWith(500, { detail: "boom" });
+      expect(wasErrorNotified(await rejectionOf(api.get("/x")))).toBe(false);
+
+      expect(wasErrorNotified(undefined)).toBe(false);
+      expect(wasErrorNotified("boom")).toBe(false);
+    });
   });
 
   // #288: el 409 de confirmacion de plan lo gestiona el dialogo (PlanLimitWarning), no el toast.
