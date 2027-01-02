@@ -15,6 +15,7 @@ import { PushInvitation } from "@/components/push/push-preferences";
 import { SwRegister } from "@/components/push/sw-register";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import { ViewAsBanner } from "@/components/view-as-banner";
+import { OfflineBanner } from "@/components/offline-banner";
 import { HelpButton } from "@/components/help/help-button";
 import { TutorialProvider } from "@/components/help/tutorial";
 import { BottomNav, type BottomNavItem } from "@/components/mobile/bottom-nav";
@@ -445,6 +446,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         {/* Issue #649: bloqueo del scroll del documento solo con el shell movil montado. */}
                         <LockDocumentScroll />
                         <MobileHeader title={mobileTitle} backHref={backHref} />
+                        <OfflineBanner />
                         <main
                             ref={mobileMainRef}
                             onFocusCapture={handleMobileFocusCapture}
@@ -509,6 +511,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                             isHelpPage && "min-h-0 overflow-hidden",
                         )}
                     >
+                        <OfflineBanner />
                         <ViewAsBanner />
                         {/* Issue #756: flecha de volver en escritorio, con el mismo destino que en movil. */}
                         {backHref && (
