@@ -348,7 +348,7 @@ export default function ProfilePage() {
             {/* Two-Factor Authentication Section */}
             <TwoFactorCard />
 
-            {/* Notificaciones push (issue #96); sin escritura en ver como (#517, R-ACC-47, R-ACC-101) */}
+            {/* Notificaciones push (issue #96); sin escritura en suplantacion (#517, R-ACC-66, R-ACC-101) */}
             {!user?.isReadOnlyView && (
               <Card>
                 <CardHeader>

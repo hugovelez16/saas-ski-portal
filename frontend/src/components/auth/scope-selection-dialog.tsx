@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCompanies, getMyCompanies } from "@/lib/api/companies";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Building2, User, ShieldCheck, Check } from "lucide-react";
+import { Building2, ShieldCheck, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getRoleLabel } from "@/lib/roles";
 import { NewOwnCompany, RenameActiveCompany } from "@/components/auth/own-company-forms";
@@ -36,11 +36,11 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
         ? allCompanies
         : allCompanies.filter((company: { isActive?: boolean }) => company.isActive !== false);
 
-    const handleSelect = async (companyId: string | null, viewAs?: 'manager' | 'worker') => {
+    const handleSelect = async (companyId: string | null) => {
         if (!isPlatformAdmin && companyId !== null && companyId === user?.activeCompanyId) {
             return;
         }
-        await switchScope(companyId, viewAs);
+        await switchScope(companyId);
         onOpenChange(false);
     };
 
@@ -51,7 +51,7 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                     <DialogTitle>Tus empresas</DialogTitle>
                     <DialogDescription>
                         {isPlatformAdmin
-                            ? "Como Administrador, puedes elegir cualquier empresa para gestionarla, verla en modo solo lectura como gestor o trabajador, o volver a la vista de administrador."
+                            ? "Como Administrador, puedes elegir cualquier empresa para gestionarla o volver a la vista de administrador."
                             : "Elige la empresa con la que quieres operar."}
                     </DialogDescription>
                 </DialogHeader>
@@ -91,8 +91,6 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                     ) : (
                         companies.map((company: any) => {
                             const isCurrentCompany = user?.activeCompanyId === company.id;
-                            const isReadOnlyManager = isCurrentCompany && user?.viewAs === 'manager';
-                            const isReadOnlyWorker = isCurrentCompany && user?.viewAs === 'worker';
 
                             return (
                                 <div key={company.id} className={cn(
@@ -116,53 +114,19 @@ export function ScopeSelectionDialog({ open, onOpenChange }: ScopeSelectionDialo
                                     </div>
 
                                     {isPlatformAdmin ? (
-                                        <div className="grid grid-cols-3 gap-2">
-                                            <Button
-                                                variant={isCurrentCompany && !user?.isReadOnlyView ? "default" : "outline"}
-                                                size="sm"
-                                                className="justify-start h-auto py-2"
-                                                onClick={() => handleSelect(company.id)}
-                                            >
-                                                <div className="flex flex-col items-start">
-                                                    <span className="text-xs font-semibold">Gestionar</span>
-                                                </div>
-                                                {isCurrentCompany && !user?.isReadOnlyView && (
-                                                    <Check className="ml-auto h-3 w-3" />
-                                                )}
-                                            </Button>
-
-                                            <Button
-                                                variant={isReadOnlyManager ? "default" : "outline"}
-                                                size="sm"
-                                                className="justify-start h-auto py-2"
-                                                onClick={() => handleSelect(company.id, 'manager')}
-                                            >
-                                                <ShieldCheck className="mr-2 h-4 w-4 opacity-70" />
-                                                <div className="flex flex-col items-start">
-                                                    <span className="text-xs font-semibold">Ver como gestor</span>
-                                                    <span className="text-[10px] opacity-70">Solo lectura</span>
-                                                </div>
-                                                {isReadOnlyManager && (
-                                                    <Check className="ml-auto h-3 w-3" />
-                                                )}
-                                            </Button>
-
-                                            <Button
-                                                variant={isReadOnlyWorker ? "default" : "outline"}
-                                                size="sm"
-                                                className="justify-start h-auto py-2"
-                                                onClick={() => handleSelect(company.id, 'worker')}
-                                            >
-                                                <User className="mr-2 h-4 w-4 opacity-70" />
-                                                <div className="flex flex-col items-start">
-                                                    <span className="text-xs font-semibold">Ver como trabajador</span>
-                                                    <span className="text-[10px] opacity-70">Solo lectura</span>
-                                                </div>
-                                                {isReadOnlyWorker && (
-                                                    <Check className="ml-auto h-3 w-3" />
-                                                )}
-                                            </Button>
-                                        </div>
+                                        <Button
+                                            variant={isCurrentCompany && !user?.isReadOnlyView ? "default" : "outline"}
+                                            size="sm"
+                                            className="w-full justify-start h-auto py-2"
+                                            onClick={() => handleSelect(company.id)}
+                                        >
+                                            <div className="flex flex-col items-start">
+                                                <span className="text-xs font-semibold">Gestionar</span>
+                                            </div>
+                                            {isCurrentCompany && !user?.isReadOnlyView && (
+                                                <Check className="ml-auto h-3 w-3" />
+                                            )}
+                                        </Button>
                                     ) : isCurrentCompany ? (
                                         <Button
                                             variant="default"

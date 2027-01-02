@@ -90,7 +90,7 @@ Como llegar: entrada "Ajustes" en el menu lateral del gestor; en movil, boton "M
 
 ## Administrador de plataforma
 
-Sin empresa activa (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador pasa a ver como gestor o trabajador, ve las pantallas de ese rol. Cada pantalla de administrador tiene su seccion abajo.
+Sin empresa activa (sin elegir empresa ni rol) el menu lateral muestra el grupo "Administración Plataforma". En movil la barra inferior lleva "Empresas", "Usuarios" y "Módulos", y el resto va en "Más". Si el administrador suplanta a un usuario, ve las pantallas de ese usuario en solo lectura. Cada pantalla de administrador tiene su seccion abajo.
 
 ### Gestion de empresas (ruta /admin/companies)
 

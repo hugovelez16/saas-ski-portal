@@ -244,7 +244,6 @@ async def switch_scope(
     result = await use_case.execute(
         user=_to_domain_user(current_user),
         company_id=str(data.company_id) if data.company_id is not None else None,
-        view_as=data.view_as,
         token_scope=getattr(current_user, "token_scope", None),
         token_exp=getattr(current_user, "token_exp", None),
         admin_user_id=getattr(current_user, "admin_user_id", None),

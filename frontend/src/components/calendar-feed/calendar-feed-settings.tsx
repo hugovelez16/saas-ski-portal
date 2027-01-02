@@ -51,7 +51,7 @@ export function CalendarFeedSettings({ companyName }: { companyName?: string | n
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
 
   const companyId = user?.activeCompanyId ?? null;
-  const soloLectura = Boolean(user?.isImpersonated || user?.viewAs);
+  const soloLectura = Boolean(user?.isImpersonated);
   const puedeGestionar = companyId !== null && !soloLectura;
   const claveEstado = ["calendar-feed", companyId] as const;
   const url = companyId !== null && urlGenerada?.companyId === companyId ? urlGenerada.url : null;

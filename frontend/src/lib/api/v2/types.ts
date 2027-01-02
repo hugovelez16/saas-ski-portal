@@ -108,7 +108,7 @@ export interface CompanyFullWithMembers extends CompanyFull {
     members?: CompanyMemberV2[];
 }
 
-/** Vista reducida (worker, manager y PA en "ver como"): no expone settings ni platform_settings (R-ACC-55). */
+/** Vista reducida (worker y manager): no expone settings ni platform_settings (R-ACC-55). */
 export interface CompanyReduced {
     id: string;
     name: string;

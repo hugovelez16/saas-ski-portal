@@ -34,7 +34,6 @@ MSG_NO_ACTIVE_MEMBER = "El usuario no tiene una membresia activa en esta empresa
 MSG_CHANGE_OWNER = "No se puede cambiar la empresa ni el usuario de un turno"
 MSG_COMPANY_REQUIRED = "company_id es obligatorio"
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
-MSG_VIEW_AS_READONLY_FRAGMENT = "solo lectura"
 
 PA_CLAIMS = {"is_admin": True}
 MANAGER_CLAIMS = {"role": "manager"}
@@ -251,12 +250,13 @@ def test_t2_worker_cannot_delete_log_in_managed_company(client, db):
 
 
 @pytest.mark.parametrize("method", ["post", "put", "delete"])
-def test_t2_pa_in_view_as_worker_is_read_only_in_managed_company(client, db, method):
+def test_t2_impersonated_manager_is_read_only_in_managed_company(client, db, method):
     company = make_company(db, is_managed=True)
+    manager = _member(db, company, role="manager")
     worker = _member(db, company)
     log = make_work_log(db, worker, company, net_amount=40.0)
     pa = make_user(db, role="admin")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
+    as_user(client, manager, company, scope="impersonated", claims={"admin_user_id": str(pa.id)})
 
     if method == "post":
         resp = client.post("/v2/work-logs", json=_body(worker, company))
@@ -266,7 +266,7 @@ def test_t2_pa_in_view_as_worker_is_read_only_in_managed_company(client, db, met
         resp = client.delete(f"/v2/work-logs/{log.id}")
 
     assert resp.status_code == 403, resp.text
-    assert MSG_VIEW_AS_READONLY_FRAGMENT in resp.json()["detail"]
+    assert resp.json()["detail"] == access_policy.MSG_IMPERSONATION_READONLY
     stored = _stored(db, log.id)
     assert stored is not None
     assert stored.net_amount == 40.0

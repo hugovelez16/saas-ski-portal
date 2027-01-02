@@ -351,22 +351,7 @@ def test_suspended_company_blocks_manager_and_allows_platform_admin(client, db, 
     assert allowed.json()["totals"]["logs_count"] == 4
 
 
-def test_platform_admin_in_view_as_worker_is_treated_as_worker(client, db, small):
-    pa = make_user(db, role="admin")
-    as_user(client, pa, small.company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = _get_summary(client, company_id=small.company.id)
-
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert all(u["user_id"] == str(pa.id) for u in body["by_user"])
-    assert body["totals"]["logs_count"] == 0
-
-    foreign = _get_summary(client, company_id=small.company.id, user_id=small.worker_a.id)
-    assert foreign.status_code == 403, foreign.text
-
-
-def test_platform_admin_without_view_as_sees_whole_company(client, db, small):
+def test_platform_admin_sees_whole_company(client, db, small):
     pa = make_user(db, role="admin")
     as_user(client, pa, small.company, claims=PA_CLAIMS)
 

@@ -294,7 +294,8 @@ escribir como el usuario.
 - **Decision (2026-11-22):** solo suplantacion de solo lectura (10 min,
   auditada, con banner) y usuarios demo manager y worker por empresa de
   prueba; se elimina `view_as`. Reglas: R-ACC-44 a R-ACC-49 y R-ACC-53
-  retiradas; R-ACC-66 a R-ACC-69 nuevas.
+  retiradas; R-ACC-66 a R-ACC-69 nuevas. #440 mantuvo "ver como" un tiempo y
+  #490 (2027-01-02) lo retira del codigo.
 
 ### P5. Quien concede el rol de PA
 

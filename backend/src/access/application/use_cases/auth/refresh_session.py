@@ -47,16 +47,13 @@ class RefreshSessionUseCase:
             raise AuthenticationException("Una sesion impersonada no se puede renovar")
 
         raw_cid = payload.company_id
-        raw_view_as = payload.view_as
         if user.is_platform_admin and raw_cid and await self.company_repo.get_by_id(raw_cid) is None:
             raw_cid = None
-            raw_view_as = None
 
         new_access_token, new_refresh_token = self.token_service.generate_user_tokens(
             user.id,
             company_id=raw_cid,
             scope=payload.scope,
-            view_as=raw_view_as,
         )
         access_max_age = self.token_service.access_token_max_age_seconds()
         if await self.session_repo.rotate_in_place(refresh_token=refresh_token, new_refresh_token=new_refresh_token):

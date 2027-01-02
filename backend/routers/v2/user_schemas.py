@@ -34,7 +34,6 @@ class UserOut(V2Model):
     is_platform_admin: bool = False
     active_company_id: UUID | None = None
     active_role: str | None = None
-    view_as: str | None = None
     is_read_only_view: bool = False
     created_at: datetime | None = None
 

@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // Issue #516: el boton "Añadir Registro" de la tarjeta de hoy debe abrir
-// ManagerAddWorkLogDialog; en modo solo lectura (R-ACC-47) no se ofrece.
+// ManagerAddWorkLogDialog; en modo solo lectura (R-ACC-66) no se ofrece.
 
 const authMock = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,

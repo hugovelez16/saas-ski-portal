@@ -3,8 +3,8 @@
 Rutas: GET y PUT /v2/companies/{company_id}/notification-settings.
 
 Reglas: #97 (criterio 6: lectura y escritura para manager y PA, worker 403, manager de otra empresa 403/404,
-"ver como" 403, cada cambio deja fila en audit_logs; criterio 5: plantillas por kind renderizadas, 422 con
-variable fuera de lista o con importes), R-AUD-01 (auditoria de cada cambio), R-ACC-47 (en "ver como" no hay
+cada cambio deja fila en audit_logs; criterio 5: plantillas por kind renderizadas, 422 con
+variable fuera de lista o con importes), R-AUD-01 (auditoria de cada cambio), R-ACC-66 (en suplantacion no hay
 escritura), ADR-0004 (aislamiento multiempresa), ADR-0008 (cuerpos y respuestas en snake_case).
 
 Las pruebas de plantillas del dominio (validate_templates, render_template) son puras y no usan BD.
@@ -23,7 +23,6 @@ from src.shared.domain.domain_exceptions import ValidationDomainException
 from tests.factories import as_user, make_company, make_member, make_user
 
 PA_CLAIMS = {"is_admin": True}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 AUDIT_ACTION = "notification_settings.updated"
 KINDS = ("work_log_assigned", "work_log_changed", "work_log_cancelled")
 
@@ -181,16 +180,14 @@ def test_manager_de_otra_empresa_recibe_403_o_404(client, db, world, method):
     assert _audit_rows(db, company.id) == []
 
 
-@pytest.mark.parametrize("method", ["get", "put"], ids=["get", "put"])
-def test_ver_como_recibe_403(client, db, world, method):
-    """#97 (6) / R-ACC-47: en modo "ver como" el PA no lee ni escribe los ajustes (403)."""
+def test_suplantacion_recibe_403_en_put(client, db, world):
+    """#97 (6) / R-ACC-66: en suplantacion de un manager no se escriben los ajustes (403)."""
     company = world["company"]
-    as_user(client, world["pa"], company, claims=VIEW_AS_MANAGER)
+    as_user(
+        client, world["manager"], company, scope="impersonated", claims={"admin_user_id": str(world["pa"].id)}
+    )
 
-    if method == "get":
-        resp = client.get(_base(company.id))
-    else:
-        resp = client.put(_base(company.id), json=_payload())
+    resp = client.put(_base(company.id), json=_payload())
 
     assert resp.status_code == 403, resp.text
     assert _audit_rows(db, company.id) == []

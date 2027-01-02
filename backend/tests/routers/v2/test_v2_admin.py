@@ -43,15 +43,13 @@ def world(db):
         ("PATCH", lambda w: f"/v2/admin/support-reports/{uuid.uuid4()}"),
     ],
 )
-@pytest.mark.parametrize("actor", ["worker", "manager", "pa_view_as_manager"])
+@pytest.mark.parametrize("actor", ["worker", "manager"])
 def test_v2_admin_router_rejects_non_acting_pa_with_403(client, world, method, path_fn, actor):
     """R-ACC-25, R-ACC-50: solo el PA actuando accede a /v2/admin/... y a la suplantacion."""
     if actor == "worker":
         as_user(client, world.worker, world.company)
-    elif actor == "manager":
-        as_user(client, world.manager, world.company)
     else:
-        as_user(client, world.pa, world.company, claims={"view_as": "manager"})
+        as_user(client, world.manager, world.company)
 
     resp = client.request(method, path_fn(world))
 

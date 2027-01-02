@@ -33,20 +33,9 @@ describe('useModules con platform admin', () => {
         mockedGetMyModules.mockResolvedValue([]);
     });
 
-    // R-ACC-26 / "ver como": el PA en modo manager accede a los modulos como el manager de la empresa,
-    // no con el bypass de platform admin.
-    it('platform admin en ver como manager no tiene modulos que no tenga la empresa', async () => {
-        authState.user = { ...baseUser, activeRole: 'manager', viewAs: 'manager', isReadOnlyView: true };
-        const { result } = renderHook(() => useModules(), { wrapper: makeWrapper() });
-
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(mockedGetMyModules).toHaveBeenCalledWith('c1');
-        expect(result.current.hasModule('x')).toBe(false);
-    });
-
-    // R-ACC-26: sin "ver como" el platform admin conserva el acceso total a modulos (sin cambios)
-    it('platform admin sin viewAs tiene acceso a cualquier modulo', async () => {
-        authState.user = { ...baseUser, viewAs: null };
+    // R-ACC-26: el platform admin tiene acceso total a modulos
+    it('platform admin tiene acceso a cualquier modulo', async () => {
+        authState.user = { ...baseUser };
         const { result } = renderHook(() => useModules(), { wrapper: makeWrapper() });
 
         await waitFor(() => expect(result.current.isLoading).toBe(false));

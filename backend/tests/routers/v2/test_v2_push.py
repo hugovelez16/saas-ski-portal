@@ -166,11 +166,16 @@ def test_listado_con_usuario_inactivo_devuelve_401(client, db, world):
     assert "p256dh" not in resp.text
 
 
-# ---------------------------------------------------------------- 403 "ver como"
+# ---------------------------------------------------------------- 403 suplantacion
 
-def test_alta_en_ver_como_devuelve_403_y_no_guarda(client, db, world):
-    """R-ACC-47, Issue #96, criterio 1: en modo 'ver como' (solo lectura) el alta de suscripcion esta prohibida."""
-    as_user(client, world.pa, world.company, claims={"view_as": "manager"})
+
+def _impersonate(client, world):
+    as_user(client, world.worker, world.company, scope="impersonated", claims={"admin_user_id": str(world.pa.id)})
+
+
+def test_alta_en_suplantacion_devuelve_403_y_no_guarda(client, db, world):
+    """R-ACC-66, Issue #96, criterio 1: en suplantacion (solo lectura) el alta de suscripcion esta prohibida."""
+    _impersonate(client, world)
 
     resp = client.post(SUBSCRIPTIONS, json=_body())
 
@@ -178,10 +183,10 @@ def test_alta_en_ver_como_devuelve_403_y_no_guarda(client, db, world):
     assert db.query(models.PushSubscription).count() == 0
 
 
-def test_baja_en_ver_como_devuelve_403_y_no_borra(client, db, world):
-    """R-ACC-47, Issue #96, criterio 1: en modo 'ver como' la baja de suscripcion esta prohibida."""
-    row = _insert(db, world.pa)
-    as_user(client, world.pa, world.company, claims={"view_as": "manager"})
+def test_baja_en_suplantacion_devuelve_403_y_no_borra(client, db, world):
+    """R-ACC-66, Issue #96, criterio 1: en suplantacion la baja de suscripcion esta prohibida."""
+    row = _insert(db, world.worker)
+    _impersonate(client, world)
 
     resp = client.delete(f"{SUBSCRIPTIONS}/{row.id}")
 
@@ -189,10 +194,10 @@ def test_baja_en_ver_como_devuelve_403_y_no_borra(client, db, world):
     assert db.query(models.PushSubscription).filter_by(id=row.id).count() == 1
 
 
-def test_envio_de_prueba_en_ver_como_devuelve_403_y_no_envia(client, db, world, sender):
-    """R-ACC-47, Issue #96, criterio 1: en modo 'ver como' el envio de prueba (escritura con efectos) esta prohibido."""
-    _insert(db, world.pa)
-    as_user(client, world.pa, world.company, claims={"view_as": "manager"})
+def test_envio_de_prueba_en_suplantacion_devuelve_403_y_no_envia(client, db, world, sender):
+    """R-ACC-66, Issue #96, criterio 1: en suplantacion el envio de prueba (escritura con efectos) esta prohibido."""
+    _insert(db, world.worker)
+    _impersonate(client, world)
 
     resp = client.post(TEST_PUSH)
 

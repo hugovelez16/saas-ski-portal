@@ -216,23 +216,6 @@ def test_suplantacion_no_bloqueada_por_flag_del_suplantado(client, db, empresa):
     assert escritura.json()["detail"] == MSG_SUPLANTACION_SOLO_LECTURA
 
 
-# R-ACC-107 y R-ACC-47: "ver como" sigue en solo lectura; el PA sale cerrando sesion.
-def test_ver_como_con_flag_no_cambia_contrasena_pero_puede_cerrar_sesion(client, db, empresa):
-    pa = _usuario_con_flag(db, role="admin")
-    as_user(client, pa, empresa, claims={"view_as": "worker"})
-
-    cambio = client.post(
-        "/v2/me/change-password",
-        json={"current_password": _password(), "new_password": _password()},
-    )
-    lectura = client.get("/v2/work-logs")
-    salida = client.post("/v2/auth/logout")
-
-    assert cambio.status_code == 403, cambio.text
-    assert lectura.json()["detail"] == MSG_CAMBIO_CONTRASENA
-    assert salida.status_code == 200, salida.text
-
-
 # R-ACC-107: prueba unitaria de la guarda. La importacion va dentro de cada test para no romper la coleccion.
 @pytest.mark.parametrize(
     ("ruta", "metodo"),

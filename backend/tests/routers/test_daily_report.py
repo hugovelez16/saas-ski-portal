@@ -134,34 +134,6 @@ def test_pa_acting_gets_amount_keys_without_module(client, db):
         assert key in logs[0]
 
 
-def test_pa_view_as_worker_gets_no_amount_keys(client, db):
-    company, _, worker, _ = _setup(db)
-    make_work_log(db, worker, company, start_date=DAY, net_amount=77.7)
-    pa = make_user(db, role="admin")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.get(_url(company), params={"date": DAY.isoformat()})
-
-    assert resp.status_code == 200, resp.text
-    assert len(resp.json()["logs"]) == 1
-    assert "net_amount" not in resp.text
-    assert "gross_amount" not in resp.text
-    assert "77.7" not in resp.text
-
-
-def test_pa_view_as_manager_gets_amount_keys(client, db):
-    company, _, worker, _ = _setup(db)
-    make_work_log(db, worker, company, start_date=DAY)
-    pa = make_user(db, role="admin")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = client.get(_url(company), params={"date": DAY.isoformat()})
-
-    assert resp.status_code == 200, resp.text
-    for key in AMOUNT_KEYS:
-        assert key in resp.json()["logs"][0]
-
-
 def test_worker_without_module_is_forbidden(client, db):
     # R-MOD-14: sin modulo worker_daily_report el worker recibe 403 en el parte diario
     company, _, worker, _ = _setup(db, subscribed=False)

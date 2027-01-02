@@ -1,5 +1,5 @@
 """
-Pruebas HTTP de la politica de acceso a empresas (PR-03): modo "ver como", aislamiento entre
+Pruebas HTTP de la politica de acceso a empresas (PR-03): aislamiento entre
 empresas, empresa suspendida, efecto inmediato de cambios de membresia, Redis caido, rol y
 platform admin leidos de BD, caducidad de token y limites de paginacion.
 
@@ -21,7 +21,6 @@ MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
 MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 MSG_FORBIDDEN = "No tienes permisos para esta accion"
-MSG_VIEW_AS_READONLY_FRAGMENT = "solo lectura"
 
 PA_CLAIMS = {"is_admin": True}
 MANAGER_CLAIMS = {"role": "manager"}
@@ -41,133 +40,10 @@ def _work_log_body(user, company):
     }
 
 
-# --- Modo "ver como" (view_as) del platform admin ---
+# --- Contexto del platform admin ---
 
 
-def test_view_as_worker_pa_cannot_create_work_log_with_read_only_message(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    worker = make_user(db)
-    make_member(db, worker, company, role="worker")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
-
-    # PR-03: los metodos no seguros se rechazan en modo "ver como" con MSG_VIEW_AS_READONLY.
-    assert resp.status_code == 403, resp.text
-    assert MSG_VIEW_AS_READONLY_FRAGMENT in resp.json()["detail"]
-
-
-def test_view_as_worker_pa_cannot_list_users(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.get("/v2/admin/users")
-
-    # PR-03: GET /v2/admin/users es solo PA; con "ver como" activo se rechaza (require_platform_admin).
-    assert resp.status_code == 403, resp.text
-
-
-def test_view_as_pa_can_switch_scope(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.post("/v2/auth/switch-scope", json={})
-
-    assert resp.status_code == 200, resp.text
-
-
-def test_view_as_pa_can_logout(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.post("/v2/auth/logout")
-
-    assert resp.status_code == 200, resp.text
-
-
-def test_view_as_manager_pa_can_read_dashboard_summary(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = client.get(f"/v2/companies/{company.id}/dashboard-summary")
-
-    assert resp.status_code == 200, resp.text
-
-
-@pytest.mark.postgres
-def test_view_as_manager_pa_can_read_billing_summary(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = client.get(
-        "/v2/work-logs/billing-summary",
-        params={"company_id": str(company.id), "start_date": "2026-01-01", "end_date": "2026-01-31"},
-    )
-
-    assert resp.status_code == 200, resp.text
-
-
-def test_view_as_manager_pa_cannot_create_work_log(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    worker = make_user(db)
-    make_member(db, worker, company, role="worker")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
-
-    assert resp.status_code == 403, resp.text
-    assert MSG_VIEW_AS_READONLY_FRAGMENT in resp.json()["detail"]
-
-
-def test_view_as_manager_pa_cannot_delete_work_log(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    worker = make_user(db)
-    make_member(db, worker, company, role="worker")
-    work_log = make_work_log(db, worker, company)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = client.delete(f"/v2/work-logs/{work_log.id}")
-
-    assert resp.status_code == 403, resp.text
-    assert db.query(models.WorkLog).filter_by(id=work_log.id).count() == 1
-
-
-def test_view_as_claim_ignored_for_non_platform_admin_manager_can_write(client, db):
-    company = make_company(db)
-    manager = make_user(db)
-    make_member(db, manager, company, role="manager")
-    as_user(client, manager, company, claims={**MANAGER_CLAIMS, "view_as": "worker"})
-
-    resp = client.post("/v2/work-logs", json=_work_log_body(manager, company))
-
-    assert resp.status_code == 201, resp.text
-
-
-def test_users_me_reports_view_as_worker_as_read_only(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-
-    resp = client.get("/v2/me")
-
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    # PR-03: /v2/me expone el modo "ver como" (campos nuevos en UserOut).
-    assert body["view_as"] == "worker"
-    assert body["is_read_only_view"] is True
-    assert body["active_role"] == "worker"
-    assert body["is_platform_admin"] is True
-
-
-def test_users_me_pa_without_view_as_has_null_active_role(client, db):
+def test_users_me_pa_has_null_active_role(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     as_user(client, pa, company, claims=PA_CLAIMS)
@@ -176,7 +52,7 @@ def test_users_me_pa_without_view_as_has_null_active_role(client, db):
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    # PR-03: PA con cid y sin view_as no tiene rol activo.
+    # PR-03: PA con cid no tiene rol activo.
     assert body["active_role"] is None
     assert body["is_platform_admin"] is True
 

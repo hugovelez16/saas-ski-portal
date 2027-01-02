@@ -41,7 +41,8 @@ describe("ScopeSelectionDialog", () => {
     vi.clearAllMocks();
   });
 
-  it("muestra tres botones por empresa al PA y envia el ambito elegido", async () => {
+  // #490: el modo "ver como" se retira; el PA solo dispone de "Gestionar".
+  it("el PA solo ve el boton Gestionar por empresa, sin ver como, y llama a switchScope con el companyId", async () => {
     authState.user = {
       id: "admin1",
       email: "admin@b.c",
@@ -59,23 +60,15 @@ describe("ScopeSelectionDialog", () => {
     await waitFor(() => expect(screen.getByText("Querkus")).toBeTruthy());
     expect(apiGet).toHaveBeenCalledWith("/v2/companies", { params: { limit: 2000 } });
 
+    expect(screen.queryByRole("button", { name: /Ver como/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Gestionar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ver como gestor/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ver como trabajador/ })).toBeTruthy();
-    expect(screen.getAllByText("Solo lectura")).toHaveLength(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ver como trabajador/ }));
-    expect(switchScope).toHaveBeenCalledTimes(1);
-    expect(switchScope.mock.calls[0][0]).toBe("c1");
-    expect(switchScope.mock.calls[0][1]).toBe("worker");
-
-    fireEvent.click(screen.getByRole("button", { name: /Ver como gestor/ }));
-    expect(switchScope.mock.calls[1][0]).toBe("c1");
-    expect(switchScope.mock.calls[1][1]).toBe("manager");
+    const description = screen.getByText(/Como Administrador/);
+    expect(description.textContent).not.toMatch(/solo lectura/i);
 
     fireEvent.click(screen.getByRole("button", { name: "Gestionar" }));
-    expect(switchScope.mock.calls[2][0]).toBe("c1");
-    expect(switchScope.mock.calls[2][1]).toBeUndefined();
+    expect(switchScope).toHaveBeenCalledTimes(1);
+    expect(switchScope).toHaveBeenCalledWith("c1");
   });
 
   it("marca la empresa activa sin Entrar y permite entrar en otra empresa", async () => {
@@ -119,7 +112,7 @@ describe("ScopeSelectionDialog", () => {
 
     fireEvent.click(entrar[0]);
     expect(switchScope).toHaveBeenCalledTimes(1);
-    expect(switchScope).toHaveBeenCalledWith("c2", undefined);
+    expect(switchScope).toHaveBeenCalledWith("c2");
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 

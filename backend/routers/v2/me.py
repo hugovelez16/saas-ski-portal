@@ -29,7 +29,6 @@ async def read_me(
 ):
     is_impersonated = _is_impersonated(token)
     flags = await use_case.execute(user_id=str(current_user.id))
-    view_as = getattr(current_user, "view_as", None)
     return user_schemas.user_out(
         current_user,
         is_manager=flags.is_manager,
@@ -38,8 +37,7 @@ async def read_me(
         is_platform_admin=getattr(current_user, "is_platform_admin", False),
         active_company_id=getattr(current_user, "active_company_id", None),
         active_role=getattr(current_user, "active_role", None),
-        view_as=view_as,
-        is_read_only_view=bool(view_as) or is_impersonated,
+        is_read_only_view=is_impersonated,
     )
 
 

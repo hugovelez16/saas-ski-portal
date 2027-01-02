@@ -4,7 +4,7 @@ Rutas: GET y PUT /v2/companies/{company_id}/push-preferences/me.
 
 Reglas: #99 (contrato API: GET sin fila devuelve defaults sin crearla; PUT guarda; consent_at al activar y
 consent_revoked_at al desactivar conservando consent_at; quiet_hours mal formada o con zona invalida -> 422;
-cuerpo con user_id -> 422 porque el usuario sale del token), R-ACC-47 (en "ver como" el PUT responde 403),
+cuerpo con user_id -> 422 porque el usuario sale del token), R-ACC-66 (en suplantacion el PUT responde 403),
 ADR-0004 (aislamiento multiempresa: usuario sin membresia o de otra empresa -> 403).
 """
 
@@ -14,7 +14,6 @@ import pytest
 from tests.factories import as_user, make_company, make_member, make_user
 
 WORKER_CLAIMS = {"role": "worker"}
-VIEW_AS_WORKER = {"view_as": "worker"}
 DEFAULTS = {
     "push_enabled": False,
     "push_work_logs": True,
@@ -156,15 +155,17 @@ def test_sin_token_recibe_401(client, db, world):
     assert _rows(db, world["company"].id, world["worker"].id) == []
 
 
-def test_ver_como_recibe_403_en_put(client, db, world):
-    """R-ACC-47 / #99 API: en modo "ver como" el PUT responde 403 y no guarda ni crea fila."""
+def test_suplantacion_recibe_403_en_put(client, db, world):
+    """R-ACC-66 / #99 API: en suplantacion el PUT responde 403 y no guarda ni crea fila."""
     company = world["company"]
-    as_user(client, world["pa"], company, claims=VIEW_AS_WORKER)
+    as_user(
+        client, world["worker"], company, scope="impersonated", claims={"admin_user_id": str(world["pa"].id)}
+    )
 
     resp = client.put(_base(company.id), json=_payload())
 
     assert resp.status_code == 403, resp.text
-    assert _rows(db, company.id, world["pa"].id) == []
+    assert _rows(db, company.id, world["worker"].id) == []
 
 
 @pytest.mark.parametrize("method", ["get", "put"], ids=["get", "put"])

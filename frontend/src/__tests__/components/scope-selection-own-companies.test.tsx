@@ -110,7 +110,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       expect(screen.getByText("Elige la empresa con la que quieres operar.")).toBeTruthy();
     });
 
-    it("la descripcion del admin explica gestionar, ver en solo lectura o volver a administrador", async () => {
+    it("la descripcion del admin explica gestionar o volver a administrador", async () => {
       authState.user = adminUser();
 
       renderDialog();
@@ -119,7 +119,7 @@ describe("ScopeSelectionDialog - trabajos propios (#495)", () => {
       await flush();
       expect(
         screen.getByText(
-          "Como Administrador, puedes elegir cualquier empresa para gestionarla, verla en modo solo lectura como gestor o trabajador, o volver a la vista de administrador."
+          "Como Administrador, puedes elegir cualquier empresa para gestionarla o volver a la vista de administrador."
         )
       ).toBeTruthy();
     });

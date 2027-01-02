@@ -25,7 +25,6 @@ from src.shared.domain.domain_exceptions import (
     BadRequestException,
     EntityNotFoundException,
     UnauthorizedDomainActionException,
-    ValidationDomainException,
 )
 
 
@@ -294,7 +293,7 @@ class _FakeTokenService(TokenServicePort):
         return _tok("prov")
 
     def generate_user_tokens(
-        self, user_id: str, *, company_id=None, scope=None, force_none=False, view_as=None
+        self, user_id: str, *, company_id=None, scope=None, force_none=False
     ) -> tuple[str, str]:
         self.generated_calls.append(
             {
@@ -302,7 +301,6 @@ class _FakeTokenService(TokenServicePort):
                 "company_id": company_id,
                 "scope": scope,
                 "force_none": force_none,
-                "view_as": view_as,
             }
         )
         return _tok("acc"), _tok("ref")
@@ -403,7 +401,6 @@ async def test_switch_scope_member_success_rotates_session_and_keeps_device_name
     result = await uc.execute(
         user=_make_user("u-1"),
         company_id="c-1",
-        view_as=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -417,7 +414,7 @@ async def test_switch_scope_member_success_rotates_session_and_keeps_device_name
     new_session = session_repo.by_token[result.refresh_token]
     assert new_session.device_name == "Firefox"
     assert tokens.generated_calls == [
-        {"user_id": "u-1", "company_id": "c-1", "scope": "full", "force_none": False, "view_as": None}
+        {"user_id": "u-1", "company_id": "c-1", "scope": "full", "force_none": False}
     ]
 
 
@@ -437,7 +434,6 @@ async def test_switch_scope_rotates_own_session_with_a_single_repository_call():
     result = await uc.execute(
         user=_make_user("u-1"),
         company_id="c-1",
-        view_as=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -479,7 +475,6 @@ async def test_switch_scope_rotate_drops_old_refresh_when_not_own_session(old_se
     result = await uc.execute(
         user=_make_user("u-1"),
         company_id="c-1",
-        view_as=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -512,7 +507,6 @@ async def test_switch_scope_does_not_revoke_foreign_refresh_session():
     result = await uc.execute(
         user=_make_user("u-1"),
         company_id="c-1",
-        view_as=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -530,7 +524,6 @@ async def test_switch_scope_does_not_revoke_foreign_refresh_session():
     ("scenario", "expected_exc", "expected_msg"),
     [
         ("no_company_id", BadRequestException, "company_id is required"),
-        ("view_as", UnauthorizedDomainActionException, "Solo el administrador de la plataforma puede usar 'ver como'"),
         ("missing_company", UnauthorizedDomainActionException, access_policy.MSG_NO_ACCESS),
         ("no_membership", UnauthorizedDomainActionException, access_policy.MSG_NO_ACCESS),
         ("inactive_membership", UnauthorizedDomainActionException, access_policy.MSG_NO_ACCESS),
@@ -550,19 +543,15 @@ async def test_switch_scope_member_rejections(scenario, expected_exc, expected_m
 
     cid_map = {
         "no_company_id": None,
-        "view_as": "c-ok",
         "missing_company": "c-missing",
         "no_membership": "c-ok",
         "inactive_membership": "c-inact",
         "suspended_company": "c-susp",
     }
-    view_as = "worker" if scenario == "view_as" else None
-
     with pytest.raises(expected_exc) as exc_info:
         await uc.execute(
             user=_make_user("u-1"),
             company_id=cid_map[scenario],
-            view_as=view_as,
             token_scope="full",
             token_exp=None,
             admin_user_id=None,
@@ -585,7 +574,6 @@ async def test_switch_scope_platform_admin_branches():
     await uc.execute(
         user=pa,
         company_id=None,
-        view_as=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -595,24 +583,10 @@ async def test_switch_scope_platform_admin_branches():
     )
     assert tokens.generated_calls[-1]["force_none"] is True
 
-    with pytest.raises(ValidationDomainException):
-        await uc.execute(
-            user=pa,
-            company_id=None,
-            view_as="worker",
-            token_scope="full",
-            token_exp=None,
-            admin_user_id=None,
-            old_refresh_token=None,
-            device_name=None,
-            ip_address=None,
-        )
-
     with pytest.raises(EntityNotFoundException):
         await uc.execute(
             user=pa,
             company_id="c-missing",
-            view_as=None,
             token_scope="full",
             token_exp=None,
             admin_user_id=None,
@@ -624,7 +598,6 @@ async def test_switch_scope_platform_admin_branches():
     await uc.execute(
         user=pa,
         company_id="c-susp",
-        view_as="worker",
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
@@ -637,7 +610,6 @@ async def test_switch_scope_platform_admin_branches():
         "company_id": "c-susp",
         "scope": "full",
         "force_none": False,
-        "view_as": "worker",
     }
 
 
@@ -655,7 +627,6 @@ async def test_switch_scope_impersonated_preserves_expiration_and_requires_claim
         await uc.execute(
             user=_make_user("u-1"),
             company_id="c-1",
-            view_as=None,
             token_scope="impersonated",
             token_exp=None,
             admin_user_id="pa-1",
@@ -668,7 +639,6 @@ async def test_switch_scope_impersonated_preserves_expiration_and_requires_claim
     result = await uc.execute(
         user=_make_user("u-1"),
         company_id="c-1",
-        view_as=None,
         token_scope="impersonated",
         token_exp=future_exp,
         admin_user_id="pa-1",

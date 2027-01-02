@@ -16,7 +16,6 @@ from src.shared.domain.domain_exceptions import (
     BadRequestException,
     EntityNotFoundException,
     UnauthorizedDomainActionException,
-    ValidationDomainException,
 )
 
 
@@ -33,11 +32,7 @@ class SwitchScopeUseCase:
         self.session_repo = session_repo
         self.token_service = token_service
 
-    async def _validate_member_switch(
-        self, *, user_id: str, company_id: Optional[str], view_as: Optional[str]
-    ) -> None:
-        if view_as is not None:
-            raise UnauthorizedDomainActionException("Solo el administrador de la plataforma puede usar 'ver como'")
+    async def _validate_member_switch(self, *, user_id: str, company_id: Optional[str]) -> None:
         if company_id is None:
             raise BadRequestException("company_id is required")
 
@@ -50,24 +45,19 @@ class SwitchScopeUseCase:
             raise UnauthorizedDomainActionException(access_policy.MSG_SUSPENDED)
 
     async def _platform_admin_tokens(
-        self, user_id: str, company_id: Optional[str], view_as: Optional[str], token_scope: Optional[str]
+        self, user_id: str, company_id: Optional[str], token_scope: Optional[str]
     ) -> tuple[str, str]:
         if company_id is None:
-            if view_as is not None:
-                raise ValidationDomainException("view_as requires company_id")
             return self.token_service.generate_user_tokens(user_id, force_none=True, scope=token_scope)
         if await self.company_repo.get_by_id(company_id) is None:
             raise EntityNotFoundException("Empresa no encontrada")
-        return self.token_service.generate_user_tokens(
-            user_id, company_id=company_id, scope=token_scope, view_as=view_as
-        )
+        return self.token_service.generate_user_tokens(user_id, company_id=company_id, scope=token_scope)
 
     async def execute(
         self,
         *,
         user: User,
         company_id: Optional[str],
-        view_as: Optional[str],
         token_scope: Optional[str],
         token_exp: Optional[float | int],
         admin_user_id: Optional[str],
@@ -78,7 +68,7 @@ class SwitchScopeUseCase:
         access_max_age = self.token_service.access_token_max_age_seconds()
 
         if token_scope == "impersonated":
-            await self._validate_member_switch(user_id=user.id, company_id=company_id, view_as=view_as)
+            await self._validate_member_switch(user_id=user.id, company_id=company_id)
             if token_exp is None or not admin_user_id:
                 raise AuthenticationException("Could not validate credentials")
             access_token, refresh_token, access_max_age = self.token_service.create_impersonation_tokens(
@@ -89,9 +79,9 @@ class SwitchScopeUseCase:
                 resolve_company=False,
             )
         elif user.is_platform_admin:
-            access_token, refresh_token = await self._platform_admin_tokens(user.id, company_id, view_as, token_scope)
+            access_token, refresh_token = await self._platform_admin_tokens(user.id, company_id, token_scope)
         else:
-            await self._validate_member_switch(user_id=user.id, company_id=company_id, view_as=view_as)
+            await self._validate_member_switch(user_id=user.id, company_id=company_id)
             access_token, refresh_token = self.token_service.generate_user_tokens(
                 user.id, company_id=company_id, scope=token_scope
             )

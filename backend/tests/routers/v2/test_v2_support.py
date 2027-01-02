@@ -1,6 +1,6 @@
 """Pruebas HTTP de `POST /v2/support/reports` (issue #59).
 
-Reglas: autenticacion obligatoria, bloqueo de "ver como", validacion del cuerpo (maximos, claves
+Reglas: autenticacion obligatoria, bloqueo en suplantacion, validacion del cuerpo (maximos, claves
 permitidas, tamano del technical_detail, reportes manuales exigen subject y description), limite de
 5 reportes por usuario y hora (429), user_id y company_id tomados del token y nunca del cuerpo.
 
@@ -125,9 +125,9 @@ def test_usuario_inactivo_devuelve_401_sin_guardar(client, db, world, notifier):
     assert notifier.calls == []
 
 
-def test_ver_como_de_pa_devuelve_403_sin_guardar(client, db, world, notifier):
-    """Issue #59, R-ACC-47: en modo 'ver como' (solo lectura) el reporte esta prohibido."""
-    as_user(client, world.pa, world.company, claims={"view_as": "manager"})
+def test_suplantacion_devuelve_403_sin_guardar(client, db, world, notifier):
+    """Issue #59, R-ACC-66: en suplantacion (solo lectura) el reporte esta prohibido."""
+    as_user(client, world.worker, world.company, scope="impersonated", claims={"admin_user_id": str(world.pa.id)})
 
     resp = client.post(ENDPOINT, json=_manual())
 

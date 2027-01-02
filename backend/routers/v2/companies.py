@@ -75,21 +75,9 @@ async def read_my_companies(
     company_repo=Depends(v2_deps.get_company_repository),
     member_repo=Depends(v2_deps.get_member_repository),
 ):
-    """Selector de empresas: solo `id`, `name` y `role` (R-ACC-81).
-
-    Usuario normal: sus membresias activas. PA en "ver como" (R-ACC-48): solo la empresa del token.
-    """
+    """Selector de empresas: las membresias activas del usuario, solo `id`, `name` y `role` (R-ACC-81)."""
     use_case = ListMyCompaniesUseCase(company_repo, member_repo)
-    view_as = getattr(current_user, "view_as", None)
-    active_company_id = getattr(current_user, "active_company_id", None)
-    if (
-        getattr(current_user, "is_platform_admin", False)
-        and view_as in access_policy.VIEW_AS_ROLES
-        and active_company_id
-    ):
-        views = await use_case.execute_view_as(company_id=str(active_company_id), role=view_as)
-    else:
-        views = await use_case.execute(user_id=str(current_user.id))
+    views = await use_case.execute(user_id=str(current_user.id))
     return [schemas.my_company_out(view) for view in views]
 
 
@@ -102,7 +90,7 @@ async def create_my_company(
     user_repo=Depends(v2_deps.get_user_repository),
     audit_log=Depends(v2_deps.get_audit_log),
 ):
-    """Alta de trabajo propio (#495): solo usuarios normales; el PA, el ver como y la suplantacion reciben 403."""
+    """Alta de trabajo propio (#495): solo usuarios normales; el PA y la suplantacion reciben 403."""
     access_policy.can_create_own_company(is_platform_admin=bool(getattr(current_user, "is_platform_admin", False)))
     view = await CreateOwnCompanyUseCase(company_repo, member_repo, user_repo, audit_log).execute(
         user_id=str(current_user.id), name=body.name
@@ -137,7 +125,7 @@ async def read_company(
     company_repo=Depends(v2_deps.get_company_repository),
     member_repo=Depends(v2_deps.get_member_repository),
 ):
-    """Vista completa para el PA actuando; reducida para manager, worker y PA en "ver como"."""
+    """Vista completa para el PA actuando; reducida para manager y worker."""
     view = await GetCompanyUseCase(company_repo, member_repo).execute(
         company_id=str(company_id), user_id=str(ctx.user.id), role=ctx.role
     )

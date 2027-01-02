@@ -24,7 +24,6 @@ const manager = {
     is_platform_admin: false,
     active_company_id: COMPANY_ID,
     active_role: "manager",
-    view_as: null,
     is_read_only_view: false,
     created_at: NOW,
 };

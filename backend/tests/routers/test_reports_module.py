@@ -218,23 +218,6 @@ def test_pa_acting_without_company_id_gets_422(client, db):
     assert resp.status_code == 422
 
 
-def test_pa_view_as_respects_reports_module_and_worker_scope(client, db):
-    company, _, worker, other_worker = _setup(db, subscribed=False)
-    pa = make_user(db, role="admin")
-    make_work_log(db, worker, company, start_date=DAY)
-    make_work_log(db, other_worker, company, start_date=DAY)
-    pa_log = make_work_log(db, pa, company, start_date=DAY)
-
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "worker"})
-    resp_forbidden = client.get("/v2/work-logs/reports", params=REPORT_PARAMS)
-    assert resp_forbidden.status_code == 403
-
-    _subscribe_company(db, company)
-    resp_worker = client.get("/v2/work-logs/reports", params=REPORT_PARAMS)
-    assert resp_worker.status_code == 200, resp_worker.text
-    assert [item["id"] for item in resp_worker.json()["items"]] == [str(pa_log.id)]
-
-
 def test_regular_work_logs_and_summary_keep_working_without_reports_module(client, db):
     company, manager, worker, _ = _setup(db, subscribed=False)
     make_work_log(db, worker, company, start_date=DAY, net_amount=35.0)

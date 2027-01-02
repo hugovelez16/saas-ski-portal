@@ -51,7 +51,7 @@ describe("api response interceptor", () => {
     setErrorNotifier(null);
   });
 
-  // R-ACC-47 (issue #94): el 403 (y los 4xx de negocio) notifica sin supportDetail: no se ofrece boton de soporte.
+  // R-ACC-66 (issue #94): el 403 (y los 4xx de negocio) notifica sin supportDetail: no se ofrece boton de soporte.
   it.each([
     [403, "Sin permiso"],
     [404, "No encontrado"],

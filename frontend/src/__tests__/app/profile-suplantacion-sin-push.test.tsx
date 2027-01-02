@@ -4,8 +4,8 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ProfilePage from "@/app/(app)/profile/page";
 
-// Issue #517: en "ver como" (modo solo lectura) /profile no ofrece suscribir el
-// dispositivo ni guardar preferencias de avisos (R-ACC-47, R-ACC-101).
+// Issue #517: en suplantacion (modo solo lectura) /profile no ofrece suscribir el
+// dispositivo ni guardar preferencias de avisos (R-ACC-66, R-ACC-101).
 
 const state = vi.hoisted(() => ({
     user: null as Record<string, unknown> | null,
@@ -95,13 +95,13 @@ function renderPage() {
     );
 }
 
-describe("ProfilePage: notificaciones en ver como (#517)", () => {
+describe("ProfilePage: notificaciones en suplantacion (#517)", () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
     it("en solo lectura no muestra PushSettings ni PushPreferences", async () => {
-        setUser({ isReadOnlyView: true });
+        setUser({ isImpersonated: true, isReadOnlyView: true });
 
         renderPage();
 

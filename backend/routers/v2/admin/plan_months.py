@@ -3,8 +3,7 @@
 Rutas: `GET /api/v2/admin/companies/{company_id}/plan-months` y
 `PUT /api/v2/admin/companies/{company_id}/plan-months/{month}` (el mes se normaliza al dia 1).
 
-Guarda unica en la entrada del router (`deps.require_platform_admin`, R-ACC-25). En modo "ver como" esa guarda
-responde 403 a toda ruta, de modo que una escritura no llega a guardar ni a auditar (R-ACC-47).
+Guarda unica en la entrada del router (`deps.require_platform_admin`, R-ACC-25).
 """
 
 from datetime import date

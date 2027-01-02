@@ -166,19 +166,14 @@ def _pa_normal(client, db):
     as_user(client, make_user(db, role="admin"))
 
 
-def _pa_ver_como(client, db):
-    pa = make_user(db, role="admin")
-    as_user(client, pa, make_company(db, is_managed=True), claims={"view_as": "manager"})
-
-
 def _suplantacion(client, db):
     pa = make_user(db, role="admin")
     as_user(client, make_user(db), scope="impersonated", claims={"admin_user_id": str(pa.id)})
 
 
-@pytest.mark.parametrize("preparar", [_pa_normal, _pa_ver_como, _suplantacion], ids=["pa", "ver_como", "suplantacion"])
-def test_pa_ver_como_y_suplantacion_no_dan_de_alta_empresas(client, db, preparar):
-    # R-EMP-06 (#495): solo usuarios normales dan de alta trabajos propios; PA, ver como y suplantacion: 403 sin efectos.
+@pytest.mark.parametrize("preparar", [_pa_normal, _suplantacion], ids=["pa", "suplantacion"])
+def test_pa_y_suplantacion_no_dan_de_alta_empresas(client, db, preparar):
+    # R-EMP-06 (#495): solo usuarios normales dan de alta trabajos propios; PA y suplantacion: 403 sin efectos.
     preparar(client, db)
     before = _counts(db)
     assert _create(client).status_code == 403
@@ -401,11 +396,6 @@ def _suspendida(db):
     return user, company, company, {}
 
 
-def _ver_como(db):
-    company = _own(db, make_user(db))
-    return make_user(db, role="admin"), company, company, {"claims": {"view_as": "manager"}}
-
-
 def _suplantacion_renombrado(db):
     user = make_user(db)
     company = _own(db, user)
@@ -421,7 +411,6 @@ CASOS_403 = {
     "usuario_ajeno": _ajeno,
     "token_otra_empresa": _otra_empresa_activa,
     "empresa_suspendida": _suspendida,
-    "ver_como": _ver_como,
     "suplantacion": _suplantacion_renombrado,
 }
 

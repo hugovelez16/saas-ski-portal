@@ -2,8 +2,7 @@
 
 Ruta: `GET /api/v2/admin/companies/{company_id}/notification-stats?from=YYYY-MM-DD&to=YYYY-MM-DD`.
 
-Guarda unica en la entrada del router (`deps.require_platform_admin`, R-EMP-45). En modo "ver como" esa guarda
-responde 403 (R-ACC-47).
+Guarda unica en la entrada del router (`deps.require_platform_admin`, R-EMP-45).
 """
 
 from datetime import date

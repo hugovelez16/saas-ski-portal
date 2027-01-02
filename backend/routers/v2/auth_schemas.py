@@ -1,11 +1,11 @@
 """Esquemas de v2 de autenticacion (`/api/v2/auth/...`), en snake_case (ADR-0008)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from contracts import validate_allowed_email_domain
-from pydantic import EmailStr, Field, field_validator
+from pydantic import ConfigDict, EmailStr, Field, field_validator
 from src.shared.domain.control_chars import has_control_chars
 
 from routers.v2.base_schemas import V2Model
@@ -103,8 +103,9 @@ class ResetPasswordIn(V2Model):
 
 
 class SwitchScopeIn(V2Model):
+    model_config = ConfigDict(extra="forbid")
+
     company_id: UUID | None = None
-    view_as: Literal["worker", "manager"] | None = None
 
 
 def session_out(session: Any) -> SessionOut:

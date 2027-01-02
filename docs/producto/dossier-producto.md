@@ -119,7 +119,6 @@ Hechos verificados en el codigo y en los ADRs a fecha de este documento:
   - `load_company_facts` en `backend/routers/deps.py` mantiene en uso la cache Redis de 60 s (`backend/access_cache.py`, clave `access:<user>:<company>`) antes de consultar BD para evitar una consulta por peticion, con invalidacion en `company_repository.py` y `company_member_repository.py`, lectura directa de BD ante fallo o ausencia y sin cachear empresas inexistentes, por decision del responsable (ADR-0003, #397; P11 descartada/aplazada).
   - El aislamiento multiempresa depende de la capa de aplicacion; la RLS de PostgreSQL esta aplazada (ADR-0004, `O1`) y la columna `work_logs.company_id` sigue siendo `nullable=True` en `backend/models.py` aunque el esquema de entrada exige empresa.
   - La matriz centralizada de permisos (`require(Action.*)`) y la exposicion de acciones permitidas en `/me` estan pendientes de implementar (ADR-0005).
-  - La suplantacion de solo lectura convive en codigo con el mecanismo legado `view_as` (ADR-0012).
   - El enum `CompanyRole` conserva el valor `admin` (normalizado a `manager` en `access_policy.py`) y la columna heredada `CompanyMember.settings` permanece en el modelo (`R-MEM-22`).
   - El rate limit por cuenta en `/api/v2/auth/verify-2fa` y `/api/v2/auth/refresh-token` esta pendiente (ADR-0011).
 - **Turnos, tarifas y facturacion basica**:

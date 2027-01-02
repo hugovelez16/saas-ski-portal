@@ -44,7 +44,6 @@ class AuthTokenService(TokenServicePort):
         company_id: Optional[str] = None,
         scope: Optional[str] = None,
         force_none: bool = False,
-        view_as: Optional[str] = None,
     ) -> tuple[str, str]:
         orm_user = self.db.query(models.User).filter(models.User.id == user_id).first()
         if orm_user is None:
@@ -55,7 +54,6 @@ class AuthTokenService(TokenServicePort):
             company_id=company_id,
             scope=scope,
             force_none=force_none,
-            view_as=view_as,
         )
 
     def decode_refresh_token(self, refresh_token: str) -> Optional[RefreshTokenPayload]:
@@ -70,7 +68,6 @@ class AuthTokenService(TokenServicePort):
                 user_id=str(user_id),
                 scope=payload.get("scope"),
                 company_id=payload.get("cid"),
-                view_as=payload.get("view_as"),
             )
         except auth.JWTError:
             return None

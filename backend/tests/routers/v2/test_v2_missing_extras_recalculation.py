@@ -16,7 +16,7 @@ Reglas que cubren estos tests:
   autonoma).
 - R-TUR-20 y R-TUR-21: la vista previa calcula sin guardar y la aplicacion guarda tras confirmar.
 - R-AUD-01 y R-AUD-36: un evento work_log.amount_recalculated por turno, en la misma transaccion que el cambio.
-- R-ACC-47 (ver como), R-ACC-66 (suplantacion de solo lectura) y R-ACC-19 (empresa suspendida).
+- R-ACC-66 (suplantacion de solo lectura) y R-ACC-19 (empresa suspendida).
 
 Importes de referencia: turnos de 2 h (10:00-12:00) con tarifa base 20 EUR/h, impuesto de empresa 10 %
 (neto = bruto x 0.90) salvo que el caso indique otra cosa. Sin plus: bruto 40.00, neto 36.00.
@@ -840,30 +840,7 @@ def test_fechas_fuera_de_limites_devuelven_422(client, db, action):
     assert resp.status_code == 422, resp.text
 
 
-# --- 12. Permisos de sesion: ver como, suplantacion y empresa suspendida ---
-
-
-@pytest.mark.parametrize("action", ACTIONS)
-def test_ver_como_recibe_403_sin_escrituras(client, db, action):
-    # R-ACC-47, R-TAR-23: en "ver como" toda peticion distinta de GET responde 403; el turno no cambia
-    company = _company(db)
-    manager = _member(db, company, role="manager")
-    worker = _member(db, company)
-    log_id = _create_log(client, db, manager, company, worker, opciones={"nocturnidad": True})
-    _set_rates(db, worker, company, _rates(extras={"nocturnidad": {"value": 5.0}}))
-    amounts_before = _amounts(db, log_id)
-    snapshot_before = _snapshot(db, log_id)
-    audit_before = len(_audit_events(db))
-    pa = make_user(db, role="admin")
-    as_user(client, pa, company, claims={**PA_CLAIMS, "view_as": "manager"})
-
-    resp = _call(client, action, company, worker)
-
-    assert resp.status_code == 403, resp.text
-    assert resp.json()["detail"] == access_policy.MSG_VIEW_AS_READONLY
-    assert _amounts(db, log_id) == amounts_before
-    assert _snapshot(db, log_id) == snapshot_before
-    assert len(_audit_events(db)) == audit_before
+# --- 12. Permisos de sesion: suplantacion y empresa suspendida ---
 
 
 @pytest.mark.parametrize("action", ACTIONS)

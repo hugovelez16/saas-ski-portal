@@ -176,7 +176,7 @@ describe("MyRatesPage: tarjeta de tipos de turno y pluses (#466)", () => {
         expect(screen.queryByText(CARD_TITLE)).not.toBeInTheDocument();
     });
 
-    // Vista de solo lectura (ver como / suplantacion): ningun can* activo, sin tarjeta
+    // Vista de solo lectura (suplantacion): ningun can* activo, sin tarjeta
     it("oculta la tarjeta en vista de solo lectura aunque la empresa sea autonoma y unica", async () => {
         state.companies = [
             {

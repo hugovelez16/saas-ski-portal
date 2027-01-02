@@ -264,36 +264,31 @@ def generate_user_tokens(
     company_id: str | None = None,
     scope: str | None = None,
     force_none: bool = False,
-    view_as: str | None = None,
 ):
     """
     Emite access y refresh token con el contexto minimo del usuario.
 
     El access token solo lleva `sub`, `scope` y, si hay empresa activa, `cid` (ver
-    resolve_active_company). El claim `view_as` solo se incluye si el usuario es platform admin,
-    hay `cid` y el valor esta en VIEW_AS_ROLES. El rol de la membresia no va en el token: se lee de BD
-    en cada peticion (ver _attach_context).
+    resolve_active_company). El rol de la membresia no va en el token: se lee de BD en cada peticion
+    (ver _attach_context).
     """
-    is_platform_admin = user.role == models.UserRole.admin
     active_cid = resolve_active_company(db, user, company_id, force_none=force_none)
 
     data = {"sub": str(user.id), "scope": scope or "full"}
     if active_cid is not None:
         data["cid"] = active_cid
-        if is_platform_admin and view_as in access_policy.VIEW_AS_ROLES:
-            data["view_as"] = view_as
 
     access_token = create_access_token(data=data)
-    refresh_data = {k: v for k, v in data.items() if k in ("sub", "scope", "cid", "view_as")}
+    refresh_data = {k: v for k, v in data.items() if k in ("sub", "scope", "cid")}
     refresh_token = create_refresh_token(data=refresh_data)
     return access_token, refresh_token
 
 
-def _attach_context(db: Session, user: models.User, token_data: TokenData, view_as_claim, request: Request | None):
+def _attach_context(db: Session, user: models.User, token_data: TokenData, request: Request | None):
     """Fija en el usuario (transitorio) el contexto de la peticion.
 
     El rol de plataforma sale de BD (el claim `is_admin` se ignora) y el rol activo de la
-    membresia, no del claim `role`. `view_as` solo se respeta para un PA con `cid`.
+    membresia, no del claim `role`. El PA no tiene rol activo.
     """
     # Import diferido: routers.deps importa este modulo.
     from routers import deps
@@ -304,12 +299,8 @@ def _attach_context(db: Session, user: models.User, token_data: TokenData, view_
     user.admin_user_id = token_data.admin_user_id
     user.token_exp = token_data.exp
 
-    user.view_as = None
-    if user.is_platform_admin and token_data.company_id and view_as_claim in access_policy.VIEW_AS_ROLES:
-        user.view_as = view_as_claim
     if request is not None:
         try:
-            access_policy.assert_view_as_read_only(user.view_as, request.method, request.scope["path"])
             access_policy.assert_impersonation_read_only(
                 token_data.scope, request.method, request.scope["path"]
             )
@@ -320,7 +311,7 @@ def _attach_context(db: Session, user: models.User, token_data: TokenData, view_
             raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
     if user.is_platform_admin:
-        user.active_role = user.view_as
+        user.active_role = None
     elif token_data.company_id:
         facts = deps.load_company_facts(db, user, token_data.company_id)
         user.active_role = facts.membership_role if facts.membership_active else None
@@ -362,7 +353,6 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
             admin_user_id=payload.get("admin_user_id"),
             exp=payload.get("exp"),
         )
-        view_as_claim = payload.get("view_as")
     except JWTError:
         raise credentials_exception
 
@@ -372,7 +362,7 @@ async def get_current_user(token: str = Depends(get_token_from_request), db: Ses
     if user.is_active is False:
         raise HTTPException(status_code=401, detail="Cuenta desactivada", headers={"WWW-Authenticate": "Bearer"})
 
-    _attach_context(db, user, token_data, view_as_claim, None)
+    _attach_context(db, user, token_data, None)
 
     return user
 
@@ -426,7 +416,6 @@ async def get_verified_user(
             admin_user_id=payload.get("admin_user_id"),
             exp=payload.get("exp"),
         )
-        view_as_claim = payload.get("view_as")
     except JWTError:
         raise credentials_exception
 
@@ -436,7 +425,7 @@ async def get_verified_user(
     if user.is_active is False:
         raise HTTPException(status_code=401, detail="Cuenta desactivada", headers={"WWW-Authenticate": "Bearer"})
 
-    _attach_context(db, user, token_data, view_as_claim, request)
+    _attach_context(db, user, token_data, request)
 
     return user
 

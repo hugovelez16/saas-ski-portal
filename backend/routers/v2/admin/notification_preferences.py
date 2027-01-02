@@ -1,9 +1,8 @@
 """API v2: preferencias de avisos de plataforma del administrador de plataforma (`/api/v2/admin/notification-preferences/me`,
 issue #467).
 
-Solo el PA que actua como tal: la guarda de la entrada (`deps.require_platform_admin`, R-EMP-45) responde 403 en modo
-"ver como" (R-ACC-47) y en suplantacion no hay escrituras (R-ACC-66). El destinatario sale del token; el cuerpo no
-admite `user_id`.
+Solo PA: guarda en la entrada (`deps.require_platform_admin`, R-EMP-45); en suplantacion no hay escrituras
+(R-ACC-66). El destinatario sale del token; el cuerpo no admite `user_id`.
 """
 
 from fastapi import APIRouter, Depends

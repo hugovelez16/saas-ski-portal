@@ -310,18 +310,6 @@ def test_sin_sesion_y_sin_proveedor_responde_401(client, monkeypatch):
     assert resp.status_code == 401, resp.text
 
 
-# Politica de "ver como" (#251): un PA en "ver como" es de solo lectura; el asistente no se llama
-def test_pa_en_ver_como_responde_403_y_no_llama_al_asistente(client, db, asistente_falso):
-    empresa = make_company(db)
-    pa = make_user(db, role="admin")
-    as_user(client, pa, empresa, claims={"view_as": "manager"})
-
-    resp = client.post(URL, json=_pregunta())
-
-    assert resp.status_code == 403, resp.text
-    assert asistente_falso.llamadas == []
-
-
 # Politica de suplantacion (#251): una sesion suplantada es de solo lectura; el asistente no se llama
 def test_sesion_suplantada_responde_403_y_no_llama_al_asistente(client, db, asistente_falso):
     empresa = make_company(db)

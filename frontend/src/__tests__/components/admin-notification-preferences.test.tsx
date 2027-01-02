@@ -16,7 +16,7 @@ vi.mock("@/lib/api", () => ({
   describeLoadError: (_error: unknown, fallback: string) => fallback,
 }));
 
-// Issue #447: el modo "ver como" llega como user.isReadOnlyView; la suplantacion como user.isImpersonated.
+// Issue #447: la suplantacion llega como user.isImpersonated, con user.isReadOnlyView.
 const authMock = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
 }));
@@ -154,23 +154,11 @@ describe("admin-notification-preferences: AdminNotificationPreferences", () => {
 
   it("con usuario suplantado no renderiza nada aunque el rol sea admin", async () => {
     // Issue #468, contrato Frontend: la suplantacion no edita preferencias de plataforma
-    authMock.user = { id: crypto.randomUUID(), role: "admin", activeRole: "admin", isImpersonated: true, isReadOnlyView: false };
+    authMock.user = { id: crypto.randomUUID(), role: "admin", activeRole: "admin", isImpersonated: true, isReadOnlyView: true };
 
     const { container } = render(<AdminNotificationPreferences />);
 
     expect(container).toBeEmptyDOMElement();
-    expect(apiMock.get).not.toHaveBeenCalled();
-  });
-
-  it("en modo ver como muestra el aviso de solo lectura sin pedir datos ni boton de guardar", async () => {
-    // Issue #447 / #468, R-ACC-47: el backend responde 403 en modo ver como; no se llama al GET ni se ofrece guardar
-    authMock.user = { id: crypto.randomUUID(), role: "admin", activeRole: "admin", isImpersonated: false, isReadOnlyView: true };
-
-    render(<AdminNotificationPreferences />);
-
-    expect(screen.getByText("Avisos de plataforma")).toBeInTheDocument();
-    expect(screen.getByText(/ver como/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Guardar preferencias" })).toBeNull();
     expect(apiMock.get).not.toHaveBeenCalled();
   });
 

@@ -2,7 +2,7 @@
 
 Periodo: `from` y `to` son fechas UTC inclusivas. Los avisos se cuentan con `created_at` en
 [from 00:00 UTC, to + 1 dia 00:00 UTC). Sin fechas, el periodo son los ultimos 30 dias (hoy incluido).
-La autorizacion la decide el router (solo PA fuera de "ver como").
+La autorizacion la decide el router (solo PA).
 """
 
 from dataclasses import dataclass

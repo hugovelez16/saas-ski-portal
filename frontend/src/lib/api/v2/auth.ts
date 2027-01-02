@@ -27,7 +27,6 @@ export interface ResetPasswordV2 {
 
 export interface SwitchScopeV2 {
     company_id: string | null;
-    view_as?: "manager" | "worker";
 }
 
 export const devLoginV2 = async (options?: { silent?: boolean }): Promise<TokenV2> => {

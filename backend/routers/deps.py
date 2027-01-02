@@ -30,7 +30,6 @@ class AccessContext:
     is_platform_admin: bool
     is_managed: bool
     company_id: str | None
-    is_read_only_view: bool
     _company: models.Company | None = field(default=None, init=False, repr=False)
 
     @property
@@ -44,8 +43,8 @@ class AccessContext:
 
 
 def acting_platform_admin(user) -> bool:
-    """PA real (BD) que no esta en modo 'ver como'. Toda decision de permisos usa esta funcion."""
-    return bool(getattr(user, "is_platform_admin", False)) and not getattr(user, "view_as", None)
+    """PA real (BD). Toda decision de permisos usa esta funcion."""
+    return bool(getattr(user, "is_platform_admin", False))
 
 
 def canonical_id(value: Any) -> str | None:
@@ -120,10 +119,8 @@ def authorize(
     module: str | None = None,
 ) -> AccessContext:
     facts = load_company_facts(db, user, company_id)
-    view_as = getattr(user, "view_as", None)
     role = access_policy.authorize_company(
         is_platform_admin=bool(getattr(user, "is_platform_admin", False)),
-        view_as=view_as,
         token_company_id=canonical_id(getattr(user, "active_company_id", None)),
         facts=facts,
         min_role=min_role,
@@ -145,7 +142,6 @@ def authorize(
         is_platform_admin=role == access_policy.ROLE_PLATFORM_ADMIN,
         is_managed=facts.is_managed,
         company_id=facts.company_id,
-        is_read_only_view=bool(view_as),
     )
 
 
@@ -189,15 +185,11 @@ def manager_company_ids(db: Session, actor: models.User) -> set[str]:
     """Empresas sobre las que el actor puede ver las membresias de otros usuarios (P8).
 
     Solo la empresa del token (aislamiento por tenant), y solo si el actor es manager de ella con
-    membresia activa y empresa activa. PA en "ver como" manager: la empresa del token; en "ver como"
-    worker, ninguna. El PA actuando no pasa por aqui.
+    membresia activa y empresa activa. El PA actuando no pasa por aqui.
     """
     cid = canonical_id(getattr(actor, "active_company_id", None))
     if not cid:
         return set()
-    view_as = getattr(actor, "view_as", None)
-    if view_as:
-        return {cid} if view_as == access_policy.ROLE_MANAGER else set()
     return {cid} & SqlAlchemyCompanyMemberRepository(db).list_manager_company_ids_sync(str(actor.id))
 
 

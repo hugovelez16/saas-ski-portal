@@ -1,9 +1,10 @@
 """
-Pruebas del contrato de token minimo, seleccion de empresa y modo "ver como" (PR-04.0).
+Pruebas del contrato de token minimo, seleccion de empresa y retirada del modo "ver como" (PR-04.0, #490).
 
 Describen el contrato nuevo: el JWT solo lleva sub, cid, scope, exp, iat, type y jti; el rol
 se consulta en BD; switch-scope, login, verify-2fa y refresh aplican las mismas reglas de
-resolucion de empresa activa. Hasta implementar PR-04.1 estas pruebas deben fallar.
+resolucion de empresa activa. switch-scope ya no acepta view_as (422) y los tokens heredados
+con view_as se tratan como contexto neutro o renovable sin esa clave (#490).
 """
 
 import secrets
@@ -21,7 +22,6 @@ PASSWORD = secrets.token_urlsafe()
 BASE_CLAIMS = {"sub", "cid", "scope", "exp", "iat", "type", "jti"}
 MSG_NO_ACCESS = "No tienes acceso a esta empresa"
 MSG_SUSPENDED = "Empresa inactiva o suspendida"
-MSG_VIEW_AS = "Solo el administrador de la plataforma puede usar 'ver como'"
 
 
 def make_user(db, **kwargs):
@@ -220,8 +220,8 @@ def test_platform_admin_token_without_company_has_no_cid(client, db):
         ("manager", "worker", "manager"),
     ],
 )
-def test_switch_scope_ignores_client_role(client, db, member_role, client_role, expected_role):
-    """R-ACC-38: switch-scope emite tokens nuevos y nunca acepta el rol enviado por el cliente."""
+def test_switch_scope_rejects_client_role(client, db, member_role, client_role, expected_role):
+    """R-ACC-38: switch-scope nunca acepta el rol enviado por el cliente: campo extra -> 422 sin tokens nuevos."""
     user = make_user(db)
     company = make_company(db)
     make_member(db, user, company, role=member_role)
@@ -232,8 +232,8 @@ def test_switch_scope_ignores_client_role(client, db, member_role, client_role, 
         json={"company_id": str(company.id), "company_role": client_role},
     )
 
-    assert resp.status_code == 200, resp.text
-    _use_token(client, _cookie(resp, "access_token"))
+    assert resp.status_code == 422, resp.text
+    assert "access_token" not in resp.cookies
     assert _me(client)["active_role"] == expected_role
 
 
@@ -327,101 +327,89 @@ def test_switch_scope_platform_admin_nonexistent_company_returns_404(client, db)
     assert resp.status_code == 404, resp.text
 
 
-# --- 5. Modo "ver como" ---
+# --- 5. Retirada de "ver como" (#490) ---
 
 
-def test_view_as_sets_read_only_context(client, db):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    _login(client, pa)
-
-    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
-
-    assert resp.status_code == 200, resp.text
-    _use_token(client, _cookie(resp, "access_token"))
-    payload = _decode(_current_access(client))
-    assert payload["cid"] == str(company.id)
-    assert payload["view_as"] == "worker"
-    me = _me(client)
-    assert me["active_role"] == "worker"
-    assert me["view_as"] == "worker"
-    assert me["is_read_only_view"] is True
-
-
+@pytest.mark.parametrize("role", ["pa", "manager"])
 @pytest.mark.parametrize(
     "payload_builder",
     [
-        pytest.param(lambda company_id: {"company_id": company_id, "view_as": "admin"}, id="view_as_invalido"),
+        pytest.param(lambda company_id: {"company_id": company_id, "view_as": "worker"}, id="view_as_worker"),
+        pytest.param(lambda company_id: {"company_id": company_id, "view_as": "manager"}, id="view_as_manager"),
+        pytest.param(lambda company_id: {"company_id": company_id, "view_as": None}, id="view_as_null_con_company_id"),
+        pytest.param(lambda company_id: {"view_as": None}, id="view_as_null_sin_company_id"),
         pytest.param(lambda company_id: {"view_as": "worker"}, id="view_as_sin_company_id"),
     ],
 )
-def test_view_as_rejects_invalid_payloads(client, db, payload_builder):
-    pa = make_user(db, role="admin")
-    company = make_company(db)
-    _login(client, pa)
+def test_switch_scope_rejects_view_as_field(client, db, role, payload_builder):
+    """#490: el campo view_as se retira de switch-scope; cualquier valor responde 422 para el PA y para un manager,
+    y no se emite access_token."""
+    if role == "pa":
+        user = make_user(db, role="admin")
+        company = make_company(db)
+    else:
+        user = make_user(db)
+        company, _ = _join(db, user, 1, role="manager")
+    _login(client, user)
 
     resp = client.post("/v2/auth/switch-scope", json=payload_builder(str(company.id)))
 
     assert resp.status_code == 422, resp.text
+    assert _cookie(resp, "access_token") is None
 
 
-def test_view_as_denied_for_non_platform_admin(client, db):
-    user = make_user(db)
-    company, _ = _join(db, user, 1, role="manager")
-    _login(client, user)
-
-    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
-
-    assert resp.status_code == 403, resp.text
-    assert resp.json()["detail"] == MSG_VIEW_AS
-
-
-def test_switch_back_without_view_as_clears_read_only_mode(client, db):
+# #490: switch-scope del PA sin view_as emite access y refresh sin la clave view_as.
+def test_switch_scope_pa_without_view_as_emits_tokens_without_view_as_claim(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
-    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
-    _use_token(client, _cookie(resp, "access_token"))
 
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
     assert resp.status_code == 200, resp.text
-    _use_token(client, _cookie(resp, "access_token"))
-    assert "view_as" not in _decode(_current_access(client))
-    assert _me(client)["is_read_only_view"] is False
+    access = _decode(_cookie(resp, "access_token"))
+    refresh = _decode(_cookie(resp, "refresh_token"))
+    assert access["cid"] == str(company.id)
+    assert "view_as" not in access
+    assert "view_as" not in refresh
 
 
-def test_view_as_token_blocks_writes(client, db):
-    """R-ACC-47: mientras exista view_as, metodos no seguros responden 403."""
-    pa = make_user(db, role="admin")
-    worker = make_user(db)
-    company, _ = _join(db, worker, 1)
-    _login(client, pa)
-    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
-    _use_token(client, _cookie(resp, "access_token"))
-
-    resp = client.post("/v2/work-logs", json=_work_log_body(worker, company))
-
-    assert resp.status_code == 403, resp.text
-
-
-# R-ver-como (issue #79, seccion 10 caso 4): el refresh conserva cid y view_as de la sesion.
-def test_refresh_keeps_view_as(client, db):
+# #490: un access token de PA heredado con view_as="worker" se trata como contexto neutro sin modo solo lectura.
+def test_legacy_access_token_with_view_as_claim_is_ignored(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
-    _login(client, pa)
-    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id), "view_as": "worker"})
+    as_user(client, pa, company, claims={"is_admin": True, "view_as": "worker"})
+
+    me = _me(client)
+
+    assert me["active_role"] is None
+    assert me["is_read_only_view"] is False
+    assert "view_as" not in me
+    resp = client.get("/v2/admin/users")
     assert resp.status_code == 200, resp.text
-    refresh = _cookie(resp, "refresh_token")
-    assert refresh is not None, "switch-scope debe emitir refresh_token"
+
+
+# #490: un refresh heredado de PA con cid y view_as se renueva sin view_as y conserva cid.
+def test_legacy_refresh_token_with_view_as_claim_is_renewed_without_it(client, db):
+    pa = make_user(db, role="admin")
+    company = make_company(db)
+    refresh = auth.create_refresh_token(
+        {"sub": str(pa.id), "scope": "full", "cid": str(company.id), "view_as": "worker"}
+    )
+    auth.create_session(db, str(pa.id), refresh)
 
     _use_refresh(client, refresh)
     resp = client.post("/v2/auth/refresh-token")
 
     assert resp.status_code == 200, resp.text
-    payload = _decode(_cookie(resp, "access_token"))
-    _assert_cid(payload, company.id)
-    assert payload["view_as"] == "worker"
+    access = _decode(_cookie(resp, "access_token"))
+    new_refresh = _cookie(resp, "refresh_token")
+    assert new_refresh is not None, "refresh-token debe emitir un refresh_token nuevo"
+    new_refresh_payload = _decode(new_refresh)
+    _assert_cid(access, company.id)
+    _assert_cid(new_refresh_payload, company.id)
+    assert "view_as" not in access
+    assert "view_as" not in new_refresh_payload
 
 
 # --- 6. Seleccion de empresa en login ---
@@ -726,7 +714,6 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
     "scenario, expected_status, expected_detail",
     [
         ("sin_company_id", 400, "company_id is required"),
-        ("view_as", 403, MSG_VIEW_AS),
         ("sin_membresia", 403, MSG_NO_ACCESS),
         ("membresia_inactiva", 403, MSG_NO_ACCESS),
         ("empresa_suspendida", 403, MSG_SUSPENDED),
@@ -747,8 +734,6 @@ def test_switch_scope_while_impersonating_rejects_invalid_targets(
 
     if scenario == "sin_company_id":
         body = {}
-    elif scenario == "view_as":
-        body = {"company_id": str(home.id), "view_as": "worker"}
     elif scenario == "sin_membresia":
         body = {"company_id": str(make_company(db).id)}
     elif scenario == "membresia_inactiva":
@@ -765,6 +750,22 @@ def test_switch_scope_while_impersonating_rejects_invalid_targets(
 
     assert resp.status_code == expected_status, resp.text
     assert resp.json()["detail"] == expected_detail
+
+
+# #490: durante suplantacion, switch-scope con view_as responde 422 y no emite access_token.
+def test_switch_scope_while_impersonating_rejects_view_as_field(client, db):
+    pa = make_user(db, role="admin")
+    target = make_user(db)
+    home, _ = _join(db, target, 1)
+    as_user(client, pa)
+    imp = client.post(f"/v2/admin/impersonate/{target.id}")
+    assert imp.status_code == 200, imp.text
+    _use_token(client, _cookie(imp, "access_token"))
+
+    resp = client.post("/v2/auth/switch-scope", json={"company_id": str(home.id), "view_as": "worker"})
+
+    assert resp.status_code == 422, resp.text
+    assert _cookie(resp, "access_token") is None
 
 
 # --- 10. refresh conserva el contexto de la sesion ---

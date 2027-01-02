@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import models
 import pytest
-from access_policy import MSG_VIEW_AS_READONLY
+from access_policy import MSG_IMPERSONATION_READONLY
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.company.infrastructure.company_repository import SqlAlchemyCompanyRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
@@ -37,9 +37,6 @@ MSG_SWITCH_COMPANY = "Cambia a esta empresa para gestionarla"
 MSG_NOT_FOUND = "Empresa no encontrada"
 MSG_NO_CHANGES = "No hay cambios que guardar"
 MSG_DELETE_BLOCKED = "No se puede borrar la empresa: tiene "
-
-VIEW_AS_WORKER = {"view_as": "worker"}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 
 ESCUELA_NORTE = "Escuela Norte"
 TAX_CONFIG = {"social_security": 0.0648}
@@ -88,8 +85,8 @@ MEMBER_KEYS = {
 MEMBER_USER_KEYS = {"id", "email", "first_name", "last_name", "is_active"}
 FORBIDDEN_ANYWHERE = ("cost_markup",)
 
-# Actores de la matriz. PA en "ver como" se modela con el claim view_as sobre el token del PA.
-NON_PA_ACTORS = ["manager", "worker", "pa_view_as_worker", "pa_view_as_manager"]
+# Actores de la matriz que no son PA.
+NON_PA_ACTORS = ["manager", "worker"]
 
 
 # --- Fixtures y helpers ---
@@ -135,10 +132,6 @@ def _act(client, world, actor: str):
         return as_user(client, world.worker, world.company)
     if actor == "pa":
         return as_user(client, world.pa, world.company)
-    if actor == "pa_view_as_worker":
-        return as_user(client, world.pa, world.company, claims=VIEW_AS_WORKER)
-    if actor == "pa_view_as_manager":
-        return as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
     raise ValueError(f"actor desconocido: {actor}")
 
 
@@ -758,8 +751,6 @@ def test_get_company_pa_acting_gets_full_view(client, world):
     [
         pytest.param("manager", "manager", id="manager"),
         pytest.param("worker", "worker", id="worker"),
-        pytest.param("pa_view_as_worker", "worker", id="pa_view_as_worker"),
-        pytest.param("pa_view_as_manager", "manager", id="pa_view_as_manager"),
     ],
 )
 def test_get_company_gets_reduced_view_for_non_acting_pa(client, world, actor, role):
@@ -777,8 +768,8 @@ def test_get_company_gets_reduced_view_for_non_acting_pa(client, world, actor, r
     assert body["tax_config"] == TAX_CONFIG
     assert "settings" not in body
     assert "platform_settings" not in body
-    # R-TAR-05: is_gross del miembro (factory = True); null cuando el PA no tiene membresia
-    assert body["is_gross"] is (None if actor.startswith("pa") else True)
+    # R-TAR-05: is_gross del miembro (factory = True)
+    assert body["is_gross"] is True
 
 
 @pytest.mark.parametrize("actor", ["manager", "worker"])
@@ -1035,42 +1026,8 @@ def test_me_companies_requires_authentication(client, world):
     assert resp.status_code == 401, resp.text
 
 
-# R-ACC-26 / "ver como" (seccion 8 de la issue #440): el PA con view_as lista solo la empresa
-# del token (cid), con el rol del modo activo, sin necesitar membresia.
-def test_me_companies_pa_view_as_manager_lists_token_company_with_manager_role(client, db, world):
-    """El PA en 'ver como manager' ve exactamente su empresa activa con role 'manager'."""
-    as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
-
-    resp = client.get(ME_COMPANIES)
-
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == [{"id": str(world.company.id), "name": world.company.name, "role": "manager"}]
-
-
-def test_me_companies_pa_view_as_manager_lists_suspended_token_company(client, db, world):
-    """El PA revisa tambien empresas suspendidas en 'ver como' (coherente con authorize_company)."""
-    suspended = make_company(db, name="Suspendida", is_active=False)
-    as_user(client, world.pa, suspended, claims=VIEW_AS_MANAGER)
-
-    resp = client.get(ME_COMPANIES)
-
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == [{"id": str(suspended.id), "name": "Suspendida", "role": "manager"}]
-
-
-def test_me_companies_pa_view_as_worker_lists_token_company_with_worker_role(client, db, world):
-    """El PA en 'ver como worker' ve su empresa activa con role 'worker'."""
-    as_user(client, world.pa, world.company, claims=VIEW_AS_WORKER)
-
-    resp = client.get(ME_COMPANIES)
-
-    assert resp.status_code == 200, resp.text
-    assert len(resp.json()) == 1, resp.text
-    assert resp.json()[0] == {"id": str(world.company.id), "name": world.company.name, "role": "worker"}
-
-
-# R-ACC-26: el PA sin contexto de empresa (sin cid ni view_as) no tiene lista de empresas propias.
-def test_me_companies_pa_without_cid_and_without_view_as_returns_empty_list(client, db, world):
+# R-ACC-26: el PA sin contexto de empresa (sin cid) no tiene lista de empresas propias.
+def test_me_companies_pa_without_cid_returns_empty_list(client, db, world):
     as_user(client, world.pa, None)
 
     resp = client.get(ME_COMPANIES)
@@ -1092,19 +1049,19 @@ def test_me_companies_manager_of_a_does_not_list_other_company_b(client, db, wor
     assert str(world.other.id) not in _ids(resp.json())
 
 
-# R-ACC-26 / "ver como" de solo lectura: la lista no habilita escrituras en la empresa vista.
-def test_view_as_manager_pa_can_read_members_but_write_is_403_read_only(client, db, world):
-    """PA en 'ver como manager': lectura de miembros 200; escritura sobre la empresa 403 con
+# R-ACC-66: la suplantacion es de solo lectura sobre la empresa vista.
+def test_impersonated_manager_can_read_members_but_write_is_403_read_only(client, db, world):
+    """Suplantacion de un manager: lectura de miembros 200; escritura sobre la empresa 403 con
     el mensaje de solo lectura de access_policy."""
     cid = str(world.company.id)
-    as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
+    as_user(client, world.manager, world.company, scope="impersonated", claims={"admin_user_id": str(world.pa.id)})
 
     read = client.get(f"{BASE}/{cid}/members")
-    write = client.put(f"{BASE}/{cid}", json={"name": "Escritura en ver como"})
+    write = client.put(f"{BASE}/{cid}", json={"name": "Escritura suplantada"})
 
     assert read.status_code == 200, read.text
     assert write.status_code == 403, write.text
-    assert write.json()["detail"] == MSG_VIEW_AS_READONLY
+    assert write.json()["detail"] == MSG_IMPERSONATION_READONLY
     assert _fresh(db, world.company.id).name == ESCUELA_NORTE
 
 
@@ -1213,16 +1170,9 @@ def test_user_companies_manager_without_token_company_is_forbidden(client, world
     assert resp.status_code == 403, resp.text
 
 
-@pytest.mark.parametrize(
-    "actor",
-    [
-        pytest.param("worker", id="worker"),
-        pytest.param("pa_view_as_worker", id="pa_view_as_worker"),
-    ],
-)
-def test_user_companies_forbidden_for_worker_and_pa_view_as(client, world, actor):
+def test_user_companies_forbidden_for_worker(client, world):
     """R-ACC-59: el worker recibe 403 al pedir las empresas de otro usuario."""
-    _act(client, world, actor)
+    _act(client, world, "worker")
 
     resp = client.get(f"/v2/users/{world.worker.id}/companies")
 
@@ -1346,21 +1296,6 @@ def test_user_companies_manager_with_token_where_only_worker_is_403(client, db, 
     resp = client.get(f"/v2/users/{world.worker.id}/companies")
 
     assert resp.status_code == 403, resp.text
-
-
-def test_user_companies_pa_view_as_manager_reveals_only_token_company(client, db, world):
-    """PA en 'ver como manager': vista reducida y solo la empresa del token, aunque el usuario este en mas."""
-    other = make_company(db, name="Escuela Otra")
-    make_member(db, world.pa, world.company, role="manager")
-    make_member(db, world.pa, other, role="manager")
-    make_member(db, world.worker, other, role="worker")
-    as_user(client, world.pa, world.company, claims=VIEW_AS_MANAGER)
-
-    resp = client.get(f"/v2/users/{world.worker.id}/companies")
-
-    assert resp.status_code == 200, resp.text
-    assert _ids(resp.json()) == {str(world.company.id)}
-    _assert_reduced(resp.json()[0], role="worker")
 
 
 # --- 7. Portados de tests/routers/test_company_contracts.py, test_tax_calculation.py,
@@ -1540,15 +1475,6 @@ def test_get_suspended_company_is_readable_by_pa(client, world):
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["is_active"] is False
-
-
-def test_view_as_claim_without_company_is_ignored_for_pa(client, db, world):
-    as_user(client, world.pa, None, claims=VIEW_AS_WORKER)
-
-    resp = client.put(f"{BASE}/{world.company.id}", json={"name": "Modificada"})
-
-    assert resp.status_code == 200, resp.text
-    assert _fresh(db, world.company.id).name == "Modificada"
 
 
 def test_worker_with_token_of_other_company_gets_switch_company(client, db, world):

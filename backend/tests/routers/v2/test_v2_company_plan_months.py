@@ -5,8 +5,7 @@ PUT /v2/admin/companies/{company_id}/plan-months/{month} (el mes se normaliza al
 
 Reglas: R-MOD-22 (meses activos/inactivos del plan por empresa), R-EMP-45 y R-EMP-49 (lectura y escritura
 solo para el PA; manager y worker 403), R-AUD-05 (accion `company.plan_months_changed`), ADR-0004 (aislamiento
-multiempresa: `company_id` de la ruta, empresa validada), #279 (el mes se guarda el dia 1), R-ACC-47 (en modo "ver como"
-toda escritura responde 403) y R-AUD-01 (cada cambio real deja registro company.plan_months_changed; repetir el
+multiempresa: `company_id` de la ruta, empresa validada), #279 (el mes se guarda el dia 1) y R-AUD-01 (cada cambio real deja registro company.plan_months_changed; repetir el
 mismo valor no genera entrada). Cuerpos y respuestas en snake_case (ADR-0008).
 """
 
@@ -19,7 +18,6 @@ import pytest
 from tests.factories import as_user, make_company, make_member, make_user
 
 PA_CLAIMS = {"is_admin": True}
-VIEW_AS_MANAGER = {"view_as": "manager"}
 AUDIT_ACTION = "company.plan_months_changed"
 
 
@@ -233,19 +231,6 @@ def test_escritura_sin_sesion_es_401(client, db, world):
     assert resp.status_code == 401, resp.text
     db.expire_all()
     assert db.query(models.CompanyPlanMonth).filter_by(company_id=company.id).count() == 0
-
-
-def test_escritura_en_ver_como_es_403_y_no_guarda(client, db, world):
-    """R-ACC-47, #279: en modo "ver como" (solo lectura) la escritura responde 403 y no guarda ni audita."""
-    company = world["company"]
-    as_user(client, world["pa"], company, claims=VIEW_AS_MANAGER)
-
-    resp = client.put(_put_url(company.id, "2026-05-01"), json={"is_active": False})
-
-    assert resp.status_code == 403, resp.text
-    db.expire_all()
-    assert db.query(models.CompanyPlanMonth).filter_by(company_id=company.id).count() == 0
-    assert _audit_rows(db, company.id) == []
 
 
 def test_escritura_deja_auditoria_con_old_y_new(client, db, world):

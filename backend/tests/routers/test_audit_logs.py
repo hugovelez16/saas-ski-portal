@@ -78,15 +78,6 @@ def test_audit_logs_manager_of_company_with_events_is_403(client, db):
         assert event_id not in resp.text
 
 
-def test_audit_logs_pa_in_view_as_is_403(client, db):
-    company = make_company(db)
-    pa = make_user(db, role="admin")
-    for view_as in ("worker", "manager"):
-        as_user(client, pa, company, claims={"is_admin": True, "view_as": view_as})
-        assert client.get(LIST).status_code == 403
-        assert client.get(ACTIONS).status_code == 403
-
-
 def test_audit_logs_pa_gets_200(client, db):
     _pa(client, db)
     resp = client.get(LIST)
@@ -361,7 +352,6 @@ def test_audit_purge_endpoints_require_platform_admin(client, db):
     company = make_company(db)
     manager = make_user(db)
     worker = make_user(db)
-    pa = make_user(db, role="admin")
     make_member(db, manager, company, role="manager")
     make_member(db, worker, company, role="worker")
 
@@ -373,10 +363,6 @@ def test_audit_purge_endpoints_require_platform_admin(client, db):
         as_user(client, user, company)
         assert client.get(PREVIEW, params={"before": BASE.isoformat()}).status_code == 403
         assert client.post(PURGE, json={"before": BASE.isoformat()}).status_code == 403
-
-    as_user(client, pa, company, claims={"view_as": "manager"})
-    assert client.get(PREVIEW, params={"before": BASE.isoformat()}).status_code == 403
-    assert client.post(PURGE, json={"before": BASE.isoformat()}).status_code == 403
 
 
 def test_audit_purge_validates_date(client, db):

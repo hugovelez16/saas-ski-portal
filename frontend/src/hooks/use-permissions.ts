@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import { isActingPlatformAdmin } from "@/lib/acting-platform-admin";
+import { isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { getCompany } from "@/lib/api/companies";
 import { CompanyResponse } from "@/lib/types";
 import { hasActiveWorklogTypes } from "@/lib/worklog-definitions";
@@ -28,7 +28,7 @@ export interface Permissions {
  * Permisos de UI derivados del usuario autenticado y de la empresa.
  * Si `company` no se pasa (undefined), consulta la empresa activa con `getCompany`.
  * Espeja las reglas del backend (`access_policy`); en vista de solo lectura
- * (PA "ver como" o suplantacion) todas las acciones `can*` devuelven false.
+ * (suplantacion) todas las acciones `can*` devuelven false.
  */
 export function usePermissions(company?: CompanyResponse | null): Permissions {
     const { user } = useAuth();
@@ -43,7 +43,7 @@ export function usePermissions(company?: CompanyResponse | null): Permissions {
     const activeCompany: CompanyResponse | null =
         company === undefined ? fetchedCompany : company;
 
-    const isPlatformAdmin = isActingPlatformAdmin(user);
+    const isPlatformAdmin = isPlatformAdminUser(user);
     const isReadOnlyView = Boolean(user?.isReadOnlyView);
     const isManaged = Boolean(activeCompany?.isManaged);
     const userId = user?.id;

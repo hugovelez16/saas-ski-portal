@@ -1,7 +1,7 @@
 # ADR-0012: Soporte del administrador de plataforma
 
-Estado: Aceptada (2026-11-22). Pendiente de implementar: hoy la suplantacion
-puede escribir como el usuario y sigue existiendo `view_as`.
+Estado: Aceptada (2026-11-22). La suplantacion ya es de solo lectura y auditada
+(R-ACC-66 a 68) y `view_as` se retiro en #490 (2027-01-02).
 
 ## Contexto
 
@@ -32,9 +32,5 @@ El texto de las reglas esta en [../dominio/acceso.md](../dominio/acceso.md).
   identidad de otro": solo se lee.
 - Soporte que necesite escribir lo hace con su propia identidad o con el usuario
   demo, que queda en la auditoria con su nombre.
-- Pendiente de implementar: bloquear las escrituras durante la suplantacion,
-  auditar inicio y fin, el banner, crear los usuarios demo en el seed y retirar
-  `view_as` de `backend/access_policy.py`, `backend/schemas.py` y del frontend.
-  Cada punto es una issue de seguimiento.
-- Mientras tanto el codigo sigue como describian R-ACC-47 y R-ACC-53 (ya
-  retiradas como objetivo en `acceso.md`).
+- El estado de cada regla (entre ellas los usuarios demo, R-ACC-69) se sigue en
+  `acceso.md`.
