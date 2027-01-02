@@ -81,3 +81,23 @@ for (const route of FORM_ROUTES) {
         await expect(shell.locator('button[type="submit"]')).toBeInViewport();
     });
 }
+
+// Issue #757: la flecha Volver de las pantallas de autenticacion. Sin historial propio lleva a /login;
+// en /login no hay flecha Volver (es la raiz del flujo).
+test("Issue #757: en /register sin historial propio la flecha Volver lleva a /login", async ({ page }) => {
+    await page.goto("/register");
+    await expect(page.locator('[data-testid="auth-shell"]')).toBeVisible();
+
+    const volver = page.getByRole("button", { name: "Volver" });
+    await expect(volver).toBeVisible();
+    await volver.click();
+
+    await expect(page).toHaveURL(/\/login$/);
+});
+
+test("Issue #757: en /login no hay boton Volver", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.locator('[data-testid="auth-shell"]')).toBeVisible();
+
+    await expect(page.getByRole("button", { name: "Volver" })).toHaveCount(0);
+});

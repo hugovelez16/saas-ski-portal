@@ -1,11 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
-const { verifyEmailMock, resendMock, tokenState } = vi.hoisted(() => ({
+const { verifyEmailMock, resendMock, tokenState, replaceMock } = vi.hoisted(() => ({
   verifyEmailMock: vi.fn(),
   resendMock: vi.fn(),
   tokenState: { token: null as string | null },
+  replaceMock: vi.fn(),
 }));
 
 vi.mock("@/lib/api/v2/auth", () => ({
@@ -14,7 +15,7 @@ vi.mock("@/lib/api/v2/auth", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: replaceMock, back: vi.fn() }),
   useSearchParams: () => ({
     get: (key: string) => (key === "token" ? tokenState.token : null),
   }),
@@ -84,6 +85,42 @@ describe("VerifyEmailPage", () => {
 
     expect(screen.getByText(/enlace no válido/i)).toBeInTheDocument();
     expect(verifyEmailMock).not.toHaveBeenCalled();
+  });
+
+  // Issue #757: la flecha Volver esta presente sin token y con token; sin historial propio lleva a /login.
+  describe("flecha Volver (#757)", () => {
+    beforeEach(() => {
+      Object.defineProperty(window.history, "length", { value: 1, configurable: true });
+    });
+
+    afterEach(() => {
+      delete (window.history as unknown as { length?: number }).length;
+    });
+
+    // Issue #757: sin token la pagina muestra la flecha y el fallback es /login
+    it("sin token muestra la flecha Volver y sin historial propio va a /login", () => {
+      tokenState.token = null;
+
+      render(<VerifyEmailPage />);
+
+      const volver = screen.getByRole("button", { name: "Volver" });
+      fireEvent.click(volver);
+
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+    });
+
+    // Issue #757: con token la flecha Volver esta presente y el fallback es /login
+    it("con token muestra la flecha Volver y sin historial propio va a /login", async () => {
+      verifyEmailMock.mockResolvedValueOnce({ message: "ok" });
+
+      render(<VerifyEmailPage />);
+
+      await screen.findByText(/Correo verificado/);
+      const volver = screen.getByRole("button", { name: "Volver" });
+      fireEvent.click(volver);
+
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+    });
   });
 
   // Issue #532: "Volver a iniciar sesion" con href /login en los estados verificando y caducado.

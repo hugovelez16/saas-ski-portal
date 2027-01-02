@@ -17,9 +17,9 @@ export default function LegalNoticePage() {
             <p>En cumplimiento del artículo 10 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico, se informa de los datos del titular de este sitio:</p>
             <ul>
                 <li>Denominación: {LEGAL_OWNER.legalName}</li>
-                <li>NIF: {LEGAL_OWNER.taxId}</li>
-                <li>Domicilio: {LEGAL_OWNER.address}</li>
-                <li>Inscripción: {LEGAL_OWNER.registryData}</li>
+                <li>NIF: <span data-selectable>{LEGAL_OWNER.taxId}</span></li>
+                <li>Domicilio: <span data-selectable>{LEGAL_OWNER.address}</span></li>
+                <li>Inscripción: <span data-selectable>{LEGAL_OWNER.registryData}</span></li>
                 <li>Correo electrónico: <LegalContactEmail /></li>
             </ul>
             <p>Más información sobre el titular en <a href={LEGAL_OWNER.website} target="_blank" rel="noreferrer">vesotel.com</a>.</p>

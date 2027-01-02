@@ -119,7 +119,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                     <div className="p-4 border border-slate-200 rounded bg-slate-50 print:bg-slate-50 print:border-slate-300 shadow-sm relative overflow-hidden">
                         <div className="absolute top-0 right-0 p-2 opacity-10"><Banknote size={48} /></div>
                         <p className="text-xs text-slate-500 font-bold uppercase mb-1">Total Ingresos</p>
-                        <p className="text-3xl font-bold text-slate-900" data-sensitive>{formatCurrency(stats.income)}</p>
+                        <p className="text-3xl font-bold text-slate-900" data-sensitive data-selectable>{formatCurrency(stats.income)}</p>
                     </div>
                     {/* Days */}
                     <div className="p-4 border border-slate-200 rounded bg-slate-50 print:bg-slate-50 print:border-slate-300 shadow-sm relative overflow-hidden">
@@ -151,7 +151,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                     <p className="text-xs text-slate-500 font-bold uppercase mb-1">{block.label}</p>
                                     <p className="text-2xl font-bold text-slate-900">{valueText}</p>
                                     <p className="text-xs text-slate-500 mt-1">
-                                        {block.logsCount} turnos · <span data-sensitive>{formatCurrency(block.net)}</span>
+                                        {block.logsCount} turnos · <span data-sensitive data-selectable>{formatCurrency(block.net)}</span>
                                     </p>
                                 </div>
                             );
@@ -198,7 +198,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                                 {log.hasNight && <span className="px-1.5 py-px bg-indigo-100 text-indigo-800 rounded-sm font-semibold border border-indigo-200">Noct.</span>}
                                             </div>
                                         </TableCell>
-                                        <TableCell className="text-right font-bold py-2 text-xs text-slate-800" data-sensitive>
+                                        <TableCell className="text-right font-bold py-2 text-xs text-slate-800" data-sensitive data-selectable>
                                             {formatCurrency(Number(log.netAmount ?? log.grossAmount ?? log.amount ?? 0))}
                                         </TableCell>
                                     </TableRow>
@@ -206,7 +206,7 @@ export function PrintableReport({ workLogs, summary, worklogDefinitions, title, 
                                 {/* Monthly Subtotal (suma de los totales diarios del resumen) */}
                                 <TableRow className="bg-slate-100 font-bold border-t-2 border-slate-900">
                                     <TableCell colSpan={4} className="text-right py-2 text-xs uppercase">Total {month}</TableCell>
-                                    <TableCell className="text-right py-2 text-xs" data-sensitive>
+                                    <TableCell className="text-right py-2 text-xs" data-sensitive data-selectable>
                                         {formatCurrency(monthlyNet.get(month) ?? 0)}
                                     </TableCell>
                                 </TableRow>

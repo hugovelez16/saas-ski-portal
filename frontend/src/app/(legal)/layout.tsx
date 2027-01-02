@@ -49,7 +49,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
                 </article>
             </main>
 
-            <footer className="border-t border-slate-200 bg-white py-4">
+            <footer className="border-t border-slate-200 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <LegalFooter />
             </footer>
         </div>

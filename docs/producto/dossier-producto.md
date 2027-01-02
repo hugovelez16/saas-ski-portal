@@ -124,12 +124,11 @@ Hechos verificados en el codigo y en los ADRs a fecha de este documento:
   - El rate limit por cuenta en `/api/v2/auth/verify-2fa` y `/api/v2/auth/refresh-token` esta pendiente (ADR-0011).
 - **Turnos, tarifas y facturacion basica**:
   - Siguen abiertas algunas discrepancias menores documentadas en `docs/dominio/turno.md` (por ejemplo, tipos no definidos que caen en `hours` por defecto o respuesta `400` en lugar de `403` con membresia inactiva).
-  - La facturacion basica (`/manager/billing`, `get_billing_summary`) suma `net_amount` turno a turno y filtra miembros activos, a diferencia del dashboard que agrupa por trabajador y conjunto efectivo de impuestos e incluye inactivos (`R-TAR-29`, `R-TAR-30`).
   - No existen arrastrar y soltar en el calendario, unidad de turno "libre", flujos de aceptacion o aprobacion de turnos, cierre de periodo ni cantidad editable por plus (`O18`, `O24`).
 - **Planes, cobros e integracion con Odoo**:
   - De `docs/producto/cobros.md` solo esta implementada la fase 0 (asignacion de plan y meses activos por el PA, recuento de pico mensual, avisos de limite en Verde/Azul y tope en Roja, panel de consumo e informe mensual de uso).
   - No estan implementados: envio automatico de uso a Odoo, recepcion de webhooks de pago/impago desde Odoo, bloqueo automatico en solo lectura/suspension por impago, activacion o cambio de plan autonomo por parte del manager, alta comercial autonoma con prueba de 14 dias y pasarela tarjeta/Bizum/SEPA, ni cobro a particulares B2C (`O16`, `O29`, `O30`).
-  - El modulo legado `billing` sigue sembrado en una migracion historica aunque retirado de la interfaz, y la baja de suscripciones aun admite borrado fisico por `DELETE` (`R-MOD-09`).
+  - El modulo legado `billing` esta retirado del catalogo y de la interfaz (`R-MOD-04`), y la baja de una suscripcion es pasarla a `cancelled`, sin borrado fisico (`R-MOD-09`).
 - **Contrato de errores**:
   - ADR-0014 fija el contrato unificado de errores entre backend, gateway y frontend, pero su implementacion esta pendiente: conviven `detail` de FastAPI, `useToast` junto a `sonner` en algunos modulos y respuestas HTML de Nginx en `429`, `502` y `504`.
 - **Asistente, PWA y servicios externos**:

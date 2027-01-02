@@ -229,7 +229,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                                     )}>
                                                         {line.label}
                                                     </span>
-                                                    <span data-sensitive className={cn(
+                                                    <span data-sensitive data-selectable className={cn(
                                                         "font-mono",
                                                         isTax && "text-red-500 text-xs",
                                                         isTotal && "text-green-600"
@@ -246,7 +246,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                                     No hay snapshot de cálculo disponible para este registro histórico.
                                     <div className="mt-2 text-sm not-italic font-bold text-foreground flex justify-between">
                                         <span>Total cobrado:</span>
-                                        <span data-sensitive>{formatCurrency(log.netAmount || log.amount || 0)}</span>
+                                        <span data-sensitive data-selectable>{formatCurrency(log.netAmount || log.amount || 0)}</span>
                                     </div>
                                 </div>
                             )}
@@ -255,8 +255,8 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
 
                     {/* ID and Metadata */}
                     <div className="flex justify-between items-center text-[10px] text-muted-foreground pt-2 border-t border-dashed">
-                        <span>ID del registro: {log.id}</span>
-                        {log.groupId && <span>ID del grupo: {log.groupId}</span>}
+                        <span>ID del registro: <span data-selectable>{log.id}</span></span>
+                        {log.groupId && <span>ID del grupo: <span data-selectable>{log.groupId}</span></span>}
                     </div>
 
                     {/* Group Action Checkbox - Only for Managers/Admins */}

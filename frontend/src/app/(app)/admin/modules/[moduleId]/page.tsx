@@ -1,7 +1,6 @@
 "use client";
 
 import { use, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getModule, updateModule } from "@/lib/api/v2/modules";
 import { getSubscriptions, createSubscription, updateSubscription } from "@/lib/api/v2/modules";
@@ -16,16 +15,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import { wasErrorNotified } from "@/lib/api";
-import { ArrowLeft, Package, Sparkles, Edit2, X, ShieldAlert, PlusCircle } from "lucide-react";
+import { Package, Sparkles, Edit2, X, ShieldAlert, PlusCircle } from "lucide-react";
 import { SubscriptionBadge } from "@/components/modules/SubscriptionBadge";
 import { ModuleSubscription } from "@/lib/types";
-import { useMobileLayout } from "@/hooks/use-mobile-layout";
 
 export default function ModuleDetailPage({ params }: { params: Promise<{ moduleId: string }> }) {
     const { moduleId } = use(params);
-    const router = useRouter();
     const queryClient = useQueryClient();
-    const isMobileLayout = useMobileLayout();
 
     // ─── Form States ────────────────────────────────────────────────────────
     const [moduleForm, setModuleForm] = useState({
@@ -191,7 +187,6 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
                 </div>
                 <h1 className="text-xl font-bold text-slate-800">Módulo no encontrado</h1>
                 <p className="text-sm text-slate-500">El identificador provisto no corresponde a ningún módulo activo en el catálogo.</p>
-                <Button onClick={() => router.push("/admin/modules")}>Volver a la lista</Button>
             </div>
         );
     }
@@ -202,17 +197,6 @@ export default function ModuleDetailPage({ params }: { params: Promise<{ moduleI
         <div className="space-y-6 w-full py-2">
             {/* Header */}
             <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
-                {/* En movil "Volver" va en la cabecera */}
-                {!isMobileLayout && (
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => router.push("/admin/modules")}
-                        className="h-9 w-9 text-slate-500 hover:text-slate-800 rounded-lg shrink-0"
-                    >
-                        <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                )}
                 <div className="flex items-center gap-3">
                     <div className="rounded-lg bg-slate-100 p-2 text-slate-900">
                         <Package className="h-5 w-5" />

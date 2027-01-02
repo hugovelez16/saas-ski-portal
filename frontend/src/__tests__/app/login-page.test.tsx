@@ -337,6 +337,15 @@ describe("LoginPage", () => {
       expect(screen.queryByRole("link", { name: "Volver a la página de inicio" })).not.toBeInTheDocument();
     });
 
+    // Issue #757: en el paso 2FA no hay boton Volver exacto; solo "Volver a iniciar sesión"
+    it('en el paso 2FA no muestra un boton "Volver" exacto', async () => {
+      render(<LoginPage />);
+
+      await entrarEnPasoDeCodigo();
+
+      expect(screen.queryByRole("button", { name: "Volver" })).not.toBeInTheDocument();
+    });
+
     // Issue #532: en el paso 2FA el boton regresa al formulario de credenciales sin verificar nada.
     it('en el paso 2FA "Volver a iniciar sesión" regresa al formulario de credenciales', async () => {
       render(<LoginPage />);
@@ -381,6 +390,16 @@ describe("LoginPage", () => {
 
       expect(await screen.findByLabelText("Correo electrónico")).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
+  // Issue #757: la pantalla de inicio de sesion es raiz del flujo de autenticacion; no lleva flecha Volver.
+  describe("sin flecha Volver (#757)", () => {
+    // Issue #757: en el paso de credenciales no hay boton Volver (el enlace de inicio es un link aparte)
+    it('en el paso de credenciales no muestra un boton "Volver"', () => {
+      render(<LoginPage />);
+
+      expect(screen.queryByRole("button", { name: "Volver" })).not.toBeInTheDocument();
     });
   });
 

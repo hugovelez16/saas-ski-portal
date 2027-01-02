@@ -371,11 +371,11 @@ export default function AuditLogsPage() {
                                                     <td className="px-3 py-2">
                                                         <Badge variant="outline">{log.action}</Badge>
                                                     </td>
-                                                    <td className="px-3 py-2">{log.actorEmail ?? log.actorUserId ?? "-"}</td>
+                                                    <td className="px-3 py-2" data-selectable>{log.actorEmail ?? log.actorUserId ?? "-"}</td>
                                                     <td className="px-3 py-2">
                                                         {log.companyId ? (companyNames.get(log.companyId) ?? log.companyId) : "-"}
                                                     </td>
-                                                    <td className="px-3 py-2">{log.targetEmail ?? log.targetUserId ?? "-"}</td>
+                                                    <td className="px-3 py-2" data-selectable>{log.targetEmail ?? log.targetUserId ?? "-"}</td>
                                                     <td className="px-3 py-2">{log.reason ?? "-"}</td>
                                                     <td className="px-3 py-2">
                                                         <Button

@@ -22,9 +22,19 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Anadido
+
+- Las pantallas de registro, recuperar contraseña, restablecer contraseña, verificación de correo e invitaciones muestran una flecha de volver arriba en la tarjeta (#757)
+
+### Cambiado
+
+- Cada pantalla que no es raíz muestra una sola flecha de volver, arriba, también en escritorio y tablet en horizontal; las páginas de detalle dejan de tener la suya propia (#756)
+- En pantallas táctiles, mantener pulsado un botón o una tarjeta ya no selecciona texto ni abre el menú de iOS; los campos y datos copiables (emails, importes, identificadores) se siguen pudiendo seleccionar (#760)
+
 ### Corregido
 
 - El botón atrás de Android y el gesto de atrás de iOS cierran primero la hoja o el diálogo abierto, en lugar de salir de la pantalla o de la aplicación (#743)
+- En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)
 - En iOS la aplicación ya no hace zoom al pellizcar, al tocar dos veces ni al enfocar un campo; se sigue respetando el tamaño de letra del sistema (#742)
 - Los errores de base de datos ya no escriben en el log los parametros de las sentencias SQL (#732)
