@@ -53,3 +53,39 @@ def test_consume_reset_token_fails_closed_when_redis_is_down(fake_redis):
     token = auth.create_reset_token("usuario.seguro@vesotel.com")
 
     assert auth.consume_reset_token(token) is False
+
+
+def test_release_reset_token_makes_consumed_token_usable_again(fake_redis):
+    # Issue #731: tras consumir y liberar el token (fallo posterior al reclamo), vuelve a ser verificable y reclamable.
+    email = "usuario.seguro@vesotel.com"
+    token = auth.create_reset_token(email)
+    assert auth.consume_reset_token(token) is True
+    assert auth.verify_reset_token(token) is None
+
+    auth.release_reset_token(token)
+
+    assert auth.verify_reset_token(token) == email
+    assert auth.consume_reset_token(token) is True
+
+
+def test_release_reset_token_does_not_raise_when_redis_is_down(fake_redis):
+    # Issue #731: la liberacion nunca lanza; con Redis caido solo registra el error.
+    token = auth.create_reset_token("usuario.seguro@vesotel.com")
+    redis_config.redis_manager._client = FakeRedisClient(raise_errors=True)
+
+    auth.release_reset_token(token)
+
+
+def test_release_reset_token_does_not_raise_when_redis_is_none(fake_redis, monkeypatch):
+    # Issue #731: sin cliente de Redis la liberacion tampoco lanza.
+    token = auth.create_reset_token("usuario.seguro@vesotel.com")
+    monkeypatch.setattr(redis_config.RedisManager, "client", property(lambda self: None))
+
+    auth.release_reset_token(token)
+
+
+def test_release_reset_token_ignores_invalid_token(fake_redis):
+    # Issue #731: un token basura no lanza ni escribe nada en Redis.
+    auth.release_reset_token("token_invalido_totalmente")
+
+    assert not any("revoked_reset_jti" in key for key in fake_redis.store)

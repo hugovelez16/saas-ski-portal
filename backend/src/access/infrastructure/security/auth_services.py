@@ -248,6 +248,9 @@ class AuthResetTokenService(ResetTokenPort):
     def consume_token(self, token: str) -> bool:
         return auth.consume_reset_token(token)
 
+    def release_token(self, token: str) -> None:
+        auth.release_reset_token(token)
+
 
 class DevSeedAuthAdapter(DevAuthPort):
     def __init__(self, db: Session):
