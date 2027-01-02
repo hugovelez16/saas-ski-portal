@@ -22,6 +22,12 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-02
+
+### Tipo de Cambio SemVer
+
+MINOR: sesion deslizante con rotacion del refresh token (migracion), mejoras de la aplicacion movil e instalada (PWA), endurecimiento de la API y correcciones
+
 ### Anadido
 
 - Las pantallas de registro, recuperar contraseña, restablecer contraseña, verificación de correo e invitaciones muestran una flecha de volver arriba en la tarjeta (#757)
