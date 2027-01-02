@@ -12,9 +12,10 @@ import os
 import re
 from contextlib import asynccontextmanager
 
+import database
 from access_policy import PolicyError
 from contracts import MissingWorklogDatesError, MissingWorklogUnitError
-from database import SessionLocal
+from database import LOCK_TIMEOUT_MS, SessionLocal, apply_lock_timeout
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -180,6 +181,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 install_log_redaction()
+# Limite de espera de bloqueos solo para la aplicacion (#664); scripts y migraciones usan el mismo motor sin limite.
+apply_lock_timeout(database.engine)
 
 
 @app.exception_handler(PolicyError)
@@ -222,6 +225,20 @@ async def domain_exception_handler(request: Request, exc: DomainException):
         content["request_id"] = request_id
         headers[REQUEST_ID_HEADER] = request_id
     return JSONResponse(status_code=status_code, content=content, headers=headers or None)
+
+
+@app.exception_handler(OperationalError)
+async def operational_error_handler(request: Request, exc: OperationalError):
+    """Un bloqueo que supera lock_timeout (55P03) responde 503 con Retry-After; el resto sigue en 500 (#664)."""
+    if getattr(exc.orig, "pgcode", None) != "55P03":
+        raise exc
+    request_id = getattr(request.state, "request_id", None)
+    print(f"[WARNING] Bloqueo no liberado a tiempo (55P03): request_id={request_id}")
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "El recurso esta ocupado, intentalo de nuevo en unos segundos", "request_id": request_id},
+        headers={"Retry-After": str(LOCK_TIMEOUT_MS // 1000), REQUEST_ID_HEADER: request_id},
+    )
 
 
 @app.exception_handler(MissingWorklogUnitError)

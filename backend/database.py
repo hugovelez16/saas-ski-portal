@@ -5,7 +5,7 @@ import os
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
@@ -52,3 +52,27 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# Tiempo maximo de espera de un bloqueo de fila/tabla en PostgreSQL (#664), en milisegundos.
+LOCK_TIMEOUT_MS = 5000
+
+
+def apply_lock_timeout(target_engine) -> None:
+    """
+    Fija lock_timeout en cada conexion nueva del motor indicado (solo PostgreSQL).
+
+    Se llama unicamente desde main.py: scripts y migraciones comparten este motor y no deben
+    tener limite de espera. El commit tras el SET evita que el rollback del pool lo deshaga.
+    En otros dialectos no hace nada.
+    """
+    if target_engine.dialect.name != "postgresql":
+        return
+
+    def _set_lock_timeout(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute(f"SET lock_timeout = {int(LOCK_TIMEOUT_MS)}")
+        cursor.close()
+        dbapi_connection.commit()
+
+    event.listen(target_engine, "connect", _set_lock_timeout)
