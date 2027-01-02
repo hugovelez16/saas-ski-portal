@@ -17,7 +17,7 @@ from audit import AuditAction
 from src.access.infrastructure.user_repository import SqlAlchemyUserRepository
 from src.membership.infrastructure.company_member_repository import SqlAlchemyCompanyMemberRepository
 
-from tests.factories import as_user, make_company, make_member, make_user
+from tests.factories import as_user, make_company, make_member, make_user, with_refresh_session
 
 ME_COMPANIES = "/v2/me/companies"
 COMPANIES = "/v2/companies"
@@ -309,6 +309,7 @@ def test_empresa_creada_solo_la_ve_su_creador(client, db):
 
     assert cid in [c["id"] for c in client.get(ME_COMPANIES).json()]
     # R-ACC-38: switch-scope con la empresa creada responde 200.
+    with_refresh_session(client, db, creator)
     assert client.post(SWITCH_SCOPE, json={"company_id": cid}).status_code == 200
 
     as_user(client, ajeno)

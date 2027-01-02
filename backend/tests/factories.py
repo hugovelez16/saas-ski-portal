@@ -160,3 +160,14 @@ def as_user(
     client.cookies.clear()
     client.cookies.set("access_token", make_token(user, company, scope=scope, claims=claims))
     return client
+
+
+def with_refresh_session(client, db, user: models.User) -> str:
+    """Crea una sesion viva del usuario y deja su cookie `refresh_token` en el cliente. Devuelve el token.
+
+    `as_user` limpia las cookies: llamar despues.
+    """
+    refresh = auth.create_refresh_token(data={"sub": str(user.id)})
+    auth.create_session(db, str(user.id), refresh)
+    client.cookies.set("refresh_token", refresh)
+    return refresh

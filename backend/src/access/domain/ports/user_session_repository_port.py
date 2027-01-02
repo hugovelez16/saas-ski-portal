@@ -27,8 +27,11 @@ class UserSessionRepositoryPort(ABC):
         refresh_token: str,
         device_name: Optional[str],
         ip_address: Optional[str],
-    ) -> UserSession:
-        """Revoca la sesion activa de old_refresh_token (si se da) y crea la nueva en un unico commit."""
+    ) -> Optional[UserSession]:
+        """Revoca la sesion viva de old_refresh_token (si se da) y crea la nueva en un unico commit.
+
+        Con old_refresh_token, devuelve None sin crear nada si esa sesion ya no esta viva.
+        """
 
     @abstractmethod
     async def get_active_by_refresh_token(self, refresh_token: str) -> Optional[UserSession]:
@@ -60,3 +63,15 @@ class UserSessionRepositoryPort(ABC):
     @abstractmethod
     async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
         """Revoca las sesiones activas del usuario con ese device_name inactivas mas de 7 dias; devuelve el numero."""
+
+
+class UserSessionAdminPort(ABC):
+    """Operaciones de administracion sobre las sesiones de un usuario ajeno (#745)."""
+
+    @abstractmethod
+    async def list_all_for_user(self, user_id: str) -> List[UserSession]:
+        """Lista todas las sesiones del usuario, incluidas revocadas y caducadas; is_active indica si estan vivas."""
+
+    @abstractmethod
+    async def revoke_sessions(self, *, user_id: str, session_ids: List[str]) -> int:
+        """Revoca las sesiones indicadas del usuario y confirma la transaccion; devuelve el numero revocado."""

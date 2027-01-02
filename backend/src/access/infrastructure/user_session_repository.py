@@ -1,16 +1,18 @@
 """Implementacion SQLAlchemy de `UserSessionRepositoryPort`."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import List, Optional
 from uuid import UUID
 
 import auth
 import models
+from sqlalchemy import and_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.access.domain.entities.user_session import UserSession
-from src.access.domain.ports.user_session_repository_port import UserSessionRepositoryPort
+from src.access.domain.ports.user_session_repository_port import UserSessionAdminPort, UserSessionRepositoryPort
 from src.shared.infrastructure.persistence.transaction import commit_or_rollback
 
 
@@ -28,7 +30,7 @@ def _to_domain(orm: models.UserSession) -> UserSession:
     )
 
 
-class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
+class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort, UserSessionAdminPort):
     def __init__(self, db: Session):
         self.db = db
 
@@ -57,10 +59,20 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
         refresh_token: str,
         device_name: Optional[str],
         ip_address: Optional[str],
-    ) -> UserSession:
+    ) -> Optional[UserSession]:
         try:
             if old_refresh_token:
-                auth.revoke_session(self.db, old_refresh_token, commit=False)
+                old = auth.get_session_by_token(self.db, old_refresh_token)
+                now = datetime.now(UTC)
+                # UPDATE condicional: si otra peticion cerro la sesion tras leerla, no se crea la nueva.
+                revoked = old is not None and (
+                    self.db.query(models.UserSession)
+                    .filter(models.UserSession.id == old.id, *auth.live_session_filters(now))
+                    .update({"is_active": False, "revoked_at": now}, synchronize_session=False)
+                )
+                if not revoked:
+                    self.db.rollback()
+                    return None
             orm = auth.create_session(
                 self.db,
                 user_id=user_id,
@@ -162,6 +174,36 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
                     models.UserSession.device_name == device_name,
                     models.UserSession.is_active.is_(True),
                     models.UserSession.last_active < now - timedelta(days=auth.STALE_DEVICE_SESSION_DAYS),
+                )
+                .update({"is_active": False, "revoked_at": now}, synchronize_session=False)
+            )
+            commit_or_rollback(self.db)
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+        return revoked
+
+    async def list_all_for_user(self, user_id: str) -> List[UserSession]:
+        now = datetime.now(UTC)
+        live = and_(*auth.live_session_filters(now))
+        rows = (
+            self.db.query(models.UserSession, live)
+            .filter(models.UserSession.user_id == user_id)
+            .order_by(models.UserSession.last_active.desc(), models.UserSession.id)
+            .all()
+        )
+        return [replace(_to_domain(orm), is_active=bool(is_live)) for orm, is_live in rows]
+
+    async def revoke_sessions(self, *, user_id: str, session_ids: List[str]) -> int:
+        now = datetime.now(UTC)
+        try:
+            revoked = (
+                self.db.query(models.UserSession)
+                .filter(
+                    models.UserSession.id.in_([UUID(str(sid)) for sid in session_ids]),
+                    models.UserSession.user_id == user_id,
+                    models.UserSession.is_active.is_(True),
+                    models.UserSession.revoked_at.is_(None),
                 )
                 .update({"is_active": False, "revoked_at": now}, synchronize_session=False)
             )

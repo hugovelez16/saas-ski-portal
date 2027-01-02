@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Anadido
 
+- El administrador de plataforma ve en la ficha de un usuario sus sesiones (dispositivo, IP, creación, última actividad y estado) y puede cerrar una o todas las activas; cada consulta y cada cierre quedan en la auditoría (#745)
 - Calendario móvil beta del trabajador en `/calendar-beta` (vistas Mes, Semana y Agenda) y botón "Hoy" en el panel (#822)
 
 ### Corregido
@@ -33,6 +34,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Eliminado
 
 - El administrador de plataforma ya no tiene el modo "ver como" gestor o trabajador: para ver la aplicación como otro usuario usa la suplantación de solo lectura. `switch-scope` responde 422 si recibe `view_as` o cualquier otro campo desconocido, y `GET /api/v2/me` deja de devolver `view_as` (#490)
+
+### Seguridad
+
+- Una sesión cerrada ya no se puede sustituir por otra al cambiar de empresa: `switch-scope` responde 401 si la sesión del refresh token no está activa (#745)
 
 ## [1.7.0] - 2027-01-02
 

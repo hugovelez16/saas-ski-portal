@@ -229,7 +229,7 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         refresh_token: str,
         device_name: Optional[str],
         ip_address: Optional[str],
-    ) -> UserSession:
+    ) -> Optional[UserSession]:
         # Un unico registro de evento: el caso de uso debe llamar a rotate y no a revoke ni a create por separado.
         self.events.append("session.rotate")
         self.rotate_calls.append(
@@ -456,8 +456,8 @@ async def test_switch_scope_rotates_own_session_with_a_single_repository_call():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("old_session_state", ["unknown_token", "foreign_user"])
-async def test_switch_scope_rotate_drops_old_refresh_when_not_own_session(old_session_state):
-    """R-ACC-38: sin sesion antigua propia, rotate recibe old_refresh_token=None y conserva el device_name de la peticion."""
+async def test_switch_scope_without_own_live_session_is_rejected(old_session_state):
+    """R-ACC-127: sin sesion viva propia, switch-scope no rota ni crea ninguna sesion."""
     company_repo = _InMemoryCompanyRepo()
     company_repo.companies["c-1"] = Company(id="c-1", name="Uno", is_active=True)
     member_repo = _InMemoryMemberRepo()
@@ -472,21 +472,20 @@ async def test_switch_scope_rotate_drops_old_refresh_when_not_own_session(old_se
     session_repo.events.clear()
     uc = SwitchScopeUseCase(company_repo, member_repo, session_repo, _FakeTokenService())
 
-    result = await uc.execute(
-        user=_make_user("u-1"),
-        company_id="c-1",
-        token_scope="full",
-        token_exp=None,
-        admin_user_id=None,
-        old_refresh_token=old_refresh,
-        device_name="Chrome",
-        ip_address="127.0.0.1",
-    )
+    with pytest.raises(AuthenticationException):
+        await uc.execute(
+            user=_make_user("u-1"),
+            company_id="c-1",
+            token_scope="full",
+            token_exp=None,
+            admin_user_id=None,
+            old_refresh_token=old_refresh,
+            device_name="Chrome",
+            ip_address="127.0.0.1",
+        )
 
-    assert session_repo.events == ["session.rotate"]
-    assert session_repo.rotate_calls[0]["old_refresh_token"] is None
-    assert session_repo.rotate_calls[0]["device_name"] == "Chrome"
-    assert session_repo.rotate_calls[0]["refresh_token"] == result.refresh_token
+    assert session_repo.events == []
+    assert session_repo.rotate_calls == []
     if foreign_session is not None:
         assert foreign_session.is_active is True
 
@@ -504,19 +503,20 @@ async def test_switch_scope_does_not_revoke_foreign_refresh_session():
     )
     uc = SwitchScopeUseCase(company_repo, member_repo, session_repo, _FakeTokenService())
 
-    result = await uc.execute(
-        user=_make_user("u-1"),
-        company_id="c-1",
-        token_scope="full",
-        token_exp=None,
-        admin_user_id=None,
-        old_refresh_token=foreign_refresh,
-        device_name="Chrome",
-        ip_address="127.0.0.1",
-    )
+    with pytest.raises(AuthenticationException):
+        await uc.execute(
+            user=_make_user("u-1"),
+            company_id="c-1",
+            token_scope="full",
+            token_exp=None,
+            admin_user_id=None,
+            old_refresh_token=foreign_refresh,
+            device_name="Chrome",
+            ip_address="127.0.0.1",
+        )
 
     assert foreign_session.is_active is True
-    assert session_repo.by_token[result.refresh_token].device_name == "Chrome"
+    assert len(session_repo.sessions) == 1
 
 
 @pytest.mark.asyncio
@@ -568,16 +568,19 @@ async def test_switch_scope_platform_admin_branches():
     company_repo = _InMemoryCompanyRepo()
     company_repo.companies["c-susp"] = Company(id="c-susp", name="Susp", is_active=False)
     tokens = _FakeTokenService()
-    uc = SwitchScopeUseCase(company_repo, _InMemoryMemberRepo(), _InMemorySessionRepo(), tokens)
+    session_repo = _InMemorySessionRepo()
+    uc = SwitchScopeUseCase(company_repo, _InMemoryMemberRepo(), session_repo, tokens)
     pa = _make_user("pa-1", role=UserRole.ADMIN)
+    old_refresh = _tok("old-ref")
+    await session_repo.create(user_id="pa-1", refresh_token=old_refresh, device_name="Firefox", ip_address=None)
 
-    await uc.execute(
+    first = await uc.execute(
         user=pa,
         company_id=None,
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
-        old_refresh_token=None,
+        old_refresh_token=old_refresh,
         device_name=None,
         ip_address=None,
     )
@@ -601,7 +604,7 @@ async def test_switch_scope_platform_admin_branches():
         token_scope="full",
         token_exp=None,
         admin_user_id=None,
-        old_refresh_token=None,
+        old_refresh_token=first.refresh_token,
         device_name=None,
         ip_address=None,
     )
@@ -621,7 +624,10 @@ async def test_switch_scope_impersonated_preserves_expiration_and_requires_claim
     member_repo = _InMemoryMemberRepo()
     member_repo.seed(CompanyMember(user_id="u-1", company_id="c-1", is_active=True))
     tokens = _FakeTokenService()
-    uc = SwitchScopeUseCase(company_repo, member_repo, _InMemorySessionRepo(), tokens)
+    session_repo = _InMemorySessionRepo()
+    old_refresh = _tok("imp-ref")
+    await session_repo.create(user_id="u-1", refresh_token=old_refresh, device_name="Admin", ip_address=None)
+    uc = SwitchScopeUseCase(company_repo, member_repo, session_repo, tokens)
 
     with pytest.raises(AuthenticationException):
         await uc.execute(
@@ -642,7 +648,7 @@ async def test_switch_scope_impersonated_preserves_expiration_and_requires_claim
         token_scope="impersonated",
         token_exp=future_exp,
         admin_user_id="pa-1",
-        old_refresh_token=None,
+        old_refresh_token=old_refresh,
         device_name=None,
         ip_address=None,
     )

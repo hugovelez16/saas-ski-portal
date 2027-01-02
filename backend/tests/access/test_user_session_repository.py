@@ -1,6 +1,7 @@
 """Rotacion atomica de sesiones en `SqlAlchemyUserSessionRepository` (#227, R-ACC-38)."""
 
 import auth
+import models
 import pytest
 from sqlalchemy.exc import OperationalError
 from src.access.infrastructure.user_session_repository import SqlAlchemyUserSessionRepository
@@ -32,6 +33,26 @@ async def test_rotate_revokes_old_session_and_activates_new_one(db):
     assert new_session.user_id == str(user.id)
     assert auth.get_session_by_token(db, old_refresh) is None
     assert auth.get_session_by_token(db, new_refresh) is not None
+
+
+async def test_rotate_returns_none_and_creates_nothing_when_old_session_is_revoked(db):
+    """R-ACC-127: rotate sobre una sesion ya cerrada devuelve None y no crea ninguna fila."""
+    user = make_user(db)
+    old_refresh = _refresh_for(user)
+    auth.create_session(db, user_id=str(user.id), refresh_token=old_refresh, device_name="Firefox")
+    auth.revoke_session(db, old_refresh)
+    rows_before = db.query(models.UserSession).count()
+
+    result = await SqlAlchemyUserSessionRepository(db).rotate(
+        old_refresh_token=old_refresh,
+        user_id=str(user.id),
+        refresh_token=_refresh_for(user),
+        device_name="Firefox",
+        ip_address=None,
+    )
+
+    assert result is None
+    assert db.query(models.UserSession).count() == rows_before
 
 
 async def test_rotate_rolls_back_and_keeps_old_session_when_commit_fails(db, monkeypatch):
