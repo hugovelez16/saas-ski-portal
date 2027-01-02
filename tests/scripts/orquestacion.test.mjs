@@ -263,6 +263,22 @@ test('lanzar: el prompt enviado es prompt-agente.txt con el numero de issue', ()
     }
   }));
 
+// issue #735: la plantilla lleva las reglas de uso de recursos y sigue siendo una sola linea
+test('lanzar: el prompt incluye las reglas de uso de recursos', () => {
+  const plantilla = readFileSync(promptPlantilla, 'utf8').replace(/\n+$/, '');
+  assert.ok(!plantilla.includes('\n'), 'el prompt debe ser una sola linea');
+  for (const frase of [
+    'solo los tests de los ficheros que tocas',
+    'nunca dos suites o un build a la vez',
+    'nice -n 10',
+    'next build solo si un criterio de aceptacion lo exige',
+    'docker compose -f docker-compose.dev.yml down',
+    'no repitas una suite sin haber cambiado codigo',
+  ]) {
+    assert.ok(plantilla.includes(frase), `falta "${frase}" en el prompt`);
+  }
+});
+
 // ADR-0002, issue #696: si el agente no muestra "issue-work <n>" en pantalla, falla sin cerrar la issue
 test('lanzar: sin "issue-work <n>" en pantalla tras INTENTOS, falla sin comentar', () =>
   conEntorno((e) => {

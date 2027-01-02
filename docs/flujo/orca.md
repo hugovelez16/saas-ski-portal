@@ -83,7 +83,9 @@ git -C /home/usuario/00_datos/saas-ski-portal config core.hooksPath .githooks
      en paralelo: generarian dos heads.
 
 2. **Trabajar:** el agente sigue `/issue-work <n>`. Si necesita el stack:
-   `./bin/dev && ./bin/migrate && ./bin/seed`.
+   `./bin/dev && ./bin/migrate && ./bin/seed`. En cuanto termine de usarlo, lo
+   baja con `docker compose -f docker-compose.dev.yml down` (ver "Uso de
+   recursos" en [orquestacion.md](orquestacion.md)).
 
 3. **Otro agente en el mismo worktree** (revision, investigacion):
 
