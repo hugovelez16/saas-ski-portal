@@ -1,11 +1,11 @@
 """Esquemas de v2 de las difusiones del manager, en snake_case (ADR-0008). Issue #98, F3 push.
 
-`recipients` es "all" o una lista de user_id de la empresa. `title` y `body` tienen los maximos de
+`recipients` es "all" o una lista de user_id de la empresa, como maximo RECIPIENTS_MAX. `title` y `body` tienen los maximos de
 `BROADCAST_TITLE_MAX` y `BROADCAST_BODY_MAX`. `url` es opcional; su forma (ruta relativa del propio sitio) se valida
 en el dominio (`validate_relative_url`), que responde 422.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
@@ -14,10 +14,11 @@ from src.push.domain.notification_policy import BROADCAST_BODY_MAX, BROADCAST_TI
 from routers.v2.base_schemas import V2Model
 
 RECIPIENTS_ALL: Literal["all"] = "all"
+RECIPIENTS_MAX = 500
 
 
 class BroadcastIn(V2Model):
-    recipients: Literal["all"] | list[UUID]
+    recipients: Literal["all"] | Annotated[list[UUID], Field(max_length=RECIPIENTS_MAX)]
     title: str = Field(min_length=1, max_length=BROADCAST_TITLE_MAX)
     body: str = Field(min_length=1, max_length=BROADCAST_BODY_MAX)
     url: str | None = Field(default=None, max_length=200)
