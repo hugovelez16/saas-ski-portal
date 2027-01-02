@@ -133,23 +133,19 @@ En estas reglas, "ver" significa que el servidor devuelve el dato (ronda 2, 4.1)
 
 ## Codigo
 
-Diferencias con el codigo actual, cada una con issue de seguimiento:
+Estado frente al codigo. Las filas pendientes son las unicas diferencias y llevan
+issue de seguimiento:
 
 | Regla | Hoy en el codigo | Codigo |
 |---|---|---|
-| R-TUR-01 | `work_logs.company_id` es `nullable=True` en `backend/models.py`; el schema `WorkLogInput` ya exige empresa, pero `routers/v2/work_logs.py:_authorize_work_log_write` aun tiene la rama de turno sin empresa | pendiente de implementar (issue de seguimiento) |
-| R-TUR-03 | Escribir con membresia desactivada responde 400 en lugar de 403 | pendiente de implementar (issue de seguimiento) |
-| R-TUR-12 | No se exige la fecha en unidad `days`; el importe sale 0 | pendiente de implementar (issue de seguimiento) |
-| R-TUR-14, R-TUR-18 | `amount` y `net_amount` de `WorkLogInput`, `keep_manual_amount` y el 409 `manual_amount_choice` ya no existen en el backend (`backend/src/work_log/` y `routers/v2/work_logs.py` calculan el importe siempre desde tarifa e impuestos) ni en `frontend/src/` (comprobado en #235) | implementado |
-| R-TUR-16 | `gross_amount` y `net_amount` existen en `WorkLog`; `settings.price_type` sigue en la vista del dashboard | pendiente de implementar (issue de seguimiento) |
-| R-TUR-20, R-TUR-21 | Recalcular con tarifa vigente existe solo dentro del dialogo de importe manual; no hay aviso con importe actual frente a nuevo | pendiente de implementar (issue de seguimiento) |
-| R-TUR-13 | Un tipo que no esta en `worklog_definitions` no se rechaza: `src/work_log/application/use_cases/create_work_log.py` usa la unidad `hours` por defecto | pendiente de implementar (issue de seguimiento) |
-| R-TUR-12 | La rama `duration_hours` de `work_duration.py:compute_duration` no se alcanza desde la API | pendiente de implementar (issue de seguimiento) |
-| R-TUR-08 | La suplantacion escribe y `record_impersonation_audit` registra las escrituras | pendiente de implementar (issue de seguimiento) |
-| R-TUR-01 a R-TUR-09 | Autorizacion de escritura (rol, empresa suspendida, anti-enumeracion) en `routers/v2/work_logs.py` (`_authorize_work_log_write`, `_work_log_not_found`) con `routers/deps.py:authorize` y `access_policy.py:can_write_work_log`; membresia activa, `group_id` del servidor y `apply_to_group` por empresa en `src/work_log/application/use_cases/` (`create_work_log.py`, `create_work_log_bulk.py`, `update_work_log.py`) y `src/work_log/infrastructure/work_log_repository.py` (#231) | Implementado |
+| R-TUR-01 | `work_logs.company_id` es `nullable=True` en `backend/models.py`; el schema `WorkLogCreateIn` ya exige empresa, pero `backend/routers/v2/work_logs.py:_authorize_work_log_write` aun tiene la rama de turno sin empresa | pendiente de implementar (issue de seguimiento) |
+| R-TUR-14, R-TUR-18 | `amount` y `net_amount` como entrada (hoy `WorkLogCreateIn` y `WorkLogBulkCreateIn`), `keep_manual_amount` y el 409 `manual_amount_choice` ya no existen en el backend (`backend/src/work_log/` y `routers/v2/work_logs.py` calculan el importe siempre desde tarifa e impuestos) ni en `frontend/src/` (comprobado en #235) | implementado |
+| R-TUR-08 | `backend/access_policy.py:assert_impersonation_read_only`, aplicado en `backend/auth.py` a toda peticion autenticada: una escritura suplantando responde 403 | Implementado |
+| R-TUR-12 | `src/work_log/domain/value_objects/work_duration.py:compute_duration` lanza `MissingWorklogDatesError` en unidad `days` sin fechas; los schemas de alta de `routers/v2/work_log_schemas.py` ya exigen `start_date` y `end_date` | Implementado |
+| R-TUR-02 a R-TUR-09 | Autorizacion de escritura (rol, empresa suspendida, anti-enumeracion) en `routers/v2/work_logs.py` (`_authorize_work_log_write`, `_work_log_not_found`) con `routers/deps.py:authorize` y `access_policy.py:can_write_work_log`; membresia activa, `group_id` del servidor y `apply_to_group` por empresa en `src/work_log/application/use_cases/` (`create_work_log.py`, `create_work_log_bulk.py`, `update_work_log.py`) y `src/work_log/infrastructure/work_log_repository.py` (#231) | Implementado |
 | R-TUR-10, R-TUR-11, R-TUR-15 | `src/work_log/domain/value_objects/worklog_dates.py:validate_worklog_dates` en `routers/v2/work_log_schemas.py`; `compute_updated_values.py:check_update_dates` en la edicion (#231) | Implementado |
-| R-TUR-13, R-TUR-14, R-TUR-16, R-TUR-17 | `src/work_log/domain/services/work_log_calculation_service.py:calculate_work_log`, llamado desde los casos de uso de alta y desde `compute_updated_values.py` (#231) | Implementado |
-| R-TUR-19 a R-TUR-21 | `src/work_log/application/use_cases/compute_updated_values.py`, `update_work_log.py` y `preview_work_log_recalculation.py` (`POST /v2/work-logs/{id}/recalculate-preview`) (#231) | Implementado |
+| R-TUR-13, R-TUR-14, R-TUR-16, R-TUR-17 | `src/work_log/domain/services/work_log_calculation_service.py:calculate_work_log`, llamado desde los casos de uso de alta y desde `compute_updated_values.py`; `resolve_worklog_type_def`, del mismo fichero, rechaza con 400 un tipo inexistente (#231) | Implementado |
+| R-TUR-19 a R-TUR-21 | `src/work_log/application/use_cases/compute_updated_values.py`, `update_work_log.py` y `preview_work_log_recalculation.py` (`POST /v2/work-logs/{id}/recalculate-preview`); confirmacion en `frontend/src/components/work-log/recalculate-confirm-dialog.tsx` (#231) | Implementado |
 | R-TUR-23 | `src/work_log/application/use_cases/write_common.py:overlap_warnings` y `src/work_log/domain/services/overlap.py:find_overlaps` | Implementado |
 | R-TUR-24, R-TUR-26 | `Query(100, ge=1, le=2000)` y `X-Total-Count` en `read_work_logs` | Implementado |
 | R-TUR-32 | `routers/v2/daily_report.py:read_daily_report` (`GET /v2/companies/{id}/daily-report`) con `DailyReportFullOut` y `DailyReportWorkerOut` (`routers/v2/work_log_read_schemas.py`) y `src/work_log/application/use_cases/get_daily_report.py` | Implementado |

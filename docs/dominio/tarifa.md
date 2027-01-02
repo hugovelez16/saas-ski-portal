@@ -82,7 +82,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-TAR-21 | **Retirada.** El importe manual (y `allow_manual_amount`) se elimina por completo: la liquidacion sale siempre de tarifa e impuestos (`count = 0` en produccion, R-TUR-18) | Retirada | S6, T2, O23, Repaso 2026-11-25 (ronda 2 4.3) | implementado: ya no existe en el codigo (ni `manual_override` ni `allow_manual_amount` en `backend/` ni en `frontend/src/`; comprobado en #235) |
-| R-TAR-22 | **Retirada.** `price_type` ya no existe: el panel muestra siempre bruto y neto, sustituida por R-TAR-15 | Retirada | S3, T5 | pendiente de implementar (issue de seguimiento): `backend/contracts.py:BusinessLogic` |
+| R-TAR-22 | **Retirada.** `price_type` ya no existe: el panel muestra siempre bruto y neto, sustituida por R-TAR-15 | Retirada | S3, T5 | implementado: `price_type` ya no se usa en el codigo de la aplicacion (`backend/src/`, `backend/routers/`, `backend/contracts.py` ni `frontend/src/`) |
 
 ### Acceso y trazabilidad
 
@@ -100,7 +100,7 @@ Sea `S` la suma de las tasas efectivas (R-TAR-09). Duracion: horas o dias del tu
 | R-TAR-26 | Muestra, por miembro y tipo de turno, en un rango de fechas: horas, dias distintos, numero de turnos, total bruto y total neto | Cerrado | S3, T5 | `backend/migrations/versions/7d19bd7c379c_add_get_billing_summary_function.py` |
 | R-TAR-27 | El total bruto del periodo es la suma de `gross_amount`; el total neto se calcula en el servidor agrupando por trabajador y conjunto de impuestos efectivo (R-TAR-30). No se recalcula con la tarifa vigente ni se elige tipo de precio | Cerrado | S3, T5, R-TUR-25, Repaso 2026-11-25 (ronda 2 5.2) | Dashboard: `backend/src/work_log/application/use_cases/get_dashboard_summary.py`. Billing: `get_billing_summary` (hoy suma `net_amount` turno a turno: pendiente de implementar) |
 | R-TAR-28 | Entran los turnos cuyo rango de fechas solapa con el rango consultado, con su importe completo (no se reparte por dias) | Cerrado | 7, Repaso 2026-11-25 | `get_billing_summary` (`end_date >= s_date AND start_date <= e_date`) |
-| R-TAR-29 | La billing basica incluye a los miembros inactivos en el periodo consultado, marcados como inactivos (alineado con R-TUR-27 y O6) | Cerrado | O6, R-TUR-27, O27, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): `get_billing_summary` filtra `cm.is_active = true` |
+| R-TAR-29 | La billing basica incluye a los miembros inactivos en el periodo consultado, marcados como inactivos (alineado con R-TUR-27 y O6) | Cerrado | O6, R-TUR-27, O27, Repaso 2026-11-25 | implementado: `backend/migrations/versions/b7e1a0d10012_update_get_billing_summary_tax_groups_and_inactive.py` (`get_billing_summary` incluye a los inactivos con turnos en el periodo y devuelve `is_active`); marca en `frontend/src/components/manager/billing-table.tsx` |
 
 ## Casos limite
 
