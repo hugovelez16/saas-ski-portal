@@ -180,6 +180,25 @@ def consume_reset_token(token: str) -> bool:
         return False
 
 
+def release_reset_token(token: str) -> None:
+    """Libera el reclamo de un token de reseteo para permitir reintentarlo; nunca lanza."""
+    try:
+        payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        return
+    jti = payload.get("jti")
+    if not jti:
+        return
+    try:
+        redis_client = redis_manager.client
+        if redis_client is None:
+            logger.error("Redis no disponible al liberar token de reseteo")
+            return
+        redis_client.delete(_reset_jti_key(jti))
+    except Exception:
+        logger.error("Error de Redis al liberar token de reseteo")
+
+
 def _normalize_uuid(value) -> str | None:
     """Devuelve el UUID en forma canonica, o None si el valor es vacio o mal formado."""
     if value is None or value == "":

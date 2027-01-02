@@ -32,6 +32,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 - Un cuerpo JSON muy anidado responde 422, sin devolver el valor enviado ni registrarlo, en lugar de provocar un error 500 (#723)
 - Una petición sin `Content-Type` JSON con un cuerpo que no es UTF-8 responde 422 en lugar de 500 (#659)
 - Un nombre de empresa con un surrogate Unicode suelto se rechaza con 422 en el alta y la edición, en lugar de provocar un error 500 (#658)
+- Si falla el guardado de la contraseña al restablecerla, el enlace de restablecimiento ya no queda inservible y se puede reintentar (#731)
 
 ### Cambiado
 
