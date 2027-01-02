@@ -15,6 +15,7 @@ export function extractDetailMessage(detail: unknown): string | null {
 }
 
 const NETWORK_ERROR_MESSAGE = "No se ha podido conectar con el servidor. Comprueba tu conexión.";
+const OFFLINE_ERROR_MESSAGE = "Sin conexión. Comprueba tu conexión a internet e inténtalo de nuevo.";
 const RATE_ERROR_MESSAGE =
     "No se puede guardar: El usuario no tiene tarifas configuradas para este tipo de turno. Por favor, configura sus tarifas primero.";
 
@@ -24,7 +25,12 @@ const RATE_ERROR_MESSAGE =
  * Los errores del propio cliente usan `fallback`: el turno puede haberse guardado.
  */
 export function describeSaveError(error: any, fallback: string): string {
-    if (!error?.response) return error?.code || error?.request ? NETWORK_ERROR_MESSAGE : fallback;
+    if (!error?.response) {
+        if (!(error?.code || error?.request)) return fallback;
+        // #764: sin conexion del navegador, el texto indica que falta la red.
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return OFFLINE_ERROR_MESSAGE;
+        return NETWORK_ERROR_MESSAGE;
+    }
 
     const msg = extractDetailMessage(error.response.data?.detail) || fallback;
 

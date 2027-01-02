@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - Las pantallas de registro, recuperar contraseña, restablecer contraseña, verificación de correo e invitaciones muestran una flecha de volver arriba en la tarjeta (#757)
+- Aviso "Sin conexión" en la aplicación y página `/offline` cuando la PWA instalada no tiene red; los fallos de red sin conexión muestran un mensaje específico (#764)
 
 ### Cambiado
 
