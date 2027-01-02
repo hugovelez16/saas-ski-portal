@@ -37,6 +37,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Los errores de PostgreSQL ya no escriben en el log los valores de fila que incluye el driver (`DETAIL`, `LINE`, literales): quedan el tipo de error, el SQLSTATE, los identificadores y el `request_id` (#739)
 - Documentación de producto: citas y nombres vigentes en notificaciones y vídeo, y límites de entrada en el dossier (#771)
 - El botón atrás de Android y el gesto de atrás de iOS cierran primero la hoja o el diálogo abierto, en lugar de salir de la pantalla o de la aplicación (#743)
 - En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)

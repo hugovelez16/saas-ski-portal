@@ -4,6 +4,7 @@ import os
 # Defaults to a local PostgreSQL container if not specified in environment variables
 from urllib.parse import quote_plus
 
+from db_error_redaction import install_db_error_redaction
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -34,6 +35,8 @@ else:
 # Create SQLAlchemy engine
 # Los errores de SQLAlchemy se registran en el log y no deben incluir los parametros de la sentencia (#732)
 engine = create_engine(SQLALCHEMY_DATABASE_URL, hide_parameters=True)
+# El mensaje del driver tambien lleva valores de fila: se deja solo SQLSTATE e identificadores (#739)
+install_db_error_redaction(engine)
 
 # Create SessionLocal class
 # Each instance of SessionLocal will be a database session
