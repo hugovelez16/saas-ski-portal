@@ -261,8 +261,20 @@ def _encode_bytes(value: bytes) -> str:
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
     # Cada error incluye el valor de entrada (`input`), que puede ser NaN, surrogates sueltos (p. ej. un \ud83d
     # sin par) o bytes (cuerpo sin decodificar): se sanea para serializar el 422 sin errores Unicode.
-    content = _make_json_safe(jsonable_encoder(exc.errors(), custom_encoder={bytes: _encode_bytes}))
-    return JSONResponse(status_code=422, content={"detail": content})
+    try:
+        content = _make_json_safe(jsonable_encoder(exc.errors(), custom_encoder={bytes: _encode_bytes}))
+        return JSONResponse(status_code=422, content={"detail": content})
+    except RecursionError:
+        # Un cuerpo muy anidado no se puede serializar: el 422 omite `input` y `ctx`. No se registra nada,
+        # la traza arrastraria datos del cuerpo (#723).
+        content = [
+            {key: error[key] for key in ("type", "loc", "msg") if key in error}
+            for error in exc.errors()
+        ]
+        for error in content:
+            if "loc" in error:
+                error["loc"] = list(error["loc"])
+        return JSONResponse(status_code=422, content={"detail": _make_json_safe(content)})
 
 
 @app.get("/health", tags=["system"])
