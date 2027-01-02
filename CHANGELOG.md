@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Corregido
 
 - En móvil, el inicio y la vista de día del calendario del trabajador ya no desplazan la página cuando se muestra el aviso de notificaciones (#661)
+- Una petición sin `Content-Type` JSON con un cuerpo que no es UTF-8 responde 422 en lugar de 500 (#659)
 - Un nombre de empresa con un surrogate Unicode suelto se rechaza con 422 en el alta y la edición, en lugar de provocar un error 500 (#658)
 
 ### Cambiado
