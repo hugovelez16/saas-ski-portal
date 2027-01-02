@@ -14,7 +14,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | Campo | Tipo | Obligatorio | Descripcion y restricciones |
 |---|---|---|---|
 | `id` | UUID | Si | Identificador |
-| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25 y R-AUD-29 a R-AUD-36) |
+| `action` | texto | Si | Nombre de la accion (R-AUD-10 a R-AUD-25, R-AUD-28 a R-AUD-41) |
 | `actor_user_id` | UUID | No | Quien ejecuta la accion: PA, manager o worker (R-AUD-03) |
 | `company_id` | UUID | No | Empresa afectada; vacio si la accion no es de una empresa |
 | `target_user_id` | UUID | No | Usuario sobre el que recae la accion |
@@ -37,7 +37,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 | R-AUD-02 | `reason` se recorta a 500 caracteres al registrar | Cerrado | 10 | `backend/audit.py:REASON_MAX_LENGTH` |
 | R-AUD-03 | `actor_user_id` es quien ejecuta la accion, no siempre el PA: el manager que anade o desactiva un worker (P6) o edita tipos de turno e impuestos (S1), y el worker de una empresa autonoma que edita sus tarifas (P7, S7) | Cerrado | P6, P7, S1, S7 | `backend/audit.py:record_audit` ya recibe el actor; pendiente de implementar (issue de seguimiento): hoy esas escrituras solo las hace el PA |
 | R-AUD-04 | Las columnas heredadas `admin_user_id` e `impersonated_user_id` se eliminan tras conservar su informacion en los eventos viejos; `record_audit` deja de escribir `admin_user_id` | Cerrado | 10, Repaso 2026-11-25 (ronda 2 7.2) | pendiente de implementar (issue de seguimiento): siguen en `backend/models.py:AuditLog` y `backend/audit.py:record_audit` |
-| R-AUD-05 | Cada accion usa un nombre de `AuditAction`; el listado de nombres conocidos incluye tambien las acciones heredadas (R-AUD-22, R-AUD-26) | Cerrado | 10 | `backend/src/audit/infrastructure/audit_query_repository.py:KNOWN_ACTIONS` |
+| R-AUD-05 | Cada accion usa un nombre de `AuditAction`; el listado de nombres conocidos incluye tambien las acciones heredadas (R-AUD-22, R-AUD-26) | Cerrado | 10 | `backend/audit.py:AuditAction`, `backend/src/audit/infrastructure/audit_query_repository.py:LEGACY_ACTIONS`, `backend/src/audit/infrastructure/audit_query_repository.py:SqlAlchemyAuditQuery.known_actions` |
 
 ### Consulta
 
@@ -50,7 +50,7 @@ sustituye a la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver histori
 
 ### Acciones vigentes
 
-Contrastadas con `grep -n '= "' backend/audit.py` (27 acciones) y con
+Contrastadas con `grep -n '= "' backend/audit.py` (34 acciones) y con
 `LEGACY_ACTIONS` de `backend/src/audit/infrastructure/audit_query_repository.py`.
 
 | ID | Regla: accion y cuando se registra | Estado | Codigo |
@@ -61,12 +61,12 @@ Contrastadas con `grep -n '= "' backend/audit.py` (27 acciones) y con
 | R-AUD-13 | `company.managed_changed`: cambio de `is_managed` (S7), solo PA | Cerrado | `common.py:COMPANY_EVENT_ACTIONS` |
 | R-AUD-14 | `company.deleted`: borrado de empresa | Cerrado | `delete_company` |
 | R-AUD-15 | `company.tax_config_changed` y `company.worklog_definitions_changed`: edicion de impuestos o tipos de turno, por el PA o por el manager (S1) | Cerrado | `common.py:COMPANY_EVENT_ACTIONS`; la edicion por el manager: pendiente de implementar (issue de seguimiento) |
-| R-AUD-16 | `company.settings_changed`: cambio de ajustes de empresa (`settings`, editables por manager y PA) o de plataforma (solo PA) (R-EMP-07, R-EMP-08, R-EMP-45 a R-EMP-49) | Cerrado | `common.py:COMPANY_EVENT_ACTIONS`; separacion de ajustes: pendiente de implementar (issue de seguimiento) |
+| R-AUD-16 | `company.settings_changed`: cambio de ajustes de empresa (`settings`, editables por manager y PA) o de plataforma (solo PA) (R-EMP-07, R-EMP-08, R-EMP-45 a R-EMP-49). El codigo registra los ajustes de plataforma con otro nombre (R-AUD-37, pregunta O31) | Cerrado | `common.py:COMPANY_EVENT_ACTIONS` |
 | R-AUD-17 | `member.added` y `member.reactivated`: alta, invitacion/aceptacion (R-MEM-24) y reactivacion de membresia; el manager tambien gestiona workers (P6) | Cerrado | `add_member`; invitaciones y ejecucion por el manager: pendiente de implementar (issue de seguimiento) |
 | R-AUD-18 | `member.deactivated` y `member.removed`: desactivacion y borrado de membresia (con turnos se desactiva, sin turnos se borra); el manager tambien desactiva workers (P6) | Cerrado | `set_member_status`, `remove_member`; la ejecucion por el manager: pendiente de implementar (issue de seguimiento) |
 | R-AUD-19 | `member.role_changed`: cambio de rol de una membresia, solo PA | Cerrado | `set_member_role` |
 | R-AUD-20 | `member.rates_changed`: cambio de tarifa, bruto/neto o impuestos propios, con valor anterior y nuevo; tambien el worker en empresa autonoma (P7) | Cerrado | `set_member_rates`; el worker: pendiente de implementar (issue de seguimiento) |
-| R-AUD-21 | `user.status_changed`: activacion o desactivacion de un usuario (ronda 2 7.3) | Cerrado | Definida en `AuditAction` y listada en `KNOWN_ACTIONS`, pero ningun caso de uso la emite: pendiente de implementar (issue de seguimiento) |
+| R-AUD-21 | `user.status_changed`: activacion o desactivacion de un usuario (ronda 2 7.3) | Cerrado | `backend/src/access/application/use_cases/user/common.py:audit_status_change`, que llaman `SetUserStatusUseCase` y `UpdateUserUseCase`; se lista con `AuditQueryPort.known_actions` (`backend/src/audit/infrastructure/audit_query_repository.py:SqlAlchemyAuditQuery`, que une `AuditAction` y `LEGACY_ACTIONS`) |
 | R-AUD-22 | `2fa_reset`: el PA resetea el 2FA de un usuario; pasa al formato comun (`record_audit`) con `actor_user_id` y `target_user_id`, sin usar `impersonated_user_id` (ronda 2 7.2) | Cerrado | `backend/src/access/application/use_cases/user/reset_user_two_factor.py:ResetUserTwoFactorUseCase` |
 
 Las rutas sin carpeta de la columna "Codigo" son casos de uso de
@@ -81,7 +81,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 |---|---|---|---|---|
 | R-AUD-23 | `impersonation.started`: el inicio de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/access/application/use_cases/auth/impersonate_user.py:ImpersonateUserUseCase` |
 | R-AUD-24 | `impersonation.ended`: el fin de cada suplantacion se registra con el PA como actor y el usuario suplantado como objetivo (R-ACC-67) | Cerrado | P4, O22, Repaso 2026-11-25 | `backend/src/access/application/use_cases/auth/stop_impersonation.py:StopImpersonationUseCase` |
-| R-AUD-25 | `user.platform_admin_granted`: la concesion del rol de PA, por seed o comando de servidor, se registra en `audit_logs` (R-ACC-65) | Cerrado | P5, O22, Repaso 2026-11-25 | pendiente de implementar (issue de seguimiento): el seed no escribe en `audit_logs` |
+| R-AUD-25 | `user.platform_admin_granted`: la concesion del rol de PA, por seed o comando de servidor, se registra en `audit_logs` (R-ACC-65) | Cerrado | P5, O22, Repaso 2026-11-25 | `backend/seed.py:seed_initial_data`, `backend/dev_seed.py:ensure_dev_admin_user`, `backend/scripts/grant_platform_admin.py:grant_platform_admin` |
 | R-AUD-29 | `user.registered`: el alta publica registra usuario y empresa autonoma creada sin guardar contrasena ni token (R-ACC-75, R-ACC-84) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/register_user.py:RegisterUserUseCase` |
 | R-AUD-30 | `user.email_verified`: la confirmacion de correo registra el instante de verificacion sin guardar el token (R-ACC-85) | Cerrado | #200 | `backend/src/access/application/use_cases/auth/verify_email.py:VerifyEmailUseCase` |
 | R-AUD-31 | `company.plan_months_changed`: cambio de un mes del plan de una empresa (activo o inactivo), solo PA, con `old_value` y `new_value` `{month, is_active}` (R-MOD-22); repetir el valor que ya hay no audita | Cerrado | #279 | `backend/src/module/application/use_cases/set_company_plan_month.py:SetCompanyPlanMonthUseCase` |
@@ -90,6 +90,18 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 | R-AUD-34 | `calendar_feed.token_revoked`: el usuario revoca el token del feed de su membresia, sin `new_value` ni token. Va en la misma transaccion que el borrado (R-AUD-01). Las consultas del feed no se auditan | Cerrado | #128 | `backend/src/membership/application/use_cases/revoke_calendar_feed_token.py:RevokeCalendarFeedTokenUseCase` |
 | R-AUD-35 | `notification.broadcast`: cada difusion del manager o del PA (#98) registra la empresa como `company_id`, el actor como `actor_user_id` y en `new_value` `{recipient_count, recipients}` (`all` o `seleccion`). Nunca se guarda el titulo ni el cuerpo del aviso. Va en la misma transaccion que los avisos creados (R-AUD-01); una difusion rechazada (422 o 429) no audita | Cerrado | #98 | `backend/src/push/application/use_cases/broadcast_notification.py:BroadcastNotificationUseCase` |
 | R-AUD-36 | `work_log.amount_recalculated`: recalculo de un turno que quedo sin sumar un plus sin importe (R-TAR-31). Un evento por turno cambiado, con el miembro como usuario afectado; `old_value` y `new_value` guardan `gross_amount`, `net_amount` y `missing_extras`, y `extra_data` guarda `work_log_id` y los pluses incorporados. Va en la misma transaccion que el cambio (R-AUD-01); la vista previa no audita | Cerrado | #564 | `backend/src/work_log/application/use_cases/recalculate_missing_extras.py:RecalculateMissingExtrasUseCase` |
+
+### Acciones sin decision previa
+
+Reglas que describen el codigo vigente.
+
+| ID | Regla | Estado | Origen | Codigo |
+|---|---|---|---|---|
+| R-AUD-37 | `company.platform_settings_changed`: cambio de los ajustes de plataforma de una empresa, solo PA, con `old_value` y `new_value` `{platform_settings}`; guardar sin cambios no audita (R-EMP-16). Ver R-AUD-16 y la pregunta O31 | Cerrado | codigo vigente | `backend/src/company/application/use_cases/common.py:COMPANY_EVENT_ACTIONS`, `backend/src/company/application/use_cases/update_company.py:UpdateCompanyUseCase` |
+| R-AUD-38 | `member.invited`: creacion, renovacion o reenvio de una invitacion por el manager o el PA (R-MEM-23 a R-MEM-25); `new_value` guarda `invitation_id`, `email` y `expires_at`, nunca el token. El reenvio lleva ademas `old_value` y `reason = resend`. Si falla el envio del correo no queda evento (R-AUD-01) | Cerrado | codigo vigente | `backend/src/membership/application/use_cases/create_invitation.py:CreateInvitationUseCase`, `backend/src/membership/application/use_cases/resend_invitation.py:ResendInvitationUseCase` |
+| R-AUD-39 | `member.invitation_cancelled`: cancelacion de una invitacion no aceptada, con `invitation_id`, `email` y estado anterior y nuevo; cancelar una ya cancelada no audita | Cerrado | codigo vigente | `backend/src/membership/application/use_cases/cancel_invitation.py:CancelInvitationUseCase` |
+| R-AUD-40 | `notification_settings.updated`: guardado de los ajustes de avisos de turno de una empresa por el manager o el PA, con modo, envio alternativo por correo y plantillas anteriores y nuevos; cada guardado audita, tambien sin cambios | Cerrado | codigo vigente (#97) | `backend/src/push/application/use_cases/save_notification_settings.py:SaveNotificationSettingsUseCase` |
+| R-AUD-41 | `support_report.status_changed`: cambio de estado de un reporte de soporte por el PA; `company_id` y `target_user_id` son los del reporte, `old_value` y `new_value` guardan `status` y `extra_data` guarda `support_report_id`. Repetir el estado actual no audita | Cerrado | codigo vigente (#359) | `backend/src/support/application/use_cases/update_support_report_status.py:UpdateSupportReportStatusUseCase` |
 
 ### Acciones historicas de turnos
 
@@ -102,7 +114,7 @@ en la seccion 10 de `logica-negocio-empresa.md` (eliminado, ver historial de git
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AUD-28 | La auditoria se conserva siempre, sin purga automatica. El PA puede purgar a mano eligiendo una fecha: ve cuantos registros hay anteriores y confirma en un dialogo; la purga se audita (quien, hasta que fecha y cuantos) y ese apunte no se borra | Cerrado | O20, Repaso 2026-11-25 (ronda 2 7.4) | `backend/src/audit/application/use_cases/preview_audit_purge.py`, `backend/src/audit/application/use_cases/purge_audit_logs.py:PurgeAuditLogsUseCase` |
+| R-AUD-28 | La auditoria se conserva siempre, sin purga automatica. El PA puede purgar a mano eligiendo una fecha: ve cuantos registros hay anteriores y confirma en un dialogo; la purga se audita como `audit.purged` (quien, hasta que fecha y cuantos) y ese apunte no se borra | Cerrado | O20, Repaso 2026-11-25 (ronda 2 7.4) | `backend/src/audit/application/use_cases/preview_audit_purge.py`, `backend/src/audit/application/use_cases/purge_audit_logs.py:PurgeAuditLogsUseCase` |
 
 ## Casos limite
 
