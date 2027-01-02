@@ -23,7 +23,7 @@ interface AuthContextType {
     user: UserProfile | null;
     loading: boolean;
     login: (email: string, password: string, redirectTo?: string) => Promise<{ requires2FA: boolean }>;
-    devLogin: () => Promise<{ requires2FA: boolean }>;
+    devLogin: (options?: { silent?: boolean }) => Promise<{ requires2FA: boolean }>;
     verify2FA: (code: string, companyId?: string, redirectTo?: string) => Promise<void>;
     logout: () => void;
     stopImpersonation: () => Promise<void>;
@@ -187,7 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         } catch (error: any) {
             if (error.response?.status === 401 && retryDev && process.env.NEXT_PUBLIC_DEV_LOGIN_BYPASS === 'true') {
                 try {
-                    await devLoginV2();
+                    await devLoginV2({ silent: true });
                     return await fetchUser(false);
                 } catch {
                     // Si falla el auto-login en dev, continuar con flujo habitual
@@ -259,16 +259,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         };
     }, []);
 
-    const devLogin = async () => {
+    const devLogin = async (options?: { silent?: boolean }) => {
         try {
-            const tokenData = await devLoginV2();
+            const tokenData = await devLoginV2(options);
             setAuthToken(tokenData.access_token);
             const userData = await fetchUser();
 
             router.push(homePathFor(userData));
             return { requires2FA: false };
         } catch (error) {
-            console.error("Error en bypass de inicio de sesión en desarrollo:", error);
+            if (!options?.silent) {
+                console.error("Error en bypass de inicio de sesión en desarrollo:", error);
+            }
             throw error;
         }
     };
