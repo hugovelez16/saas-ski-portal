@@ -44,6 +44,8 @@ class IssueAuthSessionUseCase:
             company_id=company_id,
             force_none=user.is_platform_admin,
         )
+        if device_name:
+            await self.session_repo.revoke_stale_for_device(user_id=str(user.id), device_name=device_name)
         await self.session_repo.create(
             user_id=str(user.id),
             refresh_token=refresh_token,

@@ -27,7 +27,7 @@ RUTA_DATABASE = Path(__file__).resolve().parents[1] / "database.py"
 RUTA_TEMPORAL = "/_test/log-sql/parametros"
 SQL_CON_PARAMETROS = text("SELECT * FROM missing_table WHERE token = :token")
 MARCADOR_PARAMETROS = "[parameters:"
-DIAS_SESIONES = 30
+DIAS_SESIONES = 7
 
 
 @pytest.fixture

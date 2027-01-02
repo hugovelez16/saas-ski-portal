@@ -166,6 +166,9 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
     def __init__(self):
         self.sessions: dict[str, UserSession] = {}
         self.by_token: dict[str, UserSession] = {}
+        # Token anterior -> (sesion, instante de rotacion). Solo para la gracia de 60 s.
+        self.grace: dict[str, tuple[UserSession, datetime]] = {}
+        self.stale_calls: list[tuple[str, str | None]] = []
         self._seq = 0
 
     async def create(self, *, user_id: str, refresh_token: str, device_name: str | None, ip_address: str | None):
@@ -212,6 +215,46 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
         session.is_active = False
         session.revoked_at = datetime.now(UTC)
         return True
+
+    async def rotate_in_place(self, *, refresh_token: str, new_refresh_token: str) -> bool:
+        # Solo el token vigente (presente en by_token) puede rotar; el anterior pasa a la gracia.
+        session = self.by_token.get(refresh_token)
+        if session is None or not session.is_active or session.revoked_at is not None:
+            return False
+        del self.by_token[refresh_token]
+        self.by_token[new_refresh_token] = session
+        self.grace[refresh_token] = (session, datetime.now(UTC))
+        return True
+
+    async def touch_within_grace(self, refresh_token: str) -> bool:
+        entry = self.grace.get(refresh_token)
+        if entry is None:
+            return False
+        session, rotated_at = entry
+        if not session.is_active or session.revoked_at is not None:
+            return False
+        if datetime.now(UTC) - rotated_at >= timedelta(seconds=60):
+            return False
+        session.last_active = datetime.now(UTC)
+        return True
+
+    async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
+        self.stale_calls.append((user_id, device_name))
+        if not device_name:
+            return 0
+        now = datetime.now(UTC)
+        revoked = 0
+        for session in self.sessions.values():
+            if (
+                session.user_id == user_id
+                and session.device_name == device_name
+                and session.is_active
+                and session.last_active < now - timedelta(days=7)
+            ):
+                session.is_active = False
+                session.revoked_at = now
+                revoked += 1
+        return revoked
 
 
 class _InMemoryCompanyRepo(CompanyRepositoryPort):
@@ -461,6 +504,34 @@ class _FakeDevAuth(DevAuthPort):
         return self._admin
 
 
+async def test_issue_auth_session_revoca_obsoletas_del_mismo_dispositivo_al_emitir():
+    # Seccion dispositivo obsoleto (7 dias): al emitir sesion se pide revocar las del mismo device_name.
+    sessions = _InMemorySessionRepo()
+    uc = IssueAuthSessionUseCase(sessions, _FakeTokenService())
+    user = User(id="u1", email="a@vesotel.com", email_verified_at=datetime.now(UTC))
+
+    await uc.execute(user=user, device_name="Firefox")
+
+    assert sessions.stale_calls == [("u1", "Firefox")]
+
+
+async def test_issue_auth_session_no_revoca_obsoletas_con_token_provisional_2fa():
+    # Seccion dispositivo obsoleto: el token provisional 2FA no emite sesion, asi que no revoca nada.
+    sessions = _InMemorySessionRepo()
+    uc = IssueAuthSessionUseCase(sessions, _FakeTokenService())
+    user = User(
+        id="u1",
+        email="a@vesotel.com",
+        is_2fa_enabled=True,
+        email_verified_at=datetime.now(UTC),
+    )
+
+    result = await uc.execute(user=user, device_name="Firefox")
+
+    assert result.requires_2fa is True
+    assert sessions.stale_calls == []
+
+
 async def test_issue_auth_session_rejects_inactive_user():
     uc = IssueAuthSessionUseCase(_InMemorySessionRepo(), _FakeTokenService())
     user = User(id="u1", email="a@vesotel.com", is_active=False)
@@ -592,10 +663,13 @@ async def test_refresh_session_pa_drops_missing_company_and_blocks_impersonated(
     await sessions.create(user_id="pa1", refresh_token=refresh, device_name=None, ip_address=None)
 
     uc = RefreshSessionUseCase(users, sessions, companies, tokens)
-    access_token, max_age = await uc.execute(refresh_token=refresh)
+    # R-ACC-38 (#777): el resultado trae access_token, refresh_token nuevo (rotado) y max_age.
+    resultado = await uc.execute(refresh_token=refresh)
 
-    assert max_age == 1800
-    assert access_token == "acc:pa1:None:None"
+    assert resultado.access_max_age == 1800
+    assert resultado.access_token == "acc:pa1:None:None"
+    assert resultado.refresh_token is not None
+    assert resultado.refresh_token != refresh
 
     _, imp_refresh = tokens.generate_user_tokens("pa1", scope="impersonated")
     await sessions.create(user_id="pa1", refresh_token=imp_refresh, device_name=None, ip_address=None)

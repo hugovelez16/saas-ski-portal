@@ -26,7 +26,7 @@ from request_id import REQUEST_ID_HEADER, RequestIdMiddleware, unhandled_excepti
 
 # Import modular routers
 from routers import v2
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.exc import OperationalError
 from src.push.domain.notification_policy import PENDING_LOOP_INTERVAL_SECONDS
 from src.push.infrastructure.background_tasks_queue import (
@@ -54,22 +54,28 @@ from src.shared.domain.domain_exceptions import (
 
 def perform_session_cleanup():
     """
-    Síncrona: Borra de la base de datos las sesiones inactivas por más de 30 días.
+    Síncrona: Borra de la base de datos las sesiones revocadas o caducadas hace más de 7 días.
     """
     from datetime import UTC, datetime, timedelta
 
+    import auth
     import models
 
     db = SessionLocal()
     try:
-        limit_date = datetime.now(UTC) - timedelta(days=30)
+        limit_date = datetime.now(UTC) - timedelta(days=auth.SESSION_CLEANUP_RETENTION_DAYS)
         deleted_count = (
             db.query(models.UserSession)
-            .filter(models.UserSession.last_active < limit_date)
+            .filter(
+                or_(
+                    models.UserSession.revoked_at < limit_date,
+                    models.UserSession.expires_at < limit_date,
+                )
+            )
             .delete(synchronize_session=False)
         )
         db.commit()
-        print(f"Session Cleanup: Borradas {deleted_count} sesiones inactivas expiradas.")
+        print(f"Session Cleanup: Borradas {deleted_count} sesiones revocadas o caducadas.")
     except Exception as e:
         print(f"Session Cleanup Error: {e}")
         db.rollback()
