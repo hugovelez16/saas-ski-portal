@@ -21,7 +21,7 @@ export default function ManagerSettingsPage() {
 
     // Con null no se consulta la empresa activa; solo interesa el rol de plataforma.
     const { isPlatformAdmin, role, isReadOnlyView } = usePermissions(company ?? null);
-    // Solo el manager de la empresa; en "ver como" el backend responde 403.
+    // Solo el manager de la empresa; en suplantacion no se ofrecen (solo lectura, R-ACC-66).
     const puedeVerNotificaciones = role === "manager" && !isReadOnlyView;
 
     if (authLoading || (isLoadingCompany && selectedCompanyId)) {

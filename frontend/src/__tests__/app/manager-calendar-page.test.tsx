@@ -118,15 +118,15 @@ describe('Calendario del manager', () => {
         authUser.current = { id: 'u-manager', activeCompanyId: 'c1', activeRole: 'manager', isReadOnlyView: false };
     });
 
-    // #518 / R-ACC-47: el boton Añadir Registro solo aparece fuera del modo solo lectura
-    it('#518 R-ACC-47: el manager sin solo lectura ve el boton Añadir Registro', async () => {
+    // #518 / R-ACC-66: el boton Añadir Registro solo aparece fuera del modo solo lectura
+    it('#518 R-ACC-66: el manager sin solo lectura ve el boton Añadir Registro', async () => {
         render(<ManagerCalendarPage />, { wrapper });
 
         expect(await screen.findByRole('button', { name: 'Añadir Registro' })).not.toBeNull();
     });
 
-    it('#518 R-ACC-47: en modo solo lectura no aparece el boton Añadir Registro', async () => {
-        authUser.current = { ...authUser.current, isReadOnlyView: true };
+    it('#518 R-ACC-66: en suplantacion (solo lectura) no aparece el boton Añadir Registro', async () => {
+        authUser.current = { ...authUser.current, isImpersonated: true, isReadOnlyView: true };
         render(<ManagerCalendarPage />, { wrapper });
 
         await screen.findByRole('button', { name: 'Semana' });

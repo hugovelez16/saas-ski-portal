@@ -967,8 +967,7 @@ describe("AuthContext", () => {
     const switchAndGetHref = async (
       ref: { current: any },
       companyId: string | null,
-      returnedUser: UserProfile,
-      viewAs?: "manager" | "worker"
+      returnedUser: UserProfile
     ) => {
       vi.mocked(api.post).mockResolvedValue({});
       vi.mocked(api.get).mockResolvedValue({ data: returnedUser });
@@ -977,7 +976,7 @@ describe("AuthContext", () => {
       (window as any).location = { ...originalLocation, href: "" };
       try {
         await act(async () => {
-          await ref.current.switchScope(companyId, viewAs);
+          await ref.current.switchScope(companyId);
         });
         return (window as any).location.href as string;
       } finally {
@@ -1067,17 +1066,8 @@ describe("AuthContext", () => {
       await switchAndGetHref(ref, "c2", workerUser({ activeCompanyId: "c2" }));
 
       const body = bodyOf("/v2/auth/switch-scope");
-      expect(body).toMatchObject({ company_id: "c2" });
+      expect(body).toStrictEqual({ company_id: "c2" });
       expect(body).not.toHaveProperty("companyRole");
-      expect(body.view_as).toBeUndefined();
-    });
-
-    it("switchScope(id, 'worker') envia view_as", async () => {
-      const ref = await renderAuth(adminUser());
-
-      await switchAndGetHref(ref, "c2", adminUser({ activeCompanyId: "c2" }), "worker");
-
-      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: "c2", view_as: "worker" });
     });
 
     it("switchScope guarda la empresa activa en la clave unica", async () => {
@@ -1125,7 +1115,7 @@ describe("AuthContext", () => {
       expect(href).toBe("/manager/dashboard");
     });
 
-    it("un PA sin viewAs va a /admin/companies/{id}", async () => {
+    it("un PA va a /admin/companies/{id}", async () => {
       const ref = await renderAuth(adminUser());
 
       const href = await switchAndGetHref(ref, "c2", adminUser({ activeCompanyId: "c2", activeRole: null }));
@@ -1133,25 +1123,12 @@ describe("AuthContext", () => {
       expect(href).toBe("/admin/companies/c2");
     });
 
-    it("un PA con viewAs worker va a /dashboard", async () => {
-      const ref = await renderAuth(adminUser());
-
-      const href = await switchAndGetHref(
-        ref,
-        "c2",
-        adminUser({ activeCompanyId: "c2", activeRole: "worker", viewAs: "worker", isReadOnlyView: true }),
-        "worker"
-      );
-
-      expect(href).toBe("/dashboard");
-    });
-
     it("switchScope(null) vuelve a /admin/companies", async () => {
       const ref = await renderAuth(adminUser());
 
       const href = await switchAndGetHref(ref, null, adminUser({ activeCompanyId: null, activeRole: null }));
 
-      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: null, view_as: undefined });
+      expect(api.post).toHaveBeenCalledWith("/v2/auth/switch-scope", { company_id: null });
       expect(href).toBe("/admin/companies");
     });
 

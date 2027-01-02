@@ -18,7 +18,6 @@ export interface UserV2 {
     is_platform_admin?: boolean;
     active_company_id?: string | null;
     active_role?: string | null;
-    view_as?: "manager" | "worker" | null;
     is_read_only_view?: boolean;
     created_at: string;
 }

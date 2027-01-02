@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-// Issue #447: modo "ver como" del administrador de plataforma (user.isReadOnlyView === true).
+// Issue #447: solo lectura por suplantacion (user.isReadOnlyView === true).
 // En ese modo la UI no ofrece escrituras ni flujos de primer uso. Los componentes leen
 // useAuth().user?.isReadOnlyView; aqui se controla con un mock de @/context/AuthContext.
 
@@ -63,8 +63,8 @@ beforeEach(() => {
 
 describe("DashboardHeaderActions en modo solo lectura (#447)", () => {
   it("con isReadOnlyView no muestra Añadir Registro y mantiene Exportar CSV", () => {
-    // R-ACC-47 (#447): modo "ver como" sin escrituras; la exportacion es lectura
-    authMock.user = usuario({ isReadOnlyView: true });
+    // R-ACC-66 (#447): suplantacion sin escrituras; la exportacion es lectura
+    authMock.user = usuario({ isImpersonated: true, isReadOnlyView: true });
     renderHeader();
 
     expect(screen.queryByRole("button", { name: /Añadir Registro/i })).toBeNull();
@@ -94,8 +94,8 @@ describe("DashboardHeaderActions en modo solo lectura (#447)", () => {
 
 describe("DashboardTodayCard en modo solo lectura (#447)", () => {
   it("con isReadOnlyView no muestra Añadir Registro y el texto de ayuda es de solo lectura", () => {
-    // R-ACC-47 (#447): sin flujo de primer uso de registro en el modo solo lectura
-    authMock.user = usuario({ isReadOnlyView: true });
+    // R-ACC-66 (#447): sin flujo de primer uso de registro en el modo solo lectura
+    authMock.user = usuario({ isImpersonated: true, isReadOnlyView: true });
     renderTodayCard();
 
     expect(screen.queryByRole("button", { name: /Añadir Registro/i })).toBeNull();

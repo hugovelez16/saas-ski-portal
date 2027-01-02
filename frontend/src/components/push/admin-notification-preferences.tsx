@@ -18,7 +18,7 @@ import {
 import { FilaInterruptor, QuietHoursFieldset, silencioDesde, ZONA_POR_DEFECTO } from "./quiet-hours";
 
 // Avisos de plataforma del administrador (issue #468). Solo para rol admin, fuera de la suplantacion
-// y del modo "ver como" (el backend responde 403 en ese modo). La validacion de horas de silencio
+// (el backend responde 403 en ella). La validacion de horas de silencio
 // y el bloque de horas de silencio se comparten con PushPreferences, ver quiet-hours.tsx.
 
 interface Borrador {
@@ -51,8 +51,6 @@ function borradorDesde(prefs: AdminPreferencesData): Borrador {
 export function AdminNotificationPreferences() {
   const { user } = useAuth();
   const esAdmin = user?.role === "admin" && !user?.isImpersonated;
-  const soloLectura = Boolean(user?.isReadOnlyView);
-  const pideDatos = esAdmin && !soloLectura;
   const [prefs, setPrefs] = React.useState<AdminPreferencesData | null>(null);
   const [borrador, setBorrador] = React.useState<Borrador | null>(null);
   const [cargando, setCargando] = React.useState(true);
@@ -61,8 +59,8 @@ export function AdminNotificationPreferences() {
   const [mensaje, setMensaje] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    // Sin permiso o en modo "ver como" no se piden datos.
-    if (!pideDatos) return;
+    // Sin permiso no se piden datos.
+    if (!esAdmin) return;
     let activo = true;
     setCargando(true);
     setError(null);
@@ -84,11 +82,11 @@ export function AdminNotificationPreferences() {
     return () => {
       activo = false;
     };
-  }, [pideDatos, user?.id]);
+  }, [esAdmin, user?.id]);
 
   const guardado = prefs ? borradorDesde(prefs) : null;
   const dirty =
-    pideDatos &&
+    esAdmin &&
     borrador !== null &&
     guardado !== null &&
     (Object.keys(guardado) as (keyof Borrador)[]).some((campo) => borrador[campo] !== guardado[campo]);
@@ -150,20 +148,6 @@ export function AdminNotificationPreferences() {
       </CardDescription>
     </CardHeader>
   );
-
-  if (soloLectura) {
-    return (
-      <Card>
-        {cabecera}
-        <CardContent>
-          <p role="note" className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-            Estás en modo ver como. Las preferencias de avisos de plataforma solo se pueden consultar y cambiar
-            con tu propia sesión.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
 
   if (!prefs || !borrador) {
     return (

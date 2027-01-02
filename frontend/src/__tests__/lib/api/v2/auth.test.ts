@@ -98,12 +98,11 @@ describe("Auth v2 API client", () => {
 
     it("switchScopeV2 and stopImpersonationV2 call /v2/auth/*", async () => {
         (mockedApi.post as any).mockResolvedValue({ data: { access_token: "cookie", token_type: "bearer" } });
-        await switchScopeV2({ company_id: "c-2", view_as: "worker" });
+        await switchScopeV2({ company_id: "c-2" });
         await stopImpersonationV2();
 
         expect(mockedApi.post).toHaveBeenNthCalledWith(1, "/v2/auth/switch-scope", {
             company_id: "c-2",
-            view_as: "worker",
         });
         expect(mockedApi.post).toHaveBeenNthCalledWith(2, "/v2/auth/stop-impersonation");
     });

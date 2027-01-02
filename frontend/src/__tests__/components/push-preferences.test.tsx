@@ -13,7 +13,7 @@ const pushApi = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/push", () => pushApi);
 
-// Issue #447: PushInvitation lee useAuth().user?.isReadOnlyView (modo "ver como").
+// Issue #447: PushInvitation lee useAuth().user?.isReadOnlyView (suplantacion).
 const authMock = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
 }));
@@ -282,10 +282,10 @@ describe("push-preferences: PushInvitation", () => {
     expect(() => fireEvent.click(dismiss)).not.toThrow();
   });
 
-  // Issue #447: en modo "ver como" la invitacion no se renderiza ni se pide preferencia alguna.
+  // Issue #447: en suplantacion la invitacion no se renderiza ni se pide preferencia alguna.
   it("con isReadOnlyView no renderiza nada y no llama a getPushPreferences", async () => {
     // R-ACC-101 (#447): en solo lectura no se suscribe el dispositivo
-    authMock.user = { id: userId, activeRole: "worker", isReadOnlyView: true };
+    authMock.user = { id: userId, activeRole: "worker", isImpersonated: true, isReadOnlyView: true };
     pushApi.getPushPreferences.mockResolvedValue(makePrefs({ pushEnabled: false }));
 
     const { container } = render(<PushInvitation companyId={companyId} userId={userId} />);

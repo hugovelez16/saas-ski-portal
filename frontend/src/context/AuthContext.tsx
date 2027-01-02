@@ -11,7 +11,7 @@ import { deletePushSubscription } from "@/lib/api/push";
 import { getLastCompanyId, setLastCompanyId, LAST_COMPANY_KEY } from "@/lib/last-company";
 import { LEGAL_LINKS } from "@/lib/legal-config";
 import { isSafeInternalPath } from "@/lib/safe-internal-path";
-import { isActingPlatformAdmin, isPlatformAdminUser } from "@/lib/acting-platform-admin";
+import { isPlatformAdminUser } from "@/lib/acting-platform-admin";
 import { clearSessionHint } from "@/lib/session-hint";
 import { clearAssistantConversation } from "@/lib/assistant-conversation";
 import { onImpersonationStartedElsewhere, setRecordingSession } from "@/lib/posthog";
@@ -27,7 +27,7 @@ interface AuthContextType {
     verify2FA: (code: string, companyId?: string, redirectTo?: string) => Promise<void>;
     logout: () => void;
     stopImpersonation: () => Promise<void>;
-    switchScope: (companyId: string | null, viewAs?: 'manager' | 'worker') => Promise<void>;
+    switchScope: (companyId: string | null) => Promise<void>;
     checkAuth: () => Promise<void>;
 }
 
@@ -83,7 +83,7 @@ function resetAnalytics() {
 }
 
 // Issue #440: viven en lib para que los hooks las usen aunque los tests mockeen este modulo.
-export { isPlatformAdminUser, isActingPlatformAdmin };
+export { isPlatformAdminUser };
 
 // Pantalla de inicio tras iniciar sesion, segun el rol.
 export function homePathFor(u: UserProfile | null | undefined): string {
@@ -393,15 +393,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
     };
 
-    const switchScope = async (companyId: string | null, viewAs?: 'manager' | 'worker') => {
+    const switchScope = async (companyId: string | null) => {
         try {
-            await switchScopeV2({ company_id: companyId, view_as: viewAs });
+            await switchScopeV2({ company_id: companyId });
             // fetchUser guarda activeCompanyId en el navegador (no aplica a PA)
             const userData = await fetchUser();
             // Force a full page reload to clear all caches and ensure everything (Sidebar, etc) reflects the new context
             if (!companyId) {
                 window.location.href = '/admin/companies';
-            } else if (isPlatformAdminUser(userData) && !viewAs) {
+            } else if (isPlatformAdminUser(userData)) {
                 window.location.href = `/admin/companies/${companyId}`;
             } else if (userData?.activeRole === 'manager') {
                 window.location.href = '/manager/dashboard';

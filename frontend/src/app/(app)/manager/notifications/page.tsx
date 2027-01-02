@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CardSkeleton } from "@/components/ui/skeletons";
 import { usePermissions } from "@/hooks/use-permissions";
 
-// Avisos del manager al equipo (issue #98, F3). Solo manager de la empresa y PA; en "ver como" no se envia.
+// Avisos del manager al equipo (issue #98, F3). Solo manager de la empresa y PA; en suplantacion no se envia.
 export default function ManagerNotificationsPage() {
     const { user, loading: authLoading } = useAuth();
     const selectedCompanyId = user?.activeCompanyId;

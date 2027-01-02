@@ -40,7 +40,6 @@ function usuario(overrides: Record<string, unknown> = {}) {
   return {
     activeCompanyId: crypto.randomUUID(),
     isImpersonated: false,
-    viewAs: null,
     ...overrides,
   };
 }
@@ -124,17 +123,6 @@ describe("CalendarFeedSettings", () => {
     expect(screen.queryByRole("button", { name: /^generar enlace$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /regenerar enlace/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /revocar enlace/i })).not.toBeInTheDocument();
-    expect(calendarApi.createCalendarFeedToken).not.toHaveBeenCalled();
-  });
-
-  it("con viewAs activo es solo lectura y no ofrece acciones", async () => {
-    // R-ACC-66, R-ACC-99, #128: la vista como otro rol tampoco permite gestionar el enlace
-    authState.user = usuario({ viewAs: "worker" });
-
-    renderSettings();
-
-    expect(await screen.findByText(/solo lectura/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^generar enlace$/i })).not.toBeInTheDocument();
     expect(calendarApi.createCalendarFeedToken).not.toHaveBeenCalled();
   });
 

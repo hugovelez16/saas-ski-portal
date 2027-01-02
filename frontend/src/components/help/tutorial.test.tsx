@@ -285,7 +285,7 @@ describe("TutorialProvider", () => {
     expect(screen.queryByRole("dialog", DIALOG)).not.toBeInTheDocument();
   });
 
-  // Issue #447: en modo "ver como" (isReadOnlyView) no hay arranque automatico ni se marca nada como visto.
+  // Issue #447: en suplantacion (isReadOnlyView) no hay arranque automatico ni se marca nada como visto.
   describe("modo solo lectura (isReadOnlyView, #447)", () => {
     it("con isReadOnlyView no se autoarranca el tutorial de un usuario que no lo ha visto", () => {
       mockUser = { ...mockUser, isReadOnlyView: true };
