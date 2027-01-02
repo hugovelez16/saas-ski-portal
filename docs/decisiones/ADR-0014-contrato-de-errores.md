@@ -3,6 +3,9 @@
 Estado: Aceptada (2026-12-10). Implementacion pendiente en las issues listadas
 al final (#364 deja solo el diseno).
 
+Los limites de entrada vigentes que responden 413, 422 o 503 estan en
+[../dominio/acceso-entrada.md](../dominio/acceso-entrada.md).
+
 ## Contexto
 
 Hoy no hay un contrato de error comun. Cada capa produce y consume errores a su

@@ -35,6 +35,8 @@ DOMINIO_ESPERADO = (
     "dominio/tarifa.md",
     "dominio/turno.md",
 )
+# #765: ficheros de dominio/ que el asistente no lee (claims, casos limite y limites tecnicos de entrada)
+DOMINIO_NO_LEIDO = ("dominio/acceso-casos.md", "dominio/acceso-entrada.md")
 
 
 def _fila(
@@ -362,11 +364,11 @@ def test_archivos_dominio_es_la_lista_cerrada():
     )
 
 
-# #619 (punto 1): en docs/ reales, dominio/*.md salvo README.md coincide exactamente con la lista cerrada
+# #619 (punto 1): en docs/ reales, dominio/*.md salvo README.md coincide con la lista cerrada mas los no leidos
 def test_docs_reales_dominio_coincide_con_archivos_dominio():
     hallados = {f"dominio/{ruta.name}" for ruta in (DOCS_REALES / "dominio").glob("*.md") if ruta.name != "README.md"}
 
-    assert hallados == set(DOMINIO_ESPERADO)
+    assert hallados == set(DOMINIO_ESPERADO) | set(DOMINIO_NO_LEIDO)
 
 
 # #252 (fuentes) y #619 (punto 1): allowlist cerrada. dominio/README.md y dominio/otro.md no se leen nunca
