@@ -32,7 +32,8 @@ else:
     )
 
 # Create SQLAlchemy engine
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
+# Los errores de SQLAlchemy se registran en el log y no deben incluir los parametros de la sentencia (#732)
+engine = create_engine(SQLALCHEMY_DATABASE_URL, hide_parameters=True)
 
 # Create SessionLocal class
 # Each instance of SessionLocal will be a database session
