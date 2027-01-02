@@ -55,7 +55,7 @@ Un aviso es una notificacion Web Push (o su correo de respaldo) dirigida a un us
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-AVI-13 | Solo el manager de la empresa y el PA leen y escriben sus ajustes de avisos; un worker recibe 403 | Confirmar | #97 | `backend/routers/v2/notification_settings.py:save_notification_settings` |
-| R-AVI-14 | En "ver como", leer o escribir los ajustes de avisos responde 403 (la lectura tambien) | Confirmar | #97 | `backend/routers/v2/notification_settings.py:_forbid_read_only_view` |
+| R-AVI-14 | **Retirada (2027-01-02, #490): "ver como" ya no existe.** En "ver como", leer o escribir los ajustes de avisos respondia 403 | Retirada | #97, #490 | no aplica (retirada) |
 | R-AVI-15 | Sin ajustes guardados, la empresa esta en modo manual, sin correo de respaldo y con las plantillas por defecto | Confirmar | #97, README push | `backend/src/push/application/use_cases/get_notification_settings.py:GetNotificationSettingsUseCase` |
 | R-AVI-16 | Una plantilla con variables distintas de `{empresa}`, `{tipo}`, `{fecha_inicio}` y `{fecha_fin}` responde 422 | Confirmar | #97, README push | `backend/src/push/domain/notification_policy.py:validate_templates` |
 | R-AVI-17 | Una plantilla que menciona importes, tarifas, euros o el simbolo del euro responde 422 | Confirmar | #97, README push | `backend/src/push/domain/notification_policy.py:validate_templates` |
@@ -85,7 +85,7 @@ Los limites de titulo, cuerpo y destinatarios estan en [acceso-entrada.md](acces
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
 | R-AVI-27 | Un worker o el manager de otra empresa que envia una difusion recibe 403 | Confirmar | #98, README push | `backend/routers/v2/notifications.py:broadcast_notification` |
-| R-AVI-28 | En "ver como" una difusion responde 403, tambien para el PA | Confirmar | #98, README push | `backend/routers/v2/notifications.py:_forbid_read_only_view` |
+| R-AVI-28 | **Retirada (2027-01-02, #490): "ver como" ya no existe.** En "ver como" una difusion respondia 403, tambien para el PA | Retirada | #98, README push, #490 | no aplica (retirada) |
 | R-AVI-29 | Una difusion con un destinatario que no es miembro activo de la empresa responde 422 y no crea ningun aviso | Confirmar | #98, README push | `backend/src/push/application/use_cases/broadcast_notification.py:BroadcastNotificationUseCase` |
 | R-AVI-30 | Una difusion sin destinatarios activos responde 422 sin consumir cuota | Confirmar | #98 | `backend/src/push/domain/notification_policy.py:MSG_BROADCAST_NO_RECIPIENTS` |
 | R-AVI-31 | Una `url` de difusion que no sea una ruta relativa del propio sitio responde 422 | Confirmar | #98, README push | `backend/src/push/domain/notification_policy.py:validate_relative_url` |
@@ -114,7 +114,7 @@ Los limites de titulo, cuerpo y destinatarios estan en [acceso-entrada.md](acces
 
 | ID | Regla | Estado | Origen | Codigo |
 |---|---|---|---|---|
-| R-AVI-47 | Solo el PA fuera de "ver como" consulta los contadores de avisos de una empresa; manager y worker reciben 403 | Confirmar | #100, README push | `backend/routers/v2/admin/notification_stats.py:get_company_notification_stats_admin` |
+| R-AVI-47 | Solo el PA consulta los contadores de avisos de una empresa; manager y worker reciben 403 | Confirmar | #100, README push | `backend/routers/v2/admin/notification_stats.py:get_company_notification_stats_admin` |
 | R-AVI-48 | Un periodo con `from` posterior a `to` o de mas de 90 dias responde 422 | Confirmar | #100, README push | `backend/src/push/application/use_cases/get_notification_stats.py:GetNotificationStatsUseCase` |
 | R-AVI-49 | Los contadores son solo agregados, sin titulo, cuerpo, endpoint ni claves | Confirmar | #100, README push | `backend/src/push/domain/ports/notification_stats_port.py:NotificationStatsPort` |
 
@@ -138,4 +138,4 @@ Los limites de titulo, cuerpo y destinatarios estan en [acceso-entrada.md](acces
 - Turno (`turno.md`): su alta, edicion y borrado originan avisos (R-AVI-18).
 - Modulo (`modulo.md`): R-MOD-17 exige `push_notifications`.
 - Auditoria (`auditoria.md`): R-AUD-35 y R-AUD-40.
-- Acceso (`acceso.md`): R-ACC-19, R-ACC-47, R-ACC-101 y R-ACC-105.
+- Acceso (`acceso.md`): R-ACC-19, R-ACC-66, R-ACC-101 y R-ACC-105.

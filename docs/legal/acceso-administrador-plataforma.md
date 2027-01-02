@@ -8,6 +8,7 @@
   - **Titular y roles**: los que figuran en `frontend/src/lib/legal-config.ts` (`Vesotel Soporte y Telecomunicaciones, S.L.`, NIF `B21887302`, domicilio `Calle López de Hoyos 38, 28006 Madrid`, `Registro Mercantil de Madrid, hoja 868814`, contacto `hola@vesotel.com` / `NEXT_PUBLIC_CONTACT_EMAIL`, servicio `Vesotel Jornadas`).
   - **Asesor legal / DPO**: no hay ninguno contratado actualmente; se buscara despues. Cada punto que requiere criterio juridico queda marcado para validacion.
   - **Acceso a produccion (servidor, base de datos y copias de seguridad)**: exclusivo del responsable.
+- **Actualizacion (2027-01-02, `#490`)**: el modo `view_as` esta retirado de backend y frontend. Las menciones a `view_as` de este documento describen el estado en la fecha del analisis.
 
 ---
 

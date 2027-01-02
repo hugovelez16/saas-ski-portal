@@ -14,7 +14,6 @@ Claims del access token (JWT RS256).
 | `cid` | UUID | No | Empresa activa. Ausente si no hay ninguna (PA neutro, usuario sin empresas) |
 | `scope` | texto | Si | `full`, `2fa_pending` o `impersonated` |
 | `exp` | fecha | Si | Caducidad |
-| `view_as` | texto | No | `worker` o `manager`, solo para PA con `cid` ("ver como" de solo lectura, R-ACC-44 a R-ACC-49). P4 lo retiraba; #440 lo mantiene |
 | `admin_user_id` | UUID | No | PA que suplanta. Solo con `scope = impersonated` |
 | `iat`, `type`, `jti` | varios | Si | Tecnicos: emision, tipo (`access`, `refresh`) e ID para la lista negra |
 

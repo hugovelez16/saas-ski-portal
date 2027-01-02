@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Eliminado
+
+- El administrador de plataforma ya no tiene el modo "ver como" gestor o trabajador: para ver la aplicación como otro usuario usa la suplantación de solo lectura. `switch-scope` responde 422 si recibe `view_as` o cualquier otro campo desconocido, y `GET /api/v2/me` deja de devolver ese campo (#490)
+
 ## [1.7.0] - 2027-01-02
 
 ### Tipo de Cambio SemVer

@@ -19,7 +19,7 @@ codigo.
 
 | Prefijo | Fichero | Contenido | Origen en `logica-negocio-empresa.md` (eliminado) |
 |---|---|---|---|
-| `R-ACC` | `acceso.md` | Token, sesion, empresa activa, roles, suplantacion y "ver como" de solo lectura, comprobaciones por peticion | 2.2, 3 y 9 |
+| `R-ACC` | `acceso.md` | Token, sesion, empresa activa, roles, suplantacion de solo lectura, comprobaciones por peticion | 2.2, 3 y 9 |
 | `R-ACC` | `acceso-casos.md` | Claims del token y casos limite de `acceso.md` | 2.2, 3 y 9 |
 | `R-ACC` | `acceso-entrada.md` | Limites de entrada de la API y del gateway | #765 |
 | `R-EMP` | `empresa.md` | Atributos, ciclo de vida, empresa gestionada y suspendida, campos JSON | 4 |
