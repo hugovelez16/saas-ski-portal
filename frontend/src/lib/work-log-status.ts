@@ -12,33 +12,40 @@ import type { WorkLog, WorkLogSummary } from "@/lib/types";
 // Issue #302: logica pura de estado y agregados de turnos para el dashboard movil.
 // Todas las fechas se interpretan en hora local.
 
-export type WorkLogStatus = "live" | "next" | "done";
+export type WorkLogStatus = "live" | "next" | "done" | "unknown";
 
 const DATE_FORMAT = "yyyy-MM-dd";
+const DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
 
 const dateOnly = (value: string): Date => parse(value.slice(0, 10), DATE_FORMAT, new Date());
 
+// La API devuelve "HH:mm:ss" (a veces con fraccion) o "HH:mm". Se lleva a "HH:mm:ss".
+const normalizeTime = (value: string): string => (value.length === 5 ? `${value}:00` : value.slice(0, 8));
+
 const toStart = (log: WorkLog): Date => {
-    const time = log.startTime ?? "00:00";
-    return parse(`${log.startDate.slice(0, 10)} ${time}`, "yyyy-MM-dd HH:mm", new Date());
+    const time = log.startTime ? normalizeTime(log.startTime) : "00:00:00";
+    return parse(`${log.startDate.slice(0, 10)} ${time}`, DATE_TIME_FORMAT, new Date());
 };
 
 const toEnd = (log: WorkLog): Date => {
     const endDate = (log.endDate || log.startDate).slice(0, 10);
-    if (log.endTime) {
-        return parse(`${endDate} ${log.endTime}`, "yyyy-MM-dd HH:mm", new Date());
-    }
-    return parse(`${endDate} 23:59:59`, "yyyy-MM-dd HH:mm:ss", new Date());
+    const time = log.endTime ? normalizeTime(log.endTime) : "23:59:59";
+    return parse(`${endDate} ${time}`, DATE_TIME_FORMAT, new Date());
 };
 
 const hoursOf = (log: WorkLog): number => Number(log.durationHours || log.duration || 0) || 0;
 
-/** Estado de un turno respecto a `now`: antes del inicio, en curso o terminado. */
+/**
+ * Estado de un turno respecto a `now`: antes del inicio (next), en curso (live) o terminado (done).
+ * Devuelve "unknown" (estado neutro, se muestra como "Sin estado") si el inicio o el fin no se
+ * pueden interpretar a partir de fecha y hora, en lugar de asumir un estado.
+ */
 export function getWorkLogStatus(log: WorkLog, now: Date): WorkLogStatus {
     const start = toStart(log);
     const end = toEnd(log);
-    if (isValid(start) && now.getTime() < start.getTime()) return "next";
-    if (isValid(end) && now.getTime() > end.getTime()) return "done";
+    if (!isValid(start) || !isValid(end)) return "unknown";
+    if (now.getTime() < start.getTime()) return "next";
+    if (now.getTime() > end.getTime()) return "done";
     return "live";
 }
 
