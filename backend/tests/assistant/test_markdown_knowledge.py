@@ -36,7 +36,15 @@ DOMINIO_ESPERADO = (
     "dominio/turno.md",
 )
 # #765: ficheros de dominio/ que el asistente no lee (claims, casos limite y limites tecnicos de entrada)
-DOMINIO_NO_LEIDO = ("dominio/acceso-casos.md", "dominio/acceso-entrada.md")
+# #767: los ficheros nuevos de avisos, soporte y asistente no se anaden a las fuentes del asistente
+DOMINIO_NO_LEIDO = (
+    "dominio/acceso-casos.md",
+    "dominio/acceso-entrada.md",
+    "dominio/asistente.md",
+    "dominio/aviso.md",
+    "dominio/aviso-plataforma.md",
+    "dominio/soporte.md",
+)
 
 
 def _fila(

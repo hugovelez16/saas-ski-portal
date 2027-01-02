@@ -8,7 +8,7 @@ con estado `Abierto` citan aqui su ID.
 - **ID**: `O<n>`. Se conservan los IDs de la seccion 11.2 de
   `logica-negocio-empresa.md` (eliminado, ver historial de git)
   (`O1` a `O11`). `O12` y `O13` salen de los temas "sin decision" de la
-  seccion 11.1; las preguntas nuevas siguen la numeracion (`O14` a `O31`; la siguiente es `O32`).
+  seccion 11.1; las preguntas nuevas siguen la numeracion (`O14` a `O36`; la siguiente es `O37`).
   Un ID no se reutiliza.
 - **Alta**: una fila en "Abiertas" con tema, detalle, origen y las reglas o
   issues que bloquea.
@@ -24,6 +24,11 @@ con estado `Abierto` citan aqui su ID.
 | O29 | Esquema SEPA Core o B2B (C4) | Depende de Vesotel. SEPA Core permite al cliente devolver un cargo en 8 semanas sin motivo; SEPA B2B no admite devoluciones, pero obliga a la escuela a registrar el mandato en su banco, lo que choca con el alta autonoma (C11) | Cobros 2026-11-25 (#130) | Fase 3 de `docs/producto/cobros.md` (alta autonoma y mandatos SEPA) |
 | O30 | Acceso a la API y capacidades del Odoo de Vesotel | En Odoo Online la API externa solo esta disponible en el plan Custom. Confirmar el plan contratado de Odoo Online 19.0 Enterprise, si el modulo SEPA Direct Debit esta activo, si permite firmar el mandato online en 19.0 y si Odoo puede notificar a un sistema externo (webhook) al pagarse o devolverse una factura | Cobros 2026-11-25 (#130) | Fases 1 a 3 de `docs/producto/cobros.md` |
 | O31 | Nombre de la accion al cambiar los ajustes de plataforma | R-AUD-16 dice que `company.settings_changed` cubre los ajustes de empresa y los de plataforma; el codigo registra los de plataforma como `company.platform_settings_changed` (R-AUD-37). Confirmar el nombre vigente y corregir R-AUD-16 o el codigo | #761 | R-AUD-16, R-AUD-37 |
+| O32 | Tope global de concurrencia del asistente | ADR-0013 fija un tope de procesos simultaneos por proceso; el codigo crea un adaptador con su propio contador en cada peticion (`get_assistant`), asi que el tope no se alcanza. Confirmar que se corrige el codigo | #767 | R-ASI-20 |
+| O33 | Manager desactivado que vuelve por invitacion | R-MEM-11 dice que a un manager desactivado solo lo reactiva el PA; aceptar una invitacion enviada por un manager lo reactiva conservando el rol | #767 | R-MEM-11, R-MEM-23 |
+| O34 | Borrado en cascada del token del feed de calendario | R-MEM-09 dice que no hay cascadas al eliminar una membresia; `calendar_feed_tokens` se borra en cascada con el miembro. Confirmar si es una excepcion | #767 | R-MEM-09 |
+| O35 | Correo de las alertas P2 al administrador de plataforma | `docs/producto/notificaciones-administrador.md` dice "correo inmediato" en la tabla de la seccion 2 y "solo si el push no llego" en la seccion 6.4; el codigo sigue la 6.4 y, si el PA tiene el push permitido, en horas de silencio aplaza tambien el correo | #767 | R-AVI-58, R-AVI-59 |
+| O36 | Preferencias push de empresa del administrador de plataforma | El documento de producto dice que el PA no las tiene porque el endpoint exige empresa; el codigo le deja leerlas y escribirlas sin membresia | #767 | R-AVI-09 |
 
 ## Cerradas
 
