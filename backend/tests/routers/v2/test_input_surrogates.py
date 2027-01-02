@@ -17,13 +17,16 @@ import uuid
 from types import SimpleNamespace
 
 import auth
+import main
 import models
 import pyotp
 import pytest
 from database import Base
+from routers.v2 import deps as v2_deps
 from sqlalchemy import select
 
 from tests.factories import as_user, make_company, make_member, make_user, make_work_log
+from tests.routers.v2.test_v2_assistant import FakeAssistant
 
 SUR = "ab\ud800cd"
 # Acento, emoji compuesto con U+200D (categoria Cf): texto valido.
@@ -44,6 +47,12 @@ def _user(client, db):
     user = make_user(db)
     as_user(client, user)
     return SimpleNamespace(user=user)
+
+
+def _assistant_user(client, db):
+    """Usuario con el asistente sustituido: sin proveedor configurado el endpoint responde 503."""
+    main.app.dependency_overrides[v2_deps.get_assistant] = FakeAssistant
+    return _user(client, db)
 
 
 def _pa(client, db):
@@ -100,8 +109,12 @@ def _subscription(client, db):
 def _push_manager(client, db):
     """Manager de una empresa con el modulo push_notifications activo (R-ACC-24)."""
     ctx = _manager(client, db)
-    module = models.AppModule(code_name="push_notifications", name="Notificaciones push", is_active=True)
-    db.add(module)
+    # Con PostgreSQL las migraciones ya siembran el modulo: se reutiliza.
+    module = db.scalar(select(models.AppModule).where(models.AppModule.code_name == "push_notifications"))
+    if module is None:
+        module = models.AppModule(code_name="push_notifications", name="Notificaciones push")
+        db.add(module)
+    module.is_active = True
     db.commit()
     db.add(
         models.ModuleSubscription(
@@ -384,9 +397,9 @@ for f in ("endpoint", "method", "message", "request_id"):
         f"support.technical_detail.{f}", _user, "POST", lambda c: "/v2/support/reports", f,
         lambda c, t, f=f: {"type": "error", "technical_detail": {f: t}}, 201,
     )
-case("assistant.question", _user, "POST", lambda c: "/v2/assistant/ask", "question", lambda c, t: {"question": t})
+case("assistant.question", _assistant_user, "POST", lambda c: "/v2/assistant/ask", "question", lambda c, t: {"question": t})
 case(
-    "assistant.history_content", _user, "POST", lambda c: "/v2/assistant/ask", "content",
+    "assistant.history_content", _assistant_user, "POST", lambda c: "/v2/assistant/ask", "content",
     lambda c, t: {"question": "a", "history": [{"role": "user", "content": t}]},
 )
 for f in ("endpoint", "p256dh", "auth"):
