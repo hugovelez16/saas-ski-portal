@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { overlayHistoryLevel } from "@/hooks/use-close-on-back";
+import { overlayHistoryLevel, removeSentinelEntry } from "@/hooks/use-close-on-back";
 import {
   allowUnload,
   cancelPendingNavigation,
@@ -130,7 +130,8 @@ export function UnsavedChangesGuard() {
     sentinelHref = null;
     leaving = false;
     allowUnload(false);
-    if (stillOnSentinel) {
+    // Con overlays de por medio retira la entrada el propio modulo de overlays (#743).
+    if (stillOnSentinel && !removeSentinelEntry()) {
       removingSentinel = true;
       window.history.back();
     }

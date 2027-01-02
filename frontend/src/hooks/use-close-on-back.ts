@@ -25,6 +25,24 @@ let overlayHref = "";
 let listening = false;
 // URL desde la que se ha pulsado un enlace de un overlay y cuya navegacion puede seguir en vuelo.
 let leavingHref: string | null = null;
+// El guard de cambios sin guardar ha pedido retirar su centinela junto con las entradas de overlay.
+let dropSentinel = false;
+
+/** Avisa de que un overlay que se cierra va a navegar sin pasar por un enlace. */
+export function markOverlayNavigation(): void {
+    leavingHref = window.location.href;
+}
+
+/**
+ * Retira la centinela del guard. Con overlays de por medio lo hace este modulo, en un solo recorrido:
+ * dos recorridos cruzados dejan entradas huerfanas. Devuelve false si no hay overlays.
+ */
+export function removeSentinelEntry(): boolean {
+    if (stack.length === 0 && overlayHistoryLevel() === 0) return false;
+    dropSentinel = true;
+    schedule();
+    return true;
+}
 
 // Recorrer el historial con una navegacion en vuelo la cancela: la entrada se deja y se salta al volver.
 function handleLinkClick(event: MouseEvent): void {
@@ -55,7 +73,12 @@ function reconcile(): void {
     if (traversing || typeof window === "undefined") return;
     const level = overlayHistoryLevel();
     if (stack.length > 0) overlayHref = window.location.href;
-    if (stack.length > level) {
+    if (dropSentinel) {
+        // Centinela y overlays suman level + 1 entradas: se baja a la pagina y despues se reponen.
+        dropSentinel = false;
+        traversing = true;
+        window.history.go(-(level + 1));
+    } else if (stack.length > level) {
         for (let next = level + 1; next <= stack.length; next++) {
             window.history.pushState(withLevel(next), "");
         }
@@ -131,6 +154,7 @@ export function resetCloseOnBackState(): void {
     traversing = false;
     overlayHref = "";
     leavingHref = null;
+    dropSentinel = false;
     if (scheduled !== undefined) window.clearTimeout(scheduled);
     scheduled = undefined;
 }

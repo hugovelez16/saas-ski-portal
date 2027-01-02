@@ -237,6 +237,24 @@ test("navegar desde la hoja Más: un solo atrás vuelve a la pantalla anterior",
     await expect(page).toHaveURL(/\/calendar$/);
 });
 
+test("alta desde el botón +: cerrar y atrás vuelve a la pantalla anterior sin reabrirla", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+    await barra(page).getByRole("link", { name: "Calendario" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await barra(page).getByRole("button", { name: "Añadir registro" }).or(barra(page).getByRole("link", { name: "Añadir registro" })).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page).toHaveURL(/\/calendar$/);
+
+    await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.history.state?.__overlay ?? 0)).toBe(0);
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/nuevo=1/);
+    await expect(page.getByRole("dialog")).toBeHidden();
+});
+
 // 6) Login con 2FA y teclado virtual (viewport reducido a 390x420). Solo vertical.
 test("2FA con teclado: el primer campo queda visible y Volver a iniciar sesión es alcanzable", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "movil-vertical", "solo aplica al viewport vertical");

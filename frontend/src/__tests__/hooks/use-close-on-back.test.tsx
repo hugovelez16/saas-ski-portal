@@ -410,6 +410,43 @@ describe("useCloseOnBack con UnsavedChangesGuard", () => {
     expect(window.location.pathname).toBe("/previa");
   });
 
+  it.each([1, 2])("ensuciar dentro del dialogo y cerrarlo %s veces no deja entradas", async (veces) => {
+    // Issue #743: el formulario vive dentro del dialogo y se limpia al cerrarlo
+    function Formulario() {
+      const [open, setOpen] = useState(false);
+      const [dirty, setDirty] = useState(false);
+      useUnsavedChanges(dirty);
+      return (
+        <>
+          <UnsavedChangesGuard />
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <DialogoPrueba
+            open={open}
+            onOpenChange={(next) => {
+              setOpen(next);
+              setDirty(false);
+            }}
+          />
+          <button onClick={() => setDirty(true)}>Ensuciar</button>
+        </>
+      );
+    }
+    render(<Formulario />);
+
+    for (let vuelta = 0; vuelta < veces; vuelta += 1) {
+      abrir();
+      await esperarNivel(1);
+      fireEvent.click(screen.getByText("Ensuciar"));
+      await asentar();
+      fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+      await waitFor(() => expect(window.history.state).toEqual({ marca: "pagina" }));
+      await asentar();
+    }
+
+    expect(screen.queryByText(TITULO)).toBeNull();
+    await comprobarHistorialIntacto();
+  });
+
   it("con overlays bajo la centinela, 'Salir sin guardar' sale de la pagina", async () => {
     // Issue #743: el formulario se ensucia con el dialogo ya abierto
     const { rerender } = render(<Pagina dirty={false} />);

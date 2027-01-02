@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -53,7 +53,6 @@ const MOBILE_VIEWS_WITHOUT_HOURS: WorkLogCalendarView[] = [
 ];
 
 export default function CalendarPage() {
-  const router = useRouter();
   const { user } = useAuth();
   const isMobile = useMobileLayout();
   const { confirm, confirmDialog } = useConfirm();
@@ -82,8 +81,9 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!wantsNew || !canCreateWorkLog) return;
     setIsCreateOpen(true);
-    router.replace(pathname);
-  }, [wantsNew, canCreateWorkLog, router, pathname]);
+    // Sincrono: tiene que aplicarse antes de que el dialogo apile su entrada de historial (#743).
+    window.history.replaceState(null, "", pathname);
+  }, [wantsNew, canCreateWorkLog, pathname]);
 
   const { data: activeCompany = null } = useQuery({
     queryKey: ["company", user?.activeCompanyId],
