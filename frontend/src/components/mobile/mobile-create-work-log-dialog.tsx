@@ -17,6 +17,9 @@ interface MobileCreateWorkLogDialogProps {
         lastName?: string | null;
         activeCompanyId?: string | null;
     };
+    /** Solo alta del trabajador (#822). */
+    initialDate?: Date | null;
+    initialStartTime?: string | null;
 }
 
 /**
@@ -28,6 +31,8 @@ export function MobileCreateWorkLogDialog({
     onOpenChange,
     activeRole,
     user,
+    initialDate,
+    initialStartTime,
 }: MobileCreateWorkLogDialogProps) {
     const queryClient = useQueryClient();
     const activeCompanyId = user.activeCompanyId ?? null;
@@ -94,6 +99,8 @@ export function MobileCreateWorkLogDialog({
             open={open}
             onOpenChange={onOpenChange}
             user={user}
+            initialDate={initialDate}
+            initialStartTime={initialStartTime}
             onLogUpdate={handleWorkLogCreated}
         >
             <span className="hidden" />

@@ -38,6 +38,8 @@ interface UserCreateWorkLogDialogProps {
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     initialDate?: Date | null;
+    /** Hora de inicio (HH:mm) precargada en alta. */
+    initialStartTime?: string | null;
     companies?: any[];
     applyToGroup?: boolean;
 }
@@ -52,6 +54,7 @@ export function UserCreateWorkLogDialog({
     onOpenChange,
     companies: providedCompanies,
     initialDate,
+    initialStartTime,
     applyToGroup: initialApplyToGroup = false
 }: UserCreateWorkLogDialogProps) {
     const [internalOpen, setInternalOpen] = useState(false);
@@ -219,10 +222,16 @@ export function UserCreateWorkLogDialog({
                 const fechaAlta = initialDate
                     ? initialDate.toISOString().split('T')[0]
                     : format(new Date(), 'yyyy-MM-dd');
-                setFormData(prev => ({ ...prev, date: fechaAlta, startDate: fechaAlta, endDate: fechaAlta }));
+                setFormData(prev => ({
+                    ...prev,
+                    date: fechaAlta,
+                    startDate: fechaAlta,
+                    endDate: fechaAlta,
+                    ...(initialStartTime ? { startTime: initialStartTime } : {}),
+                }));
             }
         }
-    }, [open, logToEdit, isControlled, initialDate]);
+    }, [open, logToEdit, isControlled, initialDate, initialStartTime]);
 
     const showSaveError = (error: any) => {
         console.error("Error saving work log:", error);
