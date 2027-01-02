@@ -15,7 +15,7 @@ import auth
 import pyotp
 import pytest
 
-from tests.factories import as_user, make_company, make_member
+from tests.factories import as_user, make_company, make_member, with_refresh_session
 from tests.factories import make_user as _make_user
 
 PASSWORD = secrets.token_urlsafe()
@@ -281,6 +281,7 @@ def test_switch_scope_platform_admin_without_company_resets_context(client, db):
     """R-ACC-37: switch-scope sin company_id deja al PA en contexto neutro sin cid."""
     pa = make_user(db, role="admin")
     _login(client, pa)
+    with_refresh_session(client, db, pa)
 
     resp = client.post("/v2/auth/switch-scope", json={})
 
@@ -294,6 +295,7 @@ def test_switch_scope_platform_admin_active_company(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
+    with_refresh_session(client, db, pa)
 
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
@@ -309,6 +311,7 @@ def test_switch_scope_platform_admin_suspended_company_is_allowed(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db, is_active=False)
     _login(client, pa)
+    with_refresh_session(client, db, pa)
 
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
@@ -363,6 +366,7 @@ def test_switch_scope_pa_without_view_as_emits_tokens_without_view_as_claim(clie
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
+    with_refresh_session(client, db, pa)
 
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
 
@@ -681,6 +685,7 @@ def test_switch_scope_allowed_while_impersonating_preserves_readonly_and_exp(cli
     initial_payload = _decode(_cookie(resp, "access_token"))
     assert initial_payload["cid"] == str(company_a.id)
     _use_token(client, _cookie(resp, "access_token"))
+    client.cookies.set("refresh_token", _cookie(resp, "refresh_token"))
 
     switch_resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company_b.id)})
 
@@ -795,6 +800,7 @@ def test_refresh_after_switch_scope_keeps_target_company(client, db):
     _join(db, user, 1)
     b, _ = _join(db, user, 2)
     _login(client, user)
+    with_refresh_session(client, db, user)
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(b.id)})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
@@ -813,6 +819,7 @@ def test_refresh_after_switch_scope_falls_back_when_target_revoked(client, db):
     a, _ = _join(db, user, 1)
     b, b_member = _join(db, user, 2)
     _login(client, user)
+    with_refresh_session(client, db, user)
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(b.id)})
     assert resp.status_code == 200, resp.text
     refresh = _cookie(resp, "refresh_token")
@@ -832,9 +839,11 @@ def test_refresh_after_neutral_switch_scope_has_no_cid(client, db):
     pa = make_user(db, role="admin")
     company = make_company(db)
     _login(client, pa)
+    with_refresh_session(client, db, pa)
     resp = client.post("/v2/auth/switch-scope", json={"company_id": str(company.id)})
     assert resp.status_code == 200, resp.text
     _use_token(client, _cookie(resp, "access_token"))
+    with_refresh_session(client, db, pa)
 
     resp = client.post("/v2/auth/switch-scope", json={})
     assert resp.status_code == 200, resp.text

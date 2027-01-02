@@ -13,7 +13,7 @@ import models
 import pyotp
 import pytest
 
-from tests.factories import as_user, make_company, make_member, make_user
+from tests.factories import as_user, make_company, make_member, make_user, with_refresh_session
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 REPO_DIR = BACKEND_DIR.parent
@@ -476,6 +476,7 @@ def test_switch_scope_multicompany_isolation(client, db):
 
     pa = make_user(db, role="admin")
     as_user(client, pa)
+    with_refresh_session(client, db, pa)
     neutral = client.post("/v2/auth/switch-scope", json={})
     assert neutral.status_code == 200
     neutral_payload = auth.jwt.decode(_cookie_header(neutral, "access_token"), auth.PUBLIC_KEY, algorithms=[auth.ALGORITHM])

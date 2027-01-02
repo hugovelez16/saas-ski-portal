@@ -27,8 +27,11 @@ class UserSessionRepositoryPort(ABC):
         refresh_token: str,
         device_name: Optional[str],
         ip_address: Optional[str],
-    ) -> UserSession:
-        """Revoca la sesion activa de old_refresh_token (si se da) y crea la nueva en un unico commit."""
+    ) -> Optional[UserSession]:
+        """Revoca la sesion viva de old_refresh_token (si se da) y crea la nueva en un unico commit.
+
+        Con old_refresh_token, devuelve None sin crear nada si esa sesion ya no esta viva.
+        """
 
     @abstractmethod
     async def get_active_by_refresh_token(self, refresh_token: str) -> Optional[UserSession]:

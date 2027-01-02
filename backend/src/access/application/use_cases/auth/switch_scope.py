@@ -86,21 +86,24 @@ class SwitchScopeUseCase:
                 user.id, company_id=company_id, scope=token_scope
             )
 
+        # Solo se renueva una sesion viva y propia: un access token vigente no reabre una cerrada (R-ACC-127).
         old_session = (
             await self.session_repo.get_active_by_refresh_token(old_refresh_token)
             if old_refresh_token
             else None
         )
-        if old_session is not None and str(old_session.user_id) != str(user.id):
-            old_session = None
+        if old_session is None or str(old_session.user_id) != str(user.id):
+            raise AuthenticationException("Could not validate credentials")
 
-        await self.session_repo.rotate(
-            old_refresh_token=old_refresh_token if old_session else None,
+        new_session = await self.session_repo.rotate(
+            old_refresh_token=old_refresh_token,
             user_id=user.id,
             refresh_token=refresh_token,
-            device_name=old_session.device_name if old_session else device_name,
+            device_name=old_session.device_name or device_name,
             ip_address=ip_address,
         )
+        if new_session is None:
+            raise AuthenticationException("Could not validate credentials")
         return AuthTokensResult(
             access_token=access_token,
             refresh_token=refresh_token,

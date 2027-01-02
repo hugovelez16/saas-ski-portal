@@ -6,8 +6,8 @@ Endpoints (prefijo `/v2/admin/users/{user_id}/sessions`):
 - `DELETE ...` revoca todas las sesiones vivas del usuario.
 
 Reglas: R-ACC-25 (guarda PA en la entrada de `/v2/admin`), R-ACC-61 (aislamiento por empresa),
-R-ACC-122 (refresh de sesion deslizante), R-AUD-01 (evento en la misma transaccion) y la seccion de
-sesiones de #745 (aun sin ID propio en docs/dominio/acceso.md). Cuerpos y respuestas en snake_case (ADR-0008).
+R-ACC-66 (suplantacion de solo lectura), R-ACC-122 (refresh de sesion deslizante), R-ACC-126 (consulta y
+cierre por el PA), R-AUD-01 (evento en la misma transaccion), R-AUD-42 y R-AUD-43 (eventos). Cuerpos y respuestas en snake_case (ADR-0008).
 Las huellas y los tokens se generan en cada test.
 """
 
@@ -208,6 +208,24 @@ def test_list_sessions_audits_view_without_ip_or_device(client, db, world):
     assert device not in blob
 
 
+def test_list_sessions_returns_no_data_when_audit_fails(client, db, world, monkeypatch):
+    # R-AUD-42: si no se puede confirmar el evento de consulta, la peticion falla y no devuelve sesiones.
+    target = world.worker_a
+    _session(db, target)
+    as_user(client, world.pa)
+
+    def _boom():
+        raise RuntimeError("fallo al confirmar")
+
+    monkeypatch.setattr(db, "commit", _boom)
+
+    with pytest.raises(RuntimeError):
+        client.get(_url(target.id))
+    db.rollback()
+
+    assert _audits(db, VIEWED_ACTION, target) == []
+
+
 # --- DELETE /v2/admin/users/{user_id}/sessions/{session_id} ---
 
 
@@ -248,6 +266,59 @@ def test_revoked_session_refresh_token_stops_working(client, db, world):
 
     assert resp.status_code == 200, resp.text
     assert _refresh(client, live_token).status_code == 401
+
+
+def _switch_scope(client, world, user, refresh: str | None):
+    """switch-scope con access token vigente y, opcionalmente, la cookie de refresh."""
+    as_user(client, user, world.company_a)
+    if refresh is not None:
+        client.cookies.set("refresh_token", refresh)
+    return client.post("/v2/auth/switch-scope", json={"company_id": str(world.company_a.id)})
+
+
+def _session_rows(db) -> int:
+    db.expire_all()
+    return db.query(models.UserSession).count()
+
+
+def test_switch_scope_without_refresh_cookie_is_401_and_creates_no_session(client, db, world):
+    # R-ACC-127: un access token vigente sin cookie de refresh no abre una sesion.
+    rows_before = _session_rows(db)
+
+    resp = _switch_scope(client, world, world.worker_a, None)
+
+    assert resp.status_code == 401, resp.text
+    assert _session_rows(db) == rows_before
+
+
+@pytest.mark.parametrize("kind", ["revoke-one", "revoke-all"])
+def test_switch_scope_cannot_reopen_a_session_closed_by_platform_admin(client, db, world, kind):
+    # R-ACC-127: tras el cierre por el PA, switch-scope responde 401 y no crea ninguna sesion.
+    target = world.worker_a
+    token = auth.create_refresh_token({"sub": str(target.id)})
+    session = auth.create_session(db, str(target.id), token)
+    as_user(client, world.pa)
+    closed = client.delete(_request(kind, target.id, session.id)[1])
+    assert closed.status_code == 200, closed.text
+    rows_before = _session_rows(db)
+
+    resp = _switch_scope(client, world, target, token)
+
+    assert resp.status_code == 401, resp.text
+    assert _session_rows(db) == rows_before
+
+
+def test_switch_scope_with_refresh_of_another_user_is_401(client, db, world):
+    # R-ACC-127: la sesion viva debe ser del mismo usuario; la ajena no se toca.
+    token = auth.create_refresh_token({"sub": str(world.worker_b.id)})
+    foreign = auth.create_session(db, str(world.worker_b.id), token)
+    rows_before = _session_rows(db)
+
+    resp = _switch_scope(client, world, world.worker_a, token)
+
+    assert resp.status_code == 401, resp.text
+    assert _session_rows(db) == rows_before
+    assert db.get(models.UserSession, foreign.id).is_active is True
 
 
 def test_revoke_one_already_revoked_is_200_keeps_timestamp_and_no_audit(client, db, world):
@@ -338,8 +409,7 @@ def test_revoke_all_without_live_sessions_is_noop(client, db, world):
 
 
 def test_revoke_all_failure_leaves_no_audit_and_keeps_sessions_live(client, db, world, monkeypatch):
-    # R-AUD-01 / #745: si falla el commit de la revocacion masiva, la auditoria se descarta con ella.
-    # Si este patron resulta fragil al implementarse, eliminar el test y dejarlo indicado en el informe.
+    # R-AUD-01 y R-AUD-43: si falla el commit de la revocacion masiva, la auditoria se descarta con ella.
     target = world.worker_a
     live = _session(db, target)
     as_user(client, world.pa)
@@ -379,7 +449,7 @@ def test_unknown_user_is_404_without_audit(client, db, world, kind):
 @pytest.mark.parametrize("actor", ["worker", "manager", "impersonated"])
 @pytest.mark.parametrize("kind", KINDS)
 def test_non_platform_admin_gets_403_without_changes_or_audit(client, db, world, actor, kind):
-    # R-ACC-25 / #745: worker, manager y PA suplantando reciben 403; no cambia nada ni se audita.
+    # R-ACC-25, R-ACC-66 y R-ACC-126: worker, manager y PA suplantando reciben 403; no cambia nada ni se audita.
     target = world.worker_a
     live = _session(db, target)
     audits_before = db.query(models.AuditLog).count()

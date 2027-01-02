@@ -59,10 +59,20 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort, UserSessionAdmi
         refresh_token: str,
         device_name: Optional[str],
         ip_address: Optional[str],
-    ) -> UserSession:
+    ) -> Optional[UserSession]:
         try:
             if old_refresh_token:
-                auth.revoke_session(self.db, old_refresh_token, commit=False)
+                old = auth.get_session_by_token(self.db, old_refresh_token)
+                now = datetime.now(UTC)
+                # UPDATE condicional: si otra peticion cerro la sesion tras leerla, no se crea la nueva.
+                revoked = old is not None and (
+                    self.db.query(models.UserSession)
+                    .filter(models.UserSession.id == old.id, *auth.live_session_filters(now))
+                    .update({"is_active": False, "revoked_at": now}, synchronize_session=False)
+                )
+                if not revoked:
+                    self.db.rollback()
+                    return None
             orm = auth.create_session(
                 self.db,
                 user_id=user_id,
