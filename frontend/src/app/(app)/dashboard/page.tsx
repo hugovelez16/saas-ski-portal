@@ -132,7 +132,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 capitalize">
             {format(selectedDate, 'MMMM yyyy', { locale: es })}
           </h2>
@@ -156,6 +156,17 @@ export default function DashboardPage() {
               title="Mes siguiente"
             >
               <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedDate(new Date())}
+              className={cn(
+                "text-xs font-medium hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all shadow-sm",
+                isMobile ? "h-11 px-3" : "px-2 py-1"
+              )}
+              title="Volver a hoy"
+            >
+              Hoy
             </button>
           </div>
         </div>
