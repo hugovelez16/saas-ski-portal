@@ -134,7 +134,7 @@ test("abrir /my-rates en una pestana nueva y Volver lleva a /dashboard", async (
     await expect(pestana).toHaveURL(/\/dashboard$/);
 });
 
-// 4) Las paginas legales muestran Volver y, desde /login, Volver regresa a /login.
+// 4) Las paginas legales muestran Volver y, desde /register, Volver regresa a /register.
 for (const ruta of ["/privacidad", "/terminos", "/cookies", "/aviso-legal"]) {
     test(`pagina legal ${ruta} muestra Volver en la cabecera`, async ({ page }) => {
         await page.goto(ruta);
@@ -143,13 +143,13 @@ for (const ruta of ["/privacidad", "/terminos", "/cookies", "/aviso-legal"]) {
     });
 }
 
-test("desde /login a /privacidad, Volver regresa a /login", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByRole("link", { name: "política de privacidad" }).click();
+test("desde /register a /privacidad, Volver regresa a /register", async ({ page }) => {
+    await page.goto("/register");
+    await page.getByRole("link", { name: "política de privacidad", exact: true }).click();
     await expect(page).toHaveURL(/\/privacidad$/);
 
     await volver(page).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/register$/);
 });
 
 // 5) La hoja Mas se cierra deslizando, con la X y pulsando fuera. Un gesto corto y lento no la cierra.
