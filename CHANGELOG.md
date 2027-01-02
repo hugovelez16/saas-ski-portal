@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Anadido
 
 - El administrador de plataforma ve en la ficha de un usuario sus sesiones (dispositivo, IP, creación, última actividad y estado) y puede cerrar una o todas las activas; cada consulta y cada cierre quedan en la auditoría (#745)
+- Calendario móvil beta del trabajador en `/calendar-beta` (vistas Mes, Semana y Agenda) y botón "Hoy" en el panel (#822)
 
 ### Corregido
 

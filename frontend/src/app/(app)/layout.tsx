@@ -30,6 +30,7 @@ import { scrollFocusedFieldIntoView, useVisualViewport } from "@/hooks/use-visua
 import { cn } from "@/lib/utils";
 import { CONTACT_EMAIL } from "@/lib/config";
 import { SUSPENDED_COMPANY_MESSAGE } from "@/lib/api";
+import { getMobileCreateDate } from "@/lib/mobile-create-date";
 import { AppSplash } from "@/components/app-splash";
 import { isPasswordChangePending } from "@/lib/password-change-pending";
 
@@ -100,6 +101,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const isMobileLayout = useMobileLayout();
     const [moreOpen, setMoreOpen] = useState(false);
     const [createWorkLogOpen, setCreateWorkLogOpen] = useState(false);
+    // Issue #822: fecha publicada por la pantalla al pulsar el "+".
+    const [createWorkLogDate, setCreateWorkLogDate] = useState<Date | null>(null);
     const { height: viewportHeight, offsetTop, keyboardOpen } = useVisualViewport();
     const mobileMainRef = useRef<HTMLElement | null>(null);
     const wasKeyboardOpenRef = useRef(false);
@@ -345,7 +348,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const matchedItem = allNavItems.find(
         (item) => pathname === item.href || pathname.startsWith(item.href + "/")
     );
-    const mobileTitle = matchedItem
+    const mobileTitle = pathname === "/calendar-beta"
+        ? "Calendario"
+        : matchedItem
         ? matchedItem.label
         : pathname === "/profile" || pathname.startsWith("/profile/")
           ? "Perfil"
@@ -474,7 +479,10 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                         </main>
                         <BottomNav
                             items={mobileBarItems}
-                            onCreate={canShowMobileCreate ? () => setCreateWorkLogOpen(true) : undefined}
+                            onCreate={canShowMobileCreate ? () => {
+                                setCreateWorkLogDate(getMobileCreateDate());
+                                setCreateWorkLogOpen(true);
+                            } : undefined}
                             onOpenMore={() => setMoreOpen(true)}
                             moreActive={moreOpen}
                         />
@@ -485,6 +493,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                                 onOpenChange={setCreateWorkLogOpen}
                                 activeRole={activeRole === 'manager' ? 'manager' : 'worker'}
                                 user={user}
+                                initialDate={createWorkLogDate}
                             />
                         )}
                     </div>
