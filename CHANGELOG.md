@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Cambiado
+
+- En pantallas táctiles, mantener pulsado un botón o una tarjeta ya no selecciona texto ni abre el menú de iOS; los campos y datos copiables (emails, importes, identificadores) se siguen pudiendo seleccionar (#760)
+
 ### Corregido
 
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)

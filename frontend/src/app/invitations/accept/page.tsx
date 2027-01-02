@@ -168,7 +168,7 @@ function AcceptInvitationContent() {
             ) : (
                 <div className="space-y-4">
                     <p className="text-sm text-center text-slate-600">
-                        Sesion iniciada como <strong>{user.email}</strong>.
+                        Sesion iniciada como <strong data-selectable>{user.email}</strong>.
                     </p>
                     {acceptError && (
                         <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 text-center space-y-2">

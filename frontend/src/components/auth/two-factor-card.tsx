@@ -140,7 +140,7 @@ export function TwoFactorCard() {
                             </div>
                             <div className="space-y-1 text-center">
                                 <p className="text-xs text-muted-foreground">O introduce esta clave manualmente:</p>
-                                <code className="break-all text-sm font-mono">{setup.secret}</code>
+                                <code className="break-all text-sm font-mono" data-selectable>{setup.secret}</code>
                             </div>
                         </div>
                     )}

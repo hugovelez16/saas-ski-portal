@@ -437,7 +437,7 @@ export default function LandingPage() {
                             ¿Tienes dudas? Escríbenos a{" "}
                             <a
                                 href={`mailto:${CONTACT_EMAIL}`}
-                                className="font-semibold text-white underline underline-offset-4 hover:text-slate-200"
+                                className="font-semibold text-white underline underline-offset-4 hover:text-slate-200" data-selectable
                             >
                                 {CONTACT_EMAIL}
                             </a>

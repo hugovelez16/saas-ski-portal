@@ -186,7 +186,7 @@ export function CompanyInvitationsSection({
                                     >
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="font-medium text-sm" data-sensitive>{inv.email}</span>
+                                                <span className="font-medium text-sm" data-sensitive data-selectable>{inv.email}</span>
                                                 <StatusBadge status={inv.status} />
                                             </div>
                                             <p className="text-xs text-muted-foreground">

@@ -402,7 +402,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                     {CONTACT_EMAIL && (
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 mb-8">
                             <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Contacto del administrador</p>
-                            <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline">
+                            <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 font-bold hover:underline" data-selectable>
                                 {CONTACT_EMAIL}
                             </a>
                         </div>

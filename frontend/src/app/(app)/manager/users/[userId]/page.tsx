@@ -212,7 +212,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                     <Building2 className="h-5 w-5 text-indigo-600" />
                     <div>
                         <CardTitle data-sensitive className="text-lg">{company.name}</CardTitle>
-                        <CardDescription className="text-xs">ID: {company.id}</CardDescription>
+                        <CardDescription className="text-xs">ID: <span data-selectable>{company.id}</span></CardDescription>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -670,12 +670,12 @@ export default function ManagerUserDetailsPage({ params }: { params: Promise<{ u
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight" data-sensitive>{user.firstName} {user.lastName}</h1>
                         <div className="flex items-center gap-2 text-muted-foreground">
-                            <span data-sensitive>{user.email}</span>
+                            <span data-sensitive data-selectable>{user.email}</span>
                             <span>•</span>
                             <Badge variant={user.isActive ? "default" : "destructive"}>
                                 {user.isActive ? "Activo" : "Inactivo"}
                             </Badge>
-                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive>{user.id}</Badge>
+                            <Badge variant="outline" className="font-mono text-xs text-muted-foreground" data-sensitive data-selectable>{user.id}</Badge>
                         </div>
                         <div className="flex gap-2 mt-1">
                             {user.isActiveWorker && <Badge variant="secondary" className="text-xs border-green-200 bg-green-50 text-green-700">{getRoleLabel("worker")}</Badge>}
