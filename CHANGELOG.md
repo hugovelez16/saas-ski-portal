@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- Un surrogate Unicode suelto en cualquier texto de entrada de la API v2, incluidas claves y valores de diccionarios JSON, se rechaza con 422 en lugar de provocar un error 500 o aceptarse (#722)
 - Las respuestas 422 quedan acotadas: como máximo 50 errores, sin `input` ni `ctx` cuando son grandes y con los textos truncados; el gateway admite cuerpos de 1 MB en lugar de 50 MB (#725)
 - En móvil, el inicio y la vista de día del calendario del trabajador ya no desplazan la página cuando se muestra el aviso de notificaciones (#661)
 - Un cuerpo JSON muy anidado responde 422, sin devolver el valor enviado ni registrarlo, en lugar de provocar un error 500 (#723)
