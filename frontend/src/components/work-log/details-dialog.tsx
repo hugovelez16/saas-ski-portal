@@ -27,6 +27,8 @@ import { Badge } from "@/components/ui/badge";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Loader2, RefreshCw } from "lucide-react";
 import { RecalculateConfirmDialog } from "./recalculate-confirm-dialog";
+import { describeSaveError } from "./save-error";
+import { FormError } from "@/components/ui/form-error";
 import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 
 interface WorkLogDetailsDialogProps {
@@ -48,11 +50,14 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
     const [recalcPreview, setRecalcPreview] = React.useState<WorkLogRecalculatePreview | null>(null);
     const [isPreviewLoading, setIsPreviewLoading] = React.useState(false);
     const [isRecalculating, setIsRecalculating] = React.useState(false);
+    // Issue #758: error de previsualizacion o recalculo mostrado dentro del dialogo, no en un toast
+    const [recalcError, setRecalcError] = React.useState<string | null>(null);
 
     React.useEffect(() => {
         if (!open) {
             setRecalcPreview(null);
             setApplyToGroup(false);
+            setRecalcError(null);
         }
     }, [open]);
 
@@ -76,6 +81,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
     if (!log) return null;
 
     const handlePreviewRecalculate = async () => {
+        setRecalcError(null);
         setIsPreviewLoading(true);
         try {
             const preview = await previewWorkLogRecalculation(log.id, {}, applyToGroup, {
@@ -83,15 +89,15 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
             });
             setRecalcPreview(preview);
         } catch (error: any) {
-            const detail = error?.response?.data?.detail;
-            const msg = typeof detail === "string" ? detail : detail?.message || "No se pudo previsualizar el recálculo.";
-            toast({ title: "Error al recalcular", description: msg, variant: "destructive" });
+            console.error("Error previewing work log recalculation:", error);
+            setRecalcError(describeSaveError(error, "No se pudo previsualizar el recálculo."));
         } finally {
             setIsPreviewLoading(false);
         }
     };
 
     const handleConfirmRecalculate = async () => {
+        setRecalcError(null);
         setIsRecalculating(true);
         try {
             const updated = await updateWorkLog(log.id, {}, applyToGroup, {
@@ -108,9 +114,8 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
             onUpdated?.();
             onOpenChange(false);
         } catch (error: any) {
-            const detail = error?.response?.data?.detail;
-            const msg = typeof detail === "string" ? detail : detail?.message || "No se pudo recalcular el turno.";
-            toast({ title: "Error al recalcular", description: msg, variant: "destructive" });
+            console.error("Error recalculating work log:", error);
+            setRecalcError(describeSaveError(error, "No se pudo recalcular el turno."));
         } finally {
             setIsRecalculating(false);
         }
@@ -274,6 +279,7 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
                     )}
                 </div>
 
+                {!recalcPreview && <FormError message={recalcError} />}
                 <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0 border-t pt-4">
                     <div className="flex flex-wrap gap-2 w-full sm:w-auto mr-auto">
                         {onEdit && canEdit && (
@@ -319,8 +325,12 @@ export function WorkLogDetailsDialog({ log, open, onOpenChange, companies: initi
             preview={recalcPreview}
             mode="recalculate"
             isSubmitting={isRecalculating}
+            error={recalcPreview ? recalcError : null}
             onConfirm={handleConfirmRecalculate}
-            onCancel={() => setRecalcPreview(null)}
+            onCancel={() => {
+                setRecalcError(null);
+                setRecalcPreview(null);
+            }}
         />
         </>
     );
