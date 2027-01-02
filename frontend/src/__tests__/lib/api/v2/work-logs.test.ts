@@ -57,6 +57,9 @@ const workLogV2: WorkLogV2 = {
     updated_at: '2026-01-15T08:00:00',
 };
 
+// #758: crear, editar y previsualizar no lanzan el toast global; el dialogo muestra el error.
+const SILENT = { meta: { silent: true } };
+
 describe('API v2 work-logs client', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -89,7 +92,7 @@ describe('API v2 work-logs client', () => {
                 end_time: '11:00:00',
                 description: 'Clase',
                 extra_data: extraData,
-            });
+            }, SILENT);
             expect(result.userId).toBe('u-1');
             expect(result.companyId).toBe('c-1');
             expect(result.startDate).toBe('2026-01-15');
@@ -140,7 +143,7 @@ describe('API v2 work-logs client', () => {
                 end_date: '2026-01-16',
                 user_ids: ['u-1', 'u-2'],
                 extra_data: extraData,
-            });
+            }, SILENT);
             expect(result.id).toBe('wl-1');
             expect(result.warnings?.[0].conflictingLogIds).toEqual(['wl-0']);
         });
@@ -154,7 +157,7 @@ describe('API v2 work-logs client', () => {
 
             expect(mockedApi.put).toHaveBeenCalledWith('/v2/work-logs/wl-1?apply_to_group=false', {
                 description: 'Updated',
-            });
+            }, SILENT);
             expect(result.description).toBe('Updated');
         });
 
@@ -165,7 +168,8 @@ describe('API v2 work-logs client', () => {
 
             expect(mockedApi.put).toHaveBeenCalledWith(
                 '/v2/work-logs/wl-1?apply_to_group=true&recalculate_with_current_rates=true',
-                { start_date: '2026-02-01' }
+                { start_date: '2026-02-01' },
+                SILENT
             );
         });
 
@@ -174,7 +178,7 @@ describe('API v2 work-logs client', () => {
 
             await updateWorkLog('wl-1', {}, false, { recalculateWithCurrentRates: false });
 
-            expect(mockedApi.put).toHaveBeenCalledWith('/v2/work-logs/wl-1?apply_to_group=false', {});
+            expect(mockedApi.put).toHaveBeenCalledWith('/v2/work-logs/wl-1?apply_to_group=false', {}, SILENT);
         });
 
         it('converts extraData in the partial body and keeps its content intact', async () => {
@@ -184,7 +188,7 @@ describe('API v2 work-logs client', () => {
 
             expect(mockedApi.put).toHaveBeenCalledWith('/v2/work-logs/wl-1?apply_to_group=false', {
                 extra_data: { datos: { horas: 3 } },
-            });
+            }, SILENT);
         });
     });
 
@@ -217,7 +221,8 @@ describe('API v2 work-logs client', () => {
 
             expect(mockedApi.post).toHaveBeenCalledWith(
                 '/v2/work-logs/wl-1/recalculate-preview?apply_to_group=true&recalculate_with_current_rates=true',
-                { type: 'tutorial', start_date: '2026-01-15' }
+                { type: 'tutorial', start_date: '2026-01-15' },
+                SILENT
             );
             expect(result).toEqual({
                 workLogId: 'wl-1',
@@ -243,7 +248,8 @@ describe('API v2 work-logs client', () => {
 
             expect(mockedApi.post).toHaveBeenCalledWith(
                 '/v2/work-logs/wl-1/recalculate-preview?apply_to_group=false&recalculate_with_current_rates=true',
-                {}
+                {},
+                SILENT
             );
         });
     });
