@@ -8,7 +8,7 @@ con estado `Abierto` citan aqui su ID.
 - **ID**: `O<n>`. Se conservan los IDs de la seccion 11.2 de
   `logica-negocio-empresa.md` (eliminado, ver historial de git)
   (`O1` a `O11`). `O12` y `O13` salen de los temas "sin decision" de la
-  seccion 11.1; las preguntas nuevas siguen la numeracion (`O14` a `O36`; la siguiente es `O37`).
+  seccion 11.1; las preguntas nuevas siguen la numeracion (`O14` a `O41`; la siguiente es `O42`).
   Un ID no se reutiliza.
 - **Alta**: una fila en "Abiertas" con tema, detalle, origen y las reglas o
   issues que bloquea.
@@ -30,6 +30,10 @@ con estado `Abierto` citan aqui su ID.
 | O35 | Correo de las alertas P2 al administrador de plataforma | `docs/producto/notificaciones-administrador.md` dice "correo inmediato" en la tabla de la seccion 2 y "solo si el push no llego" en la seccion 6.4; el codigo sigue la 6.4 y, si el PA tiene el push permitido, en horas de silencio aplaza tambien el correo | #767 | R-AVI-58, R-AVI-59 |
 | O36 | Preferencias push de empresa del administrador de plataforma | El documento de producto dice que el PA no las tiene porque el endpoint exige empresa; el codigo le deja leerlas y escribirlas sin membresia | #767 | R-AVI-09 |
 | O37 | Destinatarios de los reportes de soporte en el dossier | La seccion 11 de `docs/producto/dossier-producto.md` solo cita el aviso opcional a `SUPPORT_EMAIL`; el codigo envia ademas correo a los PA activos con `email_support_reports` no desactivado y encola un aviso push (`backend/src/support/infrastructure/platform_support_notifier.py`) | #771 | - |
+| O38 | `indigo` en botones y elementos activos | `frontend/design.md` prohibe `indigo` como color de boton, cabecera o elemento activo; el codigo lo usa en botones (`BillingPageClient.tsx`, `manager/calendar/page.tsx`, `manager/users/[userId]/page.tsx`, `user-rates-edit-dialog.tsx`), en la opcion activa de `scope-selection-dialog.tsx` y como fondo y texto del aviso de push (`push-preferences.tsx`). Decidir si se cambia el codigo o se limita la regla (movil, o tambien escritorio) | #772 | Seccion 7 de `frontend/design.md` |
+| O39 | Genero de los estados de turno en pantalla | `frontend/design.md` decia "Programada" y "Hecha"; `WorkLogCard` muestra "Programado" y "Hecho". El documento recoge ahora lo que muestra el codigo. Confirmar los nombres | #772 | Seccion 6.3 de `frontend/design.md` |
+| O40 | Avatar de la cabecera movil por debajo de 44 px | La regla movil pide objetivos tactiles de al menos 44 px; el enlace al perfil de `MobileHeader` mide 36 px (`h-9 w-9`). Decidir si se agranda el area tactil | #772 | Seccion 6.3 de `frontend/design.md` |
+| O41 | Texto movil por debajo de `text-xs` | La regla movil pide `text-xs` como minimo para informacion y reserva `text-[10px]` a etiquetas de cifra y chips; `WorkLogCard` muestra las horas en `text-[11px]` y el mes en `text-[10px]`, y `details-dialog.tsx` usa `text-[10px]` en la version del calculo y en la linea inferior. Decidir si se cambia el codigo o la regla | #772 | Seccion 6.3 de `frontend/design.md` |
 
 ## Cerradas
 
