@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { GraduationCap, Ghost, LifeBuoy, LogOut, Smartphone, Sparkles, User, type LucideIcon } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { markOverlayNavigation } from "@/hooks/use-close-on-back";
 import { useAuth } from "@/context/AuthContext";
 import { useNovedades } from "@/context/NovedadesContext";
 import { NovedadesPunto } from "@/components/novedades-punto";
@@ -93,6 +94,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                     type="button"
                                     className={cn(rowClass, "bg-amber-50 text-amber-700 hover:bg-amber-100")}
                                     onClick={() => {
+                                        markOverlayNavigation();
                                         close();
                                         stopImpersonation();
                                     }}
@@ -166,6 +168,7 @@ export function MoreSheet({ open, onOpenChange, items }: MoreSheetProps) {
                                 type="button"
                                 className={cn(rowClass, "text-red-600 hover:bg-red-50")}
                                 onClick={() => {
+                                    markOverlayNavigation();
                                     close();
                                     logout();
                                 }}

@@ -33,6 +33,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- El botón atrás de Android y el gesto de atrás de iOS cierran primero la hoja o el diálogo abierto, en lugar de salir de la pantalla o de la aplicación (#743)
 - En móvil, las pantallas de acceso, invitaciones, inicio y legales ya no dejan contenido bajo la muesca ni el borde inferior, y tirar hacia abajo ya no recarga la página (#762)
 - El asistente vuelve a responder cuánto dura una invitación en las preguntas de seguimiento: el catálogo de eventos de auditoría deja de formar parte de su documentación (#790)
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours, format, startOfDay } from "date-fns";
 import { getWorklogTypeLabel } from "@/lib/worklog-definitions";
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 import {
@@ -44,7 +44,6 @@ export default function ManagerCalendarPage() {
     const { user: currentUser } = useAuth();
     const { toast } = useToast();
     const { confirm, confirmDialog } = useConfirm();
-    const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { canCreateWorkLog, role } = usePermissions();
@@ -202,8 +201,9 @@ export default function ManagerCalendarPage() {
         setSelectedUserIdForCreate(null);
         setSelectedDate(null);
         setIsCreateOpen(true);
-        router.replace(pathname);
-    }, [wantsNew, canCreateWorkLog, router, pathname]);
+        // Sincrono: tiene que aplicarse antes de que el dialogo apile su entrada de historial (#743).
+        window.history.replaceState(null, "", pathname);
+    }, [wantsNew, canCreateWorkLog, pathname]);
 
     // Reset user filter if company changes
     useEffect(() => {
