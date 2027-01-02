@@ -251,9 +251,12 @@ def _make_json_safe(value):
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(request: Request, exc: RequestValidationError):
-    # Cada error incluye el valor de entrada (`input`), que puede ser NaN o contener surrogates sueltos
-    # (p. ej. un \ud83d sin par): se sanea para poder serializar el 422 sin UnicodeEncodeError.
-    content = _make_json_safe(jsonable_encoder(exc.errors()))
+    # Cada error incluye el valor de entrada (`input`), que puede ser NaN, surrogates sueltos (p. ej. un \ud83d
+    # sin par) o bytes (cuerpo sin decodificar, no UTF-8): se sanea para serializar el 422 sin errores Unicode,
+    # y los bytes se sustituyen por su longitud en lugar de devolverlos crudos.
+    content = _make_json_safe(
+        jsonable_encoder(exc.errors(), custom_encoder={bytes: lambda value: f"<{len(value)} bytes>"})
+    )
     return JSONResponse(status_code=422, content={"detail": content})
 
 
