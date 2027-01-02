@@ -15,6 +15,7 @@ from starlette.background import BackgroundTask
 from routers.v2 import auth_deps, auth_schemas
 from routers.v2.auth_abuse_errors import disposable_email_error
 from routers.v2.auth_cookies import apply_auth_cookies, delete_auth_cookie, delete_session_hint
+from routers.v2.base_schemas import rechazar_surrogates_formulario
 
 router = APIRouter(prefix="/auth", tags=["v2-auth"])
 
@@ -95,6 +96,7 @@ async def login_for_access_token(
     company_id: str | None = Form(None),
     use_case=Depends(auth_deps.get_login_use_case),
 ):
+    rechazar_surrogates_formulario({"username": form_data.username, "password": form_data.password, "company_id": company_id})
     result = await use_case.execute(
         email=form_data.username,
         password=form_data.password,
