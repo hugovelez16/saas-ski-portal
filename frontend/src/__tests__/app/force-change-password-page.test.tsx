@@ -135,4 +135,22 @@ describe("ForceChangePasswordPage (#588)", () => {
         expect(screen.getByText(LABEL_NEW)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: BUTTON_SEND_LINK })).not.toBeInTheDocument();
     });
+
+    // Issue #757: el cambio de contrasena obligatorio es un paso sin salida; no muestra la flecha Volver.
+    it("con hasPassword true no muestra el boton Volver", () => {
+        setUser({ hasPassword: true });
+
+        render(<ForceChangePasswordPage />);
+
+        expect(screen.queryByRole("button", { name: "Volver" })).not.toBeInTheDocument();
+    });
+
+    // Issue #757: sin contrasena propia tampoco se muestra la flecha Volver.
+    it("con hasPassword false no muestra el boton Volver", () => {
+        setUser({ hasPassword: false });
+
+        render(<ForceChangePasswordPage />);
+
+        expect(screen.queryByRole("button", { name: "Volver" })).not.toBeInTheDocument();
+    });
 });

@@ -133,6 +133,7 @@ export default function ResetPasswordPage() {
     <AuthShell
       title="Establecer Contraseña"
       description="Introduce tu nueva contraseña de acceso."
+      backHref="/login"
       footer={
         <>
           <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">
