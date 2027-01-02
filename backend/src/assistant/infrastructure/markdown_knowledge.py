@@ -2,7 +2,7 @@
 
 Lista cerrada (`ARCHIVOS_DOMINIO` y `ARCHIVOS_RAIZ`, relativos a `docs_dir`): nada mas se lee. De
 `dominio/` salen solo las filas `| R-XXX-nn | Regla | Estado | Origen | Codigo |` (Codigo puede faltar),
-sin el identificador y con sufijos de objetivo o de rol. Del resto, un fragmento por fila de tabla y otro por el texto de cada
+sin identificador, con sufijos de objetivo o rol y sin el catalogo de eventos de auditoria (#790). Del resto, un fragmento por fila de tabla y otro por el texto de cada
 seccion (## o ###); lo anterior al primer encabezado solo se carga en `planes-y-precios.md`.
 El saneado esta en `markdown_sanitizer.py`; la puntuacion y el umbral, en `markdown_ranking.py`.
 """
@@ -52,6 +52,7 @@ RE_ID_REGLA = re.compile(r"^R-[A-Z]+-\d+$")
 RE_ENCABEZADO = re.compile(r"^(#{2,3})\s+(.*\S)\s*$")
 RE_SEPARADOR = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?$")
 RE_PA = re.compile(r"\bPA\b")
+RE_CATALOGO_AUDITORIA = re.compile(r"^`[a-z0-9_]+\.[a-z0-9_]+`(:| y `)")
 
 
 def _truncar(texto: str, limite: int) -> str:
@@ -200,7 +201,7 @@ def _parsear_reglas(contenido: str) -> list[_Fragmento]:
         celdas = _celdas(limpia)
         if len(celdas) < 4 or not RE_ID_REGLA.match(celdas[0]):
             continue
-        if celdas[2].casefold() == ESTADO_RETIRADA:
+        if celdas[2].casefold() == ESTADO_RETIRADA or RE_CATALOGO_AUDITORIA.match(celdas[1]):
             continue
         texto = sanear(celdas[1])
         if texto:
