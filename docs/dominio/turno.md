@@ -31,6 +31,15 @@ fichero. Las reglas con origen S, T o P vienen de las decisiones de la revision 
 | `calculation_snapshot` | JSON | No | Copia de tarifas, definiciones e impuestos usados (R-TUR-19) |
 | `created_at`, `updated_at` | fecha y hora | Si | Control |
 
+Token del feed de calendario (tabla `calendar_feed_tokens`, modelo
+`CalendarFeedToken`, entidad `backend/src/membership/domain/entities/calendar_feed_token.py`):
+
+| Campo | Tipo | Obligatorio | Descripcion y restricciones |
+|---|---|---|---|
+| `user_id`, `company_id` | UUID | Si | Membresia duena del token; clave primaria (R-ACC-97) |
+| `token_hash` | texto | Si | SHA-256 del token; unico |
+| `created_at` | fecha y hora | Si | Ultima creacion o regeneracion |
+
 ## Reglas
 
 ### Empresa y escritura
@@ -104,6 +113,22 @@ En estas reglas, "ver" significa que el servidor devuelve el dato (ronda 2, 4.1)
 | R-TUR-33 | Aprobacion de turnos y cierre de periodo: aplazados hasta que un cliente lo pida, sin estados nuevos | Cerrado (aplazado) | 6.2, 10, O24, Repaso 2026-11-25 |
 | R-TUR-34 | Aceptacion de turnos en empresa gestionada: aplazada hasta que un cliente lo pida. Cantidad editable de cada plus por unidad en el turno: implementada segun R-TAR-20 (`extra_data.cantidades`); cambiarla recalcula el importe con el snapshot del turno (R-TUR-19) y editar otros campos lo conserva. Una edicion que envia `extra_data` sin `cantidades` en un turno que las tenia cuenta como cambio: se recalcula con la duracion | Cerrado (aceptacion aplazada) | S7, S5, O24, Repaso 2026-11-25, #548 |
 
+### Feed de calendario (iCal)
+
+Token, autenticacion, 404 uniforme, rango y campos expuestos: R-ACC-97 a R-ACC-100.
+Auditoria del token: R-AUD-33 y R-AUD-34.
+
+| ID | Regla | Estado | Origen | Codigo |
+|---|---|---|---|---|
+| R-TUR-35 | El feed incluye todo turno que toque el rango de R-ACC-98, aunque empiece antes o acabe despues; si el dia no existe en el mes de destino, el limite es el ultimo dia de ese mes | Confirmar | #128 | `backend/src/work_log/application/use_cases/get_calendar_feed.py:calendar_feed_range` |
+| R-TUR-36 | Cada turno es un `VEVENT` con `UID` estable `<id del turno>@saas-ski-portal` | Confirmar | #128 | `backend/src/work_log/domain/services/icalendar_serializer.py:serialize_calendar` |
+| R-TUR-37 | Un turno con hora de inicio sale en hora de `Europe/Madrid`; sin hora de fin el evento no lleva `DTEND` | Confirmar | #128 | `backend/src/work_log/domain/services/icalendar_serializer.py:serialize_calendar` |
+| R-TUR-38 | Un turno sin hora de inicio sale como evento de dia completo desde `start_date` hasta `end_date` incluido | Confirmar | #128 | `backend/src/work_log/domain/services/icalendar_serializer.py:serialize_calendar` |
+| R-TUR-39 | El feed responde 200 con 5000 eventos como maximo: conserva los turnos de inicio mas reciente y omite el resto sin aviso | Confirmar | #128 | `backend/src/work_log/application/use_cases/get_calendar_feed.py:CALENDAR_FEED_MAX_EVENTS` |
+| R-TUR-40 | Consultar el estado del token sin tener ninguno responde 200 con `active = false` | Confirmar | #128 | `backend/src/membership/application/use_cases/get_calendar_feed_token_status.py:GetCalendarFeedTokenStatusUseCase` |
+| R-TUR-41 | Revocar el token sin tener ninguno responde 404 | Confirmar | #128 | `backend/src/membership/application/use_cases/revoke_calendar_feed_token.py:RevokeCalendarFeedTokenUseCase` |
+| R-TUR-42 | Desactivar al usuario, la membresia o la empresa no borra el token: al reactivarlos, la misma URL vuelve a funcionar | Confirmar | #128 | `backend/src/work_log/infrastructure/calendar_feed_access_repository.py:SqlAlchemyCalendarFeedAccessRepository.resolve` |
+
 ## Casos limite
 
 | Caso | Resultado esperado | Regla |
@@ -121,6 +146,11 @@ En estas reglas, "ver" significa que el servidor devuelve el dato (ronda 2, 4.1)
 | Peticion con importe manual | No existe importe manual; el servidor calcula siempre el importe | R-TUR-17, R-TUR-18 |
 | Worker con el modulo abre el detalle de un turno ajeno | No hay detalle, solo descripcion, horas y tipo | R-TUR-32 |
 | PA suplantando a un worker crea un turno | 403 de solo lectura | R-TUR-08 |
+| Feed con un token de formato no valido | 404, igual que un token desconocido | R-ACC-98 |
+| Feed con token de una empresa suspendida | 404, no 403 | R-ACC-98 |
+| Feed de una membresia sin turnos en el rango | 200 con un calendario sin eventos | R-TUR-35 |
+| Turno de dia completo del 3 al 5 de enero | Evento de dia completo con `DTEND` el 6 | R-TUR-38 |
+| Revocar dos veces el token | 204 y despues 404 | R-TUR-41 |
 
 ## Relacion con otras entidades
 
