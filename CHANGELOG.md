@@ -25,6 +25,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 ### Corregido
 
 - Los avisos usan un solo sistema (se elimina `sonner`): quedan por encima de diálogos y hojas, se pueden tocar sin cerrarlos y en móvil salen arriba sin tapar los botones (#744)
+- En iOS la aplicación ya no hace zoom al pellizcar, al tocar dos veces ni al enfocar un campo; se sigue respetando el tamaño de letra del sistema (#742)
 - Los errores de base de datos ya no escriben en el log los parametros de las sentencias SQL (#732)
 - La difusión del manager admite como máximo 500 destinatarios en lista y responde 422 por encima (#728)
 - `/login` en desarrollo ya no muestra el aviso "Sin permiso" cuando el acceso directo automático falla, y los tests del frontend ya no dependen de las variables del contenedor de desarrollo (#673)

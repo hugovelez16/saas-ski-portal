@@ -2,6 +2,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import "./globals.css";
 import type { Metadata, Viewport } from 'next';
 import { Providers } from "@/components/providers";
+import { PreventZoomGestures } from "@/components/prevent-zoom-gestures";
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body>
+        <PreventZoomGestures />
         <Providers>
           <AuthProvider>
             {children}
