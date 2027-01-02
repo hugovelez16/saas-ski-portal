@@ -223,6 +223,20 @@
   }
 }
 
+/* Issue #742: zoom automatico de iOS al enfocar campos. Va sin capa para que las utilidades text-sm no la ganen. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+/* Issue #742: 16px minimo en campos para evitar el zoom de iOS. Se excluye text-2xl (campo grande del nombre de empresa). */
+input:not(.text-2xl),
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
 /* Issue #645: movimiento reducido. Va sin capa y al final para ganar a las reglas anteriores. */
 @media (prefers-reduced-motion: reduce) {
   /* Dialog, Sheet y tailwindcss-animate: sin desplazamiento ni escala, solo fundido corto. */
