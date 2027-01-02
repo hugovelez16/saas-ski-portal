@@ -170,7 +170,7 @@ export function DashboardTeamTable({
                                                 <div className="font-medium text-slate-900 dark:text-slate-100 truncate" data-sensitive>
                                                     {row.fullName}
                                                 </div>
-                                                <div className="text-[11px] text-muted-foreground truncate" data-sensitive>
+                                                <div className="text-[11px] text-muted-foreground truncate" data-sensitive data-selectable>
                                                     {row.email}
                                                 </div>
                                             </div>
@@ -197,7 +197,7 @@ export function DashboardTeamTable({
                                     <TableCell className="text-right text-muted-foreground">
                                         {row.totalLogs}
                                     </TableCell>
-                                    <TableCell className="text-right font-semibold text-slate-900 dark:text-slate-100" data-sensitive>
+                                    <TableCell className="text-right font-semibold text-slate-900 dark:text-slate-100" data-sensitive data-selectable>
                                         {formatCurrency(row.totalAmount)}
                                     </TableCell>
                                     <TableCell className="text-right pr-3">

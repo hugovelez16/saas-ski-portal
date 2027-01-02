@@ -220,7 +220,7 @@ function CompanyMemberConfigCard({ user, company, onUpdate }: { user: any, compa
                     <Building2 className="h-5 w-5 text-slate-700" />
                     <div>
                         <CardTitle className="text-lg">{company.name}</CardTitle>
-                        <CardDescription className="text-xs">ID: {company.id}</CardDescription>
+                        <CardDescription className="text-xs">ID: <span data-selectable>{company.id}</span></CardDescription>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -469,7 +469,7 @@ export default function UserDetailPage() {
                 <div className="flex-1">
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">{user.firstName} {user.lastName}</h1>
                     <div className="flex items-center gap-2 text-muted-foreground">
-                        <p>{user.email}</p>
+                        <p data-selectable>{user.email}</p>
                         <span>•</span>
                         <Badge variant={user.isActive ? "default" : "destructive"}>{user.isActive ? "Activo" : "Inactivo"}</Badge>
                         <Badge variant="outline">{user.role}</Badge>

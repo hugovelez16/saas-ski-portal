@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
               </div>
               <h3 className="text-lg font-semibold text-slate-900">Enlace Enviado</h3>
               <p className="text-sm text-muted-foreground">
-                Si el correo electrónico <strong>{email}</strong> está registrado, habrás recibido un enlace para restablecer tu contraseña en unos minutos.
+                Si el correo electrónico <strong data-selectable>{email}</strong> está registrado, habrás recibido un enlace para restablecer tu contraseña en unos minutos.
               </p>
             </div>
           )}
