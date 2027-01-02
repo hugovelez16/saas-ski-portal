@@ -96,15 +96,6 @@ def _snapshot_db(db, script) -> tuple[dict, dict, dict, dict]:
     return companies, users, members, logs
 
 
-def _count_everything(db) -> tuple[int, int, int, int]:
-    return (
-        db.query(models.Company).count(),
-        db.query(models.User).count(),
-        db.query(models.CompanyMember).count(),
-        db.query(models.WorkLog).count(),
-    )
-
-
 # Criterio 1: empresa gestionada, miembros, usuarios, turnos y unidades.
 def test_creates_managed_company_with_members_users_and_worklogs(db, script, monkeypatch):
     original_execute = CreateWorkLogUseCase.execute
@@ -310,12 +301,19 @@ def test_refuses_production_environment_without_writing(db, script, monkeypatch,
 
 # Criterio 6: dry_run no escribe, tambien sobre BD vacia, y sus contadores coinciden con la real.
 def test_dry_run_on_empty_database_writes_nothing_and_counts_match(db, script):
-    assert _count_everything(db) == (0, 0, 0, 0)
+    # Issue #715: datos ajenos (otra empresa, usuario sin membresia, membresia y turno) en una BD compartida
+    # no deben alterar el conteo ni el dry-run.
+    other = make_company(db, name="Escuela Ajena de Prueba", tax_config={"IRPF": 0.12})
+    other_user = make_user(db)
+    make_member(db, other_user, other, rates_config={"clase": {"base_rate": 35.0, "tax_overrides": {}}}, is_gross=False)
+    make_work_log(db, other_user, other, type="particular", start_date=date(2026, 3, 10), end_date=date(2026, 3, 10))
+
+    assert _snapshot_db(db, script) == ({}, {}, {}, {})
 
     dry = script.run(db, dry_run=True, reference_date=REFERENCE_DATE)
 
     assert dry.dry_run is True
-    assert _count_everything(db) == (0, 0, 0, 0)
+    assert _snapshot_db(db, script) == ({}, {}, {}, {})
     assert dry.companies_created == 1
     assert dry.users_created == 4
     assert dry.memberships_created == 4
