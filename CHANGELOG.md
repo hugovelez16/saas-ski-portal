@@ -24,6 +24,7 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ### Corregido
 
+- La difusión del manager admite como máximo 500 destinatarios en lista y responde 422 por encima (#728)
 - `/login` en desarrollo ya no muestra el aviso "Sin permiso" cuando el acceso directo automático falla, y los tests del frontend ya no dependen de las variables del contenedor de desarrollo (#673)
 - Una fila bloqueada por un proceso ajeno a la API ya no detiene las peticiones sin límite: la espera se corta a los 5 s y se responde 503 con `Retry-After` (#664)
 - Un surrogate Unicode suelto en cualquier texto de entrada de la API v2, incluidas claves y valores de diccionarios JSON, se rechaza con 422 en lugar de provocar un error 500 o aceptarse (#722)
