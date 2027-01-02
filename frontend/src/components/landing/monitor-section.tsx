@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const container = "mx-auto max-w-[1200px] px-6";
 const sectionTitle = "text-[clamp(28px,3.4vw,40px)] font-extrabold leading-[1.1] tracking-tight";
 const primaryButton =
@@ -15,9 +17,9 @@ export function MonitorSection() {
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                    <a href="/register" className={primaryButton}>
+                    <Link href="/register" className={primaryButton}>
                         Crear mi cuenta
-                    </a>
+                    </Link>
                 </div>
                 <div className="flex flex-col gap-2 border-t border-slate-200 pt-6">
                     <h3 className="text-lg font-bold text-slate-900">Recomiéndaselo a tu escuela</h3>
