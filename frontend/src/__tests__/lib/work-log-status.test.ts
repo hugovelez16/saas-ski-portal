@@ -77,6 +77,38 @@ describe('getWorkLogStatus', () => {
         expect(getWorkLogStatus(log, new Date(2026, 11, 9, 1, 0))).toBe('live');
         expect(getWorkLogStatus(log, new Date(2026, 11, 9, 3, 0))).toBe('done');
     });
+
+    // Issue #817: la API devuelve startTime/endTime como "HH:mm:ss"; deben interpretarse igual que "HH:mm".
+    it('Issue #817: interpreta horas HH:mm:ss para next, live y done', () => {
+        const next = makeLog({ startTime: '13:00:00', endTime: '14:00:00' });
+        const live = makeLog({ startTime: '09:00:00', endTime: '13:00:00' });
+        const done = makeLog({ startTime: '09:00:00', endTime: '11:00:00' });
+        expect(getWorkLogStatus(next, NOW)).toBe('next');
+        expect(getWorkLogStatus(live, NOW)).toBe('live');
+        expect(getWorkLogStatus(done, NOW)).toBe('done');
+    });
+
+    // Issue #817: fechas u horas no interpretables no deben dar 'live' sino 'unknown'.
+    it('Issue #817: fecha no interpretable devuelve unknown', () => {
+        const log = makeLog({ startDate: 'x', endDate: 'x', startTime: '09:00', endTime: '11:00' });
+        expect(getWorkLogStatus(log, NOW)).toBe('unknown');
+    });
+
+    it('Issue #817: startTime no interpretable devuelve unknown', () => {
+        const log = makeLog({ startTime: 'abc', endTime: '11:00' });
+        expect(getWorkLogStatus(log, NOW)).toBe('unknown');
+    });
+
+    it('Issue #817: endTime no interpretable con startTime pasado devuelve unknown', () => {
+        const log = makeLog({ startTime: '09:00', endTime: 'abc' });
+        expect(getWorkLogStatus(log, NOW)).toBe('unknown');
+    });
+
+    // Issue #817: sin startTime ni endTime, un turno de un dia anterior ya termino.
+    it('Issue #817: sin startTime ni endTime, turno de ayer devuelve done', () => {
+        const log = makeLog({ startDate: '2026-12-08', endDate: '2026-12-08', startTime: null, endTime: null });
+        expect(getWorkLogStatus(log, NOW)).toBe('done');
+    });
 });
 
 describe('getTodayLogs', () => {

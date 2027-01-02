@@ -22,6 +22,10 @@ El formato sigue el estandar Semantic Versioning utilizando 3 numeros separados 
 
 ## [Unreleased]
 
+### Corregido
+
+- Los turnos ya terminados se muestran como "Hecho" en la lista y en el panel en lugar de "En curso"; si la fecha u hora no se puede interpretar se muestra "Sin estado" (#817)
+
 ## [1.7.0] - 2027-01-02
 
 ### Tipo de Cambio SemVer
