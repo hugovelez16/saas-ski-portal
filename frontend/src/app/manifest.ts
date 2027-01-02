@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // #766: el shell movil soporta horizontal.
     orientation: "any",
     display: "standalone",
-    theme_color: "#002845",
+    theme_color: "#0f172a",
     background_color: "#ffffff",
     lang: "es",
     categories: ["business", "productivity"],

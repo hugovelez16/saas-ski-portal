@@ -147,7 +147,7 @@ Origen: `app/(app)/layout.tsx:353-362`, `components/mobile/`.
 
 | Tema | Estado |
 |---|---|
-| `#002845` (azul marino de marca) frente a `slate-900` | `#002845` solo aparece en el tema PWA (`app/layout.tsx:27`, `app/manifest.ts:12`) y en `public/brand/vesotel-mark.svg:2`. La interfaz usa `slate-900`. Sin decidir si la marca debe entrar en la interfaz o si el tema PWA debe pasar a `#0f172a`. |
+| `#002845` (azul marino de marca) frente a `slate-900` | `#002845` queda solo en `public/brand/vesotel-mark.svg:2`. El tema PWA usa `#0f172a` (`app/layout.tsx`, `app/manifest.ts`) con `statusBarStyle: "black"` (#768). Sin decidir si la marca debe entrar en la interfaz. |
 | Fuente Geist | `--font-geist-sans` y `--font-geist-mono` no estan definidas (`app/globals.css:9-10`). Decidir entre cargarlas con `next/font` o quitar la referencia y fijar una pila de sistema explicita. |
 | `--primary` neutro frente a `slate-900` | `--primary` es `oklch(0.205 0 0)`; el boton usa `slate-900` fijo. Alinear la variable al azul grisaceo o dejar el boton usando `bg-primary`. |
 | `viewport-fit=cover` | `app/layout.tsx:22-28` fija `width`, `initialScale`, `maximumScale: 1`, `userScalable: false` y `themeColor`, pero no `viewportFit: "cover"`. Sin el, `env(safe-area-inset-*)` vale 0 en iPhone y las reglas de la seccion 6.3 no tienen efecto. Ademas `userScalable: false` impide ampliar (accesibilidad). |

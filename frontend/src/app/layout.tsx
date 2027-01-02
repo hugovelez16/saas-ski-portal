@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   appleWebApp: {
     title: "Vesotel",
     capable: true,
-    statusBarStyle: "default",
+    // #768: black, no black-translucent; las pantallas claras dejarian el texto blanco de la barra invisible.
+    statusBarStyle: "black",
   },
   icons: {
     icon: "/logo.webp",
@@ -26,7 +27,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#002845",
+  themeColor: "#0f172a",
 };
 
 export default function RootLayout({
