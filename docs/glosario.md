@@ -68,13 +68,17 @@ Abreviaturas: PA = administrador de plataforma.
 
 ## Acceso, avisos y ayuda
 
+Reglas en [dominio/aviso.md](dominio/aviso.md), [dominio/soporte.md](dominio/soporte.md),
+[dominio/asistente.md](dominio/asistente.md) y [dominio/membresia.md](dominio/membresia.md)
+(invitaciones).
+
 | Termino | Nombre en codigo | Donde vive | Definicion |
 |---|---|---|---|
 | Invitacion | `CompanyInvitation`, tabla `company_invitations` | `backend/models.py`, `backend/routers/v2/invitations.py`, `frontend/src/components/company/company-invitations-section.tsx` | Enlace de un solo uso, enviado por correo, para unirse a una empresa. Caduca en 7 dias y solo vale para ese correo (R-MEM-07, R-MEM-23, R-MEM-24) |
 | Feed iCal | `CalendarFeedToken`, tabla `calendar_feed_tokens`, `GET /api/v2/calendar-feed/{token}.ics` | `backend/routers/v2/calendar_feed.py`, `frontend/src/components/calendar-feed/calendar-feed-settings.tsx` | Enlace privado para ver los turnos en un calendario externo, uno por membresia. Se lee sin sesion: el token es la unica credencial (R-ACC-97 a R-ACC-100). En pantalla, "Calendario de turnos" |
 | Aviso push | `NotificationEvent`, `PushSubscription`; tablas `notification_events`, `push_subscriptions` | `backend/routers/v2/push.py`, `backend/src/push/domain/entities/notification_event.py` | Notificacion Web Push a los navegadores o dispositivos suscritos de un usuario. Los avisos de turno exigen el modulo `push_notifications` (R-MOD-17) |
 | Difusion | `POST /api/v2/companies/{company_id}/notifications/broadcast` | `backend/routers/v2/notifications.py`, `frontend/src/components/push/broadcast-form.tsx` | Aviso push de texto que el manager envia a todo el equipo o a miembros elegidos (R-MOD-17, R-ACC-120). En pantalla, "Avisos al equipo" |
-| Asistente de ayuda | `POST /api/v2/assistant/ask`, ruta `/help` | `backend/routers/v2/assistant.py`, `backend/src/assistant/application/ask_assistant.py`, `frontend/src/components/help/assistant-chat.tsx` | Chat que responde dudas de uso de la aplicacion segun el rol. Limitado por usuario, por minuto y por dia |
+| Asistente de ayuda | `POST /api/v2/assistant/ask`, ruta `/help` | `backend/routers/v2/assistant.py`, `backend/src/assistant/application/ask_assistant.py`, `frontend/src/components/help/assistant-chat.tsx` | Chat que responde dudas de uso de la aplicacion segun el rol. Limitado por usuario, por minuto y por dia (R-ASI-22, R-ASI-23) |
 | Novedades | `NOVEDADES` | `frontend/src/content/novedades.ts`, `frontend/src/components/novedades-dialog.tsx` | Lo nuevo de cada version, redactado para el usuario final. Lo prepara la release |
 | Soporte (reporte de soporte) | `SupportReport`, tabla `support_reports`, `POST /api/v2/support/reports` | `backend/routers/v2/support.py`, `backend/routers/v2/admin/support_reports.py`, `frontend/src/components/support/support-report-dialog.tsx` | Reporte enviado desde la aplicacion: manual (del usuario) o de error. Estados `nuevo` y `resuelto`; los gestiona el PA |
 | Auditoria | `AuditLog`, tabla `audit_logs` | `backend/models.py` | Registro de quien, cuando, que, empresa, valor anterior y nuevo y motivo de cada cambio relevante. Solo lo consulta el PA. Reglas en [dominio/auditoria.md](dominio/auditoria.md) |
