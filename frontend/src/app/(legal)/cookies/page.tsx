@@ -38,7 +38,7 @@ export default function CookiePolicyPage() {
                         <tr>
                             <td className="border border-slate-200 px-3 py-2 align-top">refresh_token</td>
                             <td className="border border-slate-200 px-3 py-2 align-top">Renovar la sesión sin volver a iniciarla</td>
-                            <td className="border border-slate-200 px-3 py-2 align-top">30 días</td>
+                            <td className="border border-slate-200 px-3 py-2 align-top">30 días desde el último uso</td>
                             <td className="border border-slate-200 px-3 py-2 align-top">Propia, técnica y estrictamente necesaria; HttpOnly, Secure y SameSite=Lax</td>
                         </tr>
                     </tbody>

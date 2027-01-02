@@ -45,6 +45,9 @@ Claims del access token (JWT RS256).
 | Login con `company_id` de una empresa sin membresia | Token con la primera empresa por `sort_order` | R-ACC-34 |
 | Usuario cambia su contrasena con varias sesiones activas | Las demas sesiones quedan revocadas (`refresh` 401); la sesion actual sigue valida (sin cookie `refresh_token`, se revocan todas) | R-ACC-82 |
 | Usuario restablece la contrasena por correo con varias sesiones activas | Todas las sesiones quedan revocadas (`refresh` 401); reusar el token da 400 | R-ACC-88 |
+| Dos pestanas renuevan la sesion a la vez con el mismo refresh token | Las dos responden 200: una rota el token y la otra, dentro de 60 s, solo recibe un access token | R-ACC-122 |
+| Refresh con el token anterior pasados 60 s de la rotacion | 401; la sesion vigente sigue activa | R-ACC-122 |
+| Refresh de una sesion creada hace mas de 90 dias | 401 aunque se use a diario; hay que iniciar sesion | R-ACC-123 |
 | `forgot-password` con correo existente y fallo del envio | 200 con el mismo mensaje que con correo inexistente | R-ACC-89 |
 | `reset-password` con token valido de un usuario ya borrado | 400 con el mismo mensaje que un token invalido | R-ACC-88 |
 | Alta publica con correo ya registrado (PA o invitacion) | 202 con mismo mensaje; no pisa la cuenta ni envia correo | R-ACC-84 |

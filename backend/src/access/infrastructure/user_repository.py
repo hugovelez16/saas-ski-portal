@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import List, Optional
 
 import models
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -205,9 +205,24 @@ class SqlAlchemyUserRepository(UserRepositoryPort):
                 models.UserSession.is_active.is_(True),
             )
             if keep_refresh_token_hash:
-                sessions_query = sessions_query.filter(
-                    models.UserSession.refresh_token_hash != keep_refresh_token_hash
+                # Import diferido: auth.py importa este modulo y un import de nivel superior haria un ciclo.
+                import auth
+
+                now = datetime.now(UTC)
+                # Sin NOT/!= sobre previous_refresh_token_hash: con NULL esa condicion no es verdadera.
+                # correlate(None) evita que SQLAlchemy correlacione la subconsulta con el UPDATE de la misma tabla.
+                keep_ids = (
+                    select(models.UserSession.id)
+                    .where(
+                        models.UserSession.user_id == orm_user.id,
+                        or_(
+                            models.UserSession.refresh_token_hash == keep_refresh_token_hash,
+                            and_(*auth.grace_session_filters(keep_refresh_token_hash, now)),
+                        ),
+                    )
+                    .correlate(None)
                 )
+                sessions_query = sessions_query.filter(models.UserSession.id.notin_(keep_ids))
             sessions_query.update(
                 {"is_active": False, "revoked_at": datetime.now(UTC)},
                 synchronize_session=False,

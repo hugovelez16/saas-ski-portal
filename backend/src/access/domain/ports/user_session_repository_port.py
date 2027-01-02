@@ -45,3 +45,18 @@ class UserSessionRepositoryPort(ABC):
     @abstractmethod
     async def revoke_by_id_for_user(self, session_id: str, user_id: str) -> bool:
         """Revoca una sesion del usuario por su ID; devuelve False si no existe o es ajena."""
+
+    @abstractmethod
+    async def rotate_in_place(self, *, refresh_token: str, new_refresh_token: str) -> bool:
+        """Rota la huella de la sesion viva de refresh_token a new_refresh_token en una sola escritura condicional.
+
+        Devuelve False si otra peticion ya roto el token o la sesion no esta viva.
+        """
+
+    @abstractmethod
+    async def touch_within_grace(self, refresh_token: str) -> bool:
+        """Actualiza last_active si refresh_token es el anterior a una rotacion dentro de la gracia."""
+
+    @abstractmethod
+    async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
+        """Revoca las sesiones activas del usuario con ese device_name inactivas mas de 7 dias; devuelve el numero."""

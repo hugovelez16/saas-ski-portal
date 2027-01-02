@@ -1,12 +1,11 @@
 """Implementacion SQLAlchemy de `UserSessionRepositoryPort`."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import List, Optional
 from uuid import UUID
 
 import auth
 import models
-from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -87,12 +86,7 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
         now = datetime.now(UTC)
         rows = (
             self.db.query(models.UserSession)
-            .filter(
-                models.UserSession.user_id == user_id,
-                models.UserSession.is_active.is_(True),
-                models.UserSession.revoked_at.is_(None),
-                or_(models.UserSession.expires_at.is_(None), models.UserSession.expires_at > now),
-            )
+            .filter(models.UserSession.user_id == user_id, *auth.live_session_filters(now))
             .all()
         )
         return [_to_domain(row) for row in rows]
@@ -115,3 +109,64 @@ class SqlAlchemyUserSessionRepository(UserSessionRepositoryPort):
         orm.revoked_at = datetime.now(UTC)
         commit_or_rollback(self.db)
         return True
+
+    async def rotate_in_place(self, *, refresh_token: str, new_refresh_token: str) -> bool:
+        # Un solo UPDATE condicional (compare-and-swap): si dos peticiones llegan a la vez, solo una filtra la fila.
+        now = datetime.now(UTC)
+        old_hash = auth.hash_refresh_token(refresh_token)
+        try:
+            updated = (
+                self.db.query(models.UserSession)
+                .filter(models.UserSession.refresh_token_hash == old_hash, *auth.live_session_filters(now))
+                .update(
+                    {
+                        "refresh_token_hash": auth.hash_refresh_token(new_refresh_token),
+                        "previous_refresh_token_hash": old_hash,
+                        "rotated_at": now,
+                        "last_active": now,
+                        "expires_at": now + timedelta(days=auth.REFRESH_TOKEN_EXPIRE_DAYS),
+                    },
+                    synchronize_session=False,
+                )
+            )
+            commit_or_rollback(self.db)
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+        return updated == 1
+
+    async def touch_within_grace(self, refresh_token: str) -> bool:
+        now = datetime.now(UTC)
+        token_hash = auth.hash_refresh_token(refresh_token)
+        try:
+            updated = (
+                self.db.query(models.UserSession)
+                .filter(*auth.grace_session_filters(token_hash, now), *auth.live_session_filters(now))
+                .update({"last_active": now}, synchronize_session=False)
+            )
+            commit_or_rollback(self.db)
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+        return updated == 1
+
+    async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
+        if not device_name:
+            return 0
+        now = datetime.now(UTC)
+        try:
+            revoked = (
+                self.db.query(models.UserSession)
+                .filter(
+                    models.UserSession.user_id == user_id,
+                    models.UserSession.device_name == device_name,
+                    models.UserSession.is_active.is_(True),
+                    models.UserSession.last_active < now - timedelta(days=auth.STALE_DEVICE_SESSION_DAYS),
+                )
+                .update({"is_active": False, "revoked_at": now}, synchronize_session=False)
+            )
+            commit_or_rollback(self.db)
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+        return revoked

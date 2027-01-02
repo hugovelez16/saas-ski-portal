@@ -251,6 +251,15 @@ class _InMemorySessionRepo(UserSessionRepositoryPort):
             user_id=user_id, refresh_token=refresh_token, device_name=device_name, ip_address=ip_address
         )
 
+    async def rotate_in_place(self, *, refresh_token: str, new_refresh_token: str) -> bool:
+        return False
+
+    async def touch_within_grace(self, refresh_token: str) -> bool:
+        return False
+
+    async def revoke_stale_for_device(self, *, user_id: str, device_name: str) -> int:
+        return 0
+
     async def get_active_by_refresh_token(self, refresh_token: str):
         session = self.by_token.get(refresh_token)
         if session and session.is_active and session.revoked_at is None:
