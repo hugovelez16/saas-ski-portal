@@ -4,9 +4,9 @@ Terminos de negocio de la plataforma, su nombre en el codigo y donde viven.
 Las reglas de cada entidad estan en [dominio/](dominio/README.md); las
 decisiones sin cerrar, en [preguntas-abiertas.md](preguntas-abiertas.md).
 
-Convencion: los campos van en `snake_case`. La API v1 serializa en `camelCase`
-(`isManaged`), la v2 en `snake_case`. Si un termino tiene dos nombres en el
-codigo, se indican los dos. Abreviaturas: PA = administrador de plataforma.
+Convencion: los campos van en `snake_case`, tambien en la API v2 (`/api/v2/`).
+Si un termino tiene dos nombres en el codigo, se indican los dos.
+Abreviaturas: PA = administrador de plataforma.
 
 ## Organizacion y personas
 
@@ -40,9 +40,9 @@ codigo, se indican los dos. Abreviaturas: PA = administrador de plataforma.
 | Turno (work log) | `WorkLog`, tabla `work_logs` | `backend/models.py`, `backend/src/work_log/domain/entities/work_log.py` | Hecho central: trabajo de un usuario en una empresa (tipo, fechas, horas, importe). De el salen importes, billing e informes. Pertenece al par (usuario, empresa) |
 | Tipo de turno | `worklog_definitions` | `companies.worklog_definitions` | Catalogo de tipos de turno de cada empresa (por ejemplo, clase particular). Cada tarifa del miembro se asocia a un tipo |
 | Grupo de turnos | `group_id`, `apply_to_group` | `work_logs.extra_data`, `backend/src/work_log/application/use_cases/update_work_log.py` | Turnos creados a la vez para varios usuarios. `apply_to_group` edita todos los del grupo dentro de la misma empresa. El `group_id` lo genera el servidor |
-| Creacion en lote | `POST /work-logs/bulk` | `backend/routers/work_logs.py` | Alta de varios turnos en una peticion. Solo manager y PA |
+| Creacion en lote | `POST /api/v2/work-logs/bulk` | `backend/routers/v2/work_logs.py` | Alta de varios turnos en una peticion. Solo manager y PA |
 | Snapshot de calculo | `calculation_snapshot` | `work_logs.calculation_snapshot`, `backend/src/work_log/domain/value_objects/calculation_snapshot.py` | Copia de tarifas e impuestos usados al calcular el importe de un turno. Editar sin cambiar tipo, horas ni fechas conserva el importe; si cambian, se recalcula con este snapshot |
-| Parte diario | modulo `worker_daily_report`, `GET /companies/{company_id}/daily-report` | `backend/routers/companies.py`, `frontend/src/lib/types.ts` | Vista de los miembros y turnos de un dia. Es modulo de pago. El worker la recibe sin campos de importe; manager y PA, con ellos |
+| Parte diario | modulo `worker_daily_report`, `GET /api/v2/companies/{company_id}/daily-report` | `backend/routers/v2/daily_report.py`, `frontend/src/lib/types.ts` | Vista de los miembros y turnos de un dia. Es modulo de pago. El worker la recibe sin campos de importe; manager y PA, con ellos |
 | Tarifa | `rates_config` | `company_members.rates_config`, `backend/src/work_log/domain/value_objects/rate_definition.py` | Precio por tipo de turno de un miembro en una empresa (`base_rate`, `tax_overrides`, `extras`). No hay historial: el cambio queda en `audit_logs` y en el snapshot de cada turno |
 | Bruto y neto | `is_gross` | `company_members.is_gross` | Con `is_gross = true` la tarifa es bruta y el calculo descuenta los impuestos; con `false` no descuenta nada. Un unico ajuste por miembro, igual para todos sus tipos de turno (S2, R-TAR-05) |
 | Impuesto | `tax_config` | `companies.tax_config`, `backend/src/work_log/domain/value_objects/tax_configuration.py` | Diccionario de claves libres `nombre: fraccion` (0 a 1, maximo 20) que la empresa descuenta del bruto. `{}` es valido |
@@ -55,9 +55,26 @@ codigo, se indican los dos. Abreviaturas: PA = administrador de plataforma.
 |---|---|---|---|
 | Modulo | `AppModule`, tabla `app_modules`, `code_name` | `backend/models.py` | Funcionalidad de pago del catalogo. Hoy se venden dos: parte diario (`worker_daily_report`, "Cuadrante compartido") e Informes (`reports`). Solo se asigna a empresas (R-MOD-17, R-MOD-18). `billing` no es un modulo: el billing basico es la pagina de facturacion y costes y el avanzado esta aplazado (R-MOD-04) |
 | Suscripcion | `ModuleSubscription`, tabla `module_subscriptions` | `backend/models.py` | Asignacion de un modulo a una empresa, con estado `active`, `trial`, `cancelled` o `expired`. Solo de empresa en v1 (R-MOD-17). Solo la gestiona el PA (R-MOD-08) |
-| Modulos efectivos | `GET /v2/modules/me` | `backend/routers/v2/modules.py` | Modulos vigentes de la empresa activa del token. Si la empresa esta suspendida no hay ninguno (R-MOD-16) |
+| Modulos efectivos | `GET /api/v2/modules/me` | `backend/routers/v2/modules.py` | Modulos vigentes de la empresa activa del token. Si la empresa esta suspendida no hay ninguno (R-MOD-16) |
 | Guardia de modulo | `require_module(code_name)` | `backend/routers/deps.py` | Dependencia que devuelve 403 si la empresa activa no tiene el modulo vigente. El PA pasa (R-MOD-13) |
-| Billing basico | `GET /work-logs/billing-summary` | `backend/routers/work_logs.py` | Suma de lo trabajado y lo generado. Sin modulo. Lo ven manager y PA |
+| Billing basico | `GET /api/v2/work-logs/billing-summary` | `backend/routers/v2/work_logs_read.py` | Suma de lo trabajado y lo generado. Sin modulo. Lo ven manager y PA |
 | Billing avanzado | modulo (aplazado hasta que lo pida un cliente, O11) | sin implementar | Porcentajes, tendencias y analitica. Solo con modulo |
 | Ajustes de empresa | `settings`, `CompanySettings` | `companies.settings`, `backend/contracts.py` | Hoy solo `default_is_gross`, el bruto/neto que se copia a los miembros nuevos (S2); los demas ajustes (`price_type`, `worker_experience`, `ui_customization`, `modules`, `allowed_rates`) estan eliminados (S3, S9). Los nuevos son claves del mismo contrato. Reglas: R-EMP-45 a R-EMP-49 |
+| Plan | `PlatformSettings.plan`, `PLAN_PRESETS`, `PLAN_PRICING` | `backend/contracts.py`, `backend/src/module/domain/plan_pricing.py`, `frontend/src/lib/plan-names.ts` | Nivel comercial contratado por la empresa, con sus topes de monitores y responsables. En fase 0 lo asigna el PA (R-MOD-22). Condiciones en [planes-y-precios.md](planes-y-precios.md) |
+| Pista Verde, Pista Azul, Pista Roja | `pista_verde`, `pista_azul`, `pista_roja`; en la landing `basico`, `escuela`, `grande` | `backend/contracts.py`, `frontend/src/lib/landing-pricing.ts` | Los tres planes publicados, de menor a mayor. Verde y Azul admiten adicionales (R-MOD-25); Roja tiene tope de 50 monitores (R-MOD-27) y por encima esta Pista Negra, a consultar |
+| Mes activo | `CompanyPlanMonth`, tabla `company_plan_months` | `backend/models.py`, `backend/src/module/domain/entities/company_plan_month.py`, `backend/routers/v2/admin/plan_months.py` | Mes natural en el que la empresa usa el plan; los demas son inactivos. Hoy solo lo marca el PA; la activacion por el manager hasta el dia 25 esta pendiente (R-MOD-29) |
+| Panel de consumo | `GET /api/v2/companies/{company_id}/usage`, `company_monthly_usage` | `backend/routers/v2/usage.py`, `frontend/src/components/manager/usage-panel.tsx` | Consumo del mes en curso que ve el manager: plan, adicionales, pico de miembros activos e importe previsto (R-MOD-23, R-MOD-28) |
+| Empresa de ejemplo | sin implementar | sin implementar | Empresa opcional con monitores y turnos ficticios para practicar durante la prueba gratuita, que se elimina al acabarla ([producto/cobros.md](producto/cobros.md), C11). No es la empresa "Demo" del alta inicial (R-ACC-69) |
+
+## Acceso, avisos y ayuda
+
+| Termino | Nombre en codigo | Donde vive | Definicion |
+|---|---|---|---|
+| Invitacion | `CompanyInvitation`, tabla `company_invitations` | `backend/models.py`, `backend/routers/v2/invitations.py`, `frontend/src/components/company/company-invitations-section.tsx` | Enlace de un solo uso, enviado por correo, para unirse a una empresa. Caduca en 7 dias y solo vale para ese correo (R-MEM-07, R-MEM-23, R-MEM-24) |
+| Feed iCal | `CalendarFeedToken`, tabla `calendar_feed_tokens`, `GET /api/v2/calendar-feed/{token}.ics` | `backend/routers/v2/calendar_feed.py`, `frontend/src/components/calendar-feed/calendar-feed-settings.tsx` | Enlace privado para ver los turnos en un calendario externo, uno por membresia. Se lee sin sesion: el token es la unica credencial (R-ACC-97 a R-ACC-100). En pantalla, "Calendario de turnos" |
+| Aviso push | `NotificationEvent`, `PushSubscription`; tablas `notification_events`, `push_subscriptions` | `backend/routers/v2/push.py`, `backend/src/push/domain/entities/notification_event.py` | Notificacion Web Push a los navegadores o dispositivos suscritos de un usuario. Los avisos de turno exigen el modulo `push_notifications` (R-MOD-17) |
+| Difusion | `POST /api/v2/companies/{company_id}/notifications/broadcast` | `backend/routers/v2/notifications.py`, `frontend/src/components/push/broadcast-form.tsx` | Aviso push de texto que el manager envia a todo el equipo o a miembros elegidos (R-MOD-17, R-ACC-120). En pantalla, "Avisos al equipo" |
+| Asistente de ayuda | `POST /api/v2/assistant/ask`, ruta `/help` | `backend/routers/v2/assistant.py`, `backend/src/assistant/application/ask_assistant.py`, `frontend/src/components/help/assistant-chat.tsx` | Chat que responde dudas de uso de la aplicacion segun el rol. Limitado por usuario, por minuto y por dia |
+| Novedades | `NOVEDADES` | `frontend/src/content/novedades.ts`, `frontend/src/components/novedades-dialog.tsx` | Lo nuevo de cada version, redactado para el usuario final. Lo prepara la release |
+| Soporte (reporte de soporte) | `SupportReport`, tabla `support_reports`, `POST /api/v2/support/reports` | `backend/routers/v2/support.py`, `backend/routers/v2/admin/support_reports.py`, `frontend/src/components/support/support-report-dialog.tsx` | Reporte enviado desde la aplicacion: manual (del usuario) o de error. Estados `nuevo` y `resuelto`; los gestiona el PA |
 | Auditoria | `AuditLog`, tabla `audit_logs` | `backend/models.py` | Registro de quien, cuando, que, empresa, valor anterior y nuevo y motivo de cada cambio relevante. Solo lo consulta el PA. Reglas en [dominio/auditoria.md](dominio/auditoria.md) |
