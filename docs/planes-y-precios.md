@@ -17,6 +17,16 @@ Los planes llevan el nombre del color de las pistas de esqui, de menor a mayor t
 | Informes | 15 €/mes | Incluido | Incluido |
 | Mantenimiento por mes inactivo | 15 € | 20 € | 30 € |
 
+El codigo identifica cada plan con dos ids distintos. Los nombres publicos son los de la tabla:
+
+| Plan | Id de plan (backend y portal) | Id en la landing (`landing-pricing.ts`) |
+|---|---|---|
+| Pista Verde | `pista_verde` | `basico` |
+| Pista Azul | `pista_azul` | `escuela` |
+| Pista Roja | `pista_roja` | `grande` |
+
+El id de plan es el que se asigna a la empresa (`PLAN_PRESETS` en `backend/contracts.py`).
+
 - Mas de 50 monitores: Pista Negra, a consultar.
 - Informes a medida: bajo consulta.
 - El informe de los turnos propios (`/reports`) es gratis para todos los usuarios: no depende del plan ni de ningun modulo. La fila "Informes" de la tabla son los informes de empresa y de empleado (`/manager/reports`, modulo `reports`).
